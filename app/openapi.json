@@ -647,6 +647,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/B2BRowOut"
@@ -774,6 +782,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/B2CLRowOut"
@@ -883,6 +899,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -1298,6 +1322,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/CDNRRowOut"
@@ -1453,6 +1485,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -5828,6 +5868,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/HSNRowOut"
@@ -5871,6 +5919,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -9116,6 +9172,39 @@
         "title": "ProgressOut",
         "type": "object"
       },
+      "ProvisionalOut": {
+        "description": "Documents of an IFF month in a quarterly return only for now (#507): that IFF can still be filed until its due date,\nand if it is they leave the quarter. The CA's answer to OQ-IFF-2: label them as conditional.",
+        "properties": {
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "iff_due_date": {
+            "format": "date",
+            "title": "Iff Due Date",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_label",
+          "iff_due_date",
+          "documents",
+          "message"
+        ],
+        "title": "ProvisionalOut",
+        "type": "object"
+      },
       "PurchaseCodeCheckOut": {
         "properties": {
           "available": {
@@ -10460,6 +10549,14 @@
           "members_count": {
             "title": "Members Count",
             "type": "integer"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "report_only": {
             "const": true,

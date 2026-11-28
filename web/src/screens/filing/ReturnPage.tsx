@@ -217,6 +217,9 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
     if (needMore) void rows.fetchNextPage();
   }, [needMore, rows]);
   const cols = COLUMNS[name];
+  // #507: rows from an IFF month that can still be filed carry "will be included unless you file the IFF ... by ...".
+  const provisional = new Map(pages.flatMap((p) => p.provisional ?? []).flatMap((x) => x.documents.map((n) => [n, x.message] as const)));
+  const note = (r: Record<string, unknown>) => provisional.get(String(r.invoice_number ?? r.note_number ?? ""));
   return (
     <Panel
       title={
@@ -268,6 +271,7 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
                       ))}
                       <td data-label="Where it came from" className="sub2">
                         {(r.source_refs as string[]).join(", ")}
+                        {note(r) && <div className="chip chip-warn">{note(r)}</div>}
                       </td>
                     </tr>
                   ))}
@@ -290,7 +294,13 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
     return <SectionRows businessId={businessId} instanceId={instanceId} name={open} count={info?.rows_count ?? 0} fingerprint={d.fingerprint} onBack={() => setOpen(null)} />;
   }
   return (
-    <Panel
+    <>
+      {(d.provisional ?? []).map((p) => (
+        <Banner key={p.period_label} tone="warn">
+          {p.message} That covers {p.documents.length === 1 ? "1 document" : `${p.documents.length} documents`}: {p.documents.join(", ")}.
+        </Banner>
+      ))}
+      <Panel
       title="What is in the return"
       aside={
         <span className="hint">
@@ -351,7 +361,8 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
           </tbody>
         </table>
       </div>
-    </Panel>
+      </Panel>
+    </>
   );
 }
 
