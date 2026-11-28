@@ -142,3 +142,43 @@ export function useActiveProducts(businessId: string) {
     enabled: Boolean(businessId),
   });
 }
+
+export type PurchaseNote = components["schemas"]["PurchaseNoteOut"];
+export type PurchaseNoteIn = components["schemas"]["PurchaseNoteIn"];
+
+/** One confirmed purchase bill (#551): the page where the supplier's credit and debit notes are added. */
+export function usePurchaseInvoice(businessId: string, reviewId: string) {
+  return useQuery<Confirmed, ApiError>({
+    queryKey: [...purchasesKey(businessId), "invoice", reviewId],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices/{review_id}", { params: { path: { business_id: businessId, review_id: reviewId } } })),
+  });
+}
+
+export function usePurchaseNotes(businessId: string, reviewId: string) {
+  return useQuery<PurchaseNote[], ApiError>({
+    queryKey: [...purchasesKey(businessId), "notes", reviewId],
+    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes", { params: { path: { business_id: businessId, review_id: reviewId } } }))).notes,
+  });
+}
+
+/** Adds a supplier's note. One Idempotency-Key per attempt, as the confirm does. */
+export function useAddPurchaseNote(businessId: string, reviewId: string) {
+  const queryClient = useQueryClient();
+  const key = useRef(crypto.randomUUID());
+  return useMutation<PurchaseNote, ApiError, PurchaseNoteIn>({
+    mutationFn: (body) =>
+      call(() =>
+        api.POST("/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes", {
+          params: { path: { business_id: businessId, review_id: reviewId }, header: { "Idempotency-Key": key.current } },
+          body,
+        }),
+      ),
+    onSuccess: () => {
+      key.current = crypto.randomUUID();
+      queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) });
+    },
+    onError: (e) => {
+      if (e.status !== 0) key.current = crypto.randomUUID();
+    },
+  });
+}

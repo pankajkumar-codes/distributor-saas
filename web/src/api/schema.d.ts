@@ -1593,6 +1593,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Purchase Invoice */
+        get: operations["get_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Purchase Notes */
+        get: operations["list_purchase_notes_api_v1_b__business_id__purchase_invoices__review_id__notes_get"];
+        put?: never;
+        /**
+         * Add Purchase Note
+         * @description Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.
+         */
+        post: operations["add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/returns": {
         parameters: {
             query?: never;
@@ -6119,6 +6157,11 @@ export interface components {
             bills: number;
             /** Key */
             key: string;
+            /**
+             * Notes
+             * @default 0
+             */
+            notes: number;
             /** Refs */
             refs: string[];
             taxes: components["schemas"]["PurchaseTaxOut"];
@@ -6141,7 +6184,7 @@ export interface components {
             };
             /**
              * Credit Note Note
-             * @default Credit notes from suppliers reduce this figure; GSTR-2B already subtracts them.
+             * @default Credit notes from suppliers reduce this figure and debit notes add to it. Add them to the bill on the Purchase invoices page so this total matches GSTR-2B, which already counts them.
              */
             credit_note_note: string;
             /**
@@ -6156,6 +6199,11 @@ export interface components {
              * @default If you also sell exempt goods, part of this credit may need reversing (Rule 43).
              */
             exempt_note: string;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: components["schemas"]["PurchaseGroupOut"][];
             /** Period End */
             period_end: string;
             /** Period Start */
@@ -6237,6 +6285,90 @@ export interface components {
             tax_category: "taxable" | "exempt" | "nil_rated" | "non_gst";
             /** Uqc */
             uqc: string;
+        };
+        /**
+         * PurchaseNoteIn
+         * @description A supplier's credit or debit note against a confirmed bill (#551). Amounts are what the note says.
+         */
+        PurchaseNoteIn: {
+            /**
+             * Cess
+             * @default 0
+             */
+            cess: string;
+            /**
+             * Cgst
+             * @default 0
+             */
+            cgst: string;
+            /**
+             * Igst
+             * @default 0
+             */
+            igst: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "credit" | "debit";
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Note Number */
+            note_number: string;
+            /**
+             * Sgst
+             * @default 0
+             */
+            sgst: string;
+            /**
+             * Taxable Value
+             * @default 0
+             */
+            taxable_value: string;
+        };
+        /** PurchaseNoteOut */
+        PurchaseNoteOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Igst */
+            igst: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "credit" | "debit";
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Note Number */
+            note_number: string;
+            /** Review Id */
+            review_id: string;
+            /** Sgst */
+            sgst: string;
+            /** Tax Total */
+            tax_total: string;
+            /** Taxable Value */
+            taxable_value: string;
+        };
+        /** PurchaseNotesOut */
+        PurchaseNotesOut: {
+            /** Notes */
+            notes: components["schemas"]["PurchaseNoteOut"][];
         };
         /** PurchasePresignedPostOut */
         PurchasePresignedPostOut: {
@@ -10627,6 +10759,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseConfirmedListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseConfirmedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_purchase_notes_api_v1_b__business_id__purchase_invoices__review_id__notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseNotesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                review_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseNoteOut"];
                 };
             };
             /** @description Validation Error */

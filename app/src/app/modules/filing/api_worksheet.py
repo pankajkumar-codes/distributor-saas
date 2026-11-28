@@ -173,10 +173,11 @@ class PurchaseTaxOut(BaseModel):
 
 
 class PurchaseGroupOut(BaseModel):
-    key: str  # a section ("resale", "business_use") or a kept-out reason
+    key: str  # a section ("resale", "business_use"), a kept-out reason, or a kind of supplier note ("credit", "debit")
     bills: int
+    notes: int = 0  # supplier credit or debit notes in the group (#551)
     taxes: PurchaseTaxOut
-    refs: list[str]  # bill numbers (at most 20) for a kept-out reason; empty for a section
+    refs: list[str]  # bill and note numbers (at most 20) for a kept-out reason or a kind of note; empty for a section
     text: str | None  # why it is kept out, in words; null for a section
 
 
@@ -189,6 +190,7 @@ class PurchaseItcOut(BaseModel):
     total: PurchaseTaxOut  # what "Copy into 4(A)(5)" puts in the typed entries
     copy_to: dict[str, str]  # head -> entries field, e.g. "igst" -> "t4a.other.igst"
     excluded: list[PurchaseGroupOut]
+    notes: list[PurchaseGroupOut] = []  # supplier notes counted: "credit" taken off the total, "debit" added (#551)
     warning: str = purchase_tax.GSTR2B_WARNING
     credit_note_note: str = purchase_tax.CREDIT_NOTE_NOTE
     blocked_note: str = purchase_tax.BLOCKED_NOTE
@@ -208,14 +210,16 @@ def worksheet_purchases(instance_id: str, uow: BusinessUoW) -> PurchaseItcOut:
     worksheet.require_allowed(uow)
     got = purchase_tax.purchase_itc(uow.tx, uow.principal.business_id, inst.gstin, inst.period_start, inst.period_end)
 
-    def group(g, is_reason: bool) -> PurchaseGroupOut:
-        return PurchaseGroupOut(key=g.key, bills=g.bills, taxes=_taxes(g.taxes), refs=g.refs if is_reason else [],
+    def group(g, is_reason: bool, refs: bool = False) -> PurchaseGroupOut:
+        return PurchaseGroupOut(key=g.key, bills=g.bills, notes=g.notes, taxes=_taxes(g.taxes),
+                                refs=g.refs if is_reason or refs else [],
                                 text=purchase_tax.REASON_TEXT[g.key] if is_reason else None)
 
     return PurchaseItcOut(
         period_start=inst.period_start.isoformat(), period_end=inst.period_end.isoformat(),
         sections=[group(g, False) for g in got.sections], total=_taxes(got.total),
         copy_to={h: f"t4a.other.{h}" for h in purchase_tax.HEADS}, excluded=[group(g, True) for g in got.excluded],
+        notes=[group(g, False, refs=True) for g in got.notes],
     )  # fmt: skip
 
 

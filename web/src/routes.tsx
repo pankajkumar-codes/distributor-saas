@@ -12,6 +12,7 @@ import { WorksheetPage } from "./screens/filing/WorksheetPage";
 import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
+import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
 import { FilePeriodPage } from "./screens/periodfiles/FilePeriodPage";
 import { PeriodFilesPage } from "./screens/periodfiles/PeriodFilesPage";
 import { UploadsPage } from "./screens/uploads/UploadsPage";
@@ -84,6 +85,7 @@ export const routes: RouteObject[] = [
         { path: "/b/:businessId/purchases", element: <PageTitle title="Purchase invoices"><RequireAuth><PurchasesPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/file-period", element: <PageTitle title="File from your own invoices"><RequireAuth><FilePeriodPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/period-files", element: <PageTitle title="Monthly and quarterly files"><RequireAuth><PeriodFilesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/purchase-invoices/:reviewId", element: <PageTitle title="Purchase invoice"><RequireAuth><PurchaseInvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchases/:draftId", element: <PageTitle title="Check a purchase invoice"><RequireAuth><ReviewPage /></RequireAuth></PageTitle> },
       ]
     : []),
