@@ -43,6 +43,7 @@ from ..profile import (
     ready_for_documents,
     setup_state,
 )
+from ..marketplace_settings import operator_gstin as marketplace_operator_gstin
 from ..registration import Address, Registration, blank_to_none, check_state, registration
 from ..series import SeriesSetting, default_series_setting, series_setting
 from ..thresholds import (
@@ -89,6 +90,7 @@ __all__ = [
     "hsn_band_missing",
     "hsn_min_digits",
     "lock_gstin",
+    "marketplace_operator_gstin",
     "previous_fy",
     "quarter_months",
     "quarter_start",

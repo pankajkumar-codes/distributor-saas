@@ -859,6 +859,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/marketplace-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Marketplace Settings */
+        get: operations["get_marketplace_settings_api_v1_b__business_id__marketplace_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Flipkart Gstin
+         * @description Flipkart's GSTIN for the seller's state, the e-commerce operator GSTIN GSTR-1 needs for Table 7 type E (owner and
+         *     admin). Checked for format, checksum and a real state code; a state other than the business's own, or a 14th
+         *     character other than C, comes back as a warning. Saved as a new version only when it changes.
+         */
+        put: operations["put_flipkart_gstin_api_v1_b__business_id__marketplace_settings_flipkart_gstin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/members": {
         parameters: {
             query?: never;
@@ -5088,6 +5127,10 @@ export interface components {
             /** State Code */
             state_code: string | null;
         };
+        /** MarketplaceSettingsOut */
+        MarketplaceSettingsOut: {
+            flipkart_gstin: components["schemas"]["OperatorGstinOut"];
+        };
         /** MeMembership */
         MeMembership: {
             /** Business Id */
@@ -5363,6 +5406,23 @@ export interface components {
             scope: string;
             /** Series */
             series: components["schemas"]["SeriesOut"][];
+        };
+        /** OperatorGstinIn */
+        OperatorGstinIn: {
+            /** Value */
+            value: string;
+        };
+        /** OperatorGstinOut */
+        OperatorGstinOut: {
+            /**
+             * Marketplace
+             * @constant
+             */
+            marketplace: "flipkart";
+            /** Value */
+            value: string | null;
+            /** Warnings */
+            warnings: string[];
         };
         /** OutwardOut */
         OutwardOut: {
@@ -8993,6 +9053,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_marketplace_settings_api_v1_b__business_id__marketplace_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_flipkart_gstin_api_v1_b__business_id__marketplace_settings_flipkart_gstin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorGstinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorGstinOut"];
                 };
             };
             /** @description Validation Error */

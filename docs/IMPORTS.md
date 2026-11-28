@@ -548,3 +548,17 @@ choice, open). Marketplace B2B with the E-Commerce GSTIN (`gstr1.marketplace_b2b
 returns are not built: no mapper produces a buyer GSTIN or links a return to its original invoice yet. Table 14 (tax collected by e-commerce operators, the M-1 TCS tab) is still not in the file: the seller enters it on the portal.
 The M7 omission text on the return still says marketplace reports are left out until slice E.
 
+
+### Flipkart's GSTIN setting (slice F1)
+
+Flipkart's report has no e-commerce operator GSTIN, so the seller enters "Flipkart's GSTIN for your state" once, in
+Settings, Marketplaces you sell on (`PUT /marketplace-settings/flipkart-gstin`, owner or admin; `GET /marketplace-settings`
+for anyone who can open settings). The server checks the format, the check character and the state code (refused when
+wrong). A GSTIN of another state than the seller's, or one whose 14th character is not "C", is a warning and still saves.
+It lives in `business.marketplace_settings`, insert-only, one new row per change, audited as
+`business.marketplace_operator_gstin_set`. It is applied when a return is built (`filing/build.py::_lines`), not stored
+on confirmed documents, so entering or correcting it needs no new upload. Check C-21 stays blocking until it is set; its
+message and the return page link to the setting. Help text follows `ca-eco-gstin-where-to-find-v1.md`.
+
+Not done yet: the default unit (F2, C-18 still blocks every marketplace line), and the refdata treatment flags stay false
+until slice E.

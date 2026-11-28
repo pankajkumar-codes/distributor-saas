@@ -6777,6 +6777,18 @@
         "title": "LookupAddress",
         "type": "object"
       },
+      "MarketplaceSettingsOut": {
+        "properties": {
+          "flipkart_gstin": {
+            "$ref": "#/components/schemas/OperatorGstinOut"
+          }
+        },
+        "required": [
+          "flipkart_gstin"
+        ],
+        "title": "MarketplaceSettingsOut",
+        "type": "object"
+      },
       "MeMembership": {
         "properties": {
           "business_id": {
@@ -7681,6 +7693,55 @@
           "live_available"
         ],
         "title": "NumberingOut",
+        "type": "object"
+      },
+      "OperatorGstinIn": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "maxLength": 40,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "OperatorGstinIn",
+        "type": "object"
+      },
+      "OperatorGstinOut": {
+        "properties": {
+          "marketplace": {
+            "const": "flipkart",
+            "title": "Marketplace",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "marketplace",
+          "value",
+          "warnings"
+        ],
+        "title": "OperatorGstinOut",
         "type": "object"
       },
       "OutwardOut": {
@@ -16067,6 +16128,101 @@
         "summary": "Marketplace Coverage",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/marketplace-settings": {
+      "get": {
+        "operationId": "get_marketplace_settings_api_v1_b__business_id__marketplace_settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketplaceSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Marketplace Settings",
+        "tags": [
+          "business"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin": {
+      "put": {
+        "description": "Flipkart's GSTIN for the seller's state, the e-commerce operator GSTIN GSTR-1 needs for Table 7 type E (owner and\nadmin). Checked for format, checksum and a real state code; a state other than the business's own, or a 14th\ncharacter other than C, comes back as a warning. Saved as a new version only when it changes.",
+        "operationId": "put_flipkart_gstin_api_v1_b__business_id__marketplace_settings_flipkart_gstin_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorGstinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorGstinOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Flipkart Gstin",
+        "tags": [
+          "business"
         ]
       }
     },
