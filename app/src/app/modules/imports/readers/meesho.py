@@ -1,8 +1,8 @@
 """Meesho's monthly TCS reports (R1-M4 S3; platform-reader-spec section 4): `tcs_sales.xlsx` and
 `tcs_sales_return.xlsx`, usually together in a zip, each with one sheet named after the supplier id.
 
-Written from the spec's header list, not yet from a checked sample: both profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note.
+Written from the spec's header list, then checked against the owner's real reports: both profiles are verified
+(#533; refdata `imports.profile.<id>.verified` true). A run is still not confirmed until the period field is set.
 Personal columns are not mapped. The file's own name tells a sale from a return (`transaction_type` is
 empty in the samples); the return file has `cancel_return_date` and the sales file does not.
 
@@ -101,8 +101,10 @@ class MeeshoReader(HeaderReader):
             fields=COMMON + (RETURN_ONLY if self.kind == "returns" else ()),
             dedup_key=DEDUP,
             occurrence_field="occurrence",
-            verified=False,
-            notes="Meesho TCS report; headers from platform-reader-spec section 4, unchecked against a real file.",
+            # Checked on 28-Nov-2026 against the owner's real July-September 2026 reports (scripts/check_reader.py: every
+            # header found, every row read; #533). Confirming still waits on the period field (CA item 1, D-057).
+            verified=True,
+            notes="Meesho TCS report; headers from platform-reader-spec section 4, checked against real reports.",
         )
 
     def classify(self, row):
