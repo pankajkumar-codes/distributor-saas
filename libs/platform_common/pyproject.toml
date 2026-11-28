@@ -3,7 +3,8 @@ name = "platform-common"
 version = "0.1.0"
 requires-python = ">=3.12"
 # fastapi 0.121 added Depends(scope="function"): units of work commit before the response.
-dependencies = ["fastapi>=0.121", "sqlalchemy>=2.0", "pyyaml>=6.0", "pyjwt[crypto]>=2.8"]
+# The same exact versions as app/pyproject.toml (scripts/ci_checks/python_pins.py checks they agree).
+dependencies = ["fastapi==0.165.0", "sqlalchemy==2.1.9", "pyyaml==6.0.4", "pyjwt[crypto]==2.15.1"]
 
 [project.optional-dependencies]
 # platform_common.aws (SQS, S3). The app pins the same version; only Lambda loads it.

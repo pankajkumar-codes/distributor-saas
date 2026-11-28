@@ -33,8 +33,10 @@
   valid_to: 2024-08-01
   source_url: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter8/rule59_v1.00.html
   source_title: "CGST Rule 59(4)(a)(ii) before substitution: inter-State supplies to unregistered persons with invoice value more than two and a half lakh rupees"
-  last_checked: 2026-10-24
-  status: provisional
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO go-live decision 2026-11-28, item 12 of the CA go-live batch (CGST Rule 59(4), CBIC rule text)"
+  confirmed_on: 2026-11-28
   note: "Comparison > on invoice value incl. tax. Template help: 'more than 2.5 lakh upto July 2024 return period'."
 - key: gstr1.b2cl_threshold
   value: "100000.00"
@@ -44,8 +46,10 @@
   valid_to: null
   source_url: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter8/rule59_v1.00.html
   source_title: "CGST Rule 59(4)(a)(ii) 'invoice value more than one lakh rupees', substituted w.e.f. 01-08-2024 by Notf 12/2024-CT dated 10-07-2024"
-  last_checked: 2026-10-24
-  status: provisional
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO go-live decision 2026-11-28, item 12 of the CA go-live batch (CGST Rule 59(4), CBIC rule text)"
+  confirmed_on: 2026-11-28
   note: "Comparison >. Offline tool V3.2.4 enforces > 100000 (template b2cl validation)."
 
 # Whether a B2CS row that nets negative may be exported (LLD-5 C-12, RM45-13). Product flag: false until QA confirms the
@@ -71,3 +75,58 @@
   last_checked: 2026-11-17
   status: provisional
   note: "While false, an exported file is never called ready to upload: it has not been through the portal. The file is still made and can be downloaded."
+
+# Table 12 quantity (CA go-live queue, CA-3): the export sums quantity and rounds half up to this many decimals.
+# Stored quantities keep 3 decimals.
+- key: gstr1.hsn_quantity_decimals
+  value: "2"
+  type: integer
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-3: Returns Offline Tool V3.2.4 hsn(b2b).csv and hsn(b2c).csv samples show 2 decimals (2.05, 3.05)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "Offline tool V3.2.4 sample shows 2 decimals; not stated in any document. A value-only credit note (quantity 0) reduces value and leaves quantity, as built."
+
+# b2cs Type: own sales are OE (no e-commerce GSTIN), marketplace B2C small sales are E with the operator's GSTIN
+# (template b2cs.csv; GSTR-1 FAQ Q26). R1b marketplace rows are not exported yet.
+- key: gstr1.b2cs_type_own
+  value: "OE"
+  type: text
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, b2cs Type E and OE: Returns Offline Tool V3.2.4 template b2cs.csv, Type OE rows have the e-commerce GSTIN blank; render_json.py writes typ OE"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "GST CA expert thread, ca-golive-queue-answers-v1.md"
+  confirmed_on: 2026-11-28
+  note: "Settled by the template for the meaning. The JSON key name for the operator's GSTIN (etin) is from memory, unverified, and is confirmed on the first real portal upload."
+
+- key: gstr1.b2cs_type_marketplace
+  value: "E"
+  type: text
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, b2cs Type E and OE: template b2cs.csv Type E rows carry an E-Commerce GSTIN; GSTR-1 FAQ Q26 says supplies through an operator are declared with the operator's GSTIN"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "Marketplace B2C small sales only (R1b). The B2B and B2CL templates also carry an E-Commerce GSTIN column, filled for marketplace rows (judgement). The Table 14 TCS tab is still not exported."
+
+# Marketplace B2B place of supply (CA go-live queue, CA-4). The rule the Amazon reader applies when it holds a row as
+# bill_ship_diff (D-102); nothing else reads this row, it records the rule and who settled it.
+- key: imports.marketplace_b2b.place_of_supply
+  value: "ship_to_if_same_state_else_hold"
+  type: enum
+  allowed: [ship_to_if_same_state_else_hold]
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-4: IGST Act s.10(1)(a) uses Ship To where it is the buyer's own location; s.10(1)(b) uses Bill To where the goods go to someone else on the buyer's direction"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "GST CA expert thread, ca-golive-queue-answers-v1.md"
+  confirmed_on: 2026-11-28
+  note: "Use Ship To when it is in the same state as Bill To. Hold the row (bill_ship_diff) when the states differ and let the seller pick the place of supply (D-102). Settled for the same-state case."
