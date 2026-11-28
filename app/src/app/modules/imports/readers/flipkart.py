@@ -10,7 +10,8 @@ numbers (18.0), so rates are kept as written; the whole sheet is read whatever s
 
 What a row means is the build's job (R1-M7). Sales rows are read as written (signed amounts) and held
 when something can't be placed: an unknown event type, a missing HSN, quantity or delivery state, a rate
-outside 0 to 100, a row that charges both IGST and CGST or SGST, a cancellation carrying value. A
+outside 0 to 100, a row that charges both IGST and CGST or SGST, a cancellation carrying value (a Return
+Cancellation is read as a signed row that nets against its Return, while refdata says net_against_return). A
 cancellation with no value is shown as zero-value and left out of the return. Every Cash Back row is held
 as `cashback_adjustment`: how those notes enter GSTR-1 is a CA question (spec section 5, item 2).
 """
@@ -28,6 +29,7 @@ DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d", "%Y-%m-%dT%
 SALE_EVENTS = ("Sale", "Return")
 SALE_SUBTYPES = ("Sale", "Cancellation", "Return", "Return Cancellation")
 CANCELLATIONS = ("Cancellation", "Return Cancellation")
+RETURN_CANCELLATION_KEY = "imports.flipkart_return_cancellation"  # net_against_return or hold (D-124)
 
 SALES_SHEET = "Sales Report"
 CASHBACK_SHEET = "Cash Back Report"
@@ -107,6 +109,7 @@ class FlipkartSalesReader(HeaderReader):
     section = "flipkart"
     report_type = "orders"
     coverage_field = "order_approval_date"  # for the coverage view only; not the return period (CA item 1)
+    refdata_keys = (RETURN_CANCELLATION_KEY,)  # the upload pipeline reads it (and the state list) for `classify`
 
     def __init__(self):
         super().__init__(
@@ -127,7 +130,7 @@ class FlipkartSalesReader(HeaderReader):
             notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
-    def classify(self, row):
+    def classify(self, row, context=None):
         n = row.normalized or {}
         if n.get("event_type") not in SALE_EVENTS or n.get("event_subtype") not in SALE_SUBTYPES:
             return StagedRowStatus.held, "unknown_txn_type"
@@ -135,7 +138,14 @@ class FlipkartSalesReader(HeaderReader):
         if n["event_subtype"] in CANCELLATIONS:
             if _zero(*amounts):
                 return StagedRowStatus.skipped_zero, None
-            return StagedRowStatus.held, "sanity"  # a cancellation carrying value is not something we place
+            # A Return Cancellation undoes an earlier Return, so it undoes that return's credit note (CA go-live queue,
+            # D-124). Read as the signed row the file states, it adds back what its Return row took off, and the two
+            # net in the return; the other checks below still apply. A plain Cancellation (before shipment) is no
+            # supply, so one that carries value is still held, as is a Return Cancellation when refdata says hold or
+            # when no context was given.
+            nets = n["event_subtype"] == "Return Cancellation" and (context or {}).get(RETURN_CANCELLATION_KEY) == "net_against_return"
+            if not nets:
+                return StagedRowStatus.held, "sanity"  # a cancellation carrying value is not something we place
         if not n.get("hsn"):
             return StagedRowStatus.held, "blank_hsn"
         if n.get("quantity") is None:

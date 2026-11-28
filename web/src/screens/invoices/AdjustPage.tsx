@@ -89,6 +89,8 @@ export function AdjustPage() {
             Adjust invoice <span className="muted num">{s?.doc_number}</span>
           </h1>
           {s && !s.cancelled && (
+            // One row beside the title, as in mocks v17 R.adjust (#526): stacked cards pushed the form off the screen.
+            <div className="adjpick">
             <RadioGroup<Mode>
               legend="What do you want to do?"
               name="adjust"
@@ -100,6 +102,7 @@ export function AdjustPage() {
                 { value: "cancel", label: "Cancel the invoice", sub: "it should never have been made" },
               ]}
             />
+            </div>
           )}
         </div>
         {doc.data && (

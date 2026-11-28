@@ -76,7 +76,7 @@ function ReturnControls({ businessId, instanceId, role, action }: { businessId: 
       <div className={action ? "head2 bar" : "head2"}>
         {action}
         <h2 id={`ret-${instanceId}`}>
-          {d.instance.form} return, {d.instance.period_label}
+          {d.instance.form === "GSTR1" ? "GSTR-1" : d.instance.form} return, {d.instance.period_label}
         </h2>
         <Link to={`/b/${businessId}/filing/${instanceId}`}>Open the full return</Link>
       </div>
@@ -120,8 +120,9 @@ function PlatformStep({ gate, businessId, kind, start }: { gate: Gate; businessI
                   </td>
                   <td className="r">
                     <Link to={`/b/${businessId}/uploads`}>Upload it</Link> or{" "}
-                    <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })} aria-label={`No ${PLATFORM_NAME[p.platform]} sales in ${monthText(m)}`}>
+                    <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })}>
                       We had no sales there
+                      <span className="visually-hidden">{` on ${PLATFORM_NAME[p.platform]} in ${monthText(m)}`}</span>
                     </Button>
                   </td>
                 </tr>
