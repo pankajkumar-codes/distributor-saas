@@ -221,7 +221,7 @@ describe("Filing home", () => {
     // Only the open return whose due date has passed asks; the filed one and the one not yet due do not.
     expect(screen.getAllByRole("button", { name: /outside Kartaa\? Mark as completed/ })).toHaveLength(1);
     expect(screen.getByText("Due date passed")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Filed GSTR-3B for October 2026 outside Kartaa? Mark as completed" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Filed outside Kartaa\? Mark as completed\s*\(GSTR-3B, October 2026\)$/ }));
     const form = screen.getByRole("form", { name: "Mark GSTR-3B for October 2026 as completed" });
     fireEvent.change(within(form).getByLabelText("Date you filed it"), { target: { value: "2026-11-21" } });
     fireEvent.change(within(form).getByLabelText("ARN"), { target: { value: " AB12 " } });

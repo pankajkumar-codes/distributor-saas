@@ -261,8 +261,9 @@ export function FilingHomePage() {
                                 {r.status === "filed_locked" && r.arn && <div className="sub2 num">ARN {r.arn}</div>}
                                 {overdue && <div className="sub2">Due date passed</div>}
                                 {overdue && lockable && completing !== r.instance_id && (
-                                  <button type="button" className="btn btn-link btn-sm" onClick={() => setCompleting(r.instance_id)} aria-label={`Filed ${FORMS[r.form]} for ${r.period_label} outside Kartaa? Mark as completed`}>
+                                  <button type="button" className="btn btn-link btn-sm" onClick={() => setCompleting(r.instance_id)}>
                                     Filed outside Kartaa? Mark as completed
+                                    <span className="visually-hidden">{` (${FORMS[r.form]}, ${r.period_label})`}</span>
                                   </button>
                                 )}
                               </td>
