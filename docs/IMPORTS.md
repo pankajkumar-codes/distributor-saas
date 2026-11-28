@@ -505,7 +505,22 @@ state, else IGST; a sale is dated by `manifest_date` (`order_date` as a fallback
 a credit note by Buyer Invoice ID and date; a Cancellation with value is a credit note and a Return Cancellation a
 sale document; signed amounts on a credit note are made positive.
 
-**Not done yet (later slices):** nothing calls these mappers. Confirm still says `treatment_unconfirmed` for every
-platform profile, `imports.documents` has no operator GSTIN column, and the return build has no B2CS Type E, no
-E-Commerce GSTIN on B2B and no marketplace netting. Flipkart's file has no operator GSTIN, which still has to be
-sourced. The period field rows and the two Meesho warnings are slice C (#543).
+### Confirm wiring and set-aside (slice D2)
+
+Confirm now calls these mappers for the Meesho readers and the Flipkart Sales reader (`maps_documents`), and writes the
+result as documents with source `marketplace`, the marketplace name and the operator GSTIN the mapper found.
+`imports.documents` gets one nullable column, `operator_gstin` (additive migration; nothing is backfilled and existing
+rows stay null).
+
+A held row whose reason has refdata `imports.held.<reason>.set_aside_at_confirm` true (Flipkart `cashback_adjustment`,
+Meesho `price_adjustment`; both from 2026-11-28, `provisional`, pending a human CA) counts as decided for the confirm
+gate and is left out of the return. It is set aside when the file is confirmed: the decision is recorded in the row
+resolutions like the seller's own set-aside, with a note, and left out at full sale value. The seller's "I paid for this
+cash back" (`accept`) is unchanged and still brings a cash back row in (D-124 amended, not removed). Before
+2026-11-28 the old behaviour stands: such a row is an undecided row and blocks.
+
+**Not done yet (later slices):** `treatment_confirmed` is still false for every platform profile, so confirm still
+says `treatment_unconfirmed` for them (these paths are exercised in tests by switching the gate on in code). The Flipkart
+cash back reader has no mapper, so a cash back row the seller brings in is not turned into a document yet. The return
+build has no B2CS Type E, no E-Commerce GSTIN on B2B and no marketplace netting (slice D3). Flipkart's file has no
+operator GSTIN, which still has to be sourced. The period field rows and the two Meesho warnings are slice C (#543).

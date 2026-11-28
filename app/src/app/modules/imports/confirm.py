@@ -20,7 +20,7 @@ aside. A fix replaces the HSN for the check only; the row itself is never change
 import os
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -36,7 +36,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import documents, runs, staging
+from . import documents, marketplace_documents, runs, staging
 from .readers import reader_for_run
 
 ROW_LIST_LIMIT = 20
@@ -82,6 +82,7 @@ class _Row:
     fix_field: str | None
     fix_value: str | None
     dedup_key: str | None = None
+    auto_set_aside: bool = False  # set aside by refdata at confirm, not by the seller (D-127)
 
 
 def demo_verified() -> bool:
@@ -104,6 +105,24 @@ def _load(uow: UnitOfWork, run_id: uuid.UUID) -> list[_Row]:
     ).all()
     return [_Row(w.id, w.row_number, w.status, w.hold_reason, w.normalized or {}, w.content_hash, w.kind,
                  w.fix_field, w.fix_value, w.dedup_key) for w in found]
+
+
+def _auto_set_aside(uow: UnitOfWork, rows: list[_Row], today: date) -> list[_Row]:
+    """A held row whose reason is set aside when the file is confirmed (refdata `imports.held.<reason>.set_aside_at_confirm`:
+    Flipkart cash back, Meesho price adjustments; D-127) counts as decided and is left out, unless the seller chose
+    something for it. Returned as rows with that resolution; `confirm` records it."""
+    reasons: dict[str, bool] = {}
+
+    def on(reason: str) -> bool:
+        if reason not in reasons:
+            key = f"imports.held.{reason}.set_aside_at_confirm"
+            first = first_valid_from(uow.tx, key)
+            reasons[reason] = first is not None and first <= today and bool(value_on(uow.tx, key, today))
+        return reasons[reason]
+
+    return [replace(r, resolution="set_aside", auto_set_aside=True)
+            if r.status == "held" and r.resolution is None and r.hold_reason and on(r.hold_reason) else r
+            for r in rows]
 
 
 def _period_fields(uow: UnitOfWork, reader, today: date) -> tuple[str, ...] | None:
@@ -207,7 +226,12 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
               r.fix_value if r.resolution == "fixed" and r.fix_field == "hsn" else None,
               r.fix_value if r.resolution == "fixed" and r.fix_field == "state" else None)
              for r in rows if _included(r)]
-    return documents.own_documents(items, fy_of, _states(uow, today))
+    states = _states(uow, today)
+    if reader.section == "meesho":
+        return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)
+    if reader.id == "flipkart_sales_v1":
+        return marketplace_documents.flipkart_documents(items, fy_of, states)
+    return documents.own_documents(items, fy_of, states)
 
 
 def _existing(uow: UnitOfWork, docs: list[documents.Doc]) -> dict[tuple, object]:
@@ -321,7 +345,7 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
     if run.status != "staged":
         raise Conflict("run_not_staged", "This file has already been used, so it can't be confirmed.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _load(uow, run_id)
+    rows = _auto_set_aside(uow, _load(uow, run_id), today)
     blockers: list[Blocker] = []
 
     def block(code: str, numbers: list[int] | None = None, ca_items: tuple[str, ...] = ()) -> None:
@@ -414,12 +438,13 @@ class Confirmed:
 
 _ACCEPT_NOTE = "Accepted the changed values when confirming."
 _SKIP_NOTE = "Kept the earlier file's values when confirming."
+_AUTO_NOTE = "Set aside when confirming: this kind of row is left out of the return unless the seller says otherwise."
 _INSERT_DOC = text(
-    "insert into imports.documents (id, business_id, gstin, source, doc_kind, doc_number, doc_key, fy, doc_date,"
+    "insert into imports.documents (id, business_id, gstin, source, marketplace, doc_kind, doc_number, doc_key, fy, doc_date,"
     " original_doc_number, original_doc_date, original_not_in_app, supply_class, counterparty_gstin, pos_state_code,"
-    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by)"
-    " values (:id, :b, :gstin, 'own_upload', :kind, :number, :key, :fy, :date, :on, :od, :nia, :cls, :buyer, :pos,"
-    " :inter, :total, :inst, :period, :run, :by)")
+    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by, operator_gstin)"
+    " values (:id, :b, :gstin, :source, :mp, :kind, :number, :key, :fy, :date, :on, :od, :nia, :cls, :buyer, :pos,"
+    " :inter, :total, :inst, :period, :run, :by, :eco)")
 _INSERT_LINE = text(
     "insert into imports.document_lines (id, business_id, document_id, source_row_id, line_key, line_pos, hsn, hsn_from,"
     " unit, quantity, rate, taxable_value, igst, cgst, sgst, cess, supersedes, created_by)"
@@ -467,7 +492,13 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     if not chk.can_confirm:
         raise Conflict("confirm_blocked", "This file can't be confirmed yet. See what is in the way and try again.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _load(uow, run_id)
+    rows = _auto_set_aside(uow, _load(uow, run_id), today)
+    for r in rows:
+        if r.auto_set_aside:  # recorded like the seller's own set-aside: insert-only, with a note
+            uow.tx.execute(
+                text("insert into imports.row_resolutions (id, business_id, row_id, kind, note, created_by)"
+                     " values (:i, :b, :r, 'set_aside', :n, :u) on conflict (row_id) do nothing"),
+                {"i": uuid7(), "b": business, "r": r.id, "n": _AUTO_NOTE, "u": by})
     kept, accepted, skipped = _resolve_changed(uow, rows, choices)
     docs, _ = _mapped(uow, reader, kept, today) or ([], [])  # check() has refused any report without a mapper
     existing = _existing(uow, docs)
@@ -477,7 +508,7 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     for doc in sorted(docs, key=lambda d: d.kind != "invoice"):  # invoices first, so a note finds its original
         found = existing.get(_identity(doc))
         if found is None:
-            found_id = _insert_document(uow, doc, run_id, today, by)
+            found_id = _insert_document(uow, doc, run_id, today, by, None if reader.section.startswith("own_") else run.marketplace)
             new_docs += 1
             pos = 0
         else:
@@ -513,7 +544,8 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     return Confirmed(run_id, new_docs, new_lines, accepted, skipped)
 
 
-def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, today: date, by) -> uuid.UUID:
+def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, today: date, by,
+                     marketplace: str | None = None) -> uuid.UUID:
     """A new document: classified, assigned to its return (a locked period refuses the whole confirm), written."""
     original_class, original_found = None, False
     note = doc.kind in ("credit_note", "debit_note")
@@ -537,7 +569,8 @@ def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, tod
         "nia": note and bool(doc.original_number) and not original_found,
         "cls": cls, "buyer": doc.buyer_gstin, "pos": doc.pos, "inter": doc.inter_state, "total": doc.total,
         "inst": inst.id, "period": inst.period,
-        "run": run_id, "by": by})
+        "run": run_id, "by": by, "source": "own_upload" if marketplace is None else "marketplace", "mp": marketplace,
+        "eco": doc.operator_gstin})
     return doc_id
 
 
