@@ -169,3 +169,42 @@ def test_a_confirmed_meesho_sale_and_return_reach_the_return_as_type_e_for_their
     assert (row.marketplace, row.operator_gstin) == (True, "29DEMOC9999C1Z1")
     assert row.amounts.taxable_value == 150 and row.amounts.igst + row.amounts.cgst + row.amounts.sgst == 27  # 200 - 50
     assert {ln.source_kind for ln in b.lines} == {"marketplace_row"}
+
+
+def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_return_as_type_e(shop, monkeypatch):  # noqa: F811
+    """F1: C-21 blocks until the seller enters Flipkart's GSTIN; entering it needs no new upload."""
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.modules.filing.interface import build_return, instances_between, run_checks
+
+    from .conftest import as_user, ctx, user_id
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 11, 28))
+    switch_on(monkeypatch)
+    monthly(shop)
+    upload(shop, "flipkart", "fk.xlsx", fxf.workbook([fxf.sale("1", gstin=GSTIN, hsn=FULL)], []),
+           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    run_jobs(shop)
+    for (run_id,) in q(pg, "select id from imports.import_runs where profile_id <> 'flipkart/cashback@1'"):
+        done = confirm(shop, str(run_id))
+        assert done.status_code == 200, done.text
+
+    def findings():
+        with pg.app_rw.begin() as c:
+            ctx(c, user_id(pg.owner, "alice"), biz)
+            tx = Session(bind=c)
+            inst = [i for i in instances_between(tx, GSTIN, date(2026, 7, 1), date(2026, 7, 31)) if i.form == "GSTR1"][0]
+            b = build_return(tx, inst)
+            return b, [f.code for f in run_checks(tx, b)]
+
+    _, codes = findings()
+    assert "C-21" in codes
+    value = "29AABCF1234F1CB"  # made up; state 29, 14th character C, valid check character
+    r = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/flipkart-gstin", json={"value": value}, headers=as_user("alice"))
+    assert r.status_code == 200, r.text
+    b, codes = findings()
+    assert "C-21" not in codes
+    assert [(row.marketplace, row.operator_gstin) for row in b.sections.b2cs] == [(True, value)]

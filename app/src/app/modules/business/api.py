@@ -26,6 +26,7 @@ from platform_common.uow import BusinessUoW
 
 from . import frequency as freq
 from . import profile as prof
+from . import marketplace_settings as mkt
 from . import series
 from .fiscal import fy_of, previous_fy
 from .registration import STATE
@@ -240,6 +241,41 @@ def get_channels(uow: BusinessUoW) -> ChannelsOut:
 @router.put("/channels", dependencies=EDIT)
 def put_channels(body: ChannelsIn, uow: BusinessUoW) -> ChannelsOut:
     return _channels_out(prof.set_channels(uow, body.model_dump()))
+
+
+# --- Marketplace settings (D-127, issue #544) -----------------------------------------
+
+class OperatorGstinIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    value: str = Field(max_length=40)  # what the seller typed; trimmed and upper-cased by the server
+
+
+class OperatorGstinOut(BaseModel):
+    marketplace: Literal["flipkart"]
+    value: str | None  # null until the seller enters it
+    warnings: list[str]  # plain sentences; a warning never blocks saving
+
+
+class MarketplaceSettingsOut(BaseModel):
+    flipkart_gstin: OperatorGstinOut
+
+
+def _operator_out(marketplace: str, got: mkt.OperatorGstin) -> OperatorGstinOut:
+    return OperatorGstinOut(marketplace=marketplace, value=got.value, warnings=[mkt.WARNING_TEXT[w] for w in got.warnings])
+
+
+@router.get("/marketplace-settings")
+def get_marketplace_settings(uow: BusinessUoW) -> MarketplaceSettingsOut:
+    uow.become_read_only()
+    return MarketplaceSettingsOut(flipkart_gstin=_operator_out("flipkart", mkt.current(uow.tx, "flipkart")))
+
+
+@router.put("/marketplace-settings/flipkart-gstin", dependencies=EDIT)
+def put_flipkart_gstin(body: OperatorGstinIn, uow: BusinessUoW, clock: Today) -> OperatorGstinOut:
+    """Flipkart's GSTIN for the seller's state, the e-commerce operator GSTIN GSTR-1 needs for Table 7 type E (owner and
+    admin). Checked for format, checksum and a real state code; a state other than the business's own, or a 14th
+    character other than C, comes back as a warning. Saved as a new version only when it changes."""
+    return _operator_out("flipkart", mkt.set_operator_gstin(uow, "flipkart", body.value, clock.today()))
 
 
 # --- Invoice numbering (#461) ---------------------------------------------------------

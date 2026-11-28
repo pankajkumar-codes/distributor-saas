@@ -14,11 +14,12 @@ Member sets (LLD-5 §5):
 
 import hashlib
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.modules.business.interface import marketplace_operator_gstin
 from app.modules.refdata import uqc_codes
 
 from .gstr1 import Amounts, Gstr1Sections, SupplyLine, build_sections
@@ -193,7 +194,15 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
         ),
         {"g": instance.gstin, "ids": ids},
     ).all()
-    return [SupplyLine(**r._mapping) for r in rows]
+    lines = [SupplyLine(**r._mapping) for r in rows]
+    # A Flipkart report does not carry the e-commerce operator's GSTIN; the seller enters it once (D-127). It is applied
+    # here, not stored on the confirmed document, so entering or correcting it needs no new upload.
+    if any(ln.marketplace == "flipkart" and not ln.operator_gstin for ln in lines):
+        entered = marketplace_operator_gstin(tx, "flipkart")
+        if entered:
+            lines = [replace(ln, operator_gstin=entered) if ln.marketplace == "flipkart" and not ln.operator_gstin else ln
+                     for ln in lines]
+    return lines
 
 
 def _union(a: list[SupplyLine], b: list[SupplyLine]) -> list[SupplyLine]:

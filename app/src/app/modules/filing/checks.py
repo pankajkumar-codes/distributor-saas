@@ -138,7 +138,7 @@ def c21_marketplace_operator(tx: Session, b: ReturnBuild) -> list[Finding]:
     return [
         Finding("C-21", "block", f"The marketplace sales for place of supply {r.pos_state_code} at {r.rate}% have no "
                 "e-commerce operator GSTIN, which the portal needs for Table 7 type E. The marketplace's report does not "
-                "give it.", r.source_refs, _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
+                "give it. Enter Flipkart's GSTIN for your state in Settings, Marketplaces you sell on.", r.source_refs, _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
         for r in b.sections.b2cs if r.marketplace and not r.operator_gstin
     ]
 

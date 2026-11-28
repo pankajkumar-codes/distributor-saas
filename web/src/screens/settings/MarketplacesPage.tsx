@@ -4,6 +4,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { MarketplaceGstinSection } from "./MarketplaceGstinSection";
 import { PlatformsSection } from "./PlatformsSection";
 
 // The server refuses everyone else with a 404 (settings.edit, docs/PERMISSIONS.md); the boxes are off for them.
@@ -35,6 +36,7 @@ export function MarketplacesPage() {
         <h1>Marketplaces you sell on</h1>
         <p className="lead">This sets which returns and deadlines we show you. You can change it any time in Business setup.</p>
         <PlatformsSection businessId={businessId} canEdit={EDITORS.has(business.role)} />
+        <MarketplaceGstinSection businessId={businessId} canEdit={EDITORS.has(business.role)} />
       </main>
     </>
   );
