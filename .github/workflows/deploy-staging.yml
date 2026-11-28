@@ -70,12 +70,12 @@ jobs:
           echo "Staging deploys run from main only." >&2
           exit 1
 
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12.15" # the renderer zip's pinned toolchain (renderer/README.md)
       - run: python -m pip install pip==26.2.2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: scripts/deploy/install_terraform.sh
@@ -124,7 +124,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: scripts/deploy/install_terraform.sh
       - run: scripts/deploy/aws_oidc_login.sh
 
