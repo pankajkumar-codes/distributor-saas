@@ -126,8 +126,24 @@ def test_personal_columns_are_not_stored():
     assert "Made Up Buyer" not in str(row.normalized) + str(row.raw)
 
 
-def test_the_profiles_are_unverified_until_a_real_file_confirms_them():
-    assert not SALES.profile().verified and not CASH.profile().verified
+def test_the_real_layout_reads_every_row_with_its_sgst_columns_and_fractional_dates():
+    content = fx.real_layout()
+    sales = sheet(content, "Sales Report")
+    assert SALES.detect(sales) and not CASH.detect(sales) and SALES.gstin(sales) == fx.OWN
+    rows = parse(sales, SALES.profile()).rows
+    assert [r.status for r in rows] == [RowStatus.valid] * 3
+    assert rows[0].normalized["sgst_rate"] == Decimal("9.0") and rows[0].normalized["sgst_tax"] == Decimal("9.0")
+    assert rows[0].normalized["buyer_invoice_date"].isoformat() == "2026-07-04T10:00:00"
+    assert [SALES.classify(r) for r in rows] == [None, None, None]
+    notes = sheet(content, "Cash Back Report")
+    assert CASH.detect(notes)
+    (note,) = parse(notes, CASH.profile()).rows
+    assert note.status == RowStatus.valid and note.normalized["sgst_tax"] == Decimal("0.76")
+    assert note.normalized["invoice_date"].isoformat() == "2026-07-10T00:00:00"
+
+
+def test_both_profiles_are_verified_against_real_reports():
+    assert SALES.profile().verified and CASH.profile().verified
 
 
 def test_a_lower_case_gstin_is_the_same_seller_as_its_upper_case_form():
