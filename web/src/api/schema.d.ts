@@ -1972,6 +1972,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/returns/{instance_id}/worksheet/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Worksheet Purchases
+         * @description Tax on the purchase bills confirmed for this return's period, by bill date, for 4(A)(5). 409 when the plan does
+         *     not allow the worksheet.
+         */
+        get: operations["worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/returns/{instance_id}/worksheet/rows": {
         parameters: {
             query?: never;
@@ -5809,6 +5830,17 @@ export interface components {
             invoice_total?: string | null;
             /** Lines */
             lines: components["schemas"]["PurchaseLineIn"][];
+            /**
+             * Purpose
+             * @default resale
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+            /**
+             * Reverse Charge
+             * @default false
+             */
+            reverse_charge: boolean;
             /** Supplier Gstin */
             supplier_gstin: string;
             /** Supplier Name */
@@ -5842,16 +5874,32 @@ export interface components {
             /** Line Count */
             line_count: number;
             /**
+             * Purpose
+             * @default resale
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+            /**
              * Received
              * @default []
              */
             received: components["schemas"]["PurchaseReceivedOut"][];
+            /**
+             * Reverse Charge
+             * @default false
+             */
+            reverse_charge: boolean;
             /** Review Id */
             review_id: string;
             /** Supplier Gstin */
             supplier_gstin: string;
             /** Supplier Name */
             supplier_name: string | null;
+            /**
+             * Tax Total
+             * @default 0
+             */
+            tax_total: string;
             /**
              * Warnings
              * @default []
@@ -5876,6 +5924,7 @@ export interface components {
             igst: string | null;
             /** Line No */
             line_no: number;
+            match?: components["schemas"]["PurchaseProductMatchOut"] | null;
             /** Page */
             page: number;
             /** Quantity */
@@ -5913,6 +5962,11 @@ export interface components {
             ordinal: number;
             /** Pages */
             pages: number[];
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
             /** Reader */
             reader: string;
             /** Supplier Gstin */
@@ -5943,6 +5997,11 @@ export interface components {
              * @enum {string}
              */
             kind: "pdf" | "image";
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
             /** Reject Message */
             reject_message: string | null;
             /** Reject Reason */
@@ -5959,6 +6018,12 @@ export interface components {
         PurchaseFileStartIn: {
             /** File Name */
             file_name: string;
+            /**
+             * Purpose
+             * @default resale
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
             /** Size Bytes */
             size_bytes: number;
         };
@@ -5974,6 +6039,62 @@ export interface components {
             files: components["schemas"]["PurchaseFileOut"][];
             /** Has More */
             has_more: boolean;
+        };
+        /** PurchaseGroupOut */
+        PurchaseGroupOut: {
+            /** Bills */
+            bills: number;
+            /** Key */
+            key: string;
+            /** Refs */
+            refs: string[];
+            taxes: components["schemas"]["PurchaseTaxOut"];
+            /** Text */
+            text: string | null;
+        };
+        /**
+         * PurchaseItcOut
+         * @description The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-125). For reference: nothing is saved.
+         */
+        PurchaseItcOut: {
+            /**
+             * Blocked Note
+             * @default Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these, its tax goes in Table 4(B)(1) as a reversal, not as a claim.
+             */
+            blocked_note: string;
+            /** Copy To */
+            copy_to: {
+                [key: string]: string;
+            };
+            /**
+             * Credit Note Note
+             * @default Credit notes from suppliers reduce this figure; GSTR-2B already subtracts them.
+             */
+            credit_note_note: string;
+            /**
+             * Depreciation Note
+             * @default Do not claim this tax as input tax credit if you also include it in the asset's cost for income-tax depreciation (Section 16(3)).
+             */
+            depreciation_note: string;
+            /** Excluded */
+            excluded: components["schemas"]["PurchaseGroupOut"][];
+            /**
+             * Exempt Note
+             * @default If you also sell exempt goods, part of this credit may need reversing (Rule 43).
+             */
+            exempt_note: string;
+            /** Period End */
+            period_end: string;
+            /** Period Start */
+            period_start: string;
+            /** Sections */
+            sections: components["schemas"]["PurchaseGroupOut"][];
+            total: components["schemas"]["PurchaseTaxOut"];
+            /**
+             * Warning
+             * @default These totals come from the bills you confirmed. The GST portal fills Table 4 from your GSTR-2B, and you can claim only what is in GSTR-2B for this month (Rule 36(4)), for goods you have received (Section 16(2)(b)). If your total is higher, a bill may not be in GSTR-2B yet, or you may not have received the goods: claim it in the month it appears. The portal highlights Table 4(A) in red if you raise it above GSTR-2B.
+             */
+            warning: string;
         };
         /** PurchaseJobRef */
         PurchaseJobRef: {
@@ -5997,7 +6118,7 @@ export interface components {
             /** Gst Rate */
             gst_rate: string;
             /** Hsn */
-            hsn: string;
+            hsn?: string | null;
             /**
              * Igst
              * @default 0
@@ -6009,7 +6130,7 @@ export interface components {
             /** Product Name */
             product_name: string;
             /** Quantity */
-            quantity: string;
+            quantity?: string | null;
             /**
              * Sgst
              * @default 0
@@ -6058,6 +6179,15 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PurchaseProductMatchOut */
+        PurchaseProductMatchOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Product Id */
+            product_id: string;
+        };
         /** PurchaseReceivedOut */
         PurchaseReceivedOut: {
             /** Created Product */
@@ -6068,6 +6198,17 @@ export interface components {
             price_needed: boolean;
             /** Product Id */
             product_id: string;
+        };
+        /** PurchaseTaxOut */
+        PurchaseTaxOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Igst */
+            igst: string;
+            /** Sgst */
+            sgst: string;
         };
         /** PurchaseWarningOut */
         PurchaseWarningOut: {
@@ -10114,6 +10255,7 @@ export interface operations {
             query?: {
                 file_id?: string | null;
                 open_only?: boolean;
+                purpose?: ("resale" | "business_use") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -10252,6 +10394,7 @@ export interface operations {
     list_files_api_v1_b__business_id__purchase_files_get: {
         parameters: {
             query?: {
+                purpose?: ("resale" | "business_use") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -10387,6 +10530,7 @@ export interface operations {
     list_purchase_invoices_api_v1_b__business_id__purchase_invoices_get: {
         parameters: {
             query?: {
+                purpose?: ("resale" | "business_use") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11115,6 +11259,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PdfStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseItcOut"];
                 };
             };
             /** @description Validation Error */

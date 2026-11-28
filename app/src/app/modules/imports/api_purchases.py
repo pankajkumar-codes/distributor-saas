@@ -1,7 +1,9 @@
 """Purchase invoice routes (R2-M2) under /api/v1/b/{business_id}.
 
 A file goes to the object store on a presigned POST, `complete` queues the read, the client polls the job and then
-lists the file's drafts. The business confirms a draft with the values it checked, or discards it. Same permissions as
+lists the file's drafts. The business confirms a draft with the values it checked, or discards it. Each file, and each
+confirmed bill, is in one of two sections (D-125): goods the business will sell (lines become products and stock) or setup and
+business use (recorded for the purchase register and the GSTR-3B worksheet only). Same permissions as
 the other uploads: owner and admin upload and confirm (`uploads.create`), the CA also reads (`uploads.view`). Nothing
 here reaches the catalog or stock. Refusals are 404 (LLD-0).
 """
@@ -31,6 +33,7 @@ router = APIRouter(tags=["purchases"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
 VIEW = [Depends(require(Permission.UPLOADS_VIEW))]
 Amount = Annotated[str, Field(max_length=24)]  # a decimal string, parsed and checked by purchases.to_decimal
+Purpose = Literal["resale", "business_use"]  # D-125: goods the business will sell, or setup and business use
 
 
 class PurchaseFileStartIn(BaseModel):
@@ -38,6 +41,7 @@ class PurchaseFileStartIn(BaseModel):
 
     file_name: Annotated[str, Field(max_length=purchases.MAX_FILE_NAME)]
     size_bytes: StrictInt
+    purpose: Purpose = "resale"  # the section it is uploaded under
 
 
 class PurchasePresignedPostOut(BaseModel):
@@ -64,6 +68,7 @@ class PurchaseFileOut(BaseModel):
     reject_reason: str | None
     reject_message: str | None
     created_at: datetime
+    purpose: Purpose
 
 
 class PurchaseFilesOut(BaseModel):
@@ -73,7 +78,8 @@ class PurchaseFilesOut(BaseModel):
 
 def _file_out(f: purchases.PurchaseFile) -> PurchaseFileOut:
     return PurchaseFileOut(id=str(f.id), file_name=f.file_name, size_bytes=f.size_bytes, kind=f.kind, status=f.status,
-                   reject_reason=f.reject_reason, reject_message=f.reject_message, created_at=f.created_at)
+                   reject_reason=f.reject_reason, reject_message=f.reject_message, created_at=f.created_at,
+                   purpose=f.purpose)
 
 
 @router.post("/b/{business_id}/purchase-files", status_code=http.HTTP_201_CREATED, response_model=PurchaseFileStartOut,
@@ -84,7 +90,7 @@ def start_file(body: PurchaseFileStartIn, request: Request, uow: BusinessUoW, cl
     today = clock.today()
 
     def start():
-        return {"file_id": str(purchases.start(uow, body.file_name, body.size_bytes, today).id)}
+        return {"file_id": str(purchases.start(uow, body.file_name, body.size_bytes, today, body.purpose).id)}
 
     done = run_once(uow.tx, uow.principal.business_id, idempotency_key, method=request.method,
                     route=request.scope["route"].path, payload=body.model_dump(mode="json"), operation=start)
@@ -106,14 +112,20 @@ def complete_file(file_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depend
 
 
 @router.get("/b/{business_id}/purchase-files", response_model=PurchaseFilesOut, dependencies=VIEW)
-def list_files(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)]):
-    found, more = purchases.list_files(uow, page.limit, page.offset)
+def list_files(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], purpose: Purpose | None = None):
+    found, more = purchases.list_files(uow, page.limit, page.offset, purpose)
     return PurchaseFilesOut(files=[_file_out(f) for f in found], has_more=more)
 
 
 @router.get("/b/{business_id}/purchase-files/{file_id}", response_model=PurchaseFileOut, dependencies=VIEW)
 def get_file(file_id: str, uow: BusinessUoW):
     return _file_out(purchases.get_file(uow, parse_id(file_id)))
+
+
+class PurchaseProductMatchOut(BaseModel):
+    product_id: str
+    code: str
+    name: str
 
 
 class PurchaseDraftLineOut(BaseModel):
@@ -131,6 +143,7 @@ class PurchaseDraftLineOut(BaseModel):
     sgst: str | None
     cess: str | None
     unclear: list[str]  # field names only, so the screen marks what to check
+    match: PurchaseProductMatchOut | None = None  # the one active product with this name; a suggestion to check
 
 
 class PurchaseDraftOut(BaseModel):
@@ -148,6 +161,7 @@ class PurchaseDraftOut(BaseModel):
     unclear: list[str]
     lines: list[PurchaseDraftLineOut]
     decision: Literal["confirmed", "discarded"] | None
+    purpose: Purpose  # the section the file was uploaded under
 
 
 class PurchaseDraftsOut(BaseModel):
@@ -159,15 +173,17 @@ def _draft_out(d: purchases.Draft) -> PurchaseDraftOut:
     return PurchaseDraftOut(
         id=str(d.id), file_id=str(d.file_id), file_name=d.file_name, ordinal=d.ordinal, reader=d.reader_id,
         pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, doc_number=d.doc_number,
-        doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision,
-        lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id)}) for ln in d.lines])
+        doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision, purpose=d.purpose,
+        lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id), "match": None if ln.match is None else
+                                       PurchaseProductMatchOut(product_id=str(ln.match.product_id), code=ln.match.code,
+                                                               name=ln.match.name)}) for ln in d.lines])
 
 
 @router.get("/b/{business_id}/purchase-drafts", response_model=PurchaseDraftsOut, dependencies=VIEW)
 def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: str | None = None,
-                open_only: bool = False):
+                open_only: bool = False, purpose: Purpose | None = None):
     found, more = purchases.list_drafts(uow, file_id=None if file_id is None else parse_id(file_id),
-                                        open_only=open_only, limit=page.limit, offset=page.offset)
+                                        open_only=open_only, limit=page.limit, offset=page.offset, purpose=purpose)
     return PurchaseDraftsOut(drafts=[_draft_out(d) for d in found], has_more=more)
 
 
@@ -195,9 +211,9 @@ class PurchaseLineIn(BaseModel):
     draft_line_id: str | None = None  # the read line this one came from; null for a line typed in
     product_id: str | None = None  # an existing catalog product, or `new_item`: exactly one of the two
     new_item: PurchaseNewItemIn | None = None
-    product_name: Annotated[str, Field(max_length=120)]
-    hsn: Annotated[str, Field(max_length=8)]
-    quantity: Amount
+    product_name: Annotated[str, Field(max_length=120)]  # for business use, what the line is
+    hsn: Annotated[str | None, Field(max_length=8)] = None  # required for goods to sell; HSN or SAC, optional, for business use
+    quantity: Amount | None = None  # required for goods to sell; optional for business use
     unit: Annotated[str | None, Field(max_length=40)] = None
     taxable_value: Amount
     gst_rate: Amount
@@ -216,6 +232,8 @@ class PurchaseConfirmIn(BaseModel):
     doc_date: date
     invoice_total: Amount | None = None
     lines: list[PurchaseLineIn]
+    purpose: Purpose = "resale"  # the section the bill is confirmed under; business_use adds no product or stock
+    reverse_charge: bool = False  # the buyer pays the tax; kept out of the GSTR-3B 4(A)(5) total
 
 
 class PurchaseReceivedOut(BaseModel):
@@ -242,6 +260,9 @@ class PurchaseConfirmedOut(BaseModel):
     created_at: datetime
     received: list[PurchaseReceivedOut] = []
     warnings: list[PurchaseWarningOut] = []
+    purpose: Purpose = "resale"
+    reverse_charge: bool = False
+    tax_total: str = "0"  # IGST + CGST + SGST + cess, as confirmed
 
 
 class PurchaseConfirmedListOut(BaseModel):
@@ -256,7 +277,8 @@ def _confirmed_out(c: purchases.Confirmed) -> PurchaseConfirmedOut:
                         created_at=c.created_at,
                         received=[PurchaseReceivedOut(line_no=n, product_id=str(p), created_product=cp, price_needed=pn)
                                   for n, p, cp, pn in c.received],
-                        warnings=[PurchaseWarningOut(line_no=n, code=code) for n, code in c.warnings])
+                        warnings=[PurchaseWarningOut(line_no=n, code=code) for n, code in c.warnings],
+                        purpose=c.purpose, reverse_charge=c.reverse_charge, tax_total=str(c.tax_total))
 
 
 @router.post("/b/{business_id}/purchase-drafts/{draft_id}/confirm", status_code=http.HTTP_201_CREATED,
@@ -278,7 +300,8 @@ def _confirm(uow, draft_id: str, body: PurchaseConfirmIn, clock: Clock) -> Purch
         draft_line_id=None if ln.draft_line_id is None else parse_id(ln.draft_line_id),
         product_id=None if ln.product_id is None else parse_id(ln.product_id),
         new_item=None if ln.new_item is None else purchases.ItemIn(**ln.new_item.model_dump()), product_name=ln.product_name,
-        hsn=ln.hsn, quantity=to_decimal(ln.quantity, f"lines.{i}.quantity"),
+        hsn=None if ln.hsn is None or not ln.hsn.strip() else ln.hsn.strip(),
+        quantity=None if ln.quantity is None else to_decimal(ln.quantity, f"lines.{i}.quantity"),
         unit=ln.unit, taxable_value=to_decimal(ln.taxable_value, f"lines.{i}.taxable_value"),
         gst_rate=to_decimal(ln.gst_rate, f"lines.{i}.gst_rate"), igst=to_decimal(ln.igst, f"lines.{i}.igst"),
         cgst=to_decimal(ln.cgst, f"lines.{i}.cgst"), sgst=to_decimal(ln.sgst, f"lines.{i}.sgst"),
@@ -286,7 +309,7 @@ def _confirm(uow, draft_id: str, body: PurchaseConfirmIn, clock: Clock) -> Purch
     done = purchases.confirm(uow, parse_id(draft_id), supplier_gstin=body.supplier_gstin,
                              supplier_name=body.supplier_name, doc_number=body.doc_number, doc_date=body.doc_date,
                              invoice_total=None if body.invoice_total is None else to_decimal(body.invoice_total, "invoice_total"),
-                             lines=lines, today=clock.today())
+                             lines=lines, today=clock.today(), purpose=body.purpose, reverse_charge=body.reverse_charge)
     return _confirmed_out(done)
 
 
@@ -301,8 +324,9 @@ def discard_draft(draft_id: str, uow: BusinessUoW, request: Request,
 
 
 @router.get("/b/{business_id}/purchase-invoices", response_model=PurchaseConfirmedListOut, dependencies=VIEW)
-def list_purchase_invoices(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)]):
-    found, more = purchases.list_confirmed(uow, page.limit, page.offset)
+def list_purchase_invoices(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)],
+                           purpose: Purpose | None = None):
+    found, more = purchases.list_confirmed(uow, page.limit, page.offset, purpose)
     return PurchaseConfirmedListOut(invoices=[_confirmed_out(c) for c in found], has_more=more)
 
 

@@ -46,6 +46,8 @@ __all__ = [
     "ProductForLine",
     "SetupCounts",
     "customer_snapshot",
+    "fold_name",
+    "products_named",
     "movements_for_document",
     "mark_used",
     "product_for_line",
@@ -259,6 +261,28 @@ def code_in_use(tx: Session, code: str) -> bool:
         text(f"select 1 from catalog.products where {_MINE} and lower(code) = lower(:c) and status <> 'deleted'"),
         {"c": (code or "").strip()}).first() is not None
 
+
+
+def fold_name(name: str) -> str:
+    """A product name for matching: spaces folded and case ignored, nothing else (no fuzzy matching)."""
+    return " ".join(name.split()).casefold()
+
+
+def products_named(tx: Session, names: list[str]) -> dict[str, tuple[uuid.UUID, str, str]]:
+    """For the purchase check screen (D-125): each folded name that exactly one active product of the bound business has,
+    with that product's id, code and name. A name two products share, or none has, is left out, so nothing is guessed."""
+    wanted = sorted({fold_name(n) for n in names if n and n.strip()})
+    if not wanted:
+        return {}
+    rows = tx.execute(
+        text(f"select id, code, name, lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) as k from catalog.products"
+             f" where {_MINE} and status = 'active'"
+             " and lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) in :names").bindparams(
+            bindparam("names", expanding=True)), {"names": wanted}).all()
+    found: dict[str, list] = {}
+    for r in rows:
+        found.setdefault(fold_name(r.name), []).append((r.id, r.code, r.name))
+    return {k: v[0] for k, v in found.items() if len(v) == 1}
 
 
 def movements_for_document(tx: Session, document_id: uuid.UUID) -> int:

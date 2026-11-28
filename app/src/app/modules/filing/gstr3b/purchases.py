@@ -1,0 +1,111 @@
+"""Purchase tax for the GSTR-3B worksheet (D-125, #546): the confirmed purchase bills of a period, totalled for Table 4(A)(5).
+
+Shown for reference only. Nothing here is saved into the worksheet: the screen's "Copy into 4(A)(5)" puts the total into the
+typed entries, which the business checks and saves. The rules are the GST CA expert's answer of 2026-11-28
+(team/program-lead/ca-purchase-itc-3b-answer-v1.md):
+
+- 4(A)(5) "All other ITC" takes domestic tax invoices from registered suppliers that are not under reverse charge, for both
+  sections (goods to sell, and setup and business use).
+- A bill the business ticked as reverse charge is kept out (its tax is paid in 3.1(d) and claimed in 4(A)(3)).
+- A bill on which a supplier from another state charged CGST and SGST is kept out: no ITC, the portal shows it in 4(D)(2).
+- A bill with no tax on it (a composition supplier's bill of supply, exempt or nil-rated goods) gives no ITC; it is counted
+  so the business sees it, with no amount.
+- Bills count in the period of their bill date. That is a fair default, not the law: credit needs the bill in GSTR-2B and
+  the goods received, which the warning says.
+
+Every bill confirmed in the app has a supplier GSTIN (the confirm refuses one without), so "registered supplier" holds.
+Imports and ISD bills cannot be confirmed as purchase bills today. Money is Decimal throughout, as stored.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import text
+
+HEADS = ("igst", "cgst", "sgst", "cess")
+PURPOSES = ("resale", "business_use")
+EXCLUDED = ("reverse_charge", "other_state_cgst_sgst", "no_tax")
+MAX_REFS = 20  # bill numbers listed per kept-out reason; the count is always whole
+
+# The CA expert's wording (judgement, not statute text), shown beside the copy button and in the Excel file.
+GSTR2B_WARNING = (
+    "These totals come from the bills you confirmed. The GST portal fills Table 4 from your GSTR-2B, and you can claim only"
+    " what is in GSTR-2B for this month (Rule 36(4)), for goods you have received (Section 16(2)(b)). If your total is"
+    " higher, a bill may not be in GSTR-2B yet, or you may not have received the goods: claim it in the month it appears."
+    " The portal highlights Table 4(A) in red if you raise it above GSTR-2B.")
+CREDIT_NOTE_NOTE = "Credit notes from suppliers reduce this figure; GSTR-2B already subtracts them."
+BLOCKED_NOTE = (
+    "Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some"
+    " exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits"
+    " for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and"
+    " goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these,"
+    " its tax goes in Table 4(B)(1) as a reversal, not as a claim.")
+DEPRECIATION_NOTE = ("Do not claim this tax as input tax credit if you also include it in the asset's cost for income-tax"
+                     " depreciation (Section 16(3)).")
+EXEMPT_NOTE = "If you also sell exempt goods, part of this credit may need reversing (Rule 43)."
+REASON_TEXT = {
+    "reverse_charge": "Reverse charge: you pay this tax in 3.1(d) and claim it in 4(A)(3), not here.",
+    "other_state_cgst_sgst": ("A supplier from another state charged CGST and SGST: no input tax credit. The portal shows"
+                              " it in 4(D)(2). Ask the supplier for a corrected bill with IGST."),
+    "no_tax": "No tax on the bill (for example a composition supplier's bill of supply, or exempt goods): no credit.",
+}
+
+
+@dataclass
+class Group:
+    key: str
+    bills: int = 0
+    taxes: dict = field(default_factory=lambda: {h: Decimal() for h in HEADS})
+    refs: list = field(default_factory=list)  # bill numbers, for a kept-out reason
+
+    def add(self, bill: dict) -> None:
+        self.bills += 1
+        for h in HEADS:
+            self.taxes[h] += bill[h]
+        if len(self.refs) < MAX_REFS:
+            self.refs.append(bill["doc_number"])
+
+
+@dataclass(frozen=True)
+class PurchaseItc:
+    sections: tuple  # Group per purpose, in PURPOSES order: the bills counted for 4(A)(5)
+    total: dict  # head -> Decimal: the 4(A)(5) figures to copy
+    excluded: tuple  # Group per reason in EXCLUDED order, only reasons with bills
+
+
+def reason_for(bill: dict, own_state: str) -> str | None:
+    """Why a bill is kept out of 4(A)(5), or None when it counts."""
+    if bill["reverse_charge"]:
+        return "reverse_charge"
+    if (bill["cgst"] or bill["sgst"]) and bill["supplier_gstin"][:2] != own_state:
+        return "other_state_cgst_sgst"
+    if not any(bill[h] for h in HEADS):
+        return "no_tax"
+    return None
+
+
+def totals(bills: list[dict], own_state: str) -> PurchaseItc:
+    sections = {p: Group(p) for p in PURPOSES}
+    excluded = {r: Group(r) for r in EXCLUDED}
+    for bill in bills:
+        why = reason_for(bill, own_state)
+        (excluded[why] if why else sections[bill["purpose"]]).add(bill)
+    total = {h: sum((g.taxes[h] for g in sections.values()), Decimal()) for h in HEADS}
+    return PurchaseItc(tuple(sections.values()), total, tuple(g for g in excluded.values() if g.bills))
+
+
+def bills_in(tx, business: uuid.UUID, start: date, end: date) -> list[dict]:
+    """One row per confirmed bill dated in the period, with its lines' tax summed. Reads only the published view."""
+    rows = tx.execute(text(
+        "select review_id, supplier_gstin, doc_number, purpose, reverse_charge,"
+        " sum(igst) as igst, sum(cgst) as cgst, sum(sgst) as sgst, sum(cess) as cess"
+        " from imports.v_purchase_lines where business_id = :b and doc_date between :s and :e"
+        " group by review_id, supplier_gstin, doc_number, doc_date, purpose, reverse_charge"
+        " order by doc_date, supplier_gstin, doc_number, review_id"), {"b": business, "s": start, "e": end}).all()
+    return [dict(r._mapping) for r in rows]
+
+
+def purchase_itc(tx, business: uuid.UUID, gstin: str, start: date, end: date) -> PurchaseItc:
+    return totals(bills_in(tx, business, start, end), gstin[:2])
