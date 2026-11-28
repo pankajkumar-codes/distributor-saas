@@ -15,11 +15,11 @@ from app.modules.imports.readers import register_readers
 VALUES = Path(__file__).resolve().parents[6] / "refdata" / "values" / "imports.yaml"
 
 # Checked on 28-Nov-2026: our own template (CEO decision), and the layouts the owner's real July-September 2026 reports
-# passed with scripts/check_reader.py (Flipkart after its reader learned the real SGST names and dates, #539). No real
-# Amazon B2B report or own-invoice PDF has been checked.
+# passed with scripts/check_reader.py (Flipkart after its reader learned the real SGST names and dates, #539; Amazon B2B
+# from its September 2026 report, #547). The one own-invoice PDF checked can't verify that layout (#547).
 VERIFIED = {"own_invoices_excel_v1", "amazon_mtr_b2c_v1", "meesho_sales_v1", "meesho_returns_v1",
-            "flipkart_sales_v1", "flipkart_cashback_v1"}
-UNVERIFIED = {"amazon_mtr_b2b_v1", "own_invoices_pdf_v1"}
+            "flipkart_sales_v1", "flipkart_cashback_v1", "amazon_mtr_b2b_v1"}
+UNVERIFIED = {"own_invoices_pdf_v1"}
 
 
 @pytest.fixture(autouse=True)

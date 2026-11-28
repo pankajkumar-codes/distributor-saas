@@ -399,9 +399,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S1: Amazon MTR B2B layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2b_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S1: Amazon MTR B2B layout checked 28-Nov-2026 against the owner's real September 2026 report with scripts/check_reader.py (39 of 39 headers, every row read), #547"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.held.cashback_adjustment.label

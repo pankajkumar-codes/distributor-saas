@@ -41,8 +41,8 @@ def test_a_zip_of_both_reports_stages_two_runs_with_the_hold_rules(shop):  # noq
     runs = pg.owner.connect().execute(
         text("select profile_id, profile_verified, gstin from imports.import_runs order by profile_id")).all()
     assert [r.profile_id for r in runs] == ["amazon/mtr_b2b@1", "amazon/mtr_b2c@1"]
-    # B2C was checked against real reports (#533); B2B has not been seen yet.
-    assert [r.profile_verified for r in runs] == [False, True] and all(r.gstin == GSTIN for r in runs)
+    # Both were checked against real reports (B2C #533, B2B #547).
+    assert [r.profile_verified for r in runs] == [True, True] and all(r.gstin == GSTIN for r in runs)
     statuses = pg.owner.connect().execute(
         text("select status, hold_reason, count(*) n from imports.import_rows group by 1, 2 order by 1, 2")).all()
     counts = {(r.status, r.hold_reason): r.n for r in statuses}
@@ -79,7 +79,7 @@ def test_a_report_for_another_gstin_is_rejected_whole(shop):  # noqa: F811
     assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0
 
 
-def test_the_run_warns_that_the_layout_is_unchecked(shop):  # noqa: F811
+def test_a_verified_layout_carries_no_layout_warning(shop):  # noqa: F811
     pg, biz, _ = shop
     from .test_uploads_postgres import get
     upload_id, _ = upload(shop, "amazon", "july.zip", fxa.zipped({"MTR_B2B-JUL-2026.csv": fxa.b2b_good(gstin=GSTIN)}),
@@ -87,7 +87,7 @@ def test_the_run_warns_that_the_layout_is_unchecked(shop):  # noqa: F811
     run_jobs(shop)
     run_id = state(shop, upload_id)["run_id"]
     body = get(pg, f"/api/v1/b/{biz}/runs/{run_id}").json()
-    assert body["profile_verified"] is False and body["warnings"]
+    assert body["profile_verified"] is True and "layout_unchecked" not in [w["code"] for w in body["warnings"]]
 
 
 def test_a_report_with_a_second_seller_gstin_on_a_later_row_is_rejected_whole(shop):  # noqa: F811
