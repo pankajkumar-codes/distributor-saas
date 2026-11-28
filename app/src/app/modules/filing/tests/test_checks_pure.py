@@ -199,13 +199,14 @@ def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_ga
     rounded = ln(taxable_value=Decimal("499.00"), rate=Decimal("5"), cgst=Decimal("12.48"), sgst=Decimal("12.48"),
                  igst=Decimal("0"))
     (soft,) = checks.a1_findings(build(rounded), TOLERANCE)
-    assert soft.code == "A-01" and soft.level == "warn" and soft.needs_ca_check  # still reported, never blocks
+    assert soft.code == "A-01" and soft.level == "info" and not soft.needs_ca_check  # reported, no acceptance needed
     assert "tax is 24.96" in soft.message and "gives 24.95" in soft.message and "a paisa from rounding" in soft.message
     assert "Check the invoice" not in soft.message
     off = replace(rounded, cgst=Decimal("12.50"), sgst=Decimal("12.50"))  # 0.05 off
     (big,) = checks.a1_findings(build(off), TOLERANCE)
+    assert big.level == "warn" and big.needs_ca_check
     assert "Check the invoice." in big.message and "a paisa from rounding" not in big.message
     (strict,) = checks.a1_findings(build(rounded), Decimal("0"))
-    assert "Check the invoice." in strict.message  # the tolerance is the refdata value
+    assert strict.level == "warn" and "Check the invoice." in strict.message  # the tolerance is the refdata value
     exact = replace(rounded, cgst=Decimal("12.475"), sgst=Decimal("12.475"))
     assert checks.a1_findings(build(exact), TOLERANCE) == []

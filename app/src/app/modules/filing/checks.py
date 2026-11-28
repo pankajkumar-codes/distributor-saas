@@ -292,19 +292,19 @@ def a1_tax_arithmetic(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tax on a line against taxable value x rate. Every difference is reported and nothing blocks. A difference
-    of `tolerance` (a paisa) or less per line is worded as rounding, because a product-issued invoice that rounds each
+    of `tolerance` (a paisa) or less per line is an info finding, because a product-issued invoice that rounds each
     tax head to the paisa (CGST and SGST each half of the rate, 499.00 at 5% gives 12.48 and 12.48 against 12.475)
-    lands there; a larger one keeps the full wording. Still a warning for the CA, as C-17 is (D-124)."""
+    lands there, and it needs no acceptance to export; a larger one stays a warning for the CA (D-124, #529)."""
     out = []
     for ln in b.lines:
         expected, tax = ln.taxable_value * ln.rate / Decimal(100), ln.igst + ln.cgst + ln.sgst
         if expected != tax:
-            gap = abs(tax - expected)
-            tail = (" This is a paisa from rounding each tax head, so the invoice's figure stands." if gap <= tolerance
+            soft = abs(tax - expected) <= tolerance
+            tail = (" This is a paisa from rounding each tax head, so the invoice's figure stands." if soft
                     else " Check the invoice.")
-            out += _per_line("A-01", "warn", [ln],
+            out += _per_line("A-01", "info" if soft else "warn", [ln],
                              lambda ln: f"{_unit(ln)} ({ln.source_ref}): tax is {tax} but taxable value x rate gives "
-                                        f"{expected} (difference {tax - expected})." + tail, ca=True)
+                                        f"{expected} (difference {tax - expected})." + tail, ca=not soft)
     return out
 
 
