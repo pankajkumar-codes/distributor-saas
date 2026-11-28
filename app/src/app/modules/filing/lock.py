@@ -285,3 +285,86 @@ def unlock(uow: UnitOfWork, instance_id: uuid.UUID, reason: str) -> dict:
     )
     audit.record(uow, "returns.unlock", "return_instance", instance_id, reason=why)
     return {"status": "unlocked"}
+
+
+# -- IFF submitted on the portal, not filed (#489, D-122) ---------------------------------------------------------
+
+
+def _open_iff(uow: UnitOfWork, instance_id: uuid.UUID):
+    """The IFF row, locked, for the submitted mark: open, and its quarter not marked filed (that lock holds the quarter
+    as it was, so the IFF's place in it can't change underneath)."""
+    tx = uow.tx
+    business = uow.principal.business_id
+    row = tx.execute(
+        text("select form, status, gstin, period_start, period_end from filing.return_instances"
+             " where id = :i and business_id = :b for update"),
+        {"i": instance_id, "b": business},
+    ).one_or_none()  # fmt: skip
+    if row is None:
+        raise Deny("not_found")
+    if row.form != "IFF":
+        raise Conflict("not_iff", "Only an IFF can be marked submitted on the portal.")
+    if row.status != "open":
+        raise Conflict("period_not_open", "This IFF is not open, so its submitted mark cannot change.")
+    quarter = tx.execute(
+        text(
+            "select 1 from filing.return_instances where business_id = :b and gstin = :g and form = 'GSTR1'"
+            " and status = 'filed_locked' and period_start <= :s and period_end >= :e"
+        ),
+        {"b": business, "g": row.gstin, "s": row.period_start, "e": row.period_end},
+    ).first()
+    if quarter:
+        raise Conflict("quarter_locked", "The quarterly GSTR-1 is marked filed. Unlock it first.")
+    return periods.get_instance(tx, instance_id)
+
+
+def mark_submitted(uow: UnitOfWork, instance_id: uuid.UUID, on: date, today: date) -> dict:
+    """The user submitted this IFF on the GST portal and has not filed it yet. Its documents stay with the IFF, and the
+    quarter is blocked (C-20) until the IFF is marked filed. The date must be after the month ends, not in the future,
+    and not after the IFF's due date: after that the portal no longer takes the IFF."""
+    tx = uow.tx
+    inst = _open_iff(uow, instance_id)
+    if inst.id in periods.submitted_on(tx, [inst.id]):
+        raise Conflict("already_submitted", "This IFF is already marked submitted.")
+    if on > today:
+        raise Invalid("submitted_on_future", "The submission date cannot be in the future", field="submitted_on")
+    if on < inst.period_end:
+        raise Invalid("submitted_on_before_period", "The submission date cannot be before the month ends",
+                      field="submitted_on")  # fmt: skip
+    due = periods.due_now(tx, inst).date
+    if due is not None and on > due:
+        raise Invalid(
+            "submitted_on_after_due",
+            f"An IFF can be submitted only up to its due date, {due:%d-%b-%Y}. After that its documents go in the"
+            " quarterly return.",
+            field="submitted_on",
+        )
+    tx.execute(
+        text(
+            "insert into filing.instance_events (id, business_id, instance_id, kind, submitted_on, actor_user_id)"
+            " values (:i, :b, :n, 'submitted', :d, :u)"
+        ),
+        {"i": uuid.uuid4(), "b": uow.principal.business_id, "n": inst.id, "d": on, "u": uow.principal.user_id},
+    )
+    audit.record(uow, "returns.iff_submitted", "return_instance", inst.id, data={"submitted_on": on.isoformat()})
+    return {"submitted_on": on}
+
+
+def clear_submitted(uow: UnitOfWork, instance_id: uuid.UUID, reason: str) -> dict:
+    """Takes back a submitted mark made by mistake, with a reason. The IFF's documents go back to the quarter (C-19)."""
+    why = (reason or "").strip()
+    if not why:
+        raise Invalid("reason_required", "Say why you are taking back the submitted mark", field="reason")
+    tx = uow.tx
+    inst = _open_iff(uow, instance_id)
+    if inst.id not in periods.submitted_on(tx, [inst.id]):
+        raise Conflict("not_submitted", "This IFF is not marked submitted.")
+    tx.execute(
+        text(
+            "insert into filing.instance_events (id, business_id, instance_id, kind, reason, actor_user_id)"
+            " values (:i, :b, :n, 'submission_cleared', :r, :u)"
+        ),
+        {"i": uuid.uuid4(), "b": uow.principal.business_id, "n": inst.id, "r": why, "u": uow.principal.user_id},
+    )
+    audit.record(uow, "returns.iff_submission_cleared", "return_instance", inst.id, reason=why)
+    return {"submitted_on": None}

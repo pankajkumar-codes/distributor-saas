@@ -169,6 +169,25 @@ def get_instance(tx: Session, instance_id: uuid.UUID) -> ReturnInstance | None:
     return None if r is None else _instance(r)
 
 
+def submitted_on(tx: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
+    """The IFF instances among `ids` marked submitted on the portal and not filed (#489), with the date the user gave:
+    the latest `submitted` or `submission_cleared` event of each decides. A filed or unlocked IFF is not open, so it is
+    left out here whatever its events say."""
+    if not ids:
+        return {}
+    rows = tx.execute(
+        text(
+            "select distinct on (e.instance_id) e.instance_id, e.kind, e.submitted_on from filing.instance_events e"
+            " join filing.return_instances r on r.id = e.instance_id and r.business_id = e.business_id"
+            f" where e.{BOUND} and e.instance_id = any(:ids) and e.kind in ('submitted', 'submission_cleared')"
+            " and r.form = 'IFF' and r.status = 'open'"
+            " order by e.instance_id, e.at desc, e.id desc"
+        ),
+        {"ids": ids},
+    ).all()
+    return {r.instance_id: r.submitted_on for r in rows if r.kind == "submitted"}
+
+
 def filer_on(tx: Session, gstin: str, on: date) -> Literal["monthly", "qrmp"]:
     row = filing_frequency_on(tx, gstin, on)
     if row is None:

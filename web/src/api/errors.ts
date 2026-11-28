@@ -113,6 +113,11 @@ const BY_CODE: Record<string, string> = {
   reason_required: "Write a reason.",
   not_locked: "This return is not marked filed.",
   quarter_locked: "Unlock the quarterly GSTR-1 first.",
+  submitted_on_future: "The submission date can't be in the future.",
+  submitted_on_before_period: "The submission date can't be before the month ends.",
+  submitted_on_after_due: "An IFF can be submitted only up to its due date. After that its invoices go in the quarterly return.",
+  already_submitted: "This IFF is already marked submitted.",
+  not_submitted: "This IFF is not marked submitted.",
   no_file: "No file was kept for this return.",
 };
 
