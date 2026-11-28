@@ -153,10 +153,19 @@ def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status
     if status != "held" or run_status != "staged" or reason not in HOLD_REASONS:
         return []
     actions = ["set_aside"] + [a for a, r in FIX_REASON.items() if reason in r]
-    if bool(value_on(uow.tx, f"imports.held.{reason}.accept_allowed", today)):
+    # Cash back is funded by the seller, the bank or the marketplace and the report does not say which, so the rows stay
+    # held until the seller says they paid (refdata imports.cashback_treatment, CA go-live queue, D-124). That is
+    # `accept` with its own wording: "I paid for this cash back".
+    seller_says = reason == "cashback_adjustment" and (
+        value_on(uow.tx, "imports.cashback_treatment", today) == "hold_until_seller_confirms")
+    if seller_says or bool(value_on(uow.tx, f"imports.held.{reason}.accept_allowed", today)):
         actions.append("accept")
-    return [{"action": a, "label": _words(uow, f"imports.action.{a}.label", today),
-             "effect_note": _words(uow, f"imports.action.{a}.effect_note", today)} for a in actions]
+
+    def words(a: str, part: str) -> str:
+        own = f"imports.action.{a}.{reason}.{part}"
+        return _words(uow, own if a == "accept" and seller_says else f"imports.action.{a}.{part}", today)
+
+    return [{"action": a, "label": words(a, "label"), "effect_note": words(a, "effect_note")} for a in actions]
 
 
 def _build(uow: UnitOfWork, found, today: date) -> list[Row]:

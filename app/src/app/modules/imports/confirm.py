@@ -133,6 +133,20 @@ def _same(a, b) -> bool:
         return a.casefold() == b.casefold()
 
 
+def _cgst_sgst_paisa(uow: UnitOfWork, included: list[_Row], today: date) -> bool:
+    """Does an included line carry CGST and SGST that differ by no more than the rounding gap
+    (`imports.cgst_sgst_max_diff`, a paisa)? Such a line is used as the invoice states it and the seller is told (D-124)."""
+    allowed = Decimal(value_on(uow.tx, "imports.cgst_sgst_max_diff", today))
+    for r in included:
+        try:
+            gap = abs(Decimal(str(r.values.get("cgst") or 0)) - Decimal(str(r.values.get("sgst") or 0)))
+        except InvalidOperation:
+            continue
+        if 0 < gap <= allowed:
+            return True
+    return False
+
+
 def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
     """How this report enters the return: a reviewed refdata flag per profile (the CA's answers), and a mapper
     in code. Own invoices are confirmed; the platform reports are not until the CA answers."""
@@ -345,6 +359,8 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
             block("hsn_too_short", short)
         if band_missing:
             notes.append(Note("hsn_band_missing", _label(uow, "hsn_band_missing", today)))
+    if _cgst_sgst_paisa(uow, included, today):
+        notes.append(Note("cgst_sgst_paisa", _label(uow, "cgst_sgst_paisa", today)))
 
     left_out = {"set_aside": sum(1 for r in rows if r.resolution == "set_aside")}
     for status in LEFT_OUT_STATUSES:

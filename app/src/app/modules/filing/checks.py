@@ -184,10 +184,18 @@ def _tool_tax(taxable: Decimal, rate: Decimal, parts: int) -> Decimal:
 
 
 def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """C-17 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, CA go-live queue, D-124)."""
+    return c17_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
+
+
+def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tool works tax out again for every invoice-and-rate row (taxable value x rate), where we keep the sum of the
     tax of the row's lines. They can differ by a paisa. GSTR-3B is filled from GSTR-1, so the person is shown both figures
-    and told to edit the row in the tool; our figures stay as the invoices have them. No tolerance: any difference shows.
-    Cess is not compared (the rule says nothing about it). Which figure the return should carry is a CA question (CA-2)."""
+    and told to edit the row in the tool; our figures stay as the invoices have them. Every difference shows and nothing
+    blocks. Where each tax head is within `tolerance` (a paisa) of the tool's figure the wording is softer (a paisa from
+    rounding); a larger difference also says to check the invoice. The tolerance changes the wording only: the law has no
+    paisa tolerance (s.170 rounds tax payable only). Cess is not compared (the rule says nothing about it). The invoice's
+    figure is what the return carries (CA-2, answered as a judgement in D-124)."""
     s = b.sections
     out = []
     for table, rows in (("Table 4A (B2B)", s.b2b), ("Table 5 (B2CL)", s.b2cl), ("Table 7 (B2CS)", s.b2cs),
@@ -204,8 +212,13 @@ def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
                 continue
             figures = "; ".join(f"{head}: your invoice has {ours}, the tool will work out {tool}" for head, ours, tool in off)
             ref = ", ".join(r.source_refs)
-            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. The tool works tax out again "
-                               "for each row, so edit this row's tax in the tool to match your invoice.", r.source_refs,
+            if all(abs(ours - tool) <= tolerance for _, ours, tool in off):
+                advice = ("This is a paisa from rounding. The tool works tax out again for each row, so edit this row's "
+                          "tax in the tool to match your invoice.")
+            else:
+                advice = ("The tool works tax out again for each row, so edit this row's tax in the tool to match your "
+                          "invoice. The difference is more than a paisa, so check the invoice too.")
+            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
                                    *r.source_refs), True))
     return out
@@ -255,19 +268,25 @@ def c20_submitted_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 
 def c11_iff_cap(tx: Session, b: ReturnBuild) -> list[Finding]:
-    """An IFF month may carry B2B invoices up to a limit (CGST Rule 59(2)). Assignment already keeps within it (L5-3), so
-    this is the second guard if the refdata value changed. Credit notes are not counted until the GST expert says how
-    they are (the refdata note), so the sum is the B2B invoice rows only."""
+    """An IFF month may carry B2B supplies up to a limit (CGST Rule 59(2)); the portal refuses an IFF whose B2B and CDNR
+    tables together go over it (IFF manual 4.1, 4.2). Assignment already keeps the invoices within it (L5-3), so this is
+    the second guard. The sum is the B2B invoices plus the debit notes to registered buyers, gross: whether a credit note
+    reduces the total is not stated, so it is left out and the warning comes no later than the portal's (the GST CA's
+    answer to OQ-IFF-2, #507)."""
     if b.instance.form != "IFF":
         return []
     cap = Decimal(value_on(tx, "iff.max_taxable_value", b.instance.period_end))
-    taxable = sum((r.amounts.taxable_value for r in b.sections.b2b), Decimal())
+    debit = [r for r in b.sections.cdnr if r.note_type == "D"]
+    invoices = sum((r.amounts.taxable_value for r in b.sections.b2b), Decimal())
+    notes = sum((abs(r.amounts.taxable_value) for r in debit), Decimal())
+    taxable = invoices + notes
     if taxable <= cap:
         return []
-    refs = tuple(sorted({ref for r in b.sections.b2b for ref in r.source_refs}))
-    return [Finding("C-11", "warn", f"The business-to-business invoices in this IFF come to {taxable} and the limit for one "
-                    f"IFF month is {cap}. Move some of them to the quarterly return, and check with your CA.", refs,
-                    _fp("C-11", str(taxable), str(cap), *refs), True)]
+    refs = tuple(sorted({ref for r in (*b.sections.b2b, *debit) for ref in r.source_refs}))
+    what = "business-to-business invoices" + (f" and debit notes ({notes} of it)" if notes else "")
+    return [Finding("C-11", "warn", f"The {what} in this IFF come to {taxable} and the limit for one IFF month is {cap}. "
+                    "The GST portal will refuse this IFF. Move some invoices to the quarterly return, and check with your"
+                    " CA.", refs, _fp("C-11", str(taxable), str(cap), *refs), True)]
 
 
 def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -280,17 +299,29 @@ def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
                     "filled. Check the suggested rows and confirm them.", (), _fp("C-08", b.instance.id.hex, b.fingerprint))]
 
 
-# -- Own-invoice and arithmetic findings (decision 6: report-only, no tolerance chosen) ---------------------
+# -- Own-invoice and arithmetic findings (decision 6: report-only; a paisa tolerance changes A-01's wording since D-124) --
 
 
 def a1_tax_arithmetic(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """A-01 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, D-124, issue #529)."""
+    return a1_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
+
+
+def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
+    """The tax on a line against taxable value x rate. Every difference is reported and nothing blocks. A difference
+    of `tolerance` (a paisa) or less per line is an info finding, because a product-issued invoice that rounds each
+    tax head to the paisa (CGST and SGST each half of the rate, 499.00 at 5% gives 12.48 and 12.48 against 12.475)
+    lands there, and it needs no acceptance to export; a larger one stays a warning for the CA (D-124, #529)."""
     out = []
     for ln in b.lines:
         expected, tax = ln.taxable_value * ln.rate / Decimal(100), ln.igst + ln.cgst + ln.sgst
         if expected != tax:
-            out += _per_line("A-01", "warn", [ln],
+            soft = abs(tax - expected) <= tolerance
+            tail = (" This is a paisa from rounding each tax head, so the invoice's figure stands." if soft
+                    else " Check the invoice.")
+            out += _per_line("A-01", "info" if soft else "warn", [ln],
                              lambda ln: f"{_unit(ln)} ({ln.source_ref}): tax is {tax} but taxable value x rate gives "
-                                        f"{expected} (difference {tax - expected}).", ca=True)
+                                        f"{expected} (difference {tax - expected})." + tail, ca=not soft)
     return out
 
 

@@ -112,8 +112,9 @@ function PlatformStep({ gate, businessId, kind, start }: { gate: Gate; businessI
                   </td>
                   <td className="r">
                     <Link to={`/b/${businessId}/uploads`}>Upload it</Link> or{" "}
-                    <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })} aria-label={`No ${PLATFORM_NAME[p.platform]} sales in ${monthText(m)}`}>
+                    <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })}>
                       We had no sales there
+                      <span className="visually-hidden">{` on ${PLATFORM_NAME[p.platform]} in ${monthText(m)}`}</span>
                     </Button>
                   </td>
                 </tr>

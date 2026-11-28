@@ -307,6 +307,37 @@ class AcceptFindingOut(BaseModel):
     accepted: int  # newly recorded; saying it again records nothing
 
 
+class ProvisionalOut(BaseModel):
+    """Documents of an IFF month in a quarterly return only for now (#507): that IFF can still be filed until its due date,
+    and if it is they leave the quarter. The CA's answer to OQ-IFF-2: label them as conditional."""
+
+    period_label: str  # 'Nov 2026'
+    iff_due_date: date
+    documents: list[str]  # invoice and note numbers
+    message: str
+
+
+def _provisional(tx, b, today: date) -> list[ProvisionalOut]:
+    """The quarter's IFF months not marked filed (C-19) whose IFF is not past its due date yet."""
+    if not b.unfiled_iffs:
+        return []
+    refs = dict(b.unfiled_iffs)
+    out = []
+    inst = b.instance
+    for i in periods.instances_between(tx, inst.gstin, inst.period_start, inst.period_end):
+        label = i.period_start.strftime("%b %Y")
+        if i.form != "IFF" or label not in refs:
+            continue
+        due = periods.due_now(tx, i).date
+        if due is None or today > due:
+            continue
+        out.append(ProvisionalOut(
+            period_label=label, iff_due_date=due, documents=list(refs[label]),
+            message=f"Will be included in this quarterly return unless you file the IFF for {label} by {due:%d-%b-%Y}.",
+        ))  # fmt: skip
+    return out
+
+
 class ReturnDetailOut(BaseModel):
     instance: ReturnOut
     draft: bool
@@ -322,6 +353,7 @@ class ReturnDetailOut(BaseModel):
     findings: list[FindingOut]
     finding_groups: list[FindingGroupOut]
     export: ExportGateOut
+    provisional: list[ProvisionalOut] = []  # a quarter's IFF months that can still be filed (#507)
 
 
 class RowBase(Heads):
@@ -389,6 +421,7 @@ class _Page(BaseModel):
     has_more: bool
     next_cursor: str | None
     fingerprint: str  # of the build these rows came from: a screen must not mix pages with different ones
+    provisional: list[ProvisionalOut] = []  # rows from an IFF month that can still be filed carry its message (#507)
 
 
 class B2BPage(_Page):
@@ -530,6 +563,7 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
                              subject_fp=f.subject_fp, needs_ca_check=f.needs_ca_check, accepted=_acc(f)) for f in findings],
         finding_groups=list(groups.values()),
         export=_export_out(gate, period_gate.for_instance(uow, inst, clock.today())),
+        provisional=_provisional(uow.tx, b, clock.today()),
     )  # fmt: skip
 
 
@@ -558,7 +592,8 @@ def accept_finding(instance_id: str, body: AcceptFindingIn, uow: BusinessUoW) ->
 
 @router.get("/returns/{instance_id}/sections/{section}", dependencies=PREPARE)
 def get_section(
-    instance_id: str, section: str, uow: BusinessUoW, cursor: Annotated[str | None, Query(max_length=12)] = None
+    instance_id: str, section: str, uow: BusinessUoW, clock: Today,
+    cursor: Annotated[str | None, Query(max_length=12)] = None,
 ) -> SectionRowsOut:
     if section not in SECTIONS:
         raise Deny("not_found")
@@ -574,7 +609,8 @@ def get_section(
     page = rows[start : start + PAGE]
     more = start + PAGE < len(rows)
     return _PAGES[section](section=section, rows=[_row(r) for r in page], has_more=more,
-                           next_cursor=str(start + PAGE) if more else None, fingerprint=b.fingerprint)  # fmt: skip
+                           next_cursor=str(start + PAGE) if more else None, fingerprint=b.fingerprint,
+                           provisional=_provisional(uow.tx, b, clock.today()) if section in ("b2b", "cdnr") else [])  # fmt: skip
 
 
 @router.post("/returns/{instance_id}/exports", dependencies=PREPARE, status_code=http.HTTP_202_ACCEPTED)

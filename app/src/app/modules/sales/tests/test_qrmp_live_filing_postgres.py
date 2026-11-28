@@ -197,3 +197,35 @@ def test_another_business_cannot_mark_an_iff_submitted(qrmp, shop):  # noqa: F81
     r = pg.client.post(f"/api/v1/b/{other}/returns/{iff}/submitted", json={"submitted_on": "2026-12-10"},
                        headers=as_user("bob"))  # fmt: skip
     assert r.status_code == 404, r.text
+
+
+def test_before_the_iff_due_date_the_quarter_labels_that_months_documents_as_provisional(qrmp):
+    """#507, the CA's answer to OQ-IFF-2: while the IFF can still be filed, the quarter shows its documents with "will be
+    included unless you file the IFF for <month> by <date>". After the due date they are simply in the quarter."""
+    pg, biz = qrmp
+    inv = fin(pg, biz, ready_draft(pg, biz)).json()  # 15 Nov: November's IFF, due 13 Dec
+    line = state(pg, biz, inv["id"]).json()["lines"][0]["original_line_id"]
+    cn = note(pg, biz, inv["id"], {"reason": "goods_returned", "stock_treatment": "restock",
+                                   "lines": [{"original_line_id": line, "quantity": "1"}]}).json()  # fmt: skip
+    ids = instances(pg, biz)
+    iff, quarter = ids[("IFF", "2026-11")], ids[("GSTR1", "2026-Q3")]
+
+    [p] = get(pg, biz, f"/returns/{quarter}")["provisional"]
+    assert p["period_label"] == "Nov 2026" and p["iff_due_date"] == "2026-12-13"
+    assert sorted(p["documents"]) == sorted([inv["doc_number"], cn["doc_number"]])
+    assert p["message"] == "Will be included in this quarterly return unless you file the IFF for Nov 2026 by 13-Dec-2026."
+    assert get(pg, biz, f"/returns/{quarter}/sections/b2b")["provisional"] == [p]
+    assert get(pg, biz, f"/returns/{quarter}/sections/cdnr")["provisional"] == [p]
+    assert get(pg, biz, f"/returns/{quarter}/sections/hsn_b2b")["provisional"] == []
+    assert get(pg, biz, f"/returns/{iff}")["provisional"] == []  # the IFF itself has nothing provisional
+
+    _clock(2026, 12, 13)  # the due date itself: still provisional
+    assert len(get(pg, biz, f"/returns/{quarter}")["provisional"]) == 1
+    _clock(2026, 12, 14)  # past it: the IFF can't be filed any more, so the documents are simply in the quarter
+    ret = get(pg, biz, f"/returns/{quarter}")
+    assert ret["provisional"] == [] and "C-19" in codes(ret)
+    assert numbers(pg, biz, quarter, "b2b", "invoice_number") == [inv["doc_number"]]
+
+    _clock(2026, 12, 10)  # submitted on the portal: out of the quarter, so nothing provisional either (#489)
+    assert post(pg, biz, f"/returns/{iff}/submitted", {"submitted_on": "2026-12-10"}).status_code == 200
+    assert get(pg, biz, f"/returns/{quarter}")["provisional"] == []
