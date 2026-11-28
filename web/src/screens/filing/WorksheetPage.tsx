@@ -278,8 +278,8 @@ const REASON_SHORT: Record<string, string> = { reverse_charge: "Reverse charge",
 const isZero = (v: string) => /^\s*0*(\.0*)?\s*$/.test(v);
 
 /**
- * Tax on the purchase bills confirmed for this period (#546, D-129), by bill date, for 4(A)(5) "All other ITC". Reference
- * only: "Copy into 4(A)(5)" fills those boxes on the 4(A) tab, and nothing counts until the person saves. Bills kept out
+ * Tax on the purchase bills confirmed for this period (#546, D-129), by the date the goods arrived (else the bill date,
+ * #550), for 4(A)(5) "All other ITC". Reference only: "Copy into 4(A)(5)" fills those boxes on the 4(A) tab, and nothing counts until the person saves. Bills kept out
  * (reverse charge, CGST and SGST from another state, no tax) are listed with the reason. Wording from the GST CA expert.
  */
 function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined; error: ApiError | null; onCopy: (values: Record<string, string>) => void }) {
@@ -291,7 +291,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
   const copy = () => onCopy(Object.fromEntries(TAX_HEADS.filter((h) => h !== "sgst").map((h) => [data.copy_to[h], isZero(data.total[h]) ? "" : data.total[h]])));
   return (
     <Panel
-      title="From your purchase bills (by bill date)"
+      title="From your purchase bills (by date received, or bill date)"
       aside={
         <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0} onClick={copy}>
           Copy into 4(A)(5)

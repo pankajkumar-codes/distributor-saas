@@ -161,3 +161,32 @@ def test_the_audit_row_names_the_section_and_no_values(shop):  # noqa: F811
     assert set(data) == {"review_id", "draft_id", "lines", "purpose", "reverse_charge"}
     assert (data["purpose"], data["reverse_charge"]) == ("business_use", False)
     assert SUPPLIER not in str(data)
+
+
+def test_the_goods_received_date_is_kept_checked_and_listed(shop):  # noqa: F811
+    pg, biz, _ = shop
+    (d,) = read_as(shop, "laptop.pdf", invoice("S-1"), "business_use")
+    url = f"/api/v1/b/{biz}/purchase-drafts/{d['id']}/confirm"
+    base = confirm_body(d, purpose="business_use", lines=[use_line()])
+    r = post(pg, url, {**base, "received_on": "2000-01-01"})
+    assert (r.status_code, r.json()["error"]["code"], r.json()["error"]["field"]) == (
+        422, "received_on_before_bill", "received_on")
+    r = post(pg, url, {**base, "received_on": "2999-01-01"})
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "received_on_in_future")
+    r = post(pg, url, {**base, "received_on": base["doc_date"]})  # the bill date itself is no date at all
+    assert (r.status_code, r.json()["received_on"]) == (201, None)
+    (e,) = read_as(shop, "chair.pdf", invoice("S-2"), "business_use")
+    late = post(pg, f"/api/v1/b/{biz}/purchase-drafts/{e['id']}/confirm",
+                {**confirm_body(e, doc_number="S-2", purpose="business_use", lines=[use_line()]),
+                 "doc_date": "2026-01-10", "received_on": "2026-02-03"})
+    assert (late.status_code, late.json()["received_on"]) == (201, "2026-02-03"), late.text
+    listed = get(pg, f"/api/v1/b/{biz}/purchase-invoices?purpose=business_use").json()["invoices"]
+    assert sorted((i["doc_number"], i["received_on"]) for i in listed) == [("S-2", "2026-02-03"), ("SUP-1", None)]
+    (f,) = read_as(shop, "desk.pdf", invoice("S-3"), "business_use")
+    with pytest.raises(Exception, match="purchase_reviews_received_after_bill"):  # the database holds the rule too
+        with pg.owner.begin() as c:
+            c.execute(text(
+                "insert into imports.purchase_reviews (id, business_id, draft_id, decision, supplier_gstin, doc_number,"
+                " doc_key, fy, doc_date, created_by, purpose, received_on) values (:i, :b, :d, 'confirmed', :g, 'S-3',"
+                " 'S-3', '2025-26', '2026-01-10', :u, 'business_use', '2026-01-09')"),
+                {"i": uuid.uuid4(), "b": biz, "d": f["id"], "g": SUPPLIER, "u": uuid.uuid4()})

@@ -205,6 +205,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                         <div className="sub2">
                           {c.supplier_name ?? c.supplier_gstin} · {c.line_count} line{c.line_count === 1 ? "" : "s"}
                           {c.reverse_charge ? " · Reverse charge" : ""}
+                          {c.received_on ? ` · Received ${formatDate(c.received_on)}` : ""}
                         </div>
                       </td>
                       <td className="num">{formatDate(c.doc_date)}</td>

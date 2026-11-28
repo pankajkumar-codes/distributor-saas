@@ -1981,8 +1981,8 @@ export interface paths {
         };
         /**
          * Worksheet Purchases
-         * @description Tax on the purchase bills confirmed for this return's period, by bill date, for 4(A)(5). 409 when the plan does
-         *     not allow the worksheet.
+         * @description Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,
+         *     #550), for 4(A)(5). 409 when the plan does not allow the worksheet.
          */
         get: operations["worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get"];
         put?: never;
@@ -5905,6 +5905,8 @@ export interface components {
              * @enum {string}
              */
             purpose: "resale" | "business_use";
+            /** Received On */
+            received_on?: string | null;
             /**
              * Reverse Charge
              * @default false
@@ -5953,6 +5955,8 @@ export interface components {
              * @default []
              */
             received: components["schemas"]["PurchaseReceivedOut"][];
+            /** Received On */
+            received_on?: string | null;
             /**
              * Reverse Charge
              * @default false

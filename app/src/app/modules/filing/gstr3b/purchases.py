@@ -10,8 +10,8 @@ typed entries, which the business checks and saves. The rules are the GST CA exp
 - A bill on which a supplier from another state charged CGST and SGST is kept out: no ITC, the portal shows it in 4(D)(2).
 - A bill with no tax on it (a composition supplier's bill of supply, exempt or nil-rated goods) gives no ITC; it is counted
   so the business sees it, with no amount.
-- Bills count in the period of their bill date. That is a fair default, not the law: credit needs the bill in GSTR-2B and
-  the goods received, which the warning says.
+- Bills count in the period the goods arrived (`received_on`, #550; s.16(2)(b), for goods in lots the last lot), or of
+  their bill date when the business gave no such date. Credit also needs the bill in GSTR-2B, which the warning says.
 
 Every bill confirmed in the app has a supplier GSTIN (the confirm refuses one without), so "registered supplier" holds.
 Imports and ISD bills cannot be confirmed as purchase bills today. Money is Decimal throughout, as stored.
@@ -99,13 +99,13 @@ def totals(bills: list[dict], own_state: str) -> PurchaseItc:
 
 
 def bills_in(tx, business: uuid.UUID, start: date, end: date) -> list[dict]:
-    """One row per confirmed bill dated in the period, with its lines' tax summed. Reads only the published view."""
+    """One row per confirmed bill whose goods arrived in the period (or, with no such date, dated in it), with its lines' tax summed. Reads only the published view."""
     rows = tx.execute(text(
         "select review_id, supplier_gstin, doc_number, purpose, reverse_charge,"
         " sum(igst) as igst, sum(cgst) as cgst, sum(sgst) as sgst, sum(cess) as cess"
-        " from imports.v_purchase_lines where business_id = :b and doc_date between :s and :e"
-        " group by review_id, supplier_gstin, doc_number, doc_date, purpose, reverse_charge"
-        " order by doc_date, supplier_gstin, doc_number, review_id"), {"b": business, "s": start, "e": end}).all()
+        " from imports.v_purchase_lines where business_id = :b and coalesce(received_on, doc_date) between :s and :e"
+        " group by review_id, supplier_gstin, doc_number, doc_date, received_on, purpose, reverse_charge"
+        " order by coalesce(received_on, doc_date), supplier_gstin, doc_number, review_id"), {"b": business, "s": start, "e": end}).all()
     return [dict(r._mapping) for r in rows]
 
 

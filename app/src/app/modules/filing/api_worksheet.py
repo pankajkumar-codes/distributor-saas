@@ -202,8 +202,8 @@ def _taxes(t: dict) -> PurchaseTaxOut:
 
 @router.get("/returns/{instance_id}/worksheet/purchases", dependencies=PREPARE)
 def worksheet_purchases(instance_id: str, uow: BusinessUoW) -> PurchaseItcOut:
-    """Tax on the purchase bills confirmed for this return's period, by bill date, for 4(A)(5). 409 when the plan does
-    not allow the worksheet."""
+    """Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,
+    #550), for 4(A)(5). 409 when the plan does not allow the worksheet."""
     inst = _instance_or_404(uow, instance_id)
     worksheet.require_allowed(uow)
     got = purchase_tax.purchase_itc(uow.tx, uow.principal.business_id, inst.gstin, inst.period_start, inst.period_end)

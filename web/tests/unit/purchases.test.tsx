@@ -131,6 +131,9 @@ describe("purchase invoices", () => {
     expect(screen.getByRole("button", { name: "Confirm this bill" })).toBeInTheDocument();
     const start = startingState(draft() as unknown as Parameters<typeof startingState>[0]);
     expect(confirmBody(start.head, start.lines, "business_use").lines[0]).toMatchObject({ product_id: null, new_item: null });
+    expect(confirmBody(start.head, start.lines).received_on).toBeNull(); // blank: the goods came on the bill date (#550)
+    expect(confirmBody({ ...start.head, received: "2026-11-05" }, start.lines).received_on).toBe("2026-11-05");
+    fireEvent.change(screen.getByLabelText("Received on (optional)"), { target: { value: "2026-11-05" } });
   });
 
   it("marks each hard-to-read field and reads the note out with it, without a list above the form (#412)", async () => {
