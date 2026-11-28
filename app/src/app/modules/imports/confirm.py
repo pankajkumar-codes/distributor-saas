@@ -21,7 +21,7 @@ import os
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import text
@@ -145,6 +145,32 @@ def _cgst_sgst_paisa(uow: UnitOfWork, included: list[_Row], today: date) -> bool
         if 0 < gap <= allowed:
             return True
     return False
+
+
+
+def _meesho_dates(included: list[_Row], period: tuple[str, ...]):
+    """(month_number as Meesho wrote it, date that places the row) for each included row that has both, where the
+    month number reads as a number; a value that does not is left alone, never guessed (D-127, issue #543)."""
+    for r in included:
+        d = _date_of(r.values, period)
+        try:
+            month = int(str(r.values.get("month_number") or "").strip())
+        except ValueError:
+            continue
+        if d is not None:
+            yield month, d
+
+
+def _meesho_month_differs(included: list[_Row], period: tuple[str, ...]) -> bool:
+    """Does any row's own date fall in a different month from the file's month_number? Meesho's month matched the
+    right date on every real row, so a difference means something odd: a warning, never a block."""
+    return any(month != d.month for month, d in _meesho_dates(included, period))
+
+
+def _meesho_return_on_month_end(included: list[_Row], period: tuple[str, ...]) -> bool:
+    """Is any return dated on the last day of a month? The credit note can be dated the next day, which is the
+    next month's return, so the seller is told to check it."""
+    return any((d + timedelta(days=1)).month != d.month for _, d in _meesho_dates(included, period))
 
 
 def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
@@ -359,6 +385,11 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
             block("hsn_too_short", short)
         if band_missing:
             notes.append(Note("hsn_band_missing", _label(uow, "hsn_band_missing", today)))
+    if period is not None and reader is not None and getattr(reader, "section", None) == "meesho":
+        if _meesho_month_differs(included, period):
+            notes.append(Note("meesho_month_differs", _label(uow, "meesho_month_differs", today)))
+        if reader.id == "meesho_returns_v1" and _meesho_return_on_month_end(included, period):
+            notes.append(Note("meesho_return_month_end", _label(uow, "meesho_return_month_end", today)))
     if _cgst_sgst_paisa(uow, included, today):
         notes.append(Note("cgst_sgst_paisa", _label(uow, "cgst_sgst_paisa", today)))
 

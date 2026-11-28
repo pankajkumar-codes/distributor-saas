@@ -168,7 +168,7 @@ def test_a_file_that_repeats_a_record_of_another_live_file_with_other_values_cla
     out = check(shop, ids[1]).json()
     clash = next(b for b in out["blockers"] if b["code"] == "rows_conflict_across_runs")
     assert clash["count"] == 2
-    assert "period_date_unconfirmed" in [b["code"] for b in out["blockers"]]  # Flipkart and Meesho wait for CA item 1
+    assert "period_date_unconfirmed" not in [b["code"] for b in out["blockers"]]  # M-4 is answered (D-127, #543)
     listed = rows(shop, ids[1])
     assert [a["action"] for a in listed[0]["allowed_actions"]] == ["set_aside"]
     for r in listed:
@@ -203,3 +203,50 @@ def test_a_blank_key_part_still_clashes_across_files(shop):  # noqa: F811
     blockers = {b["code"]: b for b in check(shop, ids[1]).json()["blockers"]}
     assert blockers["rows_conflict_across_runs"]["count"] == 1
     assert [a["action"] for a in rows_two[0]["allowed_actions"]] == ["set_aside"]
+
+
+def meesho_run(shop, rows, headers, name="m.zip"):  # noqa: F811
+    entry = "tcs_sales_return.xlsx" if "cancel_return_date" in headers else "tcs_sales.xlsx"
+    upload_id, _ = upload(shop, "meesho", name, fxa.zipped({entry: fxm.workbook(rows, headers=headers)}), "application/zip")
+    run_jobs(shop)
+    return state(shop, upload_id)["run_id"]
+
+
+def on_day(day):
+    """Reads from `day` on: the shop's frozen clock is 13 Nov, before the 28 Nov refdata rows (D-127)."""
+    from datetime import datetime
+
+    from app.modules.imports.tests.test_uploads_postgres import app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(*day, 12, tzinfo=IST))
+
+
+def meesho_notes(shop, run_id):  # noqa: F811
+    on_day((2026, 11, 28))
+    return [n["code"] for n in check(shop, run_id).json()["notes"]]
+
+
+def test_a_meesho_row_whose_date_is_in_another_month_than_month_number_is_warned_never_blocked(shop):  # noqa: F811
+    same = meesho_run(shop, [fxm.sale("1", gstin=GSTIN)], fxm.SALES_HEADERS)  # manifest in July, month_number 7
+    assert "meesho_month_differs" not in meesho_notes(shop, same)
+    odd = meesho_run(shop, [fxm.sale("2", gstin=GSTIN, month_number="8")], fxm.SALES_HEADERS, name="n.zip")
+    on_day((2026, 11, 28))
+    out = check(shop, odd).json()
+    assert "meesho_month_differs" in [n["code"] for n in out["notes"]]
+    assert "meesho_month_differs" not in [b["code"] for b in out["blockers"]]  # a warning, not a block
+    unreadable = meesho_run(shop, [fxm.sale("3", gstin=GSTIN, month_number="null")], fxm.SALES_HEADERS, name="o.zip")
+    assert "meesho_month_differs" not in meesho_notes(shop, unreadable)  # no number to compare, nothing guessed
+
+
+def test_a_meesho_return_dated_on_the_last_day_of_a_month_is_warned(shop):  # noqa: F811
+    mid = meesho_run(shop, [fxm.sale("1", gstin=GSTIN, **{"cancel_return_date": "2026-07-20 00:00:00"})], fxm.RETURN_HEADERS)
+    assert "meesho_return_month_end" not in meesho_notes(shop, mid)
+    end = meesho_run(shop, [fxm.sale("2", gstin=GSTIN, **{"cancel_return_date": "2026-07-31 00:00:00"})], fxm.RETURN_HEADERS,
+                     name="e.zip")
+    on_day((2026, 11, 28))
+    out = check(shop, end).json()
+    assert "meesho_return_month_end" in [n["code"] for n in out["notes"]]
+    assert "meesho_return_month_end" not in [b["code"] for b in out["blockers"]]
+    sales_end = meesho_run(shop, [fxm.sale("3", gstin=GSTIN, manifest="2026-07-31 00:00:00")], fxm.SALES_HEADERS, name="s.zip")
+    assert "meesho_return_month_end" not in meesho_notes(shop, sales_end)  # only returns carry this guard
