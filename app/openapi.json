@@ -1852,6 +1852,20 @@
         "title": "ChecklistItem",
         "type": "object"
       },
+      "ClearSubmittedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ClearSubmittedIn",
+        "type": "object"
+      },
       "CodeSent": {
         "properties": {
           "code_max_tries": {
@@ -10575,6 +10589,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "submitted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted On"
           }
         },
         "required": [
@@ -11376,6 +11402,42 @@
           "has_more"
         ],
         "title": "StockPageOut",
+        "type": "object"
+      },
+      "SubmittedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "submitted_on": {
+            "format": "date",
+            "title": "Submitted On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "submitted_on"
+        ],
+        "title": "SubmittedIn",
+        "type": "object"
+      },
+      "SubmittedOut": {
+        "properties": {
+          "submitted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted On"
+          }
+        },
+        "required": [
+          "submitted_on"
+        ],
+        "title": "SubmittedOut",
         "type": "object"
       },
       "SupportGrant": {
@@ -19215,6 +19277,130 @@
           }
         },
         "summary": "Get Section",
+        "tags": [
+          "filing"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/returns/{instance_id}/submitted": {
+      "post": {
+        "description": "An IFF the user submitted on the GST portal and has not filed yet (#489, D-122). Its documents stay with the IFF and\nthe quarterly GSTR-1 is blocked (C-20) until the IFF is marked filed. 409 `not_iff`, `period_not_open`,\n`already_submitted` or `quarter_locked`; 422 for a date in the future, before the month ends or after the due date.",
+        "operationId": "mark_submitted_api_v1_b__business_id__returns__instance_id__submitted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmittedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Submitted",
+        "tags": [
+          "filing"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/returns/{instance_id}/submitted/clear": {
+      "post": {
+        "description": "Takes back a submitted mark made by mistake, with a reason; the IFF's documents go back to the quarter (C-19).",
+        "operationId": "clear_submitted_api_v1_b__business_id__returns__instance_id__submitted_clear_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearSubmittedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Submitted",
         "tags": [
           "filing"
         ]
