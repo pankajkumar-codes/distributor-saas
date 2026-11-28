@@ -544,6 +544,6 @@ operator GSTIN), through the same two views as own documents (additive: columns 
 **Not done yet:** `treatment_confirmed` is still false, so none of this runs for a real file. Check C-18 still blocks every
 marketplace line, because neither file has a unit and the portal's unit list needs one (a default unit is a CA/CEO
 choice, open). Marketplace B2B with the E-Commerce GSTIN (`gstr1.marketplace_b2b_fill_etin`) and CDNUR for marketplace B2CL
-returns are not built: no mapper produces a buyer GSTIN or links a return to its original invoice yet. The M7 omission
-text on the return still says marketplace reports are left out until slice E.
+returns are not built: no mapper produces a buyer GSTIN or links a return to its original invoice yet. Table 14 (tax collected by e-commerce operators, the M-1 TCS tab) is still not in the file: the seller enters it on the portal.
+The M7 omission text on the return still says marketplace reports are left out until slice E.
 
