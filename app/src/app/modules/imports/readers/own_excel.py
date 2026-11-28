@@ -2,8 +2,8 @@
 
 The layout is ours: one row per invoice line on a sheet named `Invoices` (or a CSV with the same
 headers). `COLUMNS` below is the single list both this reader and the template download are built from,
-so the two cannot drift. It still ships unverified (refdata `imports.profile.own_invoices_excel_v1.verified`
-is false) until the owner has filled one real month and run the local checker.
+so the two cannot drift. Because the layout is ours, it is verified (refdata
+`imports.profile.own_invoices_excel_v1.verified` true; CEO decision 28-Nov-2026, #533).
 
 What the reader does: reads each row as typed (signed amounts, the rate as the number typed, never
 inferred or checked against a rate table), keeps only the buyer's GSTIN of the buyer's details (the
@@ -123,7 +123,7 @@ class OwnExcelReader(HeaderReader):
             dedup_key=DEDUP,
             occurrence_field="line",
             occurrence_by_position=True,
-            verified=False,  # our own layout, still unchecked against a month a seller really filled in
+            verified=True,  # our own layout, the same COLUMNS as the template download (CEO decision 28-Nov-2026, #533)
             notes="Own sales invoices template (R1-M5); one row per invoice line.",
         )
 

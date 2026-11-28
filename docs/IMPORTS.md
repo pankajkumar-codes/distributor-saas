@@ -25,10 +25,10 @@ header spellings that may carry each one, its kind (`text`, `integer`, `decimal`
 fields form the de-duplication key. Profiles are plain data (`MappingProfile.from_dict`)
 so they can later be stored per business.
 
-**No marketplace profiles exist yet.** They are written by the channel-adapter owner
-from real, redacted sample reports (OPEN_QUESTIONS.md question 2) and set
-`verified=True` only after being checked against those samples. Every result carries
-`profile_verified` so the UI can warn on an unverified layout.
+A profile is set `verified=True` only after it has been checked against a real report
+(OPEN_QUESTIONS.md question 2), and confirm refuses a run from an unverified layout. Verified
+today (D-125, D-126, D-128): the own-invoices Excel template, Amazon MTR B2C and B2B, Meesho tcs_sales
+and tcs_sales_return, and Flipkart Sales and Cash Back. Still unverified: own-invoice PDFs. Every result carries `profile_verified` so the UI can warn on an unverified layout.
 
 ## Rules the parser enforces
 
@@ -329,7 +329,7 @@ Included rows are `new` and `changed` rows and held rows the user accepted or fi
 | Code | When |
 |---|---|
 | `profile_not_verified` | the layout is not verified (LLD-7 L7-13). A local demo (`DEMO_READERS=1` in a debug environment, never on Lambda) opens this gate so synthetic files can be taken end to end; production profiles stay unverified. |
-| `period_date_unconfirmed` | the profile has no `imports.profile.<id>.period_field` row. Flipkart and Meesho have none until the CA answers (question sheet M-4). |
+| `period_date_unconfirmed` | the profile has no `imports.profile.<id>.period_field` row. Flipkart and Meesho have one since M-4 was answered (D-127, issue #543); the Meesho two are provisional. |
 | `rows_undecided`, `rows_invalid`, `rows_conflict` | a held row has no decision; a row could not be read; the file repeats a record with other values. Nothing is left out silently. |
 | `document_rows_disagree` | lines of one document (own invoices: seller GSTIN, type, number, and the financial year of its date) differ on date, original invoice, buyer GSTIN or total. |
 | `rows_conflict_across_runs` | a reader with a `cross_run_key` (Meesho: GSTIN, sub-order number, order date) has a live row of another file with the same key and different values. The user may set aside the new row (the only decision offered on a `new` or `changed` row, and only for such a clash); an older confirmed row stays. Reported even while the period date is open. |
@@ -465,6 +465,8 @@ A business uploads a supplier's invoice as a PDF, or as a photo of a paper bill 
 - **Reading.** A PDF with a text layer goes through the same sandboxed text reader as own-invoice PDFs (`pdf_text_v1`), one draft per invoice found. A photo, or a PDF with a page that has no text, is **kept and gets one blank draft** (`reader: "none"`, every document field named in `unclear`), because no picture reader is switched on (Bedrock is off, D-077; OCR is not selected in production, D-078). The business types the invoice in against the stored file. Unlike own-invoice PDFs, a scan is not refused: the file is the paper to check against. A file that is not what its name says, or is encrypted, too big or too complex, is rejected with a plain message. The same file (checksum) twice is rejected the second time (`already_uploaded`), so a retry creates nothing twice.
 - **Product names (#429, D-108).** The text reader keeps each line's item description (a column headed Description, Item, Product, Particulars, Goods or "Name of goods"; headings with Code, No, Sr, Sl or Id are not it). A row whose every cell sits under that heading is the line above's description wrapped, and is joined onto it. Spaces are folded and anything over 100 characters is cut at the last whole word. It is stored on `purchase_draft_lines.description` and the review screen offers it as the **product name**, which the business checks and may change; the name confirmed is the one sent, so nothing reaches the catalog unseen. A PDF without such a column, a photo and a scan give no name (typed in). A missing description is never added to `unclear`. Own sales invoice tables (`to_table`) drop it, so R1 staging, holds and the cross-check are unchanged. A serial-number column (S.No, Sr, Sl, #) is now a column of its own, so its numbers never join the description. **Not claimed:** tried on synthetic PDFs only, not on real supplier bills.
 - **From Products > Import.** The product import page links to Purchase invoices for a supplier's bill (PDF or photo); the CSV and Excel import is unchanged.
+- **Two sections (#546, D-129).** Each file is uploaded under a section (`purpose`): `resale`, "Goods I'll sell", or `business_use`, "Setup and business use" (laptops, furniture, rent, professional fees). The screen lists each section's files, bills to check (`GET /purchase-drafts?purpose=`) and confirmed bills (`GET /purchase-invoices?purpose=`, with the tax total) in its own tab. The business may move a bill to the other section on the check screen: the confirm's `purpose` is what counts, and it is kept on the review and on each line. A **business-use** bill receives nothing: no product, no stock movement, and its lines may leave HSN (or SAC) and quantity blank; sending a product or a new item for one is refused (`business_use_has_no_product`). A **goods** bill is received as before. The database checks a line's shape against its purpose. A **Reverse charge** tick (`reverse_charge`) is kept on the review. Both appear in `imports.v_purchase_lines`, in the purchase register (`section`, `reverse_charge`) and in the monthly workbook (Section, Reverse charge columns).
+- **Matching to your products (D-129).** On a goods bill that is still open, a read line whose description is the name of exactly one active product (spaces folded, case ignored) comes with `match` (the product's id, code and name), and the check screen puts the line into that product and says so. The business can change it. A name two products share, or none has, is not matched, and nothing is guessed from HSN or code. Matching is never offered for business use.
 - **Review rules (server-side).** The supplier GSTIN is checked for shape and check character only (never "registered"); the invoice number 1 to 40 printable characters; the date not in the future; 1 to `imports.purchase.max_lines` lines; HSN by `hsn.pattern`; quantity above zero; amounts exact `Decimal` text, never negative; a line has IGST, or CGST and SGST, not both. Tax amounts and rates are stored as the business confirmed them: nothing is recomputed, defaulted or "fixed", and no rate list is assumed. Each confirmed line keeps the id of the draft line it came from (none when typed in), and each draft keeps its file and pages.
 - **Business type never blocks (CEO, 2026-11-18, D-095).** Upload, complete, confirm and discard work whether or not the business has chosen a type; the earlier 409 `business_type_required` is gone.
 - **Insert-only.** `purchase_drafts`, `purchase_draft_lines`, `purchase_reviews` and `purchase_review_lines` refuse UPDATE, DELETE and TRUNCATE for every role. A draft is decided once (a second confirm or discard is 409). A confirmed purchase is unique per business, supplier GSTIN, financial year and number, case and spaces folded (409 `purchase_already_confirmed`); whether Rule 46(b) folding is right for supplier numbers needs a CA check, as for sales documents.
@@ -492,3 +494,18 @@ reasons and decisions stay; nothing is deleted. The rule ships off (`retention.p
 a dry run still counts) and a missing period row means keep. The definer may read only `id, business_id, status, created_at,
 raw_deleted_at` and change only `status, raw_deleted_at, updated_at` on `imports.uploads`; never a file name or checksum.
 
+
+## Marketplace documents (D-127, issue #544, slice D1)
+
+`imports/marketplace_documents.py` turns the included rows of a Meesho or Flipkart run into the same `Doc` objects
+as own invoices (pure, no database). Meesho: the value is `total_taxable_sale_value` (shipping is already in it and
+is never added); tax is CGST and SGST each half of `tax_amount` rounded half up when the customer is in the seller's
+state, else IGST; a sale is dated by `manifest_date` (`order_date` as a fallback), a return by
+`cancel_return_date`; the sub order number stands in as the document number. Flipkart: Sale is an invoice and Return
+a credit note by Buyer Invoice ID and date; a Cancellation with value is a credit note and a Return Cancellation a
+sale document; signed amounts on a credit note are made positive.
+
+**Not done yet (later slices):** nothing calls these mappers. Confirm still says `treatment_unconfirmed` for every
+platform profile, `imports.documents` has no operator GSTIN column, and the return build has no B2CS Type E, no
+E-Commerce GSTIN on B2B and no marketplace netting. Flipkart's file has no operator GSTIN, which still has to be
+sourced. The period field rows and the two Meesho warnings are slice C (#543).
