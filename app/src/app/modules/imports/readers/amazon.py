@@ -1,8 +1,9 @@
 """Amazon's Merchant Tax Report readers (R1-M4 S1; platform-reader-spec section 2): the monthly
 `MTR_B2C-...csv` and `MTR_B2B-...csv` files, usually inside a zip, UTF-8 with a BOM.
 
-Written from the spec's header list, not yet from a checked sample: the profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note
+Written from the spec's header list. The B2C profile has since been checked against the owner's real reports
+and is verified (#533); the B2B profile has not and stays unverified (refdata `imports.profile.<id>.verified`
+false), so every B2B run carries the "layout unchecked" note
 until a real file confirms the headers. Only headers the spec names exactly are read; the shipping,
 gift-wrap and TCS columns are not (their exact names are not in the spec, and the shipping value basis
 is open with the CA).
@@ -134,8 +135,11 @@ class AmazonReader(HeaderReader):
             version="1",
             fields=COMMON + (B2B_FIELDS if self.kind == "b2b" else ()),
             dedup_key=DEDUP,
-            verified=False,  # written from the spec; a real file must confirm the headers
-            notes="Merchant Tax Report; headers from platform-reader-spec section 2, unchecked against a real file.",
+            # B2C checked on 28-Nov-2026 against the owner's real July-September 2026 reports (scripts/check_reader.py:
+            # 33 of 33 headers, every row read; #533). No real B2B report has been seen yet, so B2B stays unchecked.
+            verified=self.kind == "b2c",
+            notes="Merchant Tax Report; headers from platform-reader-spec section 2"
+            + ("; B2C checked against real reports." if self.kind == "b2c" else ", unchecked against a real file."),
         )
 
     def classify(self, row, context=None):

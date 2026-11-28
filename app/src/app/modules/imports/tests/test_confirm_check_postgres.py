@@ -57,20 +57,37 @@ def good(number="INV-1", **kw):
     return fx.line(number, **{"gstin": GSTIN, "hsn": FULL, **kw})
 
 
-def test_a_clean_file_is_blocked_only_by_the_unverified_layout_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
+def test_a_clean_file_of_own_invoices_can_be_confirmed_without_the_demo_gate(shop, monkeypatch):  # noqa: F811
+    # The own-invoices template is our own layout and is verified (#533), so no demo flag is needed.
+    monkeypatch.delenv("DEMO_READERS", raising=False)
     run_id = stage(shop, [good("INV-1"), good("INV-2")])
     out = check(shop, run_id)
-    assert out.status_code == 200 and codes(out) == ["profile_not_verified"] and not out.json()["can_confirm"]
-    monkeypatch.setenv("DEMO_READERS", "1")
+    assert out.status_code == 200 and out.json()["can_confirm"] and out.json()["included"] == 2
+    assert out.json()["blockers"] == []
+
+
+def amazon_b2b(shop):  # noqa: F811
+    """A run from a layout no real file has confirmed yet (Amazon MTR B2B, #533)."""
+    z = fxa.zipped({"MTR_B2B-JUL-2026.csv": fxa.b2b_good(gstin=GSTIN)})
+    upload_id, _ = upload(shop, "amazon", "b2b.zip", z, "application/zip")
+    run_jobs(shop)
+    return state(shop, upload_id)["run_id"]
+
+
+def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("DEMO_READERS", raising=False)
+    run_id = amazon_b2b(shop)
     out = check(shop, run_id)
-    assert out.json()["can_confirm"] and out.json()["included"] == 2 and out.json()["blockers"] == []
+    assert out.status_code == 200 and "profile_not_verified" in codes(out) and not out.json()["can_confirm"]
+    monkeypatch.setenv("DEMO_READERS", "1")
+    assert "profile_not_verified" not in codes(check(shop, run_id))
 
 
 def test_the_demo_flag_does_nothing_outside_a_debug_environment(shop, monkeypatch):  # noqa: F811
     monkeypatch.setenv("DEMO_READERS", "1")
     monkeypatch.setattr("app.modules.imports.confirm.debug_env", lambda: False)
-    run_id = stage(shop, [good()])
-    assert codes(check(shop, run_id)) == ["profile_not_verified"]
+    run_id = amazon_b2b(shop)
+    assert "profile_not_verified" in codes(check(shop, run_id))
 
 
 def test_held_rows_block_until_each_is_decided_and_a_fix_or_set_aside_clears_it(shop, demo):  # noqa: F811

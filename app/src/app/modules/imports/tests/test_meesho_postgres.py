@@ -36,7 +36,7 @@ def test_a_month_zip_stages_a_sales_run_and_a_returns_run_and_holds_the_adjustme
     assert run_jobs(shop) == ["done"]
     assert state(shop, upload_id)["status"] == "parsed"
     runs = pg.owner.connect().execute(text("select profile_id, profile_verified from imports.import_runs order by 1")).all()
-    assert [(r.profile_id, r.profile_verified) for r in runs] == [("meesho/orders@1", False), ("meesho/returns@1", False)]
+    assert [(r.profile_id, r.profile_verified) for r in runs] == [("meesho/orders@1", True), ("meesho/returns@1", True)]
     counts = {(r.status, r.hold_reason): r.n for r in pg.owner.connect().execute(
         text("select status, hold_reason, count(*) n from imports.import_rows group by 1, 2"))}
     assert counts == {("new", None): 3, ("held", "price_adjustment"): 1}
