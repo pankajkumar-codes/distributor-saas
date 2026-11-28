@@ -120,6 +120,17 @@ def test_igst_with_cgst_or_sgst_and_unequal_halves_are_held_but_arithmetic_is_no
     assert verdict(one(taxable="200", rate="18", cgst="1", sgst="1")) is None  # wrong tax, not this reader's call
 
 
+def test_a_paisa_between_cgst_and_sgst_is_read_when_the_context_allows_it_and_held_otherwise():  # D-124
+    from app.modules.imports.readers.own_excel import MAX_DIFF_KEY
+
+    allowed = {**CONTEXT, MAX_DIFF_KEY: Decimal("0.01")}
+    assert verdict(one(cgst="18.00", sgst="17.99"), allowed) is None
+    assert verdict(one(cgst="17.99", sgst="18.00"), allowed) is None  # either way round
+    assert verdict(one(cgst="18.00", sgst="17.98"), allowed) == (HELD, "sanity")  # two paise
+    assert verdict(one(cgst="18.00", sgst="17.99")) == (HELD, "sanity")  # no value in the context: no gap allowed
+    assert verdict(one(cgst="18.00", sgst="17.99"), {**CONTEXT, MAX_DIFF_KEY: Decimal("0")}) == (HELD, "sanity")
+
+
 def test_dates_are_real_excel_dates_or_typed_text_and_a_bad_one_is_invalid():
     import datetime as dt
 
