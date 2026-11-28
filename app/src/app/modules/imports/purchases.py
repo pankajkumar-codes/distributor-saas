@@ -615,18 +615,31 @@ def discard(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
     return get_draft(uow, draft_id)
 
 
+_CONFIRMED_SQL = (
+    "select r.id, r.draft_id, r.supplier_gstin, r.supplier_name, r.doc_number, r.doc_date, r.invoice_total,"
+    " t.n, r.created_at, r.purpose, r.reverse_charge, t.tax, r.received_on"
+    " from imports.purchase_reviews r cross join lateral (select count(*) as n,"
+    "  coalesce(sum(l.igst + l.cgst + l.sgst + l.cess), 0) as tax from imports.purchase_review_lines l"
+    "  where l.review_id = r.id and l.business_id = r.business_id) t"
+    " where r.business_id = :b and r.decision = 'confirmed'")
+
+
+def _confirmed(row) -> Confirmed:
+    *head, purpose_, reverse_charge, tax_total, received_on = row
+    return Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total,
+                     received_on=received_on)
+
+
 def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[Confirmed], bool]:
     rows = uow.tx.execute(
-        text("select r.id, r.draft_id, r.supplier_gstin, r.supplier_name, r.doc_number, r.doc_date, r.invoice_total,"
-              " t.n, r.created_at, r.purpose, r.reverse_charge, t.tax, r.received_on"
-             " from imports.purchase_reviews r cross join lateral (select count(*) as n,"
-             "  coalesce(sum(l.igst + l.cgst + l.sgst + l.cess), 0) as tax from imports.purchase_review_lines l"
-             "  where l.review_id = r.id and l.business_id = r.business_id) t"
-             " where r.business_id = :b and r.decision = 'confirmed' and (cast(:p as text) is null or r.purpose = :p)"
+        text(_CONFIRMED_SQL + " and (cast(:p as text) is null or r.purpose = :p)"
              " order by r.doc_date desc, r.id desc limit :n offset :o"),
         {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
-    out = []
-    for *head, purpose_, reverse_charge, tax_total, received_on in rows[:limit]:
-        out.append(Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total,
-                             received_on=received_on))
-    return out, len(rows) > limit
+    return [_confirmed(r) for r in rows[:limit]], len(rows) > limit
+
+
+def get_confirmed(uow: UnitOfWork, review_id: uuid.UUID) -> Confirmed:
+    row = uow.tx.execute(text(_CONFIRMED_SQL + " and r.id = :r"), {"b": _business(uow), "r": review_id}).one_or_none()
+    if row is None:
+        raise Deny("not_found")  # unknown, discarded, or another business's bill
+    return _confirmed(row)

@@ -26,7 +26,7 @@ from platform_common.uow import BusinessUoW, parse_id
 from app.modules.catalog.interface import code_in_use
 
 from . import jobs as import_jobs
-from . import purchases
+from . import purchase_notes, purchases
 from .purchases import to_decimal
 
 router = APIRouter(tags=["purchases"])
@@ -332,6 +332,77 @@ def list_purchase_invoices(uow: BusinessUoW, page: Annotated[PageParams, Depends
                            purpose: Purpose | None = None):
     found, more = purchases.list_confirmed(uow, page.limit, page.offset, purpose)
     return PurchaseConfirmedListOut(invoices=[_confirmed_out(c) for c in found], has_more=more)
+
+
+@router.get("/b/{business_id}/purchase-invoices/{review_id}", response_model=PurchaseConfirmedOut, dependencies=VIEW)
+def get_purchase_invoice(review_id: str, uow: BusinessUoW):
+    return _confirmed_out(purchases.get_confirmed(uow, parse_id(review_id)))
+
+
+NoteKind = Literal["credit", "debit"]
+
+
+class PurchaseNoteIn(BaseModel):
+    """A supplier's credit or debit note against a confirmed bill (#551). Amounts are what the note says."""
+    model_config = ConfigDict(extra="forbid")
+
+    kind: NoteKind
+    note_number: Annotated[str, Field(max_length=40)]
+    note_date: date
+    taxable_value: Amount = "0"
+    igst: Amount = "0"
+    cgst: Amount = "0"
+    sgst: Amount = "0"
+    cess: Amount = "0"
+
+
+class PurchaseNoteOut(BaseModel):
+    id: str
+    review_id: str
+    kind: NoteKind
+    note_number: str
+    note_date: date
+    taxable_value: str
+    igst: str
+    cgst: str
+    sgst: str
+    cess: str
+    tax_total: str  # IGST + CGST + SGST + cess on the note
+    created_at: datetime
+
+
+class PurchaseNotesOut(BaseModel):
+    notes: list[PurchaseNoteOut]
+
+
+def _note_out(n: purchase_notes.Note) -> PurchaseNoteOut:
+    return PurchaseNoteOut(id=str(n.id), review_id=str(n.review_id), kind=n.kind, note_number=n.note_number,
+                           note_date=n.note_date, taxable_value=str(n.taxable_value), igst=str(n.igst), cgst=str(n.cgst),
+                           sgst=str(n.sgst), cess=str(n.cess), tax_total=str(n.igst + n.cgst + n.sgst + n.cess),
+                           created_at=n.created_at)
+
+
+@router.get("/b/{business_id}/purchase-invoices/{review_id}/notes", response_model=PurchaseNotesOut, dependencies=VIEW)
+def list_purchase_notes(review_id: str, uow: BusinessUoW):
+    return PurchaseNotesOut(notes=[_note_out(n) for n in purchase_notes.list_for(uow, parse_id(review_id))])
+
+
+@router.post("/b/{business_id}/purchase-invoices/{review_id}/notes", status_code=http.HTTP_201_CREATED,
+             response_model=PurchaseNoteOut, dependencies=CREATE)
+def add_purchase_note(review_id: str, body: PurchaseNoteIn, uow: BusinessUoW, request: Request,
+                      clock: Annotated[Clock, Depends(get_clock)],
+                      idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None):
+    """Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it."""
+    amounts = {name: to_decimal(getattr(body, name), name) for name in purchase_notes.AMOUNTS}
+
+    def make():
+        return _note_out(purchase_notes.add(uow, parse_id(review_id), kind=body.kind, note_number=body.note_number,
+                                            note_date=body.note_date, amounts=amounts, today=clock.today()))
+    if idempotency_key is None:
+        return make()
+    return run_once(uow.tx, uow.principal.business_id, idempotency_key, method=request.method,
+                    route=request.scope["route"].path, payload={"review": review_id, **body.model_dump(mode="json")},
+                    operation=lambda: make().model_dump(mode="json"))
 
 
 class PurchaseCodeCheckOut(BaseModel):
