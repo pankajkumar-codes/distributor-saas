@@ -489,7 +489,7 @@ export function ReturnPage() {
                   <p>{filed ? "This return is filed and locked. The file kept when you filed is beside this." : "There is no file to make for this return."}</p>
                 </section>
               )}
-              <FiledPanel businessId={businessId} instance={d.instance} role={role} />
+              <FiledPanel businessId={businessId} instance={d.instance} role={role} offerSubmitted />
             </div>
           ),
         },

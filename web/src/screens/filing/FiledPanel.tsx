@@ -95,6 +95,7 @@ function Submitted({ businessId, instance }: { businessId: string; instance: Ins
   const [on, setOn] = useState("");
   const [reason, setReason] = useState("");
   const [clearing, setClearing] = useState(false);
+  const [marking, setMarking] = useState(false); // one line until asked for: the panel sits on one-screen pages too
   const mark = useMarkSubmitted(businessId, instance.instance_id);
   const clear = useClearSubmitted(businessId, instance.instance_id);
   if (instance.submitted_on) {
@@ -130,16 +131,26 @@ function Submitted({ businessId, instance }: { businessId: string; instance: Ins
     );
   }
   const error = mark.isError && mark.error.field === "submitted_on" ? errorText(mark.error) : undefined;
+  if (!marking) {
+    return (
+      <p className="pad hint">
+        <Button variant="link" onClick={() => setMarking(true)}>
+          Submitted it on the portal but not filed yet?
+        </Button>{" "}
+        Mark it submitted, so its invoices stay out of the quarterly GSTR-1.
+      </p>
+    );
+  }
   return (
     <form
       className="pad stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        mark.mutate(on);
+        mark.mutate(on, { onSuccess: () => setMarking(false) });
       }}
     >
-      <p className="hint">Submitted this IFF on the portal but not filed it yet? Mark it submitted, so its invoices stay out of the quarterly GSTR-1.</p>
+      <p className="hint">The date you submitted this IFF on the portal. File it there later, then mark it filed below.</p>
       <div className="f2">
         <Field label="Date you submitted it" type="date" value={on} min={instance.period_end} max={todayIst()} onChange={(e) => setOn(e.target.value)} error={error} />
       </div>
@@ -204,8 +215,11 @@ function Locked({ businessId, instance, role }: { businessId: string; instance: 
   );
 }
 
-/** Record that the return was filed on the portal and lock it, or show that it is locked (R1-M8 S6). */
-export function FiledPanel({ businessId, instance, role }: { businessId: string; instance: Instance; role: string }) {
+/**
+ * Record that the return was filed on the portal and lock it, or show that it is locked (R1-M8 S6). `offerSubmitted`: on
+ * the IFF's own page, also the "submitted, not filed" mark (#489); the one-screen period page leaves it out.
+ */
+export function FiledPanel({ businessId, instance, role, offerSubmitted = false }: { businessId: string; instance: Instance; role: string; offerSubmitted?: boolean }) {
   if (instance.status !== "open" && instance.status !== "unlocked" && instance.status !== "filed_locked") return null;
   return (
     <Panel title={instance.status === "filed_locked" ? "Filed" : "After you file on the portal"} aside={instance.status === "filed_locked" ? <span className="chip chip-ok">Filed and locked</span> : undefined}>
@@ -214,7 +228,7 @@ export function FiledPanel({ businessId, instance, role }: { businessId: string;
         <Locked businessId={businessId} instance={instance} role={role} />
       ) : canLockReturns(role) ? (
         <>
-          {instance.form === "IFF" && instance.status === "open" && <Submitted businessId={businessId} instance={instance} />}
+          {offerSubmitted && instance.form === "IFF" && instance.status === "open" && <Submitted businessId={businessId} instance={instance} />}
           <MarkFiled businessId={businessId} instance={instance} />
         </>
       ) : (

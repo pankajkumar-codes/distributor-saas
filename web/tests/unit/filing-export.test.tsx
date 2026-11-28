@@ -287,7 +287,8 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
     server.reply(`${DETAIL}/submitted`, { status: 200, body: { submitted_on: "2026-12-10" } });
     server.reply(`${DETAIL}/submitted/clear`, { status: 200, body: { submitted_on: null } });
     open();
-    const submit = await screen.findByRole("button", { name: "Mark as submitted, not filed" });
+    fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
+    const submit = screen.getByRole("button", { name: "Mark as submitted, not filed" });
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Date you submitted it"), { target: { value: "2026-12-10" } });
     fireEvent.click(submit);
@@ -302,14 +303,15 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
     fireEvent.click(take);
     await waitFor(() => expect(sentTo(`${DETAIL}/submitted/clear`)).toHaveLength(1));
     expect(sentTo(`${DETAIL}/submitted/clear`)[0].body).toEqual({ reason: "wrong month" });
-    expect(await screen.findByRole("button", { name: "Mark as submitted, not filed" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" })).toBeInTheDocument();
   });
 
   it("shows a refused date under its field", async () => {
     server.reply(DETAIL, detail({}, iff));
     server.reply(`${DETAIL}/submitted`, { status: 422, body: { error: { code: "submitted_on_after_due", message: "x", field: "submitted_on" } } });
     open();
-    fireEvent.change(await screen.findByLabelText("Date you submitted it"), { target: { value: "2026-12-14" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
+    fireEvent.change(screen.getByLabelText("Date you submitted it"), { target: { value: "2026-12-14" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark as submitted, not filed" }));
     expect(await screen.findByText(/An IFF can be submitted only up to its due date/)).toBeInTheDocument();
   });
@@ -318,6 +320,6 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
     server.reply(DETAIL, detail());
     open();
     await screen.findByRole("button", { name: "Mark as filed and lock" });
-    expect(screen.queryByRole("button", { name: "Mark as submitted, not filed" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submitted it on the portal but not filed yet?" })).toBeNull();
   });
 });
