@@ -9305,6 +9305,18 @@
             "title": "Purpose",
             "type": "string"
           },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
           "reverse_charge": {
             "default": false,
             "title": "Reverse Charge",
@@ -9409,6 +9421,18 @@
             },
             "title": "Received",
             "type": "array"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
           },
           "reverse_charge": {
             "default": false,
@@ -20361,7 +20385,7 @@
     },
     "/api/v1/b/{business_id}/returns/{instance_id}/worksheet/purchases": {
       "get": {
-        "description": "Tax on the purchase bills confirmed for this return's period, by bill date, for 4(A)(5). 409 when the plan does\nnot allow the worksheet.",
+        "description": "Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,\n#550), for 4(A)(5). 409 when the plan does not allow the worksheet.",
         "operationId": "worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get",
         "parameters": [
           {

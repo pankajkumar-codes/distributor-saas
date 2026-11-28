@@ -20,7 +20,8 @@ HERE = "19ABCDE1234F1Z5"  # a supplier in the business's own state (19)
 AWAY = "29ABCDE1234F1Z5"  # a supplier in another state
 
 
-def bill(pg, number, on, *, supplier=HERE, purpose="resale", rc=False, cgst="18.00", sgst="18.00", igst="0", lines=1, biz):
+def bill(pg, number, on, *, supplier=HERE, purpose="resale", rc=False, cgst="18.00", sgst="18.00", igst="0", lines=1, biz,
+         received=None):
     f, d, r = (uuid.uuid4() for _ in range(3))
     seed(pg, "insert into imports.purchase_files (id, business_id, s3_key, file_name, size_bytes, kind, status, created_by,"
              " purpose) values (:f, :b, 'k', 'bill.pdf', 5, 'pdf', 'read', :u, :pu)", f=f, b=biz, u=uuid.uuid4(),
@@ -28,8 +29,9 @@ def bill(pg, number, on, *, supplier=HERE, purpose="resale", rc=False, cgst="18.
     seed(pg, "insert into imports.purchase_drafts (id, business_id, file_id, ordinal, reader_id, pages)"
              " values (:d, :b, :f, 1, 'pdf_text_v1', '{1}')", d=d, b=biz, f=f)
     seed(pg, "insert into imports.purchase_reviews (id, business_id, draft_id, decision, supplier_gstin, doc_number, doc_key,"
-             " fy, doc_date, created_by, purpose, reverse_charge) values (:r, :b, :d, 'confirmed', :g, :n, :n, '2026-27',"
-             " :on, :u, :pu, :rc)", r=r, b=biz, d=d, g=supplier, n=number, on=on, u=uuid.uuid4(), pu=purpose, rc=rc)
+             " fy, doc_date, created_by, purpose, reverse_charge, received_on) values (:r, :b, :d, 'confirmed', :g, :n, :n,"
+             " '2026-27', :on, :u, :pu, :rc, :ro)", r=r, b=biz, d=d, g=supplier, n=number, on=on, u=uuid.uuid4(), pu=purpose,
+         rc=rc, ro=received)
     stock = purpose == "resale"
     for no in range(1, lines + 1):
         seed(pg, "insert into imports.purchase_review_lines (id, business_id, review_id, line_no, product_id,"
@@ -71,6 +73,18 @@ def test_the_periods_bills_are_totalled_for_4a5_with_the_kept_out_ones_named(ws)
         ("reverse_charge", 1, ["RC-1"]), ("other_state_cgst_sgst", 1, ["AWAY-1"]), ("no_tax", 1, ["COMP-1"])]
     assert all(e["text"] for e in out["excluded"])
     assert "GSTR-2B" in out["warning"] and "17(5)" in out["blocked_note"] and "16(3)" in out["depreciation_note"]
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_a_bill_counts_in_the_month_its_goods_arrived(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "LATE-1", date(2026, 9, 28), received=date(2026, 10, 5), biz=b)  # billed last period, arrived in this one
+    bill(pg, "EARLY-1", date(2026, 10, 28), received=date(2026, 11, 2), biz=b)  # billed in this period, arrives in the next
+    bill(pg, "PLAIN-1", date(2026, 10, 15), biz=b)
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["sections"][0]["bills"] == 2
+    assert out["total"]["cgst"] == "36.00"
 
 
 @pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
