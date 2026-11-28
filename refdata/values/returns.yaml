@@ -193,7 +193,7 @@
   source_title: "CGST Rule 59(2): IFF details of outward supplies to registered persons, value not exceeding fifty lakh rupees in each month"
   last_checked: 2026-10-24
   status: provisional
-  note: "Taxable value of B2B invoices in one IFF month; credit notes don't count until the GST expert cites how they do (LLD-5 L5-3, [RM45-6]). Source: gstr1-examples Part B, refdata-lld4.md §3 note."
+  note: "Taxable value of B2B supplies in one IFF month. Assignment (LLD-5 L5-3, [RM45-6]) counts B2B invoices; check C-11 counts B2B invoices plus debit notes to registered buyers, gross, and leaves credit notes out (GST CA answer to OQ-IFF-2, IFF manual 4.1 and 4.2: the portal refuses an IFF whose B2B and CDNR tables exceed the limit; whether a credit note reduces it is not stated; #507). Source: gstr1-examples Part B, refdata-lld4.md §3 note."
 
 - key: filing.credit_note_locked_treatment
   value: "roll_forward"

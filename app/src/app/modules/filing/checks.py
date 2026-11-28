@@ -268,19 +268,25 @@ def c20_submitted_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 
 def c11_iff_cap(tx: Session, b: ReturnBuild) -> list[Finding]:
-    """An IFF month may carry B2B invoices up to a limit (CGST Rule 59(2)). Assignment already keeps within it (L5-3), so
-    this is the second guard if the refdata value changed. Credit notes are not counted until the GST expert says how
-    they are (the refdata note), so the sum is the B2B invoice rows only."""
+    """An IFF month may carry B2B supplies up to a limit (CGST Rule 59(2)); the portal refuses an IFF whose B2B and CDNR
+    tables together go over it (IFF manual 4.1, 4.2). Assignment already keeps the invoices within it (L5-3), so this is
+    the second guard. The sum is the B2B invoices plus the debit notes to registered buyers, gross: whether a credit note
+    reduces the total is not stated, so it is left out and the warning comes no later than the portal's (the GST CA's
+    answer to OQ-IFF-2, #507)."""
     if b.instance.form != "IFF":
         return []
     cap = Decimal(value_on(tx, "iff.max_taxable_value", b.instance.period_end))
-    taxable = sum((r.amounts.taxable_value for r in b.sections.b2b), Decimal())
+    debit = [r for r in b.sections.cdnr if r.note_type == "D"]
+    invoices = sum((r.amounts.taxable_value for r in b.sections.b2b), Decimal())
+    notes = sum((abs(r.amounts.taxable_value) for r in debit), Decimal())
+    taxable = invoices + notes
     if taxable <= cap:
         return []
-    refs = tuple(sorted({ref for r in b.sections.b2b for ref in r.source_refs}))
-    return [Finding("C-11", "warn", f"The business-to-business invoices in this IFF come to {taxable} and the limit for one "
-                    f"IFF month is {cap}. Move some of them to the quarterly return, and check with your CA.", refs,
-                    _fp("C-11", str(taxable), str(cap), *refs), True)]
+    refs = tuple(sorted({ref for r in (*b.sections.b2b, *debit) for ref in r.source_refs}))
+    what = "business-to-business invoices" + (f" and debit notes ({notes} of it)" if notes else "")
+    return [Finding("C-11", "warn", f"The {what} in this IFF come to {taxable} and the limit for one IFF month is {cap}. "
+                    "The GST portal will refuse this IFF. Move some invoices to the quarterly return, and check with your"
+                    " CA.", refs, _fp("C-11", str(taxable), str(cap), *refs), True)]
 
 
 def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
