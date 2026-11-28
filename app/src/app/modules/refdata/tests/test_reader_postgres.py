@@ -98,6 +98,11 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
     require_confirmed(tx, "filing.credit_note_locked_treatment", GOLIVE)
     assert value_on(tx, "gstr1.b2cs_type_own", GOLIVE) == "OE"
     require_confirmed(tx, "gstr1.b2cs_type_own", GOLIVE)
+    assert value_on(tx, "imports.marketplace_b2b.place_of_supply", GOLIVE) == "ship_to_if_same_state_else_hold"
+    require_confirmed(tx, "imports.marketplace_b2b.place_of_supply", GOLIVE)
+    for on, threshold in ((dt.date(2024, 7, 31), "250000.00"), (GOLIVE, "100000.00")):  # rule 59(4)(a)(ii)
+        assert value_on(tx, "gstr1.b2cl_threshold", on) == Decimal(threshold)
+        require_confirmed(tx, "gstr1.b2cl_threshold", on)
     expected = {
         "filing.locked_return_treatment": "refuse",
         "filing.mp_credit_note_locked_treatment": "roll_forward",
