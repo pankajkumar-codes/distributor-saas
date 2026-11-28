@@ -111,3 +111,16 @@
   last_checked: 2026-10-24
   status: provisional
   note: "Comparison > (strict). Explanation 2 read only on a secondary copy. States may set other intra-state limits (UNVERIFIED); warn only (HLD 6.3). valid_from is the national e-way bill start for inter-state movement (1 April 2018), not read on an official page today. Kept in invoice.yaml because only the invoice warning reads it."
+
+# Tax-inclusive (MRP-style) prices (CA go-live queue, CA-5). For when CA-5 is built; nothing reads it yet.
+- key: invoice.inclusive_price_method
+  value: "back_calc_then_round_off_line"
+  type: enum
+  allowed: [back_calc_then_round_off_line]
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-5: nothing in the Act or Rules forbids working out the taxable value from an inclusive price; rule 46 needs taxable value, rate and tax"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "taxable = round_half_up(MRP / (1 + r), 0.01); tax = round_half_up(taxable x r) per head; the remaining 0.01 or 0.02 goes to the round-off line so the total equals the MRP. Judgement; the Legal Metrology point is from memory, not in the documents. Pankaj's D-111 (no round-off line, exact paise) conflicts with the round-off line and must be reconciled when CA-5 is built."

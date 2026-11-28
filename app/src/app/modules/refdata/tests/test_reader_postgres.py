@@ -88,6 +88,37 @@ def test_the_loaded_rows_read_as_their_types(tx):
     assert not pattern.fullmatch("INV 1")
 
 
+GOLIVE = dt.date(2026, 11, 28)
+
+
+def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_provisional(tx):
+    """D-123: a settled answer names who and when; a judgement stays provisional so C-16 still says a CA has not
+    confirmed it. Live finalize and live numbering stay off."""
+    assert value_on(tx, "filing.credit_note_locked_treatment", GOLIVE) == "roll_forward"
+    require_confirmed(tx, "filing.credit_note_locked_treatment", GOLIVE)
+    assert value_on(tx, "gstr1.b2cs_type_own", GOLIVE) == "OE"
+    require_confirmed(tx, "gstr1.b2cs_type_own", GOLIVE)
+    expected = {
+        "filing.locked_return_treatment": "refuse",
+        "filing.mp_credit_note_locked_treatment": "roll_forward",
+        "filing.tax_diff_tolerance": Decimal("0.01"),
+        "imports.cgst_sgst_max_diff": Decimal("0.01"),
+        "gstr1.hsn_quantity_decimals": 2,
+        "gstr1.b2cs_type_marketplace": "E",
+        "imports.cashback_treatment": "hold_until_seller_confirms",
+        "imports.flipkart_return_cancellation": "net_against_return",
+        "invoice.inclusive_price_method": "back_calc_then_round_off_line",
+        "gstr1_offline.allow_negative_b2cs": False,  # waits for QA's test upload
+        "sales.finalize.enabled": False,
+        "sales.finalize.live": False,
+    }
+    for key, value in expected.items():
+        assert value_on(tx, key, GOLIVE) == value, key
+    for key in set(expected) - {"sales.finalize.enabled", "sales.finalize.live"}:
+        with pytest.raises(RefdataUnconfirmed):
+            require_confirmed(tx, key, GOLIVE)
+
+
 def test_no_row_on_the_date_raises_never_a_default(tx):
     with pytest.raises(RefdataMissing) as e:
         value_on(tx, "qrmp.option_window.start", TODAY)

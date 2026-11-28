@@ -71,3 +71,42 @@
   last_checked: 2026-11-17
   status: provisional
   note: "While false, an exported file is never called ready to upload: it has not been through the portal. The file is still made and can be downloaded."
+
+# Table 12 quantity (CA go-live queue, CA-3): the export sums quantity and rounds half up to this many decimals.
+# Stored quantities keep 3 decimals.
+- key: gstr1.hsn_quantity_decimals
+  value: "2"
+  type: integer
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-3: Returns Offline Tool V3.2.4 hsn(b2b).csv and hsn(b2c).csv samples show 2 decimals (2.05, 3.05)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "Offline tool V3.2.4 sample shows 2 decimals; not stated in any document. A value-only credit note (quantity 0) reduces value and leaves quantity, as built."
+
+# b2cs Type: own sales are OE (no e-commerce GSTIN), marketplace B2C small sales are E with the operator's GSTIN
+# (template b2cs.csv; GSTR-1 FAQ Q26). R1b marketplace rows are not exported yet.
+- key: gstr1.b2cs_type_own
+  value: "OE"
+  type: text
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, b2cs Type E and OE: Returns Offline Tool V3.2.4 template b2cs.csv, Type OE rows have the e-commerce GSTIN blank; render_json.py writes typ OE"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "GST CA expert thread, ca-golive-queue-answers-v1.md"
+  confirmed_on: 2026-11-28
+  note: "Settled by the template for the meaning. The JSON key name for the operator's GSTIN (etin) is from memory, unverified, and is confirmed on the first real portal upload."
+
+- key: gstr1.b2cs_type_marketplace
+  value: "E"
+  type: text
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, b2cs Type E and OE: template b2cs.csv Type E rows carry an E-Commerce GSTIN; GSTR-1 FAQ Q26 says supplies through an operator are declared with the operator's GSTIN"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "Marketplace B2C small sales only (R1b). The B2B and B2CL templates also carry an E-Commerce GSTIN column, filled for marketplace rows (judgement). The Table 14 TCS tab is still not exported."
