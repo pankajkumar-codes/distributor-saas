@@ -489,9 +489,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: Flipkart layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S2: Flipkart Sales Report layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (24 of 24 headers, every row read) after #539 taught the reader the real SGST names and dates"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.flipkart_cashback_v1.verified
@@ -499,9 +510,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: Flipkart layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S2: Flipkart Cash Back Report layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (14 of 14 headers, every row read) after #539"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.requirement.amazon.note
