@@ -103,8 +103,8 @@ def test_the_real_layout_reads_every_row_with_its_sgst_columns_and_fractional_da
     assert note.normalized["invoice_date"].isoformat() == "2026-07-10T00:00:00"
 
 
-def test_the_profiles_are_unverified_until_a_real_file_confirms_them():
-    assert not SALES.profile().verified and not CASH.profile().verified
+def test_both_profiles_are_verified_against_real_reports():
+    assert SALES.profile().verified and CASH.profile().verified
 
 
 def test_a_lower_case_gstin_is_the_same_seller_as_its_upper_case_form():

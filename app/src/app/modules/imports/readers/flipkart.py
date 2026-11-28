@@ -1,10 +1,10 @@
 """Flipkart's monthly workbook readers (R1-M4 S2; platform-reader-spec section 3): `Sales Report - <range>.xlsx`
 with a `Sales Report` sheet and a `Cash Back Report` sheet (a `Help` sheet is not read), alone or in a zip.
 
-Written from the spec's header list, not yet from a checked sample: both profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note. Only
-headers the spec names exactly are read as required; the tax rate and amount pair names are the spec's
-description of them and are the first thing a real file must confirm. Personal columns (names, addresses,
+Written from the spec's header list, then checked against the owner's real reports (#539): the real file
+names the SGST pair "SGST Rate (or UTGST as applicable)" / "SGST Amount (Or UTGST as applicable)" and writes
+invoice dates with a fraction of a second, both now read. Both profiles are verified (refdata
+`imports.profile.<id>.verified` true); a run is still not confirmed until the period field is set (CA item 1). Personal columns (names, addresses,
 pincodes) are never mapped, so never stored. Flipkart writes numbers as text and rates as percent
 numbers (18.0), so rates are kept as written; the whole sheet is read whatever size it declares.
 
@@ -123,8 +123,8 @@ class FlipkartSalesReader(HeaderReader):
             version="1",
             fields=SALES_FIELDS,
             dedup_key=SALES_DEDUP,
-            verified=False,
-            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
     def classify(self, row):
@@ -172,8 +172,8 @@ class FlipkartCashbackReader(HeaderReader):
             version="1",
             fields=CASHBACK_FIELDS,
             dedup_key=CASHBACK_DEDUP,
-            verified=False,
-            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
     def classify(self, row):
