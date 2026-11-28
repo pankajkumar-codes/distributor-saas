@@ -8,9 +8,12 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TARGETS=(app migrator)
+MAX_ZIP_BYTES=$((40 * 1000 * 1000)) # 80% of Lambda's 50 MB direct-upload limit
 
 deps() {
-  python3 -m pip install --quiet --platform manylinux2014_aarch64 --implementation cp \
+  # manylinux_2_28 too: psycopg-binary 3.3 ships aarch64 wheels for glibc 2.28 only (#559). The Lambda Python 3.12
+  # runtime is Amazon Linux 2023 (glibc 2.34), so both tags run there.
+  python3 -m pip install --quiet --platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64 --implementation cp \
     --python-version 3.12 --only-binary=:all: -t "$1" "${@:2}"
 }
 
@@ -31,6 +34,8 @@ build() {
   else
     # Runtime dependencies from app/pyproject.toml, without the app itself.
     deps "$out" $(python3 -c "import tomllib; print(' '.join(tomllib.load(open('$ROOT/app/pyproject.toml','rb'))['project']['dependencies']))")
+    # botocore carries every AWS service's model; keep only the ones the app calls (issue #558).
+    python3 "$ROOT/scripts/trim_botocore.py" "$out"
     cp -r "$ROOT/app/src/app" "$out/"
     find "$out/app" -type d \( -name tests -o -name migrations \) -prune -exec rm -rf {} +
     cp -r "$ROOT/libs/platform_common/platform_common" "$out/"
@@ -39,7 +44,14 @@ build() {
   fi
   find "$out" -name '__pycache__' -prune -exec rm -rf {} +
   (cd "$out" && python3 -c "import shutil; shutil.make_archive('$out', 'zip', '.')")
-  echo "built build/$name.zip"
+  size=$(wc -c < "$out.zip")
+  echo "built build/$name.zip: $size bytes"
+  # Lambda takes a zip of at most 50 MB uploaded directly (our deploy does that). Fail well before it (issue #558).
+  if [ "$size" -gt "$MAX_ZIP_BYTES" ]; then
+    echo "build/$name.zip is $size bytes, over the budget of $MAX_ZIP_BYTES (Lambda's direct-upload limit is 50 MB)." >&2
+    echo "Find what grew (python3 -m zipfile -l build/$name.zip) before raising the budget." >&2
+    exit 1
+  fi
 }
 
 if [ "${1:-all}" = all ]; then
