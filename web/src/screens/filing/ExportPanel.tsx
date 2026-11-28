@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
+import { GATE_REASON_TEXT } from "../periodfiles/useGate";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { useExportStatus, useStartExport, type ExportStatus } from "./export";
@@ -75,11 +76,23 @@ export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, on
       <h2 id="file">Your GSTR-1 file</h2>
       {!gate.ready && (
         <div className="stack">
-          {gate.reasons.map((r) => (
-            <Banner tone="error" key={r.code}>
-              {r.message}
-            </Banner>
-          ))}
+          {gate.reasons.map((r) =>
+            r.code === "period_gate" && gate.period_gate ? (
+              <Banner tone="error" key={r.code}>
+                <p>{r.message}</p>
+                <ul>
+                  {gate.period_gate.reasons.map((code) => (
+                    <li key={code}>{GATE_REASON_TEXT[code] ?? "Not ready yet."}</li>
+                  ))}
+                </ul>
+                <Link to={`/b/${businessId}/file-period?kind=${gate.period_gate.kind}&start=${gate.period_gate.start}`}>Go to File from your own invoices</Link>
+              </Banner>
+            ) : (
+              <Banner tone="error" key={r.code}>
+                {r.message}
+              </Banner>
+            ),
+          )}
           {gate.to_accept > 0 && <p>{gate.to_accept === 1 ? "1 warning still needs" : `${gate.to_accept} warnings still need`} you to accept {gate.to_accept === 1 ? "it" : "them"} as shown. Open the check on Checks and totals and choose “Accept as shown”.</p>}
         </div>
       )}

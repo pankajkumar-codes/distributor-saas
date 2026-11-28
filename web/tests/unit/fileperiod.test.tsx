@@ -57,6 +57,14 @@ describe("file from your own invoices", () => {
     expect(screen.getByText(/Due date: Check on the GST portal/)).toBeInTheDocument();
   });
 
+  it("opens on the period a link names (#525)", async () => {
+    server.reply(`GET ${B}/period-gate`, { status: 200, body: gate() });
+    window.history.replaceState(null, "", `/b/b-1/file-period?kind=month&start=${finished.start}`);
+    render(<App />);
+    expect(await screen.findByText("Confirm that all your purchase invoices are uploaded.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Month")).toHaveValue(finished.start);
+  });
+
   it("opens the button once both checks stand, and takes the person to the return", async () => {
     open();
     await screen.findByLabelText("Month");

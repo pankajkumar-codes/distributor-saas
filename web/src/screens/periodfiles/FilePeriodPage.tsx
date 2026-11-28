@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { canPrepareReturns } from "../../auth/roles";
@@ -14,7 +14,7 @@ import { ExportPanel, type ExportJob } from "../filing/ExportPanel";
 import { FiledPanel } from "../filing/FiledPanel";
 import { useReturnDetail } from "../filing/returns";
 import { finishedPeriods, type PeriodKind } from "./periods";
-import { useConfirm, useGate, useNoSales, useOpenFile, type Gate, type GateItem } from "./useGate";
+import { GATE_REASON_TEXT, useConfirm, useGate, useNoSales, useOpenFile, type Gate, type GateItem } from "./useGate";
 import { useFilingProfile } from "./usePeriodFiles";
 import { NoAccess } from "../../kit/NoAccess";
 import { LedgerHead, Panel } from "../filing/ledger";
@@ -25,14 +25,6 @@ const ITEM_TEXT: Record<GateItem, string> = {
 };
 
 /** Why the button is closed, in words, for each code the server gives. */
-const REASON_TEXT: Record<string, string> = {
-  period_not_ended: "This period has not ended yet.",
-  purchases_uploaded_missing: "Confirm that all your purchase invoices are uploaded.",
-  invoices_in_portal_missing: "Confirm that every invoice is in the portal.",
-  purchases_uploaded_stale: "Your purchase invoices or sales changed after you confirmed. Confirm again.",
-  platform_files_missing: "Add the files of the marketplaces you sell on, or say there were no sales.",
-  invoices_in_portal_stale: "Your invoices changed after you confirmed. Confirm again.",
-};
 
 const PLATFORM_NAME = { amazon: "Amazon", flipkart: "Flipkart", meesho: "Meesho" } as const;
 
@@ -146,8 +138,10 @@ export function FilePeriodPage() {
   const allowed = Boolean(business && canPrepareReturns(business.role));
   const profile = useFilingProfile(businessId, allowed);
   const quarterly = profile.data?.current?.frequency === "quarterly";
-  const [kind, setKind] = useState<PeriodKind>("month");
-  const [start, setStart] = useState("");
+  // A link from a return or Home names the period (#525): ?kind=month&start=2026-11-01.
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState<PeriodKind>(params.get("kind") === "quarter" ? "quarter" : "month");
+  const [start, setStart] = useState(/^\d{4}-\d{2}-01$/.test(params.get("start") ?? "") ? (params.get("start") as string) : "");
   const gate = useGate(businessId, kind, start, allowed);
   const open = useOpenFile(businessId, kind, start);
 
@@ -168,7 +162,7 @@ export function FilePeriodPage() {
   if (!business) return <NotFound />;
   if (!allowed) return <NoAccess businessId={businessId} />;
   const g = gate.data;
-  const reasons = (g?.reasons ?? []).map((r) => REASON_TEXT[r] ?? "Not ready yet.");
+  const reasons = (g?.reasons ?? []).map((r) => GATE_REASON_TEXT[r] ?? "Not ready yet.");
   const opened = g?.gstr1_returns ?? [];
   const getFile = g && (
     <Button type="button" variant={opened.length > 0 ? "secondary" : "primary"} disabled={!g.can_file || open.isPending} onClick={() => open.mutate()}>
