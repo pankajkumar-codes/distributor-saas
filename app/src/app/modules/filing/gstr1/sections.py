@@ -143,9 +143,11 @@ def reconciliation_gap(build: Gstr1Sections, *, iff_builds: Iterable[Gstr1Sectio
 
 
 def _route(ln: SupplyLine) -> str:
-    if ln.source_kind == "marketplace_row":
-        raise BadSupplyLine(f"{ln.source_ref}: marketplace rows (Table 14) are R1b")
     section = ROUTE.get((ln.doc_kind, ln.supply_class))
+    if ln.source_kind == "marketplace_row" and section != "b2cs":
+        # Only a marketplace's sales to consumers (and returns netted into them) are built, as Table 7 type E (D-127).
+        # A marketplace row that would be a B2B, B2CL or note row is not guessed at.
+        raise BadSupplyLine(f"{ln.source_ref}: a marketplace {ln.doc_kind} that is {ln.supply_class} is not built yet")
     if section is None:
         raise BadSupplyLine(f"{ln.source_ref}: a {ln.doc_kind} can't be {ln.supply_class}")
     if section in ("b2b", "cdnr") and not ln.counterparty_gstin:
@@ -229,11 +231,14 @@ def _b2cs(lines) -> tuple[B2CSRow, ...]:
     dropped; a negative one is kept for check C-12 (E3)."""
     groups: dict[tuple, tuple[Amounts, set]] = {}
     for ln in lines:
-        amounts, refs = groups.get((ln.pos_state_code, ln.rate), (Amounts(), set()))
-        groups[(ln.pos_state_code, ln.rate)] = (amounts + _signed(ln), refs | {ln.source_ref})
+        # A marketplace's supplies are kept apart from the seller's own (type E against type OE) and, for type E, per
+        # operator; a return nets into the row of its own operator (D-127, M-9).
+        key = (ln.pos_state_code, ln.rate, ln.source_kind == "marketplace_row", ln.operator_gstin or "")
+        amounts, refs = groups.get(key, (Amounts(), set()))
+        groups[key] = (amounts + _signed(ln), refs | {ln.source_ref})
     return tuple(
-        B2CSRow(pos, rate, amounts, tuple(sorted(refs)))
-        for (pos, rate), (amounts, refs) in sorted(groups.items())
+        B2CSRow(pos, rate, amounts, tuple(sorted(refs)), operator or None, marketplace)
+        for (pos, rate, marketplace, operator), (amounts, refs) in sorted(groups.items())
         if not amounts.is_zero()
     )
 

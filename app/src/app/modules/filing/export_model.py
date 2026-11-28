@@ -70,11 +70,12 @@ class PlaceGroup:  # B2CL groups by place of supply
 
 
 @dataclass(frozen=True)
-class SmallRow:  # B2CS: one row per place of supply and rate
+class SmallRow:  # B2CS: one row per place of supply and rate; type E rows (a marketplace's) are one per operator too
     pos: str
     rate: Decimal
     intra: bool
     amounts: Amounts
+    operator_gstin: str | None = None  # type E: the e-commerce operator's GSTIN (written as `etin`); None is type OE
 
 
 @dataclass(frozen=True)
@@ -118,8 +119,8 @@ def export_model(build: ReturnBuild, docs: tuple = ()) -> ExportModel:
         b2b=_parties((r.recipient_gstin, r) for r in s.b2b),
         b2cl=_places(s.b2cl),
         b2cs=tuple(
-            SmallRow(r.pos_state_code, r.rate, r.pos_state_code == seller_state, r.amounts)
-            for r in sorted(s.b2cs, key=lambda r: (r.pos_state_code, r.rate))
+            SmallRow(r.pos_state_code, r.rate, r.pos_state_code == seller_state, r.amounts, r.operator_gstin)
+            for r in sorted(s.b2cs, key=lambda r: (r.pos_state_code, r.rate, r.operator_gstin or ""))
         ),
         cdnr=_note_parties(s.cdnr),
         cdnur=_notes(s.cdnur, with_ur=True),
