@@ -207,4 +207,7 @@ def test_not_now_on_the_two_step_prompt_is_remembered_for_the_caller_only(env): 
     user = client.get("/api/v1/me", headers=me).json()["user"]
     assert user["totp_nudge_dismissed_at"] is not None and user["totp_enabled"] is False  # still optional, still off
     assert one(admin, "select count(*) from identity.users where totp_nudge_dismissed_at is not null") == 1  # not Ravi
+    rows = one(admin, "select count(*) from platform.audit_log where action = 'auth.totp_nudge_dismissed'"
+                      " and business_id is null and target_kind = 'user'")
+    assert rows == 1  # #509: the dismissal is in the audit log, as a user-level row
     assert client.post("/api/v1/me/totp-nudge/dismiss").status_code == 401  # needs a signed-in caller

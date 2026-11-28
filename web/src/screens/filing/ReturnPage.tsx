@@ -48,6 +48,7 @@ const CHECKS: Record<string, string> = {
   "C-17": "The offline tool may work the tax out differently",
   "C-18": "Unit code (UQC) the portal does not know",
   "C-19": "IFF not marked filed: its invoices are in this quarter",
+  "C-20": "IFF submitted but not filed: file it first",
   "A-01": "Tax does not equal taxable value times rate",
   "A-02": "Tax heads do not fit the place of supply",
   "A-03": "CGST and SGST are not equal",
@@ -503,7 +504,7 @@ export function ReturnPage() {
                   <p>{filed ? "This return is filed and locked. The file kept when you filed is beside this." : "There is no file to make for this return."}</p>
                 </section>
               )}
-              <FiledPanel businessId={businessId} instance={d.instance} role={role} />
+              <FiledPanel businessId={businessId} instance={d.instance} role={role} offerSubmitted />
             </div>
           ),
         },

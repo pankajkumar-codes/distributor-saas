@@ -94,3 +94,21 @@ export function useMarkCompleted(businessId: string, instanceId: string) {
     onSuccess: reload,
   });
 }
+
+/** POST …/submitted: an IFF submitted on the portal and not filed yet (#489). Its invoices stay out of the quarter. */
+export function useMarkSubmitted(businessId: string, instanceId: string) {
+  const reload = useReload(businessId, instanceId);
+  return useMutation<unknown, ApiError, string>({
+    mutationFn: (submitted_on) => call(() => api.POST("/api/v1/b/{business_id}/returns/{instance_id}/submitted", { params: { path: path(businessId, instanceId) }, body: { submitted_on } })),
+    onSuccess: reload,
+  });
+}
+
+/** POST …/submitted/clear: takes back a submitted mark made by mistake, with a reason. */
+export function useClearSubmitted(businessId: string, instanceId: string) {
+  const reload = useReload(businessId, instanceId);
+  return useMutation<unknown, ApiError, string>({
+    mutationFn: (reason) => call(() => api.POST("/api/v1/b/{business_id}/returns/{instance_id}/submitted/clear", { params: { path: path(businessId, instanceId) }, body: { reason } })),
+    onSuccess: reload,
+  });
+}

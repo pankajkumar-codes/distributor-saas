@@ -243,6 +243,17 @@ def c19_unfiled_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
             for label, refs in b.unfiled_iffs]
 
 
+def c20_submitted_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """A quarter's IFF month was submitted on the portal and not filed (#489). The IFF can still be filed and must be, so
+    its documents stay with it and the portal will not take the quarterly GSTR-1 until it is filed (the CA's answer to
+    OQ-IFF-2). A block: marking the IFF filed here clears it."""
+    return [Finding("C-20", "block", f"The IFF for {label} was submitted on the GST portal but is not marked filed. File it"
+                    f" on the portal, then mark it filed here, before you make this quarterly return. Its {len(refs)}"
+                    " business-to-business document(s) stay in that IFF, not in this return.", refs,
+                    _fp("C-20", b.instance.id.hex, label, *refs))
+            for label, refs in b.submitted_iffs]
+
+
 def c11_iff_cap(tx: Session, b: ReturnBuild) -> list[Finding]:
     """An IFF month may carry B2B invoices up to a limit (CGST Rule 59(2)). Assignment already keeps within it (L5-3), so
     this is the second guard if the refdata value changed. Credit notes are not counted until the GST expert says how
@@ -318,7 +329,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
     c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items,
-    c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff,
+    c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip
 
