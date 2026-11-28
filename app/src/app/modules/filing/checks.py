@@ -81,7 +81,11 @@ def c02_customer_gstin(tx: Session, b: ReturnBuild) -> list[Finding]:
 def c03_document_number(tx: Session, b: ReturnBuild) -> list[Finding]:
     on = b.instance.period_end
     longest, charset = int(value_on(tx, "invoice.number.max_length", on)), value_on(tx, "invoice.number.charset", on)
-    bad = {ln.source_id: ln for ln in b.lines if len(ln.doc_number) > longest or not charset.match(ln.doc_number)}
+    # A marketplace sale in Table 7 carries no number in the file; the sub order or invoice id is the marketplace's, not the
+    # seller's own series, so the own-number rule does not apply to it (D-127). A marketplace note in Table 9B does carry one.
+    bad = {ln.source_id: ln for ln in b.lines
+           if (len(ln.doc_number) > longest or not charset.match(ln.doc_number))
+           and not (ln.source_kind == "marketplace_row" and ln.supply_class == "B2CS")}
     return _per_line("C-03", "block", bad.values(),
                      lambda ln: f"{_unit(ln)} ({ln.source_ref}): the number is longer than {longest} characters or "
                                 "uses characters the invoice rule does not allow.", ca=True)
@@ -125,6 +129,18 @@ def c10_hsn_digits(tx: Session, b: ReturnBuild) -> list[Finding]:
     return _per_line("C-10", "block", short,
                      lambda ln: f"{_unit(ln)} ({ln.source_ref}): the HSN has fewer than "
                                 f"{digits[(ln.doc_date.year, ln.doc_date.month)]} digits.", ca=band)
+
+
+def c21_marketplace_operator(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """A marketplace's supplies are Table 7 type E and the portal needs the e-commerce operator's GSTIN (`etin`). A Meesho
+    file gives it; Flipkart's does not, so a Flipkart row is blocked from the file until that GSTIN is sourced (D-127,
+    open question). Nothing is guessed."""
+    return [
+        Finding("C-21", "block", f"The marketplace sales for place of supply {r.pos_state_code} at {r.rate}% have no "
+                "e-commerce operator GSTIN, which the portal needs for Table 7 type E. The marketplace's report does not "
+                "give it.", r.source_refs, _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
+        for r in b.sections.b2cs if r.marketplace and not r.operator_gstin
+    ]
 
 
 def c12_negative_b2cs(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -359,7 +375,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
-    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items,
+    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator,
     c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip

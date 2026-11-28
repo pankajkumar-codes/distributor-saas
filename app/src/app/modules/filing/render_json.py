@@ -153,9 +153,13 @@ def _invoice(i: Invoice, o: Options, *, regular: bool = False) -> dict:
 
 def _small(r, o: Options) -> dict:
     a = r.amounts
-    return {"samt": a.sgst, "csamt": a.cess, "rt": r.rate, **_flag(o, "flag", "N"), "pos": r.pos,
-            "txval": a.taxable_value, "typ": "OE", "camt": a.cgst, **_chk(o), "iamt": a.igst,
-            "sply_ty": "INTRA" if r.intra else "INTER"}  # fmt: skip
+    out = {"samt": a.sgst, "csamt": a.cess, "rt": r.rate, **_flag(o, "flag", "N"), "pos": r.pos,
+           "txval": a.taxable_value, "typ": "OE", "camt": a.cgst, **_chk(o), "iamt": a.igst,
+           "sply_ty": "INTRA" if r.intra else "INTER"}  # fmt: skip
+    if r.operator_gstin:  # a marketplace's supplies: type E with the operator's GSTIN (D-127; our recollection of the GSTN
+        out["typ"] = "E"  # names, not yet checked against a file the portal accepted)
+        out["etin"] = r.operator_gstin
+    return out
 
 
 def _note(n: Note, o: Options, *, registered: bool) -> dict:

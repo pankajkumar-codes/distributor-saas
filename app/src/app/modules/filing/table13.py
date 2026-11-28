@@ -6,7 +6,8 @@ confirmation as a new insert-only version, and hands the counted rows to the fil
 
 What is decided here, and what is not (spec sections 3 and 9):
 - Only the seller's own series are suggested: own live documents and the seller's own invoices uploaded from other software.
-  Marketplace-issued numbers are not in `filing.v_supply_lines`, so they are never suggested; the person adds them as a manual
+  Marketplace documents are supply lines (D-127) but their numbers are never suggested (the sub order or invoice id is the
+  marketplace's, not a series of the seller's); the person adds them as a manual
   row if the CA says they count (T13-1). A practice document is never in the view, so never here (A3).
 - Cancelled counts of a suggested series come from the app's own cancellations (#456, sales.v_cancelled_documents): a
   cancelled live invoice is counted in Total and Cancelled, never in Tables 4 to 12. Cancellations made outside the app
@@ -99,8 +100,8 @@ def suggest(lines, cancelled=()) -> list[DocRow]:
     for ln in lines:
         nature = DOC_KIND_NATURE.get(ln.doc_kind)
         number = ln.doc_number.strip()
-        if nature is None or not number:
-            continue
+        if nature is None or not number or ln.source_kind == "marketplace_row":
+            continue  # a marketplace's numbers are not the seller's own series (D-127: own series by default)
         prefix, digits = split_number(number)
         live = ln.source_ref == ln.doc_number  # sales publishes the number as its reference; an upload gives file and row
         found.setdefault((nature, prefix, len(digits)), {})[number] = live
