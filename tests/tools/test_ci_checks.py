@@ -201,3 +201,15 @@ def test_pip_audit_retries_a_report_cut_short():
 
     code, report = pip_audit.run_with_retries([], runner=cut_then_whole, sleep=lambda s: None)
     assert (code, report, len(calls)) == (0, {"dependencies": []}, 2)
+
+
+def test_pip_audit_retries_a_failed_run_with_no_finding():
+    calls = []
+
+    def skipped_then_clean(args):
+        calls.append(args)
+        Path(args[args.index("-o") + 1]).write_text('{"dependencies": [{"name": "x", "version": "1", "skip_reason": "net"}]}')
+        return _Done(1 if len(calls) == 1 else 0)
+
+    code, report = pip_audit.run_with_retries([], runner=skipped_then_clean, sleep=lambda s: None)
+    assert (code, len(calls)) == (0, 2)

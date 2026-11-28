@@ -61,7 +61,7 @@ def load_ignores(path: Path = IGNORE_FILE, today: date | None = None) -> tuple[l
 def run_with_retries(args: list[str], *, attempts: int = ATTEMPTS, waits=WAITS, runner=subprocess.run,
                      sleep=time.sleep) -> tuple[int, dict | None]:
     """Run pip-audit with a JSON report. Returns (exit code, report), or (code, None) after every try failed
-    to produce a report. A report with findings is final: it is not retried."""
+    to produce a report. A report with findings, or a clean one, is final: it is not retried."""
     code = 1
     for attempt in range(1, attempts + 1):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,9 +70,13 @@ def run_with_retries(args: list[str], *, attempts: int = ATTEMPTS, waits=WAITS, 
             code = done.returncode
             if out.exists() and out.stat().st_size:
                 try:
-                    return code, json.loads(out.read_text())
+                    report = json.loads(out.read_text())
                 except json.JSONDecodeError:  # cut short (network failure mid-run): retried like no report
-                    pass
+                    report = None
+                # A failed run that lists no finding (a dependency skipped under --strict after a network failure) is
+                # retried too; the last try's report is returned as it is.
+                if report is not None and (code == 0 or findings(report) or attempt == attempts):
+                    return code, report
         if attempt < attempts:
             wait = waits[min(attempt - 1, len(waits) - 1)]
             print(f"pip-audit gave no report (exit {code}); trying again in {wait}s", file=sys.stderr)
