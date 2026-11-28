@@ -33,7 +33,7 @@ const Kv = ({ k, children, total }: { k: ReactNode; children: ReactNode; total?:
  * is worked out in the page. The button downloads the file (#422): a signed link lasts a minute, so the page never shows
  * one it read earlier; it reads a fresh one on each press, and offers it as a link only right after a download started.
  */
-export function FinalizedPanel({ businessId, doc }: { businessId: string; doc: DocumentDetail }) {
+export function FinalizedPanel({ businessId, doc, mayAdjust = true }: { businessId: string; doc: DocumentDetail; mayAdjust?: boolean }) {
   const queryClient = useQueryClient();
   const ask = useDocumentPdfRequest(businessId, doc.id, () => undefined); // the download reads the document itself
   const once = useSingleFlight();
@@ -76,7 +76,7 @@ export function FinalizedPanel({ businessId, doc }: { businessId: string; doc: D
         </h1>
         <div className="row">
           <Link to={`/b/${businessId}/documents`}>Issued invoices</Link>
-          {isNote || cancelled ? (
+          {!mayAdjust ? null : isNote || cancelled ? (
             <Link className="btn btn-secondary" to={`/b/${businessId}/invoices/new`}>
               New invoice
             </Link>
@@ -118,8 +118,8 @@ export function FinalizedPanel({ businessId, doc }: { businessId: string; doc: D
         </Banner>
       ) : doc.is_practice ? (
         <Banner tone="warn">
-          <strong>Practice invoice.</strong> Not for customers: it is not a tax invoice and is not in any GST return. Live invoice numbers start once your CA confirms the
-          numbering. Issued, locked · {formatDate(doc.doc_date)}
+          <strong>Practice invoice.</strong> Not for customers: it is not a tax invoice and is not in any GST return. Live invoice numbers start when the owner turns on
+          live numbering in Settings, Invoice numbering. Issued, locked · {formatDate(doc.doc_date)}
         </Banner>
       ) : (
         <p className="hint">Issued, locked · {formatDate(doc.doc_date)}</p>

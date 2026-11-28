@@ -196,7 +196,8 @@ describe("the top bar search (mocks v16)", () => {
   it("leaves invoices out of the search for a role that can't see them (the server would refuse)", async () => {
     server = fakeApi();
     server.reply("/api/v1/auth/refresh", { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply("/api/v1/me/businesses", { status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: null, role: "ca" }] } });
+    // documents.view is every role's but support's (#522: the CA reads invoices); a support session has no invoices here.
+    server.reply("/api/v1/me/businesses", { status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: null, role: "support" }] } });
     server.reply(LIST, page([]));
     open();
     const box = await screen.findByRole("combobox", { name: "Search customers and products" });
