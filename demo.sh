@@ -11,6 +11,8 @@
 #   ./demo.sh status     what the demo server made of your uploaded files
 #   ./demo.sh upload amazon demo/samples/demo-orders-good.csv
 #   ./demo.sh tool <args>
+#   ./demo.sh emulator   start the local AWS emulator only (usage reporting off), for the practice Terraform apply
+#                        and make emulator-smoke (docs/AWS_EMULATOR.md). The first build takes about 2.5 hours and needs 14 GB of memory for Docker.
 # Run ./demo.sh again after every git pull: it rebuilds from the files you have and starts clean.
 # If something fails, run ./demo.sh logs and send demo-logs.txt. Made-up data only. See docs/LOCAL_DEMO.md.
 set -uo pipefail
@@ -84,7 +86,7 @@ case "$cmd" in
 MSG
     dc logs -f --no-log-prefix --tail 0 codes
     ;;
-  stop) check_docker; dc down -v --remove-orphans && echo "The demo is stopped and its data is gone." ;;
+  stop) check_docker; dc --profile emulator down -v --remove-orphans && echo "The demo is stopped and its data is gone." ;;
   codes) check_docker; dc logs -f --no-log-prefix --tail 50 codes ;;   # the codes already printed, then new ones
   check)
     check_docker
@@ -104,8 +106,22 @@ MSG
     { date -u; echo "folder: $PWD"; echo; dc ps -a; echo; dc logs --no-color --timestamps; } > demo-logs.txt 2>&1
     echo "Saved demo-logs.txt (made-up data only). Send that file, plus a screenshot of the browser error."
     ;;
+  emulator)
+    check_docker
+    port_busy 9297 && die "Port 9297 is already used by another program on this computer." "Stop the other emulator or program, then run this again."
+    echo "Starting the AWS emulator (usage reporting off). The first time this builds it from source: about 2.5 hours, 30 GB of disk and 14 GB of memory for Docker."
+    mkdir -p build/emulator
+    dc --profile emulator up -d --build emulator || die "Docker could not build or start the emulator." "Look at the lines above. The build needs about 30 GB of free Docker disk and 14 GB of memory for Docker (see docs/AWS_EMULATOR.md)."
+    for _ in $(seq 60); do curl -fsSk https://127.0.0.1:9297/__admin/health >/dev/null 2>&1 && break; sleep 2; done
+    curl -fsSk https://127.0.0.1:9297/__admin/health >/dev/null 2>&1 || die "The emulator did not answer within 2 minutes." "Look at: docker compose -f docker-compose.demo.yml --profile emulator logs emulator"
+    ca="$(find build/emulator -name ca.pem 2>/dev/null | head -1)"
+    printf '\nThe AWS emulator is up on https://127.0.0.1:9297 (this computer only). Next, see docs/AWS_EMULATOR.md:\n'
+    printf '  export AWS_ENDPOINT_URL=https://127.0.0.1:9297 AWS_CA_BUNDLE=%s AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=ap-south-1\n' "${ca:-<the ca.pem under build/emulator>}"
+    printf '  make emulator-smoke\n  terraform -chdir=infra/envs/emulator init && terraform -chdir=infra/envs/emulator apply -var ca_bundle=$AWS_CA_BUNDLE\n'
+    printf 'Stop it with ./demo.sh stop.\n'
+    ;;
   status) check_docker; dc run --rm tool status ;;
   upload) check_docker; shift; dc run --rm tool upload "$@" ;;
   tool) check_docker; shift; dc run --rm tool "$@" ;;
-  *) sed -n 2,11p "$0" ;;
+  *) sed -n 2,15p "$0" ;;
 esac

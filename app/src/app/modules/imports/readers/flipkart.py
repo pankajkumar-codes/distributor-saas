@@ -1,10 +1,10 @@
 """Flipkart's monthly workbook readers (R1-M4 S2; platform-reader-spec section 3): `Sales Report - <range>.xlsx`
 with a `Sales Report` sheet and a `Cash Back Report` sheet (a `Help` sheet is not read), alone or in a zip.
 
-Written from the spec's header list, not yet from a checked sample: both profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note. Only
-headers the spec names exactly are read as required; the tax rate and amount pair names are the spec's
-description of them and are the first thing a real file must confirm. Personal columns (names, addresses,
+Written from the spec's header list, then checked against the owner's real reports (#539): the real file
+names the SGST pair "SGST Rate (or UTGST as applicable)" / "SGST Amount (Or UTGST as applicable)" and writes
+invoice dates with a fraction of a second, both now read. Both profiles are verified (refdata
+`imports.profile.<id>.verified` true); a run is still not confirmed until the period field is set (CA item 1). Personal columns (names, addresses,
 pincodes) are never mapped, so never stored. Flipkart writes numbers as text and rates as percent
 numbers (18.0), so rates are kept as written; the whole sheet is read whatever size it declares.
 
@@ -23,7 +23,8 @@ from ..parsing import FieldKind, FieldSpec, MappingProfile
 from .base import HeaderReader
 
 PERCENT = Decimal(100)
-DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
+# The real report writes Buyer Invoice Date and Invoice Date with a fraction of a second ("...10:00:00.0", #539).
+DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
 
 SALE_EVENTS = ("Sale", "Return")
 SALE_SUBTYPES = ("Sale", "Cancellation", "Return", "Return Cancellation")
@@ -52,8 +53,9 @@ TAX = (
     _money("igst_tax", "IGST Amount"),
     _money("cgst_rate", "CGST Rate"),
     _money("cgst_tax", "CGST Amount"),
-    _money("sgst_rate", "SGST (or UTGST) Rate"),
-    _money("sgst_tax", "SGST (or UTGST) Amount"),
+    # The real report's names first (#539); the spec's description of them is kept as an alias.
+    _money("sgst_rate", "SGST Rate (or UTGST as applicable)", "SGST (or UTGST) Rate"),
+    _money("sgst_tax", "SGST Amount (Or UTGST as applicable)", "SGST (or UTGST) Amount"),
 )
 
 SALES_FIELDS = (
@@ -105,6 +107,7 @@ def _rate_out_of_range(n) -> bool:
 class FlipkartSalesReader(HeaderReader):
     id = "flipkart_sales_v1"
     section = "flipkart"
+    maps_documents = True  # confirm turns its rows into documents (marketplace_documents.flipkart_documents)
     report_type = "orders"
     coverage_field = "order_approval_date"  # for the coverage view only; not the return period (CA item 1)
     refdata_keys = (RETURN_CANCELLATION_KEY,)  # the upload pipeline reads it (and the state list) for `classify`
@@ -124,8 +127,8 @@ class FlipkartSalesReader(HeaderReader):
             version="1",
             fields=SALES_FIELDS,
             dedup_key=SALES_DEDUP,
-            verified=False,
-            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
     def classify(self, row, context=None):
@@ -180,8 +183,8 @@ class FlipkartCashbackReader(HeaderReader):
             version="1",
             fields=CASHBACK_FIELDS,
             dedup_key=CASHBACK_DEDUP,
-            verified=False,
-            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
     def classify(self, row):

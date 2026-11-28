@@ -4854,6 +4854,16 @@
       "ExportGateOut": {
         "description": "Whether an export could start now, and why not (R1-M8). Nothing is exported by this read.",
         "properties": {
+          "period_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodGateRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
@@ -8122,6 +8132,37 @@
         "title": "PeriodGateOut",
         "type": "object"
       },
+      "PeriodGateRefOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "reasons"
+        ],
+        "title": "PeriodGateRefOut",
+        "type": "object"
+      },
       "PeriodReturnOut": {
         "properties": {
           "form": {
@@ -9255,6 +9296,32 @@
             "title": "Lines",
             "type": "array"
           },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
+          "reverse_charge": {
+            "default": false,
+            "title": "Reverse Charge",
+            "type": "boolean"
+          },
           "supplier_gstin": {
             "maxLength": 40,
             "title": "Supplier Gstin",
@@ -9338,6 +9405,15 @@
             "title": "Line Count",
             "type": "integer"
           },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "received": {
             "default": [],
             "items": {
@@ -9345,6 +9421,23 @@
             },
             "title": "Received",
             "type": "array"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
+          "reverse_charge": {
+            "default": false,
+            "title": "Reverse Charge",
+            "type": "boolean"
           },
           "review_id": {
             "title": "Review Id",
@@ -9364,6 +9457,11 @@
               }
             ],
             "title": "Supplier Name"
+          },
+          "tax_total": {
+            "default": "0",
+            "title": "Tax Total",
+            "type": "string"
           },
           "warnings": {
             "default": [],
@@ -9463,6 +9561,16 @@
           "line_no": {
             "title": "Line No",
             "type": "integer"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseProductMatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "page": {
             "title": "Page",
@@ -9630,6 +9738,14 @@
             "title": "Pages",
             "type": "array"
           },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "reader": {
             "title": "Reader",
             "type": "string"
@@ -9667,7 +9783,8 @@
           "invoice_total",
           "unclear",
           "lines",
-          "decision"
+          "decision",
+          "purpose"
         ],
         "title": "PurchaseDraftOut",
         "type": "object"
@@ -9716,6 +9833,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "reject_message": {
             "anyOf": [
               {
@@ -9761,7 +9886,8 @@
           "status",
           "reject_reason",
           "reject_message",
-          "created_at"
+          "created_at",
+          "purpose"
         ],
         "title": "PurchaseFileOut",
         "type": "object"
@@ -9772,6 +9898,15 @@
           "file_name": {
             "maxLength": 255,
             "title": "File Name",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
             "type": "string"
           },
           "size_bytes": {
@@ -9824,6 +9959,133 @@
         "title": "PurchaseFilesOut",
         "type": "object"
       },
+      "PurchaseGroupOut": {
+        "properties": {
+          "bills": {
+            "title": "Bills",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "notes": {
+            "default": 0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "taxes": {
+            "$ref": "#/components/schemas/PurchaseTaxOut"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "key",
+          "bills",
+          "taxes",
+          "refs",
+          "text"
+        ],
+        "title": "PurchaseGroupOut",
+        "type": "object"
+      },
+      "PurchaseItcOut": {
+        "description": "The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved.",
+        "properties": {
+          "blocked_note": {
+            "default": "Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these, its tax goes in Table 4(B)(1) as a reversal, not as a claim.",
+            "title": "Blocked Note",
+            "type": "string"
+          },
+          "copy_to": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Copy To",
+            "type": "object"
+          },
+          "credit_note_note": {
+            "default": "Credit notes from suppliers reduce this figure and debit notes add to it. Add them to the bill on the Purchase invoices page so this total matches GSTR-2B, which already counts them.",
+            "title": "Credit Note Note",
+            "type": "string"
+          },
+          "depreciation_note": {
+            "default": "Do not claim this tax as input tax credit if you also include it in the asset's cost for income-tax depreciation (Section 16(3)).",
+            "title": "Depreciation Note",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "exempt_note": {
+            "default": "If you also sell exempt goods, part of this credit may need reversing (Rule 43).",
+            "title": "Exempt Note",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "title": "Period Start",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/PurchaseTaxOut"
+          },
+          "warning": {
+            "default": "These totals come from the bills you confirmed. The GST portal fills Table 4 from your GSTR-2B, and you can claim only what is in GSTR-2B for this month (Rule 36(4)), for goods you have received (Section 16(2)(b)). If your total is higher, a bill may not be in GSTR-2B yet, or you may not have received the goods: claim it in the month it appears. The portal highlights Table 4(A) in red if you raise it above GSTR-2B.",
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "sections",
+          "total",
+          "copy_to",
+          "excluded"
+        ],
+        "title": "PurchaseItcOut",
+        "type": "object"
+      },
       "PurchaseJobRef": {
         "properties": {
           "job_id": {
@@ -9869,9 +10131,16 @@
             "type": "string"
           },
           "hsn": {
-            "maxLength": 8,
-            "title": "Hsn",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hsn"
           },
           "igst": {
             "default": "0",
@@ -9906,9 +10175,16 @@
             "type": "string"
           },
           "quantity": {
-            "maxLength": 24,
-            "title": "Quantity",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
           },
           "sgst": {
             "default": "0",
@@ -9936,8 +10212,6 @@
         },
         "required": [
           "product_name",
-          "hsn",
-          "quantity",
           "taxable_value",
           "gst_rate"
         ],
@@ -10006,6 +10280,157 @@
         "title": "PurchaseNewItemIn",
         "type": "object"
       },
+      "PurchaseNoteIn": {
+        "additionalProperties": false,
+        "description": "A supplier's credit or debit note against a confirmed bill (#551). Amounts are what the note says.",
+        "properties": {
+          "cess": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Igst",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "credit",
+              "debit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note_date": {
+            "format": "date",
+            "title": "Note Date",
+            "type": "string"
+          },
+          "note_number": {
+            "maxLength": 40,
+            "title": "Note Number",
+            "type": "string"
+          },
+          "sgst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Sgst",
+            "type": "string"
+          },
+          "taxable_value": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "note_number",
+          "note_date"
+        ],
+        "title": "PurchaseNoteIn",
+        "type": "object"
+      },
+      "PurchaseNoteOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "credit",
+              "debit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note_date": {
+            "format": "date",
+            "title": "Note Date",
+            "type": "string"
+          },
+          "note_number": {
+            "title": "Note Number",
+            "type": "string"
+          },
+          "review_id": {
+            "title": "Review Id",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
+            "type": "string"
+          },
+          "taxable_value": {
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "review_id",
+          "kind",
+          "note_number",
+          "note_date",
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess",
+          "tax_total",
+          "created_at"
+        ],
+        "title": "PurchaseNoteOut",
+        "type": "object"
+      },
+      "PurchaseNotesOut": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "PurchaseNotesOut",
+        "type": "object"
+      },
       "PurchasePresignedPostOut": {
         "properties": {
           "expires_at": {
@@ -10031,6 +10456,29 @@
           "expires_at"
         ],
         "title": "PurchasePresignedPostOut",
+        "type": "object"
+      },
+      "PurchaseProductMatchOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "code",
+          "name"
+        ],
+        "title": "PurchaseProductMatchOut",
         "type": "object"
       },
       "PurchaseReceivedOut": {
@@ -10059,6 +10507,34 @@
           "price_needed"
         ],
         "title": "PurchaseReceivedOut",
+        "type": "object"
+      },
+      "PurchaseTaxOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "igst",
+          "cgst",
+          "sgst",
+          "cess"
+        ],
+        "title": "PurchaseTaxOut",
         "type": "object"
       },
       "PurchaseWarningOut": {
@@ -10220,7 +10696,8 @@
               "not_open",
               "blocks",
               "debit_notes",
-              "reconciliation"
+              "reconciliation",
+              "period_gate"
             ],
             "title": "Code",
             "type": "string"
@@ -18215,6 +18692,26 @@
           },
           {
             "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18477,6 +18974,26 @@
           },
           {
             "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18713,6 +19230,26 @@
           },
           {
             "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18759,6 +19296,184 @@
           }
         },
         "summary": "List Purchase Invoices",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}": {
+      "get": {
+        "operationId": "get_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseConfirmedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Purchase Invoice",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes": {
+      "get": {
+        "operationId": "list_purchase_notes_api_v1_b__business_id__purchase_invoices__review_id__notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Purchase Notes",
+        "tags": [
+          "purchases"
+        ]
+      },
+      "post": {
+        "description": "Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.",
+        "operationId": "add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseNoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Purchase Note",
         "tags": [
           "purchases"
         ]
@@ -20005,6 +20720,58 @@
           }
         },
         "summary": "Pdf Status",
+        "tags": [
+          "filing"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/returns/{instance_id}/worksheet/purchases": {
+      "get": {
+        "description": "Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,\n#550), for 4(A)(5). 409 when the plan does not allow the worksheet.",
+        "operationId": "worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseItcOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Worksheet Purchases",
         "tags": [
           "filing"
         ]

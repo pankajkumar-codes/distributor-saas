@@ -105,8 +105,8 @@ function NextStepCard({ step }: { step: NextStep }) {
 }
 
 /** Today and the due dates of this month, as a track; on a phone, as a list. */
-function Timeline({ today, rows, period, frequency }: { today: string; rows: { form: string; due_date?: string | null; due_date_confirmed: boolean }[]; period?: string; frequency?: string | null }) {
-  const t = timeline(today, rows);
+function Timeline({ today, rows, period, frequency }: { today: string; rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[]; period?: string; frequency?: string | null }) {
+  const t = timeline(today, rows, period);
   const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
   return (
     <section className="panel tl" aria-labelledby="timeline">

@@ -51,15 +51,23 @@ SALES_COLUMNS = ("source_kind", "source_ref", "doc_number", "doc_date", "doc_kin
                  "doc_value")
 PURCHASE_COLUMNS = ("supplier_gstin", "supplier_name", "doc_number", "doc_date", "file_name", "source_pages",
                     "source_page", "source_line_no", "line_no", "product_name", "hsn", "unit", "quantity", "taxable_value",
-                    "gst_rate", "igst", "cgst", "sgst", "cess", "invoice_total")
+                    "gst_rate", "igst", "cgst", "sgst", "cess", "invoice_total", "purpose", "reverse_charge",
+                    "received_on")
+NOTE_COLUMNS = ("kind", "supplier_gstin", "supplier_name", "note_number", "note_date", "doc_number", "doc_date", "purpose",
+                "reverse_charge", "taxable_value", "igst", "cgst", "sgst", "cess")
+NOTE_HEADERS = ("Kind", "Supplier GSTIN", "Supplier name", "Note number", "Note date", "Against invoice", "Invoice date",
+                "Section", "Reverse charge", "Taxable value", "IGST", "CGST", "SGST/UTGST", "Cess")
+NOTE_NAMES = {"credit": "Credit note", "debit": "Debit note"}  # #551
 PRACTICE_COLUMNS = ("doc_kind", "doc_number", "doc_date", "counterparty_gstin", "taxable_total", "igst_total",
                     "cgst_total", "sgst_total", "cess_total", "doc_total")
 SALES_HEADERS = ("Source", "Reference", "Number", "Date", "Kind", "Supply class", "Buyer GSTIN", "Place of supply",
                  "HSN", "Unit", "Quantity", "Rate %", "Taxable value", "IGST", "CGST", "SGST/UTGST", "Cess",
                  "Document value")
 PURCHASE_HEADERS = ("Supplier GSTIN", "Supplier name", "Invoice number", "Date", "File", "File pages", "Page read from",
-                    "Line read from", "Line", "Product", "HSN", "Unit", "Quantity", "Taxable value", "Rate %", "IGST",
-                    "CGST", "SGST/UTGST", "Cess", "Invoice total")
+                    "Line read from", "Line", "Product or item", "HSN", "Unit", "Quantity", "Taxable value", "Rate %", "IGST",
+                    "CGST", "SGST/UTGST", "Cess", "Invoice total", "Section", "Reverse charge",
+                    "Goods received on")
+SECTION_NAMES = {"resale": "Goods I'll sell", "business_use": "Setup and business use"}  # D-129
 PRACTICE_HEADERS = ("Kind", "Number", "Date", "Buyer GSTIN", "Taxable value", "IGST", "CGST", "SGST/UTGST", "Cess", "Total")
 REVIEW_AT = len(PURCHASE_COLUMNS)  # review_id follows the view's own columns in each purchase row
 HEADER_ROW = len("ab")  # a note on row 1, the headers on row 2
@@ -135,16 +143,23 @@ def _gather(tx, business: uuid.UUID, period: Period, cap: int):
         f"select {', '.join(PRACTICE_COLUMNS)}, document_id from sales.v_practice_documents where business_id = :b"
         " and doc_date between :s and :e order by doc_date, doc_number, document_id limit :n",
         PRACTICE_COLUMNS + ("document_id",), p)
-    if max(len(sales), len(purchases), len(practice)) > cap:
+    notes = _rows(
+        tx,
+        f"select {', '.join(NOTE_COLUMNS)}, note_id, review_id from imports.v_purchase_notes where business_id = :b"
+        " and note_date between :s and :e order by note_date, supplier_gstin, note_number, note_id limit :n",
+        NOTE_COLUMNS + ("note_id", "review_id"), p)
+    if max(len(sales), len(purchases), len(practice), len(notes)) > cap:
         raise Conflict("period_too_large", "This period has more rows than one file can hold. Ask for a shorter period")
-    return sales, purchases, practice
+    return sales, purchases, practice, notes
 
 
-def _fingerprint(gstin: str, period: Period, sales, purchases, practice) -> str:
+def _fingerprint(gstin: str, period: Period, sales, purchases, practice, notes=()) -> str:
     h = hashlib.sha256()
     for part in (FORMAT, gstin, period.kind, period.start.isoformat(), period.end.isoformat()):
         h.update(part.encode() + b"\x1f")
-    for name, rows in (("sales", sales), ("purchases", purchases), ("practice", practice)):
+    # Supplier notes (#551) are hashed only when there are some, so a period without any keeps the fingerprint it had.
+    parts = (("sales", sales), ("purchases", purchases), ("practice", practice)) + ((("notes", notes),) if notes else ())
+    for name, rows in parts:
         h.update(name.encode() + b"\x1e")
         for row in rows:
             h.update("\x1f".join("" if v is None else str(v) for v in row).encode() + b"\x1e")
@@ -168,7 +183,8 @@ def due_text(tx, gstin: str | None, start: date, end: date) -> str:
     return periods.due_summary(tx, gstin, start, end) or NO_DUE_DATES
 
 
-def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_dates: str = NO_DUE_DATES) -> bytes:
+def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_dates: str = NO_DUE_DATES,
+                   notes=()) -> bytes:
     wb = openpyxl.Workbook()
     wb.properties.creator = "Kartaa"
     wb.properties.created = wb.properties.modified = datetime(period.end.year, period.end.month, period.end.day)  # not the clock
@@ -192,7 +208,14 @@ def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_d
     rows += [("Purchases: confirmed invoices", f"{len({r[REVIEW_AT] for r in purchases})} invoice(s), {len(purchases)} line(s)"),
              ("Taxable value", pt["taxable_value"]), ("IGST", pt["igst"]), ("CGST", pt["cgst"]),
              ("SGST/UTGST", pt["sgst"]), ("Cess", pt["cess"]),
-             ("Input tax credit is not decided here: purchases are listed as you confirmed them. Ask your CA.",), (),
+             ("Input tax credit is not decided here: purchases are listed as you confirmed them. Ask your CA.",), ()]
+    for title, kind in (("Purchases: supplier credit notes", "credit"), ("Purchases: supplier debit notes", "debit")):
+        picked = [n for n in notes if n[0] == kind]  # a sheet of their own, only when the period has some (#551)
+        if picked:
+            t = _sum(picked, NOTE_COLUMNS, TAXES)
+            rows += [(title, f"{len(picked)} note(s)"), ("Taxable value", t["taxable_value"]), ("IGST", t["igst"]),
+                     ("CGST", t["cgst"]), ("SGST/UTGST", t["sgst"]), ("Cess", t["cess"]), ()]
+    rows += [
              ("Practice documents (on their own sheet, in no total above)", f"{len(practice)} document(s)"), (),
              ("Due dates", due_dates), (),
              ("Not in the sales figures:",)]
@@ -202,11 +225,15 @@ def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_d
     for r in rows:
         _append(s, list(r))
     s["A1"].font = bold
-    for name, headers, data, cols, note in (
+    sheets = [
         ("Sales", SALES_HEADERS, sales, SALES_COLUMNS, "Live invoices and credit notes only. Credit notes are shown, not netted."),
         ("Purchases", PURCHASE_HEADERS, purchases, PURCHASE_COLUMNS, "Confirmed purchase invoices. File, pages and line show where each came from."),
+    ] + ([("Supplier notes", NOTE_HEADERS, notes, NOTE_COLUMNS,
+           "Credit and debit notes from suppliers, by note date. Shown, not netted. Stock is not changed by a note.")]
+         if notes else []) + [
         ("Practice (not filed)", PRACTICE_HEADERS, practice, PRACTICE_COLUMNS, "Practice documents. They are not filed and are in no total."),
-    ):
+    ]
+    for name, headers, data, cols, note in sheets:
         ws = wb.create_sheet(name)
         _append(ws, [note])
         _append(ws, list(headers))
@@ -214,7 +241,7 @@ def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_d
             c.font = bold
         width = len(cols)
         for row in data:
-            _append(ws, [_cell(v) for v in row[:width]])
+            _append(ws, [_cell(v, c) for v, c in zip(row[:width], cols)])
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -229,7 +256,13 @@ def _append(ws, values: list) -> None:
             c.data_type = "s"
 
 
-def _cell(v):
+def _cell(v, column: str = ""):
+    if column == "purpose":
+        return SECTION_NAMES.get(v, v)
+    if column == "kind":
+        return NOTE_NAMES.get(v, v)
+    if isinstance(v, bool):
+        return "Yes" if v else "No"
     if isinstance(v, (list, tuple)):
         return ", ".join(str(x) for x in v)
     if isinstance(v, date):
@@ -237,7 +270,7 @@ def _cell(v):
     return v
 
 
-def build_register(gstin: str, period: Period, purchases) -> bytes:
+def build_register(gstin: str, period: Period, purchases, notes=()) -> bytes:
     """Our own plain purchase register: not a GST portal format. Invoices in date order, each with its source file and
     lines. Amounts are text, exactly as held. No time in it, so the same data gives the same bytes."""
     idx = {c: i for i, c in enumerate(PURCHASE_COLUMNS + ("review_id", "file_id", "line_id"))}
@@ -247,6 +280,8 @@ def build_register(gstin: str, period: Period, purchases) -> bytes:
         inv = invoices.setdefault(g("review_id"), {
             "supplier_gstin": g("supplier_gstin"), "supplier_name": g("supplier_name"), "number": g("doc_number"),
             "date": g("doc_date").isoformat(), "invoice_total": _text(g("invoice_total")) or None,
+            "section": g("purpose"), "reverse_charge": g("reverse_charge"),
+            "received_on": g("received_on") and g("received_on").isoformat(),
             "source": {"file_id": str(g("file_id")), "file_name": g("file_name"), "pages": list(g("source_pages"))},
             "lines": []})
         inv["lines"].append({
@@ -257,6 +292,15 @@ def build_register(gstin: str, period: Period, purchases) -> bytes:
             "read_from": None if g("source_page") is None else {"page": g("source_page"), "line": g("source_line_no")}})
     doc = {"format": "purchase_register_v1", "portal_file": False, "gstin": gstin,
            "period": {"from": period.start.isoformat(), "to": period.end.isoformat()}, "invoices": list(invoices.values())}
+    if notes:  # #551: by note date; only when the period has some, so the register is otherwise byte-for-byte as before
+        at = {c: i for i, c in enumerate(NOTE_COLUMNS + ("note_id", "review_id"))}
+        doc["supplier_notes"] = [{
+            "note_id": str(n[at["note_id"]]), "review_id": str(n[at["review_id"]]), "kind": n[at["kind"]],
+            "supplier_gstin": n[at["supplier_gstin"]], "number": n[at["note_number"]],
+            "date": n[at["note_date"]].isoformat(), "invoice_number": n[at["doc_number"]],
+            "invoice_date": n[at["doc_date"]].isoformat(), "section": n[at["purpose"]],
+            "reverse_charge": n[at["reverse_charge"]],
+            **{t: _text(n[at[t]]) for t in TAXES}} for n in notes]
     return json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
@@ -265,8 +309,8 @@ def data_fingerprint(tx, period: Period, today: date) -> tuple[str, int, int]:
     line counts. A confirmation made against it goes stale when any of those rows changes."""
     business = uuid.UUID(str(tx.execute(text("select nullif(current_setting('app.tenant_id', true), '')::uuid")).scalar_one()))
     cap = int(value_on(tx, "filing.period_files.max_rows", today))
-    sales, purchases, practice = _gather(tx, business, period, cap)
-    return _fingerprint(_gstin(tx), period, sales, purchases, practice), len(sales), len(purchases)
+    sales, purchases, practice, notes = _gather(tx, business, period, cap)
+    return _fingerprint(_gstin(tx), period, sales, purchases, practice, notes), len(sales), len(purchases)
 
 
 def generate(uow: UnitOfWork, kind: str, start: date, today: date) -> PeriodExport:
@@ -279,15 +323,15 @@ def generate(uow: UnitOfWork, kind: str, start: date, today: date) -> PeriodExpo
     period = period_of(tx, kind, start, today)
     gstin = _gstin(tx)
     cap = int(value_on(tx, "filing.period_files.max_rows", today))
-    sales, purchases, practice = _gather(tx, business, period, cap)
-    fp = _fingerprint(gstin, period, sales, purchases, practice)
+    sales, purchases, practice, notes = _gather(tx, business, period, cap)
+    fp = _fingerprint(gstin, period, sales, purchases, practice, notes)
     tx.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"period_files:{business}:{fp}"})
     found = _find(tx, business, period, fp)
     if found is not None:
         return found
     export_id = uuid7()
-    files = {"workbook": (XLSX, build_workbook(gstin, period, sales, purchases, practice, due_text(tx, gstin, period.start, period.end))),
-             "purchase_register": (JSON, build_register(gstin, period, purchases))}
+    files = {"workbook": (XLSX, build_workbook(gstin, period, sales, purchases, practice, due_text(tx, gstin, period.start, period.end), notes)),
+             "purchase_register": (JSON, build_register(gstin, period, purchases, notes))}
     store = get_store()
     tx.execute(
         text("insert into filing.period_exports (id, business_id, gstin, kind, period_start, period_end, fingerprint,"

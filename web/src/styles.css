@@ -348,6 +348,10 @@ table.products td select { max-width: 100%; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts.totals { max-width: 420px; }
 .facts.totals dd { text-align: right; font-variant-numeric: tabular-nums; }
+/* A bill's facts in one row (purchase invoice page, #551): each label above its value. */
+.factrow { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.factrow dt { color: var(--muted); font-size: 13px; }
+.factrow dd { margin: 0; }
 .taxpart { display: block; white-space: nowrap; }
 @media (max-width: 600px) { .taxpart { white-space: normal; text-align: right; } .facts.totals { max-width: none; } }
 

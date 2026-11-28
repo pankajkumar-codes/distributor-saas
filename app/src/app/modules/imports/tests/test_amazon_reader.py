@@ -145,8 +145,24 @@ def test_the_reader_registers_once_and_is_listed_by_section():
         readers.clear_for_tests()
 
 
-def test_the_profiles_are_unverified_until_a_real_file_confirms_them():
-    assert B2C.profile().verified is False and B2B.profile().verified is False
+def test_the_real_b2c_layout_with_its_extra_columns_is_read_whole():
+    t = table(fx.b2c_real_layout(), "MTR_B2C-SEPTEMBER-2026-1.csv")
+    assert B2C.detect(t) and not B2B.detect(t) and B2C.gstin(t) == fx.OWN
+    result = parse(t, B2C.profile())
+    assert [r.status for r in result.rows] == [RowStatus.valid] * 3
+    assert [B2C.classify(r) for r in result.rows] == [None, None, (StagedRowStatus.skipped_zero, None)]
+
+
+def test_the_real_b2b_layout_with_its_extra_columns_is_read_whole():
+    t = table(fx.b2b_real_layout(), "MTR_B2B-SEPTEMBER-2026-1.csv")
+    assert B2B.detect(t) and not B2C.detect(t) and B2B.gstin(t) == fx.OWN
+    rows = parse(t, B2B.profile()).rows
+    assert [r.status for r in rows] == [RowStatus.valid] and rows[0].normalized["buyer_gstin"] == fx.OTHER
+    assert "Buyer Name" not in rows[0].raw and "Made Up Buyer" not in str(rows[0].normalized) + str(rows[0].raw)
+
+
+def test_both_profiles_are_verified_against_real_reports():
+    assert B2C.profile().verified is True and B2B.profile().verified is True
 
 
 def test_a_rate_over_one_hundred_percent_is_held_not_stored_as_a_rate():

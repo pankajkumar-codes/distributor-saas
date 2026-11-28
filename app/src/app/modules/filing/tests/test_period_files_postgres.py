@@ -107,6 +107,28 @@ def month_data(pg, biz):
     purchase(pg, biz, "SUP-OCT", date(2026, 10, 5), file_name="oct.pdf")
 
 
+def test_supplier_notes_get_their_own_sheet_and_register_list_and_change_the_files(shop):  # #551
+    pg, biz = shop
+    month_data(pg, biz)
+    first = make(pg, biz).json()
+    review = scalar(pg.owner, "select id from imports.purchase_reviews where doc_number = 'SUP-OCT'")
+    seed(pg, "insert into imports.purchase_notes (id, business_id, review_id, kind, supplier_gstin, note_number, note_key,"
+             " fy, note_date, taxable_value, cgst, sgst, created_by) values (:i, :b, :r, 'credit', '29ABCDE1234F1Z5',"
+             " 'SCN-1', 'SCN-1', '2026-27', '2026-11-07', 50, 4.50, 4.50, :u)", i=uuid.uuid4(), b=biz, r=review,
+         u=uuid.uuid4())
+    out = make(pg, biz).json()
+    assert out["created"] is True and out["id"] != first["id"]  # a new note makes new files
+    book = openpyxl.load_workbook(io.BytesIO(bytes_of(pg, biz, out["id"], "workbook")))
+    assert book.sheetnames == ["Summary", "Sales", "Purchases", "Supplier notes", "Practice (not filed)"]
+    (row,) = sheet(book, "Supplier notes")[2:]
+    assert row[:7] == ["Credit note", "29ABCDE1234F1Z5", None, "SCN-1", "07-11-2026", "SUP-OCT", "05-10-2026"]
+    summary = {r[0]: r[1] for r in sheet(book, "Summary") if r and r[0]}
+    assert summary["Purchases: supplier credit notes"] == "1 note(s)"
+    reg = json.loads(bytes_of(pg, biz, out["id"], "purchase_register"))
+    assert [(n["kind"], n["number"], n["invoice_number"], n["cgst"]) for n in reg["supplier_notes"]] == [
+        ("credit", "SCN-1", "SUP-OCT", "4.50")]
+
+
 def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(shop):
     pg, biz = shop
     month_data(pg, biz)
@@ -124,6 +146,8 @@ def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(sh
     assert [r[0] for r in sheet(book, "Practice (not filed)")[2:]] == ["invoice"]
     purchases = sheet(book, "Purchases")[2:]
     assert [(r[2], r[4], r[5], r[6]) for r in purchases] == [("SUP-1", "bill.pdf", "1, 2", 2)]  # file, pages, page read from
+    assert sheet(book, "Purchases")[1][-3:] == ["Section", "Reverse charge", "Goods received on"]  # D-129, #550
+    assert [r[-3:] for r in purchases] == [["Goods I'll sell", "No", None]]
     summary = {r[0]: r[1] for r in sheet(book, "Summary") if r and r[0]}
     assert summary["Sales: invoices"] == "1 document(s), 1 line(s)" and summary["Due dates"] == "Check on the GST portal"
     assert "Practice documents (on their own sheet, in no total above)" in summary
@@ -131,6 +155,7 @@ def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(sh
     assert reg["format"] == "purchase_register_v1" and reg["portal_file"] is False and reg["gstin"] == GSTIN
     (inv,) = reg["invoices"]
     assert (inv["number"], inv["date"], inv["source"]["file_name"], inv["source"]["pages"]) == ("SUP-1", "2026-11-05", "bill.pdf", [1, 2])
+    assert (inv["section"], inv["reverse_charge"], inv["received_on"]) == ("resale", False, None)
     assert inv["lines"][0]["taxable_value"] == "200.00" and inv["lines"][0]["read_from"] == {"page": 2, "line": 1}
     assert out["gstr1_returns"] == [] or all(x["form"] in ("GSTR1", "IFF") for x in out["gstr1_returns"])
 

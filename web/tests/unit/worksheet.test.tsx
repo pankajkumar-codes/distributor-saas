@@ -232,4 +232,62 @@ describe("GSTR-3B worksheet", () => {
     expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument();
     expect(sentTo(WS, "GET")).toHaveLength(0);
   });
+
+  it("shows the tax on this period's purchase bills and copies the total into 4(A)(5) for the person to save (#546)", async () => {
+    server.reply(WS, sheet({ entries: {}, entries_seq: null }));
+    const taxes = (igst: string, cgst: string) => ({ igst, cgst, sgst: cgst, cess: "0" });
+    server.reply(`${WS}/purchases`, {
+      status: 200,
+      body: {
+        period_start: "2026-10-01", period_end: "2026-10-31",
+        sections: [{ key: "resale", bills: 2, taxes: taxes("0", "3361.50"), refs: [], text: null }, { key: "business_use", bills: 1, taxes: taxes("36.00", "4500.00"), refs: [], text: null }],
+        total: taxes("36.00", "7861.50"),
+        copy_to: { igst: "t4a.other.igst", cgst: "t4a.other.cgst", sgst: "t4a.other.sgst", cess: "t4a.other.cess" },
+        excluded: [{ key: "reverse_charge", bills: 1, taxes: taxes("0", "450.00"), refs: ["RS/12"], text: "Reverse charge: you pay this tax in 3.1(d) and claim it in 4(A)(3), not here." }],
+        warning: "These totals come from the bills you confirmed. The GST portal fills Table 4 from your GSTR-2B.", credit_note_note: "Credit notes from suppliers reduce this figure.",
+        blocked_note: "Some purchases never get input tax credit (Section 17(5)).", depreciation_note: "Section 16(3).", exempt_note: "Rule 43.",
+      },
+    });
+    server.reply(`${WS}/entries`, { status: 200, body: { entries: {}, entries_seq: 1, net_itc: {} } });
+    open();
+    fireEvent.click(await screen.findByRole("tab", { name: "4 From purchase bills" }));
+    const goods = (await screen.findByText("Goods I'll sell")).closest("tr") as HTMLElement;
+    expect(within(goods).getAllByText("₹3,361.50")).toHaveLength(2);
+    expect(screen.getByText(/RS\/12/).closest("tr")).toHaveTextContent("Not in 4(A)(5): Reverse charge 1 bill: RS/12");
+    expect(screen.getByText(/claim only what is in GSTR-2B|fills Table 4 from your GSTR-2B/)).toBeInTheDocument();
+    expect(screen.getByText(/Claim only what is in your GSTR-2B for this month/)).toBeVisible(); // the gist stays in view beside the copy
+    fireEvent.click(screen.getByRole("button", { name: "Copy into 4(A)(5)" }));
+    expect(await screen.findByText(/4\(A\)\(5\) now shows the tax from your purchase bills/)).toBeInTheDocument();
+    const other = screen.getByText("(5) All other ITC").closest("tr") as HTMLElement;
+    expect(within(other).getByLabelText("Central Tax (State/UT Tax is the same), (5) All other ITC")).toHaveValue("7861.50");
+    expect(sentTo(`${WS}/entries`, "PUT")).toHaveLength(0); // nothing is saved until the person saves
+    fireEvent.click(screen.getByRole("button", { name: "Save what I entered" }));
+    await waitFor(() => expect(sentTo(`${WS}/entries`, "PUT")).toHaveLength(1));
+    expect(sentTo(`${WS}/entries`, "PUT")[0].body).toEqual({ entries: { "t4a.other.igst": "36.00", "t4a.other.cgst": "7861.50" }, based_on_seq: null });
+  });
+
+  it("shows supplier credit and debit notes on the purchase tab, and copies nothing when credit notes outweigh the bills (#551)", async () => {
+    server.reply(WS, sheet({ entries: {}, entries_seq: null }));
+    const taxes = (igst: string, cgst: string) => ({ igst, cgst, sgst: cgst, cess: "0" });
+    server.reply(`${WS}/purchases`, {
+      status: 200,
+      body: {
+        period_start: "2026-10-01", period_end: "2026-10-31",
+        sections: [{ key: "resale", bills: 1, notes: 0, taxes: taxes("0", "18.00"), refs: [], text: null }, { key: "business_use", bills: 0, notes: 0, taxes: taxes("0", "0"), refs: [], text: null }],
+        notes: [{ key: "credit", bills: 0, notes: 1, taxes: taxes("0", "27.00"), refs: ["CN-1 (on SEP-1)"], text: null }],
+        total: taxes("0", "-9.00"),
+        copy_to: { igst: "t4a.other.igst", cgst: "t4a.other.cgst", sgst: "t4a.other.sgst", cess: "t4a.other.cess" },
+        excluded: [{ key: "reverse_charge", bills: 0, notes: 1, taxes: taxes("0", "9.00"), refs: ["CN-RC (on RC-1)"], text: "Reverse charge." }],
+        warning: "GSTR-2B.", credit_note_note: "Credit notes.", blocked_note: "17(5).", depreciation_note: "16(3).", exempt_note: "Rule 43.",
+      },
+    });
+    open();
+    fireEvent.click(await screen.findByRole("tab", { name: "4 From purchase bills" }));
+    const credit = (await screen.findByText(/CN-1 \(on SEP-1\)/)).closest("tr") as HTMLElement;
+    expect(credit).toHaveTextContent("Credit notes from suppliers (taken off) 1 note: CN-1 (on SEP-1)");
+    expect(within(credit).getAllByText("−₹27.00")).toHaveLength(2);
+    expect(screen.getByText(/CN-RC/).closest("tr")).toHaveTextContent("Not in 4(A)(5): Reverse charge 1 note: CN-RC (on RC-1)");
+    expect(screen.getByRole("button", { name: "Copy into 4(A)(5)" })).toBeDisabled();
+    expect(screen.getByText(/so nothing is copied/)).toBeInTheDocument();
+  });
 });

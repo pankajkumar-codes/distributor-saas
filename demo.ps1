@@ -104,7 +104,15 @@ switch ($Command.ToLower()) {
         Write-Host ""
         Dc logs -f --no-log-prefix --tail 0 codes
     }
-    "stop" { Test-Docker; Dc down -v --remove-orphans; Say "The demo is stopped and its data is gone." Green }
+    "stop" { Test-Docker; Dc --profile emulator down -v --remove-orphans; Say "The demo is stopped and its data is gone." Green }
+    "emulator" {
+        # The local AWS emulator only, usage reporting off (docs/AWS_EMULATOR.md). The first build takes about 2.5 hours and needs 14 GB of memory for Docker.
+        Test-Docker
+        New-Item -ItemType Directory -Force -Path build\emulator | Out-Null
+        Dc --profile emulator up -d --build emulator
+        if ($LASTEXITCODE -ne 0) { Say "Docker could not build or start the emulator (it needs about 30 GB of Docker disk and 14 GB of memory)." Red; exit 1 }
+        Say "The AWS emulator is starting on https://127.0.0.1:9297 (this computer only). Next steps: docs/AWS_EMULATOR.md" Green
+    }
     "codes" { Test-Docker; Dc logs -f --no-log-prefix --tail 50 codes }  # the codes already printed, then new ones
     "check" {
         Test-Docker

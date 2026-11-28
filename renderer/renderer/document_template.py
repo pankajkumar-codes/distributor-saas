@@ -43,6 +43,17 @@ and the template does no arithmetic.
 
 from .template import LINE_STYLE, MAX_LINES, _bill_to, _lines_table, _list, _obj, _party, _t
 
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _d(value, *, optional: bool = True) -> str:
+    """A stored YYYY-MM-DD date as the app shows it, 28-Nov-2026 (#530); anything else is printed as text, as before."""
+    if isinstance(value, str) and len(value) == 10 and value[4] == value[7] == "-" and value.replace("-", "").isdigit():
+        month = int(value[5:7])
+        if 1 <= month <= 12:
+            return f"{value[8:10]}-{_MONTHS[month - 1]}-{value[0:4]}"
+    return _t(value, optional=optional)
+
 # Live documents (#477, D-121): Rule 46 tax invoice, Rule 53(1A) credit and debit notes.
 LIVE_TITLE = {None: "TAX INVOICE", "credit_note": "CREDIT NOTE", "debit_note": "DEBIT NOTE"}
 LIVE_NUMBER_LABEL = {None: "Invoice number", "credit_note": "Credit note number", "debit_note": "Debit note number"}
@@ -125,7 +136,7 @@ def _cancelled(doc: dict, note: dict | None) -> str:
     c = _obj(doc.get("cancelled"))
     if c is None or note is not None:
         raise ValueError("only an invoice can be marked cancelled")
-    return (f'<div class="cancelled">CANCELLED on {_t(c.get("date"), optional=False)}:'
+    return (f'<div class="cancelled">CANCELLED on {_d(c.get("date"), optional=False)}:'
             f' {_t(c.get("reason"), optional=False)}</div>')
 
 
@@ -206,14 +217,14 @@ def render_html(doc: dict) -> str:
     if not practice:
         title = LIVE_TITLE[kind]
     details_left = [f"{number_label}: {_t(doc.get('number'), optional=False)}",
-                    f"Date: {_t(doc.get('doc_date'), optional=False)}"]
+                    f"Date: {_d(doc.get('doc_date'), optional=False)}"]
     if doc.get("due_date") and note is None:
-        details_left.append(f"Due date: {_t(doc.get('due_date'))}")
+        details_left.append(f"Due date: {_d(doc.get('due_date'))}")
     details_right = [f"Place of supply: {_t(doc.get('place_of_supply'), optional=False)}",
                      f"Reverse charge: {_t(doc.get('reverse_charge'), optional=False)}"]
     if note is not None:
         details_left.append(f"Against invoice: {_t(note.get('original_number'), optional=False)}"
-                            f" dated {_t(note.get('original_date'), optional=False)}")
+                            f" dated {_d(note.get('original_date'), optional=False)}")
         details_right.append(f"Reason: {_t(note.get('reason'), optional=False)}")
     out = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',

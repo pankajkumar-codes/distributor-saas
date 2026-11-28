@@ -11,6 +11,9 @@ export type PurchaseFile = components["schemas"]["PurchaseFileOut"];
 export type Draft = components["schemas"]["PurchaseDraftOut"];
 export type ConfirmIn = components["schemas"]["PurchaseConfirmIn"];
 export type Confirmed = components["schemas"]["PurchaseConfirmedOut"];
+/** D-129: the two sections of Purchase invoices. */
+export type Purpose = "resale" | "business_use";
+export const PURPOSE_NAME: Record<Purpose, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
 
 export const purchasesKey = (businessId: string) => ["b", businessId, "purchases"];
 const POLL_GIVE_UP_MS = 10 * 60 * 1000;
@@ -26,22 +29,32 @@ export function useProfile(businessId: string) {
 }
 
 /** The recent purchase files, newest first; while one is still being read the list looks again every few seconds. */
-export function usePurchaseFiles(businessId: string, enabled = true) {
+export function usePurchaseFiles(businessId: string, purpose: Purpose, enabled = true) {
   return useQuery<PurchaseFile[], ApiError>({
-    queryKey: [...purchasesKey(businessId), "files"],
-    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/purchase-files", { params: { path: { business_id: businessId } } }))).files,
+    queryKey: [...purchasesKey(businessId), "files", purpose],
+    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/purchase-files", { params: { path: { business_id: businessId }, query: { purpose } } }))).files,
     enabled: enabled && Boolean(businessId),
     refetchInterval: (q) =>
       q.state.data?.some((f) => !fileSettled(f) && Date.now() - Date.parse(f.created_at) < POLL_GIVE_UP_MS) ? pollDelay(2) : false,
   });
 }
 
-/** Drafts still waiting for the business to confirm or discard them. */
-export function useOpenDrafts(businessId: string, enabled = true) {
+/** Drafts still waiting for the business to confirm or discard them, in one section. */
+export function useOpenDrafts(businessId: string, purpose: Purpose, enabled = true) {
   return useQuery<Draft[], ApiError>({
-    queryKey: [...purchasesKey(businessId), "drafts"],
+    queryKey: [...purchasesKey(businessId), "drafts", purpose],
     queryFn: async () =>
-      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-drafts", { params: { path: { business_id: businessId }, query: { open_only: true } } }))).drafts,
+      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-drafts", { params: { path: { business_id: businessId }, query: { open_only: true, purpose } } }))).drafts,
+    enabled: enabled && Boolean(businessId),
+  });
+}
+
+/** Confirmed bills of one section, newest bill date first (a page). */
+export function useConfirmedPurchases(businessId: string, purpose: Purpose, enabled = true) {
+  return useQuery<Confirmed[], ApiError>({
+    queryKey: [...purchasesKey(businessId), "confirmed", purpose],
+    queryFn: async () =>
+      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices", { params: { path: { business_id: businessId }, query: { purpose, limit: 20, offset: 0 } } }))).invoices,
     enabled: enabled && Boolean(businessId),
   });
 }
@@ -55,7 +68,7 @@ export function useDraft(businessId: string, draftId: string) {
 }
 
 /** Start, send to storage, complete. One Idempotency-Key per chosen file; a failed send rotates it. */
-export function useSendPurchaseFile(businessId: string) {
+export function useSendPurchaseFile(businessId: string, purpose: Purpose) {
   const queryClient = useQueryClient();
   const key = useRef(crypto.randomUUID());
   return useMutation<string, ApiError, File>({
@@ -63,7 +76,7 @@ export function useSendPurchaseFile(businessId: string) {
       const started = await call(() =>
         api.POST("/api/v1/b/{business_id}/purchase-files", {
           params: { path: { business_id: businessId }, header: { "Idempotency-Key": key.current } },
-          body: { file_name: file.name, size_bytes: file.size },
+          body: { file_name: file.name, size_bytes: file.size, purpose },
         }),
       );
       try {
@@ -127,5 +140,45 @@ export function useActiveProducts(businessId: string) {
     queryFn: async () =>
       (await call(() => api.GET("/api/v1/b/{business_id}/products", { params: { path: { business_id: businessId }, query: { status: "active", limit: 100, offset: 0 } } }))).items,
     enabled: Boolean(businessId),
+  });
+}
+
+export type PurchaseNote = components["schemas"]["PurchaseNoteOut"];
+export type PurchaseNoteIn = components["schemas"]["PurchaseNoteIn"];
+
+/** One confirmed purchase bill (#551): the page where the supplier's credit and debit notes are added. */
+export function usePurchaseInvoice(businessId: string, reviewId: string) {
+  return useQuery<Confirmed, ApiError>({
+    queryKey: [...purchasesKey(businessId), "invoice", reviewId],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices/{review_id}", { params: { path: { business_id: businessId, review_id: reviewId } } })),
+  });
+}
+
+export function usePurchaseNotes(businessId: string, reviewId: string) {
+  return useQuery<PurchaseNote[], ApiError>({
+    queryKey: [...purchasesKey(businessId), "notes", reviewId],
+    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes", { params: { path: { business_id: businessId, review_id: reviewId } } }))).notes,
+  });
+}
+
+/** Adds a supplier's note. One Idempotency-Key per attempt, as the confirm does. */
+export function useAddPurchaseNote(businessId: string, reviewId: string) {
+  const queryClient = useQueryClient();
+  const key = useRef(crypto.randomUUID());
+  return useMutation<PurchaseNote, ApiError, PurchaseNoteIn>({
+    mutationFn: (body) =>
+      call(() =>
+        api.POST("/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes", {
+          params: { path: { business_id: businessId, review_id: reviewId }, header: { "Idempotency-Key": key.current } },
+          body,
+        }),
+      ),
+    onSuccess: () => {
+      key.current = crypto.randomUUID();
+      queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) });
+    },
+    onError: (e) => {
+      if (e.status !== 0) key.current = crypto.randomUUID();
+    },
   });
 }

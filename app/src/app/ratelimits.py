@@ -113,6 +113,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("PATCH", f"{P}/profile"): "write",
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/confirm"): "write",
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/discard"): "write",
+    ("POST", f"{P}/purchase-invoices/{{review_id}}/notes"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/completed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/filed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/submitted"): "write",

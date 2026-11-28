@@ -62,6 +62,11 @@ variable "sqs_trigger" {
     error_message = "sqs_trigger.maximum_concurrency must be between 2 and 1000 (an SQS event source limit)."
   }
 }
+variable "region_guard" {
+  description = "Attach the india-only Deny below. Off only on the local emulator, whose Lambda checks a VPC function's role without the region in the request context, so the Deny refuses CreateFunction there (docs/AWS_EMULATOR.md)."
+  type        = bool
+  default     = true
+}
 variable "log_retention_days" {
   type    = number
   default = 30
@@ -114,8 +119,9 @@ resource "aws_iam_role_policy" "this" {
 # Route 53 and the account-level ones) are exempt, as AWS requires. A drift guard: the Allow statements above
 # already name this stack's own resources, so this changes nothing today.
 resource "aws_iam_role_policy" "india_only" {
-  name = "india-only"
-  role = aws_iam_role.this.id
+  count = var.region_guard ? 1 : 0
+  name  = "india-only"
+  role  = aws_iam_role.this.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -131,6 +137,11 @@ resource "aws_iam_role_policy" "india_only" {
       }
     }]
   })
+}
+
+moved {
+  from = aws_iam_role_policy.india_only
+  to   = aws_iam_role_policy.india_only[0]
 }
 
 resource "aws_cloudwatch_log_group" "this" {
