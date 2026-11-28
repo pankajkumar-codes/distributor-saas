@@ -28,7 +28,8 @@ from .periods import BOUND, ReturnInstance, instances_between, submitted_on
 _LINE_COLUMNS = (
     "source_kind, source_id, source_ref, gstin, doc_date, doc_number, doc_kind, supply_class, pos_state_code,"
     " rate, hsn, uqc, quantity, taxable_value, igst, cgst, sgst, cess, doc_value, counterparty_gstin,"
-    " counterparty_name, return_instance_id, return_period, original_doc_number, original_doc_date"
+    " counterparty_name, return_instance_id, return_period, original_doc_number, original_doc_date,"
+    " operator_gstin, marketplace"
 )
 
 # What every build of uploaded invoices rests on and the CA has not answered (OPEN_QUESTIONS). Shown with
@@ -241,6 +242,7 @@ def _line_key(ln: SupplyLine) -> tuple:
         str(ln.igst), str(ln.cgst), str(ln.sgst), str(ln.cess), str(ln.doc_value), ln.doc_kind, ln.supply_class,
         ln.doc_number, ln.doc_date.isoformat(), ln.pos_state_code, ln.counterparty_gstin or "",
         ln.original_doc_number or "", ln.original_doc_date.isoformat() if ln.original_doc_date else "",
+        ln.source_kind, ln.operator_gstin or "",
     )  # fmt: skip
 
 
