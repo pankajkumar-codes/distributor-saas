@@ -1019,6 +1019,54 @@
   last_checked: 2026-11-14
   status: provisional
 
+- key: imports.profile.flipkart_sales_v1.period_field
+  value: "buyer_invoice_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO approval of the GST CA expert answer M-4 (D-127, issue #543)"
+  confirmed_on: 2026-11-28
+  note: "Sales: the invoice date puts a sale in the return (CGST Act s.37(1), rule 59(4)(a)). Returns and cancellations: the Buyer Invoice ID and date on those rows are the credit note's own (s.34(2)). Matched all 60 real rows. Never Order Date or Order Approval Date."
+
+- key: imports.profile.flipkart_cashback_v1.period_field
+  value: "invoice_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO approval of the GST CA expert answer M-4 (D-127, issue #543)"
+  confirmed_on: 2026-11-28
+  note: "The Cash Back Report's Invoice Date is the note's own date (s.34(2)). Matched all 20 real rows."
+
+- key: imports.profile.meesho_sales_v1.period_field
+  value: "manifest_date,order_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "manifest_date is the invoice date (104 of 106 real invoices); order_date is only the fallback for quantity-0 price-adjustment rows, which have no manifest date and stay held. Never order_date for a normal row."
+
+- key: imports.profile.meesho_returns_v1.period_field
+  value: "cancel_return_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "The credit note date equals cancel_return_date, or is one day later, on 34 of 34 real notes."
+
 - key: imports.confirm.treatment_unconfirmed.label
   value: "How this report enters your return is waiting on your CA's answers (listed here). Nothing is wrong with your file; it is kept and can be confirmed once they are in."
   type: text
@@ -1124,9 +1172,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.open_ca_items
+  value: "M-1,M-2,M-8,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.flipkart_cashback_v1.treatment_confirmed
@@ -1144,9 +1203,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.open_ca_items
+  value: "M-3,H-8"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_sales_v1.treatment_confirmed
@@ -1164,9 +1234,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.open_ca_items
+  value: "M-1,M-2,M-5,M-6,M-7,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_returns_v1.treatment_confirmed
@@ -1184,9 +1265,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.open_ca_items
+  value: "M-1,M-2,M-5,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.own_invoices_excel_v1.treatment_confirmed
@@ -1337,5 +1429,25 @@
   valid_from: 2026-11-13
   source_url: team/program-lead/ca-golive-queue-answers-v1.md
   source_title: "CA go-live queue, CA-2: what a seller reads when a line's CGST and SGST differ by a paisa and the line is kept (wording to be settled)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.confirm.meesho_month_differs.label
+  value: "On some rows the date that places the row in a return falls in a different month from the month_number Meesho wrote in the file. Check those invoices or credit notes before you confirm."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "M-4 guard: Meesho's month matched the right date on every real row, so a difference is odd (a warning, not a block; D-127, issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.confirm.meesho_return_month_end.label
+  value: "Some returns are dated on the last day of a month. Meesho's credit note can be dated the next day, which belongs in next month's return. Check those credit notes."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "M-4 guard: a return on the last day of a month may have its credit note dated the next day (a warning, not a block; D-127, issue #543)"
   last_checked: 2026-11-28
   status: provisional
