@@ -92,7 +92,7 @@ GOLIVE = dt.date(2026, 11, 28)
 
 
 def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_provisional(tx):
-    """D-123: a settled answer names who and when; a judgement stays provisional so C-16 still says a CA has not
+    """D-124: a settled answer names who and when; a judgement stays provisional so C-16 still says a CA has not
     confirmed it. Live finalize and live numbering stay off."""
     assert value_on(tx, "filing.credit_note_locked_treatment", GOLIVE) == "roll_forward"
     require_confirmed(tx, "filing.credit_note_locked_treatment", GOLIVE)

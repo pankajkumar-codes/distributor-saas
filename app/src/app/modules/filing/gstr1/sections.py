@@ -47,7 +47,7 @@ IFF_SECTIONS = frozenset({"b2b", "cdnr"})
 # What these rows rely on that the CA (or QA) has not confirmed yet; the build carries
 # the list so checks (C-16) and the CA pack can show it.
 # Credit notes netted in Table 12 (A6) and the quarter's Table 12 covering its IFF months (Part B) are no longer
-# listed: GSTR-1 FAQ Table-12 Q4 settles the netting and the CA go-live answers keep the quarter as built (D-123).
+# listed: GSTR-1 FAQ Table-12 Q4 settles the netting and the CA go-live answers keep the quarter as built (D-124).
 PENDING = (
     "CA-2: row tax is the sum of the invoice lines' tax, not the offline tool's recompute",
     "CA-3: Table 12 quantity keeps 3 decimals here; the export rounds",

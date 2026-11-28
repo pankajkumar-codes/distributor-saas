@@ -205,7 +205,7 @@ def test_part_b_iffs_and_the_quarter():
         ("0902", D("10"), amt("4000.00", cgst="100.00", sgst="100.00"))
     ]
     assert liability(quarter, iff_oct, iff_nov) == amt("114000.00", cgst="10000.00", sgst="10000.00")
-    assert quarter.pending == PENDING  # no extra flag for the quarter: the CA go-live answers keep it as built (D-123)
+    assert quarter.pending == PENDING  # no extra flag for the quarter: the CA go-live answers keep it as built (D-124)
     # The quarter's Table 12 covers its IFF months, so it reconciles only with them.
     assert not reconciliation_gap(quarter).is_zero()
     assert reconciliation_gap(quarter, iff_builds=[iff_oct, iff_nov]).is_zero()
