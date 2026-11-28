@@ -31,6 +31,7 @@ class OwnPdfReader(OwnExcelReader):
             base, report_type=self.report_type, version="1",
             fields=tuple(c.spec for c in COLUMNS) + (FieldSpec("pdf_unclear", (UNCLEAR_HEADER,), required=False),),
             dedup_key=DEDUP,
+            verified=False,  # not inherited from the Excel template: no real PDFs have been checked yet (#533)
             notes="Own sales invoices read from PDF (R1-M6); one row per invoice line.")
 
     def classify(self, row, context=None):
