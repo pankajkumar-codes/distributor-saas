@@ -392,6 +392,18 @@ jobs:
         if: failure()
         run: cat api.log
 
+  lambda-zips:
+    # app.zip and migrator.zip as the deploy builds them (scripts/build_lambda.sh): every pinned dependency must have an
+    # aarch64 wheel Lambda can run (#559), the botocore trim must leave every client the app builds (#558), and app.zip
+    # must stay under the build's size budget, well below Lambda's 50 MB direct-upload limit.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.15"
+      - run: scripts/build_lambda.sh all
+
   renderer:
     # The PDF renderer Lambda's zip (TD-9, D-042), built from renderer/'s locks only: the
     # arm64 zip that deploys must stay under its size budget, hold only aarch64 code, find
