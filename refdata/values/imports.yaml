@@ -1191,3 +1191,64 @@
   source_title: "R2-M2 review S2: how far (in rupees) tax columns may differ from taxable value x rate before a warning shows"
   last_checked: 2026-11-18
   status: provisional
+
+# CGST and SGST on one uploaded invoice line should be equal; a one-paisa gap comes from halving a rounded total
+# (CA go-live queue, CA-2). Up to this gap the line is read as the invoice states it and a warning shows.
+- key: imports.cgst_sgst_max_diff
+  value: "0.01"
+  type: decimal
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-2: CGST and SGST are each levied at their own rate on the same value; holding a real invoice over one paisa blocks filing it"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "At this gap or less: a warning, and the invoice figures are carried. Above it: the line is held as sanity, as before. A judgement, not confirmed by a CA."
+
+# Flipkart cash back (CA go-live queue, Flipkart cash back). Seller-funded cash back offered at the time of sale
+# may reduce value (CGST Act s.15(3)(b)); cash back funded by the bank or Flipkart does not, and the report does not
+# say who funded it, so the rows stay held until the seller says.
+- key: imports.cashback_treatment
+  value: "hold_until_seller_confirms"
+  type: enum
+  allowed: [hold_always, hold_until_seller_confirms]
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, Flipkart cash back, Meesho price adjustments and Flipkart cancellations: s.15(3)(b) needs an agreement at or before the supply, specifically linked to invoices; the Finance Act 2026 rewrite is not yet notified"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back (treat as credit and debit notes); ticking it releases that row. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
+
+- key: imports.action.accept.cashback_adjustment.label
+  value: "I paid for this cash back"
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, Flipkart cash back: the seller action on a held cash-back row (wording to be settled)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.action.accept.cashback_adjustment.effect_note
+  value: "You are saying you paid for this cash back, and it was offered when the item was sold. Your note is kept, and the row is then treated as a credit or debit note. If the bank or Flipkart paid, set it aside."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, Flipkart cash back: what the seller's statement does"
+  last_checked: 2026-11-28
+  status: provisional
+
+# Flipkart Return Cancellation reverses an earlier return, so it reverses the credit note (CA go-live queue).
+- key: imports.flipkart_return_cancellation
+  value: "net_against_return"
+  type: enum
+  allowed: [hold, net_against_return]
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, Flipkart cancellations: a Return Cancellation undoes a return, so it undoes a credit note; B2C nets into B2CS Type E, or both drop if they fall in the same period"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "net_against_return: a Return Cancellation row that carries value is read as the signed row the file states, so it adds back what its Return row took off. hold: held as sanity, as before. A plain Cancellation (before shipment) is no supply and stays as built. A judgement, not confirmed by a CA."
