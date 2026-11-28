@@ -115,6 +115,8 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/discard"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/completed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/filed"): "write",
+    ("POST", f"{P}/returns/{{instance_id}}/submitted"): "write",
+    ("POST", f"{P}/returns/{{instance_id}}/submitted/clear"): "write",
     ("PUT", f"{P}/returns/{{instance_id}}/table13"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/unlock"): "write",
     ("PUT", f"{P}/returns/{{instance_id}}/worksheet/entries"): "write",
