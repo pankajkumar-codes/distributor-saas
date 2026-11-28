@@ -155,3 +155,24 @@ def b2c_real_layout(gstin=OWN) -> bytes:
         sale("5", gstin=gstin, inv="INV-3", kind="FreeReplacement", amount="0.00", taxable="0.00", tax="0.00"),
     ]
     return csv_bytes(REAL_B2C_HEADERS, rows)
+
+
+# The header row of a real MTR B2B report, in its order (89 columns; the owner's September 2026 report, checked
+# 28-Nov-2026 for #547). Header names only: every value a test puts under them is made up.
+# Not quite the B2C list: Utgst Tax comes before Igst Tax, and the shipping cess column is "Shipping Cess Tax".
+REAL_B2B_HEADERS = [
+    ("Utgst Tax" if h == "Igst Tax" else "Igst Tax" if h == "Utgst Tax" else
+     "Shipping Cess Tax" if h == "Shipping Cess Tax Amount" else h) for h in REAL_B2C_HEADERS[:76]
+] + [
+    "Bill To City", "Bill To State", "Bill To Country", "Bill To Postalcode", "Customer Bill To Gstid",
+    "Customer Ship To Gstid", "Buyer Name", "Credit Note No", "Credit Note Date", "Irn Number", "Irn Filing Status",
+    "Irn Date", "Irn Error Code",
+]
+
+
+def b2b_real_layout(gstin=OWN) -> bytes:
+    """The made-up row of `b2b_good` under the real B2B report's 89 headers, in the real order."""
+    rows = [{**sale("20", gstin=gstin, intra=False, state="MAHARASHTRA", amount="118.00", taxable="100.00",
+                    tax="18.00"),
+             "Customer Bill To Gstid": OTHER, "Irn Filing Status": "", "Irn Number": ""}]
+    return csv_bytes(REAL_B2B_HEADERS, rows)
