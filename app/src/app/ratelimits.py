@@ -79,6 +79,7 @@ LIMITS: dict[tuple[str, str], str] = {
     # write: business data
     ("POST", "/api/v1/b"): "write",
     ("PUT", f"{P}/channels"): "write",
+    ("PUT", f"{P}/marketplace-settings/flipkart-gstin"): "write",
     ("POST", f"{P}/customers"): "write",
     ("PATCH", f"{P}/customers/{{customer_id}}"): "write",
     ("DELETE", f"{P}/customers/{{customer_id}}"): "write",

@@ -25,6 +25,7 @@ NO_PERMISSION: dict[tuple[str, str], str] = {
     ("GET", "/b/{business_id}/profile"): ANY_MEMBER,
     ("GET", "/b/{business_id}/filing-profile"): ANY_MEMBER,
     ("GET", "/b/{business_id}/channels"): ANY_MEMBER,
+    ("GET", "/b/{business_id}/marketplace-settings"): ANY_MEMBER,  # shown beside the channels; the GSTIN is on every return
 }
 ROLES = ("owner", "admin", "billing", "ca")
 

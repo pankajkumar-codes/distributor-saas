@@ -164,7 +164,12 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
             </li>
           ))}
         </ul>
-        {group.level === "block" && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
+        {group.code === "C-21" && (
+          <p className="hint">
+            <Link to={`/b/${businessId}/onboarding/marketplaces`}>Enter Flipkart's GSTIN for your state</Link>, then this check clears by itself.
+          </p>
+        )}
+        {group.level === "block" && group.code !== "C-21" && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
         {canAccept && waiting > 0 && (
           <form
             noValidate
