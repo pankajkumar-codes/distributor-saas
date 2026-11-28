@@ -46,20 +46,18 @@ IFF_SECTIONS = frozenset({"b2b", "cdnr"})
 
 # What these rows rely on that the CA (or QA) has not confirmed yet; the build carries
 # the list so checks (C-16) and the CA pack can show it.
+# Credit notes netted in Table 12 (A6) and the quarter's Table 12 covering its IFF months (Part B) are no longer
+# listed: GSTR-1 FAQ Table-12 Q4 settles the netting and the CA go-live answers keep the quarter as built (D-124).
 PENDING = (
-    "gstr1-examples A6 [CA]: credit notes are netted in Table 12",
     "CA-2: row tax is the sum of the invoice lines' tax, not the offline tool's recompute",
     "CA-3: Table 12 quantity keeps 3 decimals here; the export rounds",
     "LLD-5 C-12 / QA open item 3: a B2CS row that nets negative is kept, and blocked at export",
     "b2cs Type E and the e-commerce GSTIN (R1b, template open issue 4): own sales are Type OE",
 )
-QUARTER_PENDING = "gstr1-examples Part B [CA]: the quarter's Table 12 covers its IFF months"
 
 # What a business owner reads for each item above: (stable code, plain sentence). Provisional product copy,
 # to be reviewed with the CA; the team's wording above stays as the record of what is being asked.
 _PLAIN = (
-    ("credit_notes_in_hsn", "Credit notes are taken off, and debit notes added, in the HSN summary. Your CA should"
-                            " confirm this."),
     ("row_tax_rounding", "The tax on each row is the sum of the tax on your invoice lines. Your CA should confirm"
                          " how it should be rounded."),
     ("hsn_quantity_decimals", "Quantities in the HSN summary keep three decimal places here, and the file you upload"
@@ -68,10 +66,8 @@ _PLAIN = (
                                 " The GST offline tool may not accept it. Ask your CA what to do with it."),
     ("own_sales_not_via_operator", "Your own sales are shown as ordinary sales, not as sales made through an"
                                    " e-commerce operator. Your CA should confirm this."),
-    ("quarter_hsn_covers_months", "For a quarterly filer, the HSN summary for the quarter also covers the invoices"
-                                  " reported month by month. Your CA should confirm this."),
 )  # fmt: skip
-PENDING_PLAIN = dict(zip((*PENDING, QUARTER_PENDING), _PLAIN, strict=True))
+PENDING_PLAIN = dict(zip(PENDING, _PLAIN, strict=True))
 
 
 class BadSupplyLine(ValueError):
@@ -96,7 +92,6 @@ def build_sections(
         if kind == "IFF" and section not in IFF_SECTIONS:
             raise BadSupplyLine(f"{ln.source_ref}: an IFF carries B2B invoices and registered notes only")
         routed[section].append(ln)
-    pending = PENDING
     if kind == "IFF":
         hsn_b2b = hsn_b2c = ()
     else:
@@ -105,8 +100,6 @@ def build_sections(
             _route(ln)
         hsn_b2b = _hsn(ln for ln in summary if HSN_TAB[ln.supply_class] == "b2b")
         hsn_b2c = _hsn(ln for ln in summary if HSN_TAB[ln.supply_class] == "b2c")
-        if hsn_lines is not None:
-            pending = (*PENDING, QUARTER_PENDING)
     return Gstr1Sections(
         kind=kind,
         b2b=tuple(_b2b(routed["b2b"])),
@@ -116,7 +109,7 @@ def build_sections(
         cdnur=tuple(_cdnur(routed["cdnur"])),
         hsn_b2b=hsn_b2b,
         hsn_b2c=hsn_b2c,
-        pending=pending,
+        pending=PENDING,
     )
 
 
@@ -150,9 +143,11 @@ def reconciliation_gap(build: Gstr1Sections, *, iff_builds: Iterable[Gstr1Sectio
 
 
 def _route(ln: SupplyLine) -> str:
-    if ln.source_kind == "marketplace_row":
-        raise BadSupplyLine(f"{ln.source_ref}: marketplace rows (Table 14) are R1b")
     section = ROUTE.get((ln.doc_kind, ln.supply_class))
+    if ln.source_kind == "marketplace_row" and section != "b2cs":
+        # Only a marketplace's sales to consumers (and returns netted into them) are built, as Table 7 type E (D-127).
+        # A marketplace row that would be a B2B, B2CL or note row is not guessed at.
+        raise BadSupplyLine(f"{ln.source_ref}: a marketplace {ln.doc_kind} that is {ln.supply_class} is not built yet")
     if section is None:
         raise BadSupplyLine(f"{ln.source_ref}: a {ln.doc_kind} can't be {ln.supply_class}")
     if section in ("b2b", "cdnr") and not ln.counterparty_gstin:
@@ -236,11 +231,14 @@ def _b2cs(lines) -> tuple[B2CSRow, ...]:
     dropped; a negative one is kept for check C-12 (E3)."""
     groups: dict[tuple, tuple[Amounts, set]] = {}
     for ln in lines:
-        amounts, refs = groups.get((ln.pos_state_code, ln.rate), (Amounts(), set()))
-        groups[(ln.pos_state_code, ln.rate)] = (amounts + _signed(ln), refs | {ln.source_ref})
+        # A marketplace's supplies are kept apart from the seller's own (type E against type OE) and, for type E, per
+        # operator; a return nets into the row of its own operator (D-127, M-9).
+        key = (ln.pos_state_code, ln.rate, ln.source_kind == "marketplace_row", ln.operator_gstin or "")
+        amounts, refs = groups.get(key, (Amounts(), set()))
+        groups[key] = (amounts + _signed(ln), refs | {ln.source_ref})
     return tuple(
-        B2CSRow(pos, rate, amounts, tuple(sorted(refs)))
-        for (pos, rate), (amounts, refs) in sorted(groups.items())
+        B2CSRow(pos, rate, amounts, tuple(sorted(refs)), operator or None, marketplace)
+        for (pos, rate, marketplace, operator), (amounts, refs) in sorted(groups.items())
         if not amounts.is_zero()
     )
 

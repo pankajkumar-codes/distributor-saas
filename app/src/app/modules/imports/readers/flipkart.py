@@ -1,16 +1,17 @@
 """Flipkart's monthly workbook readers (R1-M4 S2; platform-reader-spec section 3): `Sales Report - <range>.xlsx`
 with a `Sales Report` sheet and a `Cash Back Report` sheet (a `Help` sheet is not read), alone or in a zip.
 
-Written from the spec's header list, not yet from a checked sample: both profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note. Only
-headers the spec names exactly are read as required; the tax rate and amount pair names are the spec's
-description of them and are the first thing a real file must confirm. Personal columns (names, addresses,
+Written from the spec's header list, then checked against the owner's real reports (#539): the real file
+names the SGST pair "SGST Rate (or UTGST as applicable)" / "SGST Amount (Or UTGST as applicable)" and writes
+invoice dates with a fraction of a second, both now read. Both profiles are verified (refdata
+`imports.profile.<id>.verified` true); a run is still not confirmed until the period field is set (CA item 1). Personal columns (names, addresses,
 pincodes) are never mapped, so never stored. Flipkart writes numbers as text and rates as percent
 numbers (18.0), so rates are kept as written; the whole sheet is read whatever size it declares.
 
 What a row means is the build's job (R1-M7). Sales rows are read as written (signed amounts) and held
 when something can't be placed: an unknown event type, a missing HSN, quantity or delivery state, a rate
-outside 0 to 100, a row that charges both IGST and CGST or SGST, a cancellation carrying value. A
+outside 0 to 100, a row that charges both IGST and CGST or SGST, a cancellation carrying value (a Return
+Cancellation is read as a signed row that nets against its Return, while refdata says net_against_return). A
 cancellation with no value is shown as zero-value and left out of the return. Every Cash Back row is held
 as `cashback_adjustment`: how those notes enter GSTR-1 is a CA question (spec section 5, item 2).
 """
@@ -22,11 +23,13 @@ from ..parsing import FieldKind, FieldSpec, MappingProfile
 from .base import HeaderReader
 
 PERCENT = Decimal(100)
-DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
+# The real report writes Buyer Invoice Date and Invoice Date with a fraction of a second ("...10:00:00.0", #539).
+DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
 
 SALE_EVENTS = ("Sale", "Return")
 SALE_SUBTYPES = ("Sale", "Cancellation", "Return", "Return Cancellation")
 CANCELLATIONS = ("Cancellation", "Return Cancellation")
+RETURN_CANCELLATION_KEY = "imports.flipkart_return_cancellation"  # net_against_return or hold (D-124)
 
 SALES_SHEET = "Sales Report"
 CASHBACK_SHEET = "Cash Back Report"
@@ -50,8 +53,9 @@ TAX = (
     _money("igst_tax", "IGST Amount"),
     _money("cgst_rate", "CGST Rate"),
     _money("cgst_tax", "CGST Amount"),
-    _money("sgst_rate", "SGST (or UTGST) Rate"),
-    _money("sgst_tax", "SGST (or UTGST) Amount"),
+    # The real report's names first (#539); the spec's description of them is kept as an alias.
+    _money("sgst_rate", "SGST Rate (or UTGST as applicable)", "SGST (or UTGST) Rate"),
+    _money("sgst_tax", "SGST Amount (Or UTGST as applicable)", "SGST (or UTGST) Amount"),
 )
 
 SALES_FIELDS = (
@@ -103,8 +107,10 @@ def _rate_out_of_range(n) -> bool:
 class FlipkartSalesReader(HeaderReader):
     id = "flipkart_sales_v1"
     section = "flipkart"
+    maps_documents = True  # confirm turns its rows into documents (marketplace_documents.flipkart_documents)
     report_type = "orders"
     coverage_field = "order_approval_date"  # for the coverage view only; not the return period (CA item 1)
+    refdata_keys = (RETURN_CANCELLATION_KEY,)  # the upload pipeline reads it (and the state list) for `classify`
 
     def __init__(self):
         super().__init__(
@@ -121,11 +127,11 @@ class FlipkartSalesReader(HeaderReader):
             version="1",
             fields=SALES_FIELDS,
             dedup_key=SALES_DEDUP,
-            verified=False,
-            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Sales Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
-    def classify(self, row):
+    def classify(self, row, context=None):
         n = row.normalized or {}
         if n.get("event_type") not in SALE_EVENTS or n.get("event_subtype") not in SALE_SUBTYPES:
             return StagedRowStatus.held, "unknown_txn_type"
@@ -133,7 +139,14 @@ class FlipkartSalesReader(HeaderReader):
         if n["event_subtype"] in CANCELLATIONS:
             if _zero(*amounts):
                 return StagedRowStatus.skipped_zero, None
-            return StagedRowStatus.held, "sanity"  # a cancellation carrying value is not something we place
+            # A Return Cancellation undoes an earlier Return, so it undoes that return's credit note (CA go-live queue,
+            # D-124). Read as the signed row the file states, it adds back what its Return row took off, and the two
+            # net in the return; the other checks below still apply. A plain Cancellation (before shipment) is no
+            # supply, so one that carries value is still held, as is a Return Cancellation when refdata says hold or
+            # when no context was given.
+            nets = n["event_subtype"] == "Return Cancellation" and (context or {}).get(RETURN_CANCELLATION_KEY) == "net_against_return"
+            if not nets:
+                return StagedRowStatus.held, "sanity"  # a cancellation carrying value is not something we place
         if not n.get("hsn"):
             return StagedRowStatus.held, "blank_hsn"
         if n.get("quantity") is None:
@@ -170,8 +183,8 @@ class FlipkartCashbackReader(HeaderReader):
             version="1",
             fields=CASHBACK_FIELDS,
             dedup_key=CASHBACK_DEDUP,
-            verified=False,
-            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, unchecked against a real file.",
+            verified=True,  # the owner's real Jul-Sep 2026 reports: every header found, every row read (#539)
+            notes="Flipkart Cash Back Report sheet; headers from platform-reader-spec section 3, checked against real reports.",
         )
 
     def classify(self, row):

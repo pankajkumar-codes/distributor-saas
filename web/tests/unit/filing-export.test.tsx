@@ -91,6 +91,17 @@ describe("Making the file", () => {
     expect(screen.getByRole("button", { name: "Make my GSTR-1 file" })).toBeDisabled();
   });
 
+  it("says why the period gate is closed and links to the period screen, before the button is pressed (#525)", async () => {
+    const period_gate = { kind: "month", start: "2026-11-01", reasons: ["period_not_ended", "invoices_in_portal_missing"] };
+    server.reply(DETAIL, detail({ findings: [], finding_groups: [], export: { ready: false, reasons: [{ code: "period_gate", message: "This period is not ready to file yet." }], to_accept: 0, period_gate } }));
+    open();
+    expect(await screen.findByText("This period is not ready to file yet.")).toBeInTheDocument();
+    expect(screen.getByText("This period has not ended yet.")).toBeInTheDocument();
+    expect(screen.getByText("Confirm that every invoice is in the portal.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to File from your own invoices" })).toHaveAttribute("href", "/b/b-1/file-period?kind=month&start=2026-11-01");
+    expect(screen.getByRole("button", { name: "Make my GSTR-1 file" })).toBeDisabled();
+  });
+
   it("makes the file, waits for it, and says it has not been through the portal", async () => {
     server.reply(DETAIL, detail({ export: ready, findings: [], finding_groups: [] }));
     server.reply(`${DETAIL}/exports`, { status: 202, body: { job_id: "job-1" } });
@@ -276,5 +287,50 @@ describe("The plan beside the file (R1-M9)", () => {
     open();
     await screen.findByText(/₹499 a month/);
     expect(screen.queryByText(/free for now/)).toBeNull();
+  });
+});
+
+describe("An IFF submitted on the portal, not filed (#489)", () => {
+  const iff = { form: "IFF", period: "2026-11", period_label: "November 2026", period_start: "2026-11-01", period_end: "2026-11-30" };
+
+  it("marks it submitted with the date, then shows it and lets the mark be taken back with a reason", async () => {
+    server.reply(DETAIL, detail({}, iff), detail({}, { ...iff, submitted_on: "2026-12-10" }), detail({}, iff));
+    server.reply(`${DETAIL}/submitted`, { status: 200, body: { submitted_on: "2026-12-10" } });
+    server.reply(`${DETAIL}/submitted/clear`, { status: 200, body: { submitted_on: null } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
+    const submit = screen.getByRole("button", { name: "Mark as submitted, not filed" });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Date you submitted it"), { target: { value: "2026-12-10" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(sentTo(`${DETAIL}/submitted`)).toHaveLength(1));
+    expect(sentTo(`${DETAIL}/submitted`)[0].body).toEqual({ submitted_on: "2026-12-10" });
+    expect(await screen.findByText(/You submitted this IFF on the portal on 10-Dec-2026/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as filed and lock" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not submitted after all?" }));
+    const take = screen.getByRole("button", { name: "Take back the submitted mark" });
+    expect(take).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Why are you taking back the submitted mark?"), { target: { value: "wrong month" } });
+    fireEvent.click(take);
+    await waitFor(() => expect(sentTo(`${DETAIL}/submitted/clear`)).toHaveLength(1));
+    expect(sentTo(`${DETAIL}/submitted/clear`)[0].body).toEqual({ reason: "wrong month" });
+    expect(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" })).toBeInTheDocument();
+  });
+
+  it("shows a refused date under its field", async () => {
+    server.reply(DETAIL, detail({}, iff));
+    server.reply(`${DETAIL}/submitted`, { status: 422, body: { error: { code: "submitted_on_after_due", message: "x", field: "submitted_on" } } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
+    fireEvent.change(screen.getByLabelText("Date you submitted it"), { target: { value: "2026-12-14" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mark as submitted, not filed" }));
+    expect(await screen.findByText(/An IFF can be submitted only up to its due date/)).toBeInTheDocument();
+  });
+
+  it("is not offered on a monthly or quarterly GSTR-1", async () => {
+    server.reply(DETAIL, detail());
+    open();
+    await screen.findByRole("button", { name: "Mark as filed and lock" });
+    expect(screen.queryByRole("button", { name: "Submitted it on the portal but not filed yet?" })).toBeNull();
   });
 });

@@ -169,6 +169,25 @@ def get_instance(tx: Session, instance_id: uuid.UUID) -> ReturnInstance | None:
     return None if r is None else _instance(r)
 
 
+def submitted_on(tx: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
+    """The IFF instances among `ids` marked submitted on the portal and not filed (#489), with the date the user gave:
+    the latest `submitted` or `submission_cleared` event of each decides. A filed or unlocked IFF is not open, so it is
+    left out here whatever its events say."""
+    if not ids:
+        return {}
+    rows = tx.execute(
+        text(
+            "select distinct on (e.instance_id) e.instance_id, e.kind, e.submitted_on from filing.instance_events e"
+            " join filing.return_instances r on r.id = e.instance_id and r.business_id = e.business_id"
+            f" where e.{BOUND} and e.instance_id = any(:ids) and e.kind in ('submitted', 'submission_cleared')"
+            " and r.form = 'IFF' and r.status = 'open'"
+            " order by e.instance_id, e.at desc, e.id desc"
+        ),
+        {"ids": ids},
+    ).all()
+    return {r.instance_id: r.submitted_on for r in rows if r.kind == "submitted"}
+
+
 def filer_on(tx: Session, gstin: str, on: date) -> Literal["monthly", "qrmp"]:
     row = filing_frequency_on(tx, gstin, on)
     if row is None:
@@ -368,10 +387,18 @@ def _covering(
     return _instance(_lock(tx, gstin, "GSTR1", months[0], "for share"))
 
 
+_LOCKED_TREATMENT = {
+    "invoice": "filing.locked_return_treatment",
+    "credit_note": "filing.credit_note_locked_treatment",
+    "debit_note": "filing.credit_note_locked_treatment",
+    "marketplace_credit_note": "filing.mp_credit_note_locked_treatment",
+}
+
+
 def target_return_instance(
     tx: Session,
     gstin: str,
-    kind: Literal["invoice", "credit_note", "debit_note"],
+    kind: Literal["invoice", "credit_note", "debit_note", "marketplace_credit_note"],
     doc_date: date,
     supply_class: str,
     original: DocumentRef | None = None,
@@ -384,12 +411,16 @@ def target_return_instance(
     PeriodLocked when the covering return is not open and the dated treatment row
     (`filing.locked_return_treatment` for invoices, `filing.credit_note_locked_treatment`
     for credit and debit notes, L5-4) does not roll it forward to an open return covering today. A debit note is
-    reported in the return of the month it is issued (GSTR-1 FAQ 17), so it takes the notes' treatment (#462)."""
+    reported in the return of the month it is issued (GSTR-1 FAQ 17), so it takes the notes' treatment (#462).
+    A marketplace credit note (`marketplace_credit_note`, R1b) is reported in the return of the month it is issued too
+    (s.34(2)), so it rolls forward under its own row, `filing.mp_credit_note_locked_treatment` (CA go-live queue,
+    CA-1 (d), D-124); it joins the open return for today like any rolled-forward note. No marketplace path calls
+    it yet."""
     today = today or Clock().today()
     inst = _covering(tx, gstin, kind, doc_date, supply_class, taxable_value, today)
     if inst.status == "open":
         return inst
-    key = "filing.locked_return_treatment" if kind == "invoice" else "filing.credit_note_locked_treatment"
+    key = _LOCKED_TREATMENT[kind]
     # The treatment in force when the document is finalized (today), not on its date.
     if value_on(tx, key, today) == "roll_forward":
         now = _covering(tx, gstin, kind, today, supply_class, taxable_value, today)

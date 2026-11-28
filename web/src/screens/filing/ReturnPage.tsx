@@ -37,15 +37,32 @@ const CHECKS: Record<string, string> = {
   "C-03": "Invoice number too long or has characters the portal rejects",
   "C-04": "Same invoice number used more than once",
   "C-05": "Place of supply is not a known state",
+  "C-07": "Business sales have no HSN summary",
+  "C-08": "Documents issued (Table 13) not confirmed",
+  "C-09": "The sections and the HSN summary do not add up",
   "C-10": "HSN code has too few digits",
+  "C-11": "Business sales in this IFF are over its limit",
   "C-12": "Net sales to consumers in one state came out negative",
+  "C-13": "More rows than one portal file holds",
   "C-16": "Rules not yet confirmed by a CA",
+  "C-17": "The offline tool may work the tax out differently",
+  "C-18": "Unit code (UQC) the portal does not know",
   "C-19": "IFF not marked filed: its invoices are in this quarter",
+  "C-20": "IFF submitted but not filed: file it first",
+  "C-21": "Marketplace sales have no e-commerce operator GSTIN",
   "A-01": "Tax does not equal taxable value times rate",
   "A-02": "Tax heads do not fit the place of supply",
   "A-03": "CGST and SGST are not equal",
   "A-04": "Invoice number also used in another financial year",
 };
+/** Blocks that are not fixed in the uploads or invoices (#527). */
+const BLOCK_NOTE: Record<string, string> = {
+  "C-07": "This is on our side, not in your data. Don't use this return; we have been told.",
+  "C-08": "Check the rows on the Documents issued tab and confirm them. It can't be accepted.",
+  "C-09": "This is on our side, not in your data. Don't use this return; we have been told.",
+};
+export const CHECK_CODES = () => Object.keys(CHECKS);
+
 const LEVEL: Record<string, { label: string; chip: string; order: number }> = {
   block: { label: "Look at this first", chip: "chip chip-bad", order: 0 },
   warn: { label: "Please check", chip: "chip chip-warn", order: 1 },
@@ -147,7 +164,7 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
             </li>
           ))}
         </ul>
-        {group.level === "block" && <p className="hint">This has to be fixed in your uploads or invoices. It can't be accepted.</p>}
+        {group.level === "block" && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
         {canAccept && waiting > 0 && (
           <form
             noValidate
@@ -216,6 +233,9 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
     if (needMore) void rows.fetchNextPage();
   }, [needMore, rows]);
   const cols = COLUMNS[name];
+  // #507: rows from an IFF month that can still be filed carry "will be included unless you file the IFF ... by ...".
+  const provisional = new Map(pages.flatMap((p) => p.provisional ?? []).flatMap((x) => x.documents.map((n) => [n, x.message] as const)));
+  const note = (r: Record<string, unknown>) => provisional.get(String(r.invoice_number ?? r.note_number ?? ""));
   return (
     <Panel
       title={
@@ -267,6 +287,7 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
                       ))}
                       <td data-label="Where it came from" className="sub2">
                         {(r.source_refs as string[]).join(", ")}
+                        {note(r) && <div className="chip chip-warn">{note(r)}</div>}
                       </td>
                     </tr>
                   ))}
@@ -289,7 +310,13 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
     return <SectionRows businessId={businessId} instanceId={instanceId} name={open} count={info?.rows_count ?? 0} fingerprint={d.fingerprint} onBack={() => setOpen(null)} />;
   }
   return (
-    <Panel
+    <>
+      {(d.provisional ?? []).map((p) => (
+        <Banner key={p.period_label} tone="warn">
+          {p.message} That covers {p.documents.length === 1 ? "1 document" : `${p.documents.length} documents`}: {p.documents.join(", ")}.
+        </Banner>
+      ))}
+      <Panel
       title="What is in the return"
       aside={
         <span className="hint">
@@ -350,7 +377,8 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
           </tbody>
         </table>
       </div>
-    </Panel>
+      </Panel>
+    </>
   );
 }
 
@@ -488,7 +516,7 @@ export function ReturnPage() {
                   <p>{filed ? "This return is filed and locked. The file kept when you filed is beside this." : "There is no file to make for this return."}</p>
                 </section>
               )}
-              <FiledPanel businessId={businessId} instance={d.instance} role={role} />
+              <FiledPanel businessId={businessId} instance={d.instance} role={role} offerSubmitted />
             </div>
           ),
         },

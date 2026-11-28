@@ -20,8 +20,8 @@ aside. A fix replaces the HSN for the check only; the row itself is never change
 import os
 import re
 import uuid
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import text
@@ -36,7 +36,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import documents, runs, staging
+from . import documents, marketplace_documents, runs, staging
 from .readers import reader_for_run
 
 ROW_LIST_LIMIT = 20
@@ -82,6 +82,7 @@ class _Row:
     fix_field: str | None
     fix_value: str | None
     dedup_key: str | None = None
+    auto_set_aside: bool = False  # set aside by refdata at confirm, not by the seller (D-127)
 
 
 def demo_verified() -> bool:
@@ -104,6 +105,24 @@ def _load(uow: UnitOfWork, run_id: uuid.UUID) -> list[_Row]:
     ).all()
     return [_Row(w.id, w.row_number, w.status, w.hold_reason, w.normalized or {}, w.content_hash, w.kind,
                  w.fix_field, w.fix_value, w.dedup_key) for w in found]
+
+
+def _auto_set_aside(uow: UnitOfWork, rows: list[_Row], today: date) -> list[_Row]:
+    """A held row whose reason is set aside when the file is confirmed (refdata `imports.held.<reason>.set_aside_at_confirm`:
+    Flipkart cash back, Meesho price adjustments; D-127) counts as decided and is left out, unless the seller chose
+    something for it. Returned as rows with that resolution; `confirm` records it."""
+    reasons: dict[str, bool] = {}
+
+    def on(reason: str) -> bool:
+        if reason not in reasons:
+            key = f"imports.held.{reason}.set_aside_at_confirm"
+            first = first_valid_from(uow.tx, key)
+            reasons[reason] = first is not None and first <= today and bool(value_on(uow.tx, key, today))
+        return reasons[reason]
+
+    return [replace(r, resolution="set_aside", auto_set_aside=True)
+            if r.status == "held" and r.resolution is None and r.hold_reason and on(r.hold_reason) else r
+            for r in rows]
 
 
 def _period_fields(uow: UnitOfWork, reader, today: date) -> tuple[str, ...] | None:
@@ -131,6 +150,46 @@ def _same(a, b) -> bool:
         return Decimal(a) == Decimal(b)
     except InvalidOperation:
         return a.casefold() == b.casefold()
+
+
+def _cgst_sgst_paisa(uow: UnitOfWork, included: list[_Row], today: date) -> bool:
+    """Does an included line carry CGST and SGST that differ by no more than the rounding gap
+    (`imports.cgst_sgst_max_diff`, a paisa)? Such a line is used as the invoice states it and the seller is told (D-124)."""
+    allowed = Decimal(value_on(uow.tx, "imports.cgst_sgst_max_diff", today))
+    for r in included:
+        try:
+            gap = abs(Decimal(str(r.values.get("cgst") or 0)) - Decimal(str(r.values.get("sgst") or 0)))
+        except InvalidOperation:
+            continue
+        if 0 < gap <= allowed:
+            return True
+    return False
+
+
+
+def _meesho_dates(included: list[_Row], period: tuple[str, ...]):
+    """(month_number as Meesho wrote it, date that places the row) for each included row that has both, where the
+    month number reads as a number; a value that does not is left alone, never guessed (D-127, issue #543)."""
+    for r in included:
+        d = _date_of(r.values, period)
+        try:
+            month = int(str(r.values.get("month_number") or "").strip())
+        except ValueError:
+            continue
+        if d is not None:
+            yield month, d
+
+
+def _meesho_month_differs(included: list[_Row], period: tuple[str, ...]) -> bool:
+    """Does any row's own date fall in a different month from the file's month_number? Meesho's month matched the
+    right date on every real row, so a difference means something odd: a warning, never a block."""
+    return any(month != d.month for month, d in _meesho_dates(included, period))
+
+
+def _meesho_return_on_month_end(included: list[_Row], period: tuple[str, ...]) -> bool:
+    """Is any return dated on the last day of a month? The credit note can be dated the next day, which is the
+    next month's return, so the seller is told to check it."""
+    return any((d + timedelta(days=1)).month != d.month for _, d in _meesho_dates(included, period))
 
 
 def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
@@ -167,7 +226,12 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
               r.fix_value if r.resolution == "fixed" and r.fix_field == "hsn" else None,
               r.fix_value if r.resolution == "fixed" and r.fix_field == "state" else None)
              for r in rows if _included(r)]
-    return documents.own_documents(items, fy_of, _states(uow, today))
+    states = _states(uow, today)
+    if reader.section == "meesho":
+        return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)
+    if reader.id == "flipkart_sales_v1":
+        return marketplace_documents.flipkart_documents(items, fy_of, states)
+    return documents.own_documents(items, fy_of, states)
 
 
 def _existing(uow: UnitOfWork, docs: list[documents.Doc]) -> dict[tuple, object]:
@@ -281,7 +345,7 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
     if run.status != "staged":
         raise Conflict("run_not_staged", "This file has already been used, so it can't be confirmed.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _load(uow, run_id)
+    rows = _auto_set_aside(uow, _load(uow, run_id), today)
     blockers: list[Blocker] = []
 
     def block(code: str, numbers: list[int] | None = None, ca_items: tuple[str, ...] = ()) -> None:
@@ -345,6 +409,13 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
             block("hsn_too_short", short)
         if band_missing:
             notes.append(Note("hsn_band_missing", _label(uow, "hsn_band_missing", today)))
+    if period is not None and reader is not None and getattr(reader, "section", None) == "meesho":
+        if _meesho_month_differs(included, period):
+            notes.append(Note("meesho_month_differs", _label(uow, "meesho_month_differs", today)))
+        if reader.id == "meesho_returns_v1" and _meesho_return_on_month_end(included, period):
+            notes.append(Note("meesho_return_month_end", _label(uow, "meesho_return_month_end", today)))
+    if _cgst_sgst_paisa(uow, included, today):
+        notes.append(Note("cgst_sgst_paisa", _label(uow, "cgst_sgst_paisa", today)))
 
     left_out = {"set_aside": sum(1 for r in rows if r.resolution == "set_aside")}
     for status in LEFT_OUT_STATUSES:
@@ -367,12 +438,13 @@ class Confirmed:
 
 _ACCEPT_NOTE = "Accepted the changed values when confirming."
 _SKIP_NOTE = "Kept the earlier file's values when confirming."
+_AUTO_NOTE = "Set aside when confirming: this kind of row is left out of the return unless the seller says otherwise."
 _INSERT_DOC = text(
-    "insert into imports.documents (id, business_id, gstin, source, doc_kind, doc_number, doc_key, fy, doc_date,"
+    "insert into imports.documents (id, business_id, gstin, source, marketplace, doc_kind, doc_number, doc_key, fy, doc_date,"
     " original_doc_number, original_doc_date, original_not_in_app, supply_class, counterparty_gstin, pos_state_code,"
-    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by)"
-    " values (:id, :b, :gstin, 'own_upload', :kind, :number, :key, :fy, :date, :on, :od, :nia, :cls, :buyer, :pos,"
-    " :inter, :total, :inst, :period, :run, :by)")
+    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by, operator_gstin)"
+    " values (:id, :b, :gstin, :source, :mp, :kind, :number, :key, :fy, :date, :on, :od, :nia, :cls, :buyer, :pos,"
+    " :inter, :total, :inst, :period, :run, :by, :eco)")
 _INSERT_LINE = text(
     "insert into imports.document_lines (id, business_id, document_id, source_row_id, line_key, line_pos, hsn, hsn_from,"
     " unit, quantity, rate, taxable_value, igst, cgst, sgst, cess, supersedes, created_by)"
@@ -420,7 +492,13 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     if not chk.can_confirm:
         raise Conflict("confirm_blocked", "This file can't be confirmed yet. See what is in the way and try again.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _load(uow, run_id)
+    rows = _auto_set_aside(uow, _load(uow, run_id), today)
+    for r in rows:
+        if r.auto_set_aside:  # recorded like the seller's own set-aside: insert-only, with a note
+            uow.tx.execute(
+                text("insert into imports.row_resolutions (id, business_id, row_id, kind, note, created_by)"
+                     " values (:i, :b, :r, 'set_aside', :n, :u) on conflict (row_id) do nothing"),
+                {"i": uuid7(), "b": business, "r": r.id, "n": _AUTO_NOTE, "u": by})
     kept, accepted, skipped = _resolve_changed(uow, rows, choices)
     docs, _ = _mapped(uow, reader, kept, today) or ([], [])  # check() has refused any report without a mapper
     existing = _existing(uow, docs)
@@ -430,7 +508,7 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     for doc in sorted(docs, key=lambda d: d.kind != "invoice"):  # invoices first, so a note finds its original
         found = existing.get(_identity(doc))
         if found is None:
-            found_id = _insert_document(uow, doc, run_id, today, by)
+            found_id = _insert_document(uow, doc, run_id, today, by, None if reader.section.startswith("own_") else run.marketplace)
             new_docs += 1
             pos = 0
         else:
@@ -466,7 +544,8 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     return Confirmed(run_id, new_docs, new_lines, accepted, skipped)
 
 
-def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, today: date, by) -> uuid.UUID:
+def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, today: date, by,
+                     marketplace: str | None = None) -> uuid.UUID:
     """A new document: classified, assigned to its return (a locked period refuses the whole confirm), written."""
     original_class, original_found = None, False
     note = doc.kind in ("credit_note", "debit_note")
@@ -490,7 +569,8 @@ def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, tod
         "nia": note and bool(doc.original_number) and not original_found,
         "cls": cls, "buyer": doc.buyer_gstin, "pos": doc.pos, "inter": doc.inter_state, "total": doc.total,
         "inst": inst.id, "period": inst.period,
-        "run": run_id, "by": by})
+        "run": run_id, "by": by, "source": "own_upload" if marketplace is None else "marketplace", "mp": marketplace,
+        "eco": doc.operator_gstin})
     return doc_id
 
 

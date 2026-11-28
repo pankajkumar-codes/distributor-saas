@@ -14,7 +14,7 @@ const B = "/api/v1/b/b-1";
 const me = (role = "owner") => ({ status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: "19ABCDE1234F1Z5", role }] } });
 const draft = (over: Record<string, unknown> = {}) => ({
   id: "d-1", file_id: "f-1", file_name: "bill.pdf", ordinal: 1, reader: "pdf_text_v1", pages: [1], doc_type: "Invoice",
-  supplier_gstin: "19ABCDE1234F1ZX", doc_number: "SUP-1", doc_date: "03-07-2026", invoice_total: "236.00", unclear: [], decision: null,
+  supplier_gstin: "19ABCDE1234F1ZX", doc_number: "SUP-1", doc_date: "03-07-2026", invoice_total: "236.00", unclear: [], decision: null, purpose: "resale" as const,
   lines: [{ id: "l-1", line_no: 1, page: 1, hsn: "6109", quantity: "2", unit: "PCS", taxable_value: "200.00", gst_rate: "18", igst: null, cgst: "18.00", sgst: "18.00", cess: null, unclear: [] }],
   ...over,
 });
@@ -34,23 +34,106 @@ const open = (path: string) => {
 };
 
 describe("purchase invoices", () => {
+  const noFiles = { status: 200, body: { files: [], has_more: false } };
+  const noDrafts = { status: 200, body: { drafts: [], has_more: false } };
+  const noInvoices = { status: 200, body: { invoices: [], has_more: false } };
+  const query = (path: string) => server.sent.filter((s) => s.path === path).map((s) => new URL(s.url).searchParams.get("purpose"));
+
   it("takes uploads without asking for a business type", async () => {
-    server.reply(`${B}/purchase-files`, { status: 200, body: { files: [], has_more: false } });
-    server.reply(`${B}/purchase-drafts`, { status: 200, body: { drafts: [], has_more: false } });
+    server.reply(`${B}/purchase-files`, noFiles);
+    server.reply(`${B}/purchase-drafts`, noDrafts, noDrafts);
+    server.reply(`${B}/purchase-invoices`, noInvoices);
     open("/b/b-1/purchases");
-    expect(await screen.findByLabelText(/Choose an invoice/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
     expect(screen.queryByText(/what kind of business/)).toBeNull();
     expect(server.paths()).not.toContain(`${B}/profile`);
   });
 
   it("lists what waits for a check and the files, once a type is chosen", async () => {
-    server.reply(`${B}/purchase-files`, { status: 200, body: { files: [{ id: "f-9", file_name: "photo.jpg", size_bytes: 9, kind: "image", status: "rejected", reject_reason: "not_an_image", reject_message: "This file isn't a photo we can keep.", created_at: "2026-11-18T10:00:00Z" }], has_more: false } });
-    server.reply(`${B}/purchase-drafts`, { status: 200, body: { drafts: [draft(), draft({ id: "d-2", reader: "none", doc_number: null })], has_more: false } });
+    server.reply(`${B}/purchase-files`, { status: 200, body: { files: [{ id: "f-9", file_name: "photo.jpg", size_bytes: 9, kind: "image", status: "rejected", reject_reason: "not_an_image", reject_message: "This file isn't a photo we can keep.", created_at: "2026-11-18T10:00:00Z", purpose: "resale" }], has_more: false } });
+    const two = { status: 200, body: { drafts: [draft(), draft({ id: "d-2", reader: "none", doc_number: null })], has_more: false } };
+    server.reply(`${B}/purchase-drafts`, two, noDrafts);
+    server.reply(`${B}/purchase-invoices`, {
+      status: 200,
+      body: { invoices: [{ review_id: "r-1", draft_id: "d-0", supplier_gstin: "19ABCDE1234F1ZX", supplier_name: "Herbal Basics", doc_number: "HB/2210", doc_date: "2026-11-24", invoice_total: null, line_count: 5, created_at: "2026-11-24T10:00:00Z", purpose: "resale", reverse_charge: false, tax_total: "4482.00" }], has_more: false },
+    });
     open("/b/b-1/purchases");
-    expect(await screen.findByRole("link", { name: "Invoice SUP-1 from bill.pdf" })).toHaveAttribute("href", "/b/b-1/purchases/d-1");
+    expect(await screen.findByRole("link", { name: "Invoice SUP-1" })).toHaveAttribute("href", "/b/b-1/purchases/d-1");
     expect(screen.getByRole("link", { name: /Invoice to type in/ })).toBeInTheDocument();
     const file = screen.getByText("photo.jpg").closest("tr")!;
     expect(within(file).getByText("This file isn't a photo we can keep.")).toBeInTheDocument();
+    const bill = (await screen.findByText("HB/2210")).closest("tr")!;
+    expect(within(bill).getByText("₹4,482.00")).toBeInTheDocument();
+    expect(within(screen.getByRole("tab", { name: /Goods I'll sell/ })).getByText("2")).toBeInTheDocument();
+    expect(query(`${B}/purchase-files`)).toEqual(["resale"]);
+  });
+
+  it("has a second section for setup and business use, which uploads under that section (#546)", async () => {
+    server.reply(`${B}/purchase-files`, noFiles, noFiles, noFiles);
+    server.reply(`${B}/purchase-drafts`, noDrafts, noDrafts, noDrafts);
+    server.reply(`${B}/purchase-invoices`, noInvoices, noInvoices);
+    open("/b/b-1/purchases?section=business_use");
+    expect(await screen.findByRole("tab", { name: /Setup and business use/ })).toHaveAttribute("aria-selected", "true");
+    const input = await screen.findByLabelText(/Choose a bill for your business's own use/);
+    expect(screen.getByText(/Nothing is added to your products or stock/)).toBeInTheDocument();
+    server.reply(`POST ${B}/purchase-files`, { status: 500 });
+    fireEvent.change(input, { target: { files: [new File(["%PDF-"], "laptop.pdf", { type: "application/pdf" })] } });
+    await screen.findByRole("alert").catch(() => undefined);
+    const started = server.sent.find((s) => s.method === "POST" && s.path === `${B}/purchase-files`);
+    expect(started?.body).toMatchObject({ file_name: "laptop.pdf", purpose: "business_use" });
+    expect(query(`${B}/purchase-invoices`)).toContain("business_use");
+    fireEvent.click(screen.getByRole("tab", { name: /Goods I'll sell/ }));
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
+  });
+
+  it("a line named like one of your products goes into it, and you can change that (#546)", async () => {
+    const matched = { ...draft().lines[0], description: "Cotton tee", match: { product_id: "p-7", code: "TEE-1", name: "Cotton tee" } };
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ lines: [matched] }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    const pick = await screen.findByLabelText("Add line 1 to");
+    expect(pick).toHaveValue("p-7");
+    expect(pick).toHaveAccessibleDescription("Same name as your product TEE-1. Confirming adds the quantity to it.");
+    expect(screen.queryByLabelText("Product code, line 1")).toBeNull();
+    fireEvent.change(pick, { target: { value: "" } });
+    expect(screen.getByLabelText("Product code, line 1")).toBeInTheDocument();
+  });
+
+  it("a setup bill sends no product, may leave HSN and quantity blank, and says nothing reaches stock (#546)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ purpose: "business_use" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByLabelText("What it is, line 1")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Setup and business use" })).toBeChecked();
+    expect(screen.queryByLabelText("Add line 1 to")).toBeNull();
+    fireEvent.change(screen.getByLabelText("What it is, line 1"), { target: { value: "Laptop" } });
+    fireEvent.change(screen.getByLabelText("HSN or SAC (optional), line 1"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Quantity (optional), line 1"), { target: { value: "" } });
+    fireEvent.click(screen.getByLabelText(/Reverse charge/));
+    server.reply(`POST ${B}/purchase-drafts/d-1/confirm`, {
+      status: 201,
+      body: { review_id: "r-1", draft_id: "d-1", supplier_gstin: "19ABCDE1234F1ZX", supplier_name: null, doc_number: "SUP-1", doc_date: "2026-07-03", invoice_total: "236.00", line_count: 1, created_at: "2026-11-18T10:00:00Z", received: [], warnings: [], purpose: "business_use", reverse_charge: true, tax_total: "36.00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm this bill" }));
+    expect(await screen.findByText(/Nothing was added to your products or stock/)).toBeInTheDocument();
+    const sent = server.sent.find((s) => s.method === "POST" && s.path.endsWith("/confirm"))!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ purpose: "business_use", reverse_charge: true });
+    expect((sent.lines as Record<string, unknown>[])[0]).toMatchObject({ product_id: null, new_item: null, product_name: "Laptop", hsn: null, quantity: null });
+  });
+
+  it("a bill uploaded under goods can be moved to setup and business use before it is confirmed", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ purpose: "resale" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByLabelText("Product name, line 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Setup and business use" }));
+    expect(screen.getByLabelText("What it is, line 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm this bill" })).toBeInTheDocument();
+    const start = startingState(draft() as unknown as Parameters<typeof startingState>[0]);
+    expect(confirmBody(start.head, start.lines, "business_use").lines[0]).toMatchObject({ product_id: null, new_item: null });
+    expect(confirmBody(start.head, start.lines).received_on).toBeNull(); // blank: the goods came on the bill date (#550)
+    expect(confirmBody({ ...start.head, received: "2026-11-05" }, start.lines).received_on).toBe("2026-11-05");
+    fireEvent.change(screen.getByLabelText("Received on (optional)"), { target: { value: "2026-11-05" } });
   });
 
   it("marks each hard-to-read field and reads the note out with it, without a list above the form (#412)", async () => {

@@ -1,0 +1,118 @@
+"""Purchase tax on the GSTR-3B worksheet (#546, D-129): the confirmed purchase bills of the return's period, totalled for
+4(A)(5), with the bills kept out and why. On PostgreSQL as app_rw through the route; purchases are seeded as the database
+holds them. Plus the rules on their own, without a database."""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.modules.filing import entitlement
+from app.modules.filing.gstr3b import purchases as pt
+
+from .conftest import PG_ADMIN_URL, as_user, new_business, seed_member
+from .test_period_files_postgres import seed
+from .test_worksheet_postgres import ws  # noqa: F401  (a fixture)
+
+D = Decimal
+HERE = "19ABCDE1234F1Z5"  # a supplier in the business's own state (19)
+AWAY = "29ABCDE1234F1Z5"  # a supplier in another state
+
+
+def bill(pg, number, on, *, supplier=HERE, purpose="resale", rc=False, cgst="18.00", sgst="18.00", igst="0", lines=1, biz,
+         received=None):
+    f, d, r = (uuid.uuid4() for _ in range(3))
+    seed(pg, "insert into imports.purchase_files (id, business_id, s3_key, file_name, size_bytes, kind, status, created_by,"
+             " purpose) values (:f, :b, 'k', 'bill.pdf', 5, 'pdf', 'read', :u, :pu)", f=f, b=biz, u=uuid.uuid4(),
+         pu=purpose)
+    seed(pg, "insert into imports.purchase_drafts (id, business_id, file_id, ordinal, reader_id, pages)"
+             " values (:d, :b, :f, 1, 'pdf_text_v1', '{1}')", d=d, b=biz, f=f)
+    seed(pg, "insert into imports.purchase_reviews (id, business_id, draft_id, decision, supplier_gstin, doc_number, doc_key,"
+             " fy, doc_date, created_by, purpose, reverse_charge, received_on) values (:r, :b, :d, 'confirmed', :g, :n, :n,"
+             " '2026-27', :on, :u, :pu, :rc, :ro)", r=r, b=biz, d=d, g=supplier, n=number, on=on, u=uuid.uuid4(), pu=purpose,
+         rc=rc, ro=received)
+    stock = purpose == "resale"
+    for no in range(1, lines + 1):
+        seed(pg, "insert into imports.purchase_review_lines (id, business_id, review_id, line_no, product_id,"
+                 " created_product, product_name, hsn, quantity, taxable_value, gst_rate, igst, cgst, sgst, purpose)"
+                 " values (:l, :b, :r, :no, :p, :cp, 'Item', :h, :q, 200, 18, :ig, :cg, :sg, :pu)",
+             l=uuid.uuid4(), b=biz, r=r, no=no, p=uuid.uuid4() if stock else None, cp=stock, h="6109" if stock else None,
+             q=1 if stock else None, ig=D(igst), cg=D(cgst), sg=D(sgst), pu=purpose)
+
+
+def route(b, inst):
+    return f"/api/v1/b/{b}/returns/{inst}/worksheet/purchases"
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_the_periods_bills_are_totalled_for_4a5_with_the_kept_out_ones_named(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "G-1", date(2026, 10, 3), lines=2, biz=b)  # 36 + 36
+    bill(pg, "S-1", date(2026, 10, 9), purpose="business_use", cgst="45.00", sgst="45.00", biz=b)
+    bill(pg, "S-2", date(2026, 10, 31), purpose="business_use", supplier=AWAY, igst="36.00", cgst="0", sgst="0", biz=b)
+    bill(pg, "RC-1", date(2026, 10, 10), purpose="business_use", rc=True, biz=b)
+    bill(pg, "AWAY-1", date(2026, 10, 11), supplier=AWAY, biz=b)
+    bill(pg, "COMP-1", date(2026, 10, 12), cgst="0", sgst="0", biz=b)
+    bill(pg, "NOV-1", date(2026, 11, 1), biz=b)  # next period
+    bill(pg, "SEP-1", date(2026, 9, 30), biz=b)  # last period
+    other = new_business(pg, "bob")
+    bill(pg, "THEIRS-1", date(2026, 10, 3), biz=other)
+    r = pg.client.get(route(b, g3), headers=as_user("alice"))
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert (out["period_start"], out["period_end"]) == ("2026-10-01", "2026-10-31")
+    assert [(s["key"], s["bills"], s["taxes"]) for s in out["sections"]] == [
+        ("resale", 1, {"igst": "0", "cgst": "36.00", "sgst": "36.00", "cess": "0"}),
+        ("business_use", 2, {"igst": "36.00", "cgst": "45.00", "sgst": "45.00", "cess": "0"}),
+    ]
+    assert out["total"] == {"igst": "36.00", "cgst": "81.00", "sgst": "81.00", "cess": "0"}
+    assert out["copy_to"] == {"igst": "t4a.other.igst", "cgst": "t4a.other.cgst", "sgst": "t4a.other.sgst",
+                              "cess": "t4a.other.cess"}
+    assert [(e["key"], e["bills"], e["refs"]) for e in out["excluded"]] == [
+        ("reverse_charge", 1, ["RC-1"]), ("other_state_cgst_sgst", 1, ["AWAY-1"]), ("no_tax", 1, ["COMP-1"])]
+    assert all(e["text"] for e in out["excluded"])
+    assert "GSTR-2B" in out["warning"] and "17(5)" in out["blocked_note"] and "16(3)" in out["depreciation_note"]
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_a_bill_counts_in_the_month_its_goods_arrived(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "LATE-1", date(2026, 9, 28), received=date(2026, 10, 5), biz=b)  # billed last period, arrived in this one
+    bill(pg, "EARLY-1", date(2026, 10, 28), received=date(2026, 11, 2), biz=b)  # billed in this period, arrives in the next
+    bill(pg, "PLAIN-1", date(2026, 10, 15), biz=b)
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["sections"][0]["bills"] == 2
+    assert out["total"]["cgst"] == "36.00"
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_the_route_is_scoped_to_the_business_the_form_and_the_plan(ws):  # noqa: F811
+    pg, b, g3, g1, _ = ws
+    assert pg.client.get(route(b, g1), headers=as_user("alice")).status_code == 404  # a GSTR-1 is not a 3B
+    assert pg.client.get(route(b, uuid.uuid4()), headers=as_user("alice")).status_code == 404
+    other = new_business(pg, "bob")
+    assert pg.client.get(route(other, g3), headers=as_user("bob")).status_code == 404
+    seed_member(pg, b, "carol", "billing")
+    assert pg.client.get(route(b, g3), headers=as_user("carol")).status_code == 404
+    entitlement.set_check(lambda tx, business: False)
+    assert pg.client.get(route(b, g3), headers=as_user("alice")).status_code == 409
+
+
+def test_a_bill_is_kept_out_for_the_first_reason_that_applies():
+    def b(**kw):
+        return {"reverse_charge": False, "supplier_gstin": HERE, "doc_number": "X", "purpose": "resale",
+                "igst": D(0), "cgst": D(9), "sgst": D(9), "cess": D(0), **kw}
+
+    assert pt.reason_for(b(), "19") is None
+    assert pt.reason_for(b(reverse_charge=True, supplier_gstin=AWAY), "19") == "reverse_charge"
+    assert pt.reason_for(b(supplier_gstin=AWAY), "19") == "other_state_cgst_sgst"
+    assert pt.reason_for(b(supplier_gstin=AWAY, igst=D(18), cgst=D(0), sgst=D(0)), "19") is None
+    assert pt.reason_for(b(cgst=D(0), sgst=D(0)), "19") == "no_tax"
+    assert pt.reason_for(b(cgst=D(0), sgst=D(0), cess=D(5)), "19") is None
+    got = pt.totals([b(), b(purpose="business_use", cgst=D("0.10"), sgst=D("0.10")), b(reverse_charge=True)], "19")
+    assert got.total == {"igst": D(0), "cgst": D("9.10"), "sgst": D("9.10"), "cess": D(0)}
+    assert [g.key for g in got.excluded] == ["reverse_charge"] and got.excluded[0].refs == ["X"]
+    many = pt.totals([b(reverse_charge=True, doc_number=str(n)) for n in range(25)], "19")
+    assert (many.excluded[0].bills, len(many.excluded[0].refs)) == (25, pt.MAX_REFS)

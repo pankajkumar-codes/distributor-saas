@@ -67,6 +67,7 @@ class ReturnOut(BaseModel):
     status: Literal["open", "filed_locked", "unlocked", "skipped"]
     filed_on: date | None = None  # when the user filed it on the portal, once it is locked
     arn: str | None = None  # the acknowledgement number they gave
+    submitted_on: date | None = None  # an open IFF the user submitted on the portal and has not filed yet (#489)
 
 
 def _filed_on_arn(tx, inst) -> dict:
@@ -81,6 +82,14 @@ def _filed_on_arn(tx, inst) -> dict:
         {"i": inst.id},
     ).first()
     return {} if r is None else {"filed_on": r.filed_on, "arn": r.arn}
+
+
+def _status_extra(tx, inst) -> dict:
+    """The filed date and ARN of a locked return, or the submitted date of an open IFF marked submitted (#489)."""
+    if inst.form == "IFF" and inst.status == "open":
+        on = periods.submitted_on(tx, [inst.id]).get(inst.id)
+        return {} if on is None else {"submitted_on": on}
+    return _filed_on_arn(tx, inst)
 
 
 class ReturnsOut(BaseModel):
@@ -119,7 +128,7 @@ def list_returns(uow: BusinessUoW, clock: Today, fy: Annotated[str | None, Query
                 instance_id=str(inst.id), form=inst.form, period=periods.period_key(inst),
                 period_label=periods.period_label(inst), period_start=inst.period_start,
                 period_end=inst.period_end, due_date=due.date, due_date_confirmed=due.confirmed,
-                due_date_source_url=due.source_url, status=inst.status, **_filed_on_arn(uow.tx, inst),
+                due_date_source_url=due.source_url, status=inst.status, **_status_extra(uow.tx, inst),
             ))  # fmt: skip
     return ReturnsOut(fy=fy, gstin=gstin, filing_frequency=None if current is None else current.frequency, returns=out)
 
@@ -242,8 +251,14 @@ class DebitNotesOut(BaseModel):
 
 
 class ReasonOut(BaseModel):
-    code: Literal["not_open", "blocks", "debit_notes", "reconciliation"]
+    code: Literal["not_open", "blocks", "debit_notes", "reconciliation", "period_gate"]
     message: str
+
+
+class PeriodGateRefOut(BaseModel):
+    kind: Literal["month", "quarter"]
+    start: date
+    reasons: list[str]
 
 
 class ExportGateOut(BaseModel):
@@ -252,6 +267,9 @@ class ExportGateOut(BaseModel):
     ready: bool
     reasons: list[ReasonOut]
     to_accept: int  # warnings still waiting for an acceptance
+    # R3 (#525): for a business that invoices here, the file waits on the period gate. None when no gate applies; else
+    # the period and the gate's reason codes (empty when open), so the screen says why and links to the period screen.
+    period_gate: PeriodGateRefOut | None = None
 
 
 class AcceptFindingIn(BaseModel):
@@ -289,6 +307,37 @@ class AcceptFindingOut(BaseModel):
     accepted: int  # newly recorded; saying it again records nothing
 
 
+class ProvisionalOut(BaseModel):
+    """Documents of an IFF month in a quarterly return only for now (#507): that IFF can still be filed until its due date,
+    and if it is they leave the quarter. The CA's answer to OQ-IFF-2: label them as conditional."""
+
+    period_label: str  # 'Nov 2026'
+    iff_due_date: date
+    documents: list[str]  # invoice and note numbers
+    message: str
+
+
+def _provisional(tx, b, today: date) -> list[ProvisionalOut]:
+    """The quarter's IFF months not marked filed (C-19) whose IFF is not past its due date yet."""
+    if not b.unfiled_iffs:
+        return []
+    refs = dict(b.unfiled_iffs)
+    out = []
+    inst = b.instance
+    for i in periods.instances_between(tx, inst.gstin, inst.period_start, inst.period_end):
+        label = i.period_start.strftime("%b %Y")
+        if i.form != "IFF" or label not in refs:
+            continue
+        due = periods.due_now(tx, i).date
+        if due is None or today > due:
+            continue
+        out.append(ProvisionalOut(
+            period_label=label, iff_due_date=due, documents=list(refs[label]),
+            message=f"Will be included in this quarterly return unless you file the IFF for {label} by {due:%d-%b-%Y}.",
+        ))  # fmt: skip
+    return out
+
+
 class ReturnDetailOut(BaseModel):
     instance: ReturnOut
     draft: bool
@@ -304,6 +353,7 @@ class ReturnDetailOut(BaseModel):
     findings: list[FindingOut]
     finding_groups: list[FindingGroupOut]
     export: ExportGateOut
+    provisional: list[ProvisionalOut] = []  # a quarter's IFF months that can still be filed (#507)
 
 
 class RowBase(Heads):
@@ -371,6 +421,7 @@ class _Page(BaseModel):
     has_more: bool
     next_cursor: str | None
     fingerprint: str  # of the build these rows came from: a screen must not mix pages with different ones
+    provisional: list[ProvisionalOut] = []  # rows from an IFF month that can still be filed carry its message (#507)
 
 
 class B2BPage(_Page):
@@ -472,7 +523,7 @@ def _any_instance_or_404(uow: BusinessUoW, instance_id: str):
 
 
 @router.get("/returns/{instance_id}", dependencies=PREPARE)
-def get_return(instance_id: str, uow: BusinessUoW) -> ReturnDetailOut:
+def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetailOut:
     inst = _instance_or_404(uow, instance_id)
     b = build_return(uow.tx, inst)
     findings = run_checks(uow.tx, b)
@@ -497,7 +548,7 @@ def get_return(instance_id: str, uow: BusinessUoW) -> ReturnDetailOut:
             instance_id=str(inst.id), form=inst.form, period=periods.period_key(inst),
             period_label=periods.period_label(inst), period_start=inst.period_start, period_end=inst.period_end,
             due_date=due.date, due_date_confirmed=due.confirmed, due_date_source_url=due.source_url, status=inst.status,
-            **_filed_on_arn(uow.tx, inst),
+            **_status_extra(uow.tx, inst),
         ),
         draft=b.draft, banner=BANNER if b.draft else None, fingerprint=b.fingerprint, line_items=b.line_items,
         members_count=len(b.members),
@@ -511,9 +562,22 @@ def get_return(instance_id: str, uow: BusinessUoW) -> ReturnDetailOut:
         findings=[FindingOut(code=f.code, level=f.level, message=f.message, source_refs=list(f.source_refs),
                              subject_fp=f.subject_fp, needs_ca_check=f.needs_ca_check, accepted=_acc(f)) for f in findings],
         finding_groups=list(groups.values()),
-        export=ExportGateOut(ready=gate.ready, reasons=[ReasonOut(code=r.code, message=r.message) for r in gate.reasons],
-                             to_accept=gate.to_accept),
+        export=_export_out(gate, period_gate.for_instance(uow, inst, clock.today())),
+        provisional=_provisional(uow.tx, b, clock.today()),
     )  # fmt: skip
+
+
+def _export_out(gate, pgate) -> ExportGateOut:
+    """The export gate as shown, with the period gate in front of it when one applies (#525): the same rule that refuses
+    the export with 409 period_gate_closed, so the button is off and the reason is on screen before anyone presses it."""
+    reasons = [ReasonOut(code=r.code, message=r.message) for r in gate.reasons]
+    ref = None
+    if pgate is not None:
+        ref = PeriodGateRefOut(kind=pgate.kind, start=pgate.period_start, reasons=list(pgate.reasons))
+        if not pgate.can_file:
+            reasons.insert(0, ReasonOut(code="period_gate", message=period_gate.CLOSED_MESSAGE))
+    return ExportGateOut(ready=gate.ready and (pgate is None or pgate.can_file), reasons=reasons,
+                         to_accept=gate.to_accept, period_gate=ref)
 
 
 @router.post("/returns/{instance_id}/check-acceptances", dependencies=PREPARE)
@@ -528,7 +592,8 @@ def accept_finding(instance_id: str, body: AcceptFindingIn, uow: BusinessUoW) ->
 
 @router.get("/returns/{instance_id}/sections/{section}", dependencies=PREPARE)
 def get_section(
-    instance_id: str, section: str, uow: BusinessUoW, cursor: Annotated[str | None, Query(max_length=12)] = None
+    instance_id: str, section: str, uow: BusinessUoW, clock: Today,
+    cursor: Annotated[str | None, Query(max_length=12)] = None,
 ) -> SectionRowsOut:
     if section not in SECTIONS:
         raise Deny("not_found")
@@ -544,7 +609,8 @@ def get_section(
     page = rows[start : start + PAGE]
     more = start + PAGE < len(rows)
     return _PAGES[section](section=section, rows=[_row(r) for r in page], has_more=more,
-                           next_cursor=str(start + PAGE) if more else None, fingerprint=b.fingerprint)  # fmt: skip
+                           next_cursor=str(start + PAGE) if more else None, fingerprint=b.fingerprint,
+                           provisional=_provisional(uow.tx, b, clock.today()) if section in ("b2b", "cdnr") else [])  # fmt: skip
 
 
 @router.post("/returns/{instance_id}/exports", dependencies=PREPARE, status_code=http.HTTP_202_ACCEPTED)
@@ -679,6 +745,38 @@ def mark_completed(instance_id: str, body: CompletedIn, uow: BusinessUoW, clock:
     IFF is locked as it is now with the reason "Filed outside Kartaa"; 409 `period_not_open` when it is already locked."""
     inst = _any_instance_or_404(uow, instance_id)
     return CompletedOut(**lock.mark_completed_outside(uow, inst.id, body.filed_on, body.arn, clock.today()))
+
+
+class SubmittedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    submitted_on: date
+
+
+class SubmittedOut(BaseModel):
+    submitted_on: date | None  # None once the mark is taken back
+
+
+class ClearSubmittedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+
+
+@router.post("/returns/{instance_id}/submitted", dependencies=LOCK)
+def mark_submitted(instance_id: str, body: SubmittedIn, uow: BusinessUoW, clock: Today) -> SubmittedOut:
+    """An IFF the user submitted on the GST portal and has not filed yet (#489, D-122). Its documents stay with the IFF and
+    the quarterly GSTR-1 is blocked (C-20) until the IFF is marked filed. 409 `not_iff`, `period_not_open`,
+    `already_submitted` or `quarter_locked`; 422 for a date in the future, before the month ends or after the due date."""
+    inst = _instance_or_404(uow, instance_id)
+    return SubmittedOut(**lock.mark_submitted(uow, inst.id, body.submitted_on, clock.today()))
+
+
+@router.post("/returns/{instance_id}/submitted/clear", dependencies=LOCK)
+def clear_submitted(instance_id: str, body: ClearSubmittedIn, uow: BusinessUoW) -> SubmittedOut:
+    """Takes back a submitted mark made by mistake, with a reason; the IFF's documents go back to the quarter (C-19)."""
+    inst = _instance_or_404(uow, instance_id)
+    return SubmittedOut(**lock.clear_submitted(uow, inst.id, body.reason))
 
 
 @router.get("/returns/{instance_id}/lock-file", dependencies=PREPARE)

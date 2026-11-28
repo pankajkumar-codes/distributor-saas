@@ -547,3 +547,11 @@ def test_no_round_off_on_any_date(pg, doc_date, round_off, total):  # D-111 #443
     tax = D(c["igst_total"]) + D(c["cgst_total"]) + D(c["sgst_total"])
     assert (c["taxable_total"], tax) == ("84.75", D("15.26"))  # lines and tax unchanged: 84.75 + 15.26 = 100.01
     assert (c["round_off"], c["doc_total"]) == (round_off, total)  # exact paise on every date (D-111)
+
+
+def test_the_ca_reads_issued_documents_but_not_drafts(shop):
+    """#522: documents.view covers the CA, so the Issued invoices screen it now sees is served, while drafts stay hidden."""
+    pg, biz, _ = shop
+    listed = pg.client.get(f"/api/v1/b/{biz}/documents", headers=h("cathy"))
+    assert listed.status_code == 200
+    assert pg.client.get(f"/api/v1/b/{biz}/drafts", headers=h("cathy")).status_code == 404

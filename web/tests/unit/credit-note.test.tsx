@@ -53,6 +53,34 @@ const go = (path: string) => {
   render(<App />);
 };
 
+describe("a CA reads issued invoices (#522)", () => {
+  const asCa = () => {
+    server = fakeApi();
+    server.reply("/api/v1/auth/refresh", { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply("/api/v1/me/businesses", { status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: null, role: "ca" }] } });
+  };
+  it("opens the list and an invoice read-only: no New invoice, no Adjust invoice", async () => {
+    asCa();
+    server.reply(`GET ${B}/documents`, { status: 200, body: { documents: [{ id: "doc-1", kind: "invoice", doc_number: "PR-0042", doc_date: "2026-11-18", counterparty_name: "Sharma Traders", doc_total: "1180.00", is_practice: true, cancelled: false }], has_more: false } });
+    server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit() });
+    go("/b/b-1/documents");
+    expect(await screen.findByRole("heading", { name: "Issued invoices" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "PR-0042" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New invoice" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Draft invoices" })).not.toBeInTheDocument();
+  });
+
+  it("shows one invoice without Adjust invoice", async () => {
+    asCa();
+    server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit() });
+    go("/b/b-1/documents/doc-1");
+    expect(await screen.findByRole("button", { name: "Download practice PDF" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Adjust invoice" })).not.toBeInTheDocument();
+  });
+});
+
 describe("credit notes", () => {
   it("offers Adjust invoice on an issued invoice and lists its notes with what is left", async () => {
     server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });

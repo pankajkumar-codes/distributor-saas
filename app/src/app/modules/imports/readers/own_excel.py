@@ -2,8 +2,8 @@
 
 The layout is ours: one row per invoice line on a sheet named `Invoices` (or a CSV with the same
 headers). `COLUMNS` below is the single list both this reader and the template download are built from,
-so the two cannot drift. It still ships unverified (refdata `imports.profile.own_invoices_excel_v1.verified`
-is false) until the owner has filled one real month and run the local checker.
+so the two cannot drift. Because the layout is ours, it is verified (refdata
+`imports.profile.own_invoices_excel_v1.verified` true; CEO decision 28-Nov-2026, #533).
 
 What the reader does: reads each row as typed (signed amounts, the rate as the number typed, never
 inferred or checked against a rate table), keeps only the buyer's GSTIN of the buyer's details (the
@@ -37,6 +37,7 @@ DATES = ("%d-%m-%Y", "%d/%m/%Y", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S")  # typed text,
 DOC_TYPES = {"invoice": "Invoice", "credit note": "Credit note", "debit note": "Debit note"}
 NOTES = ("credit note", "debit note")
 NUMBER_PATTERN_KEY = "imports.own_invoices.document_number_pattern"
+MAX_DIFF_KEY = "imports.cgst_sgst_max_diff"  # a paisa of rounding between CGST and SGST is read, not held (D-124)
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,7 @@ class OwnExcelReader(HeaderReader):
     report_type = "invoices"
     coverage_field = "doc_date"  # the month label for the coverage view only (D-052)
     any_sheet = True  # a CSV, or a workbook whose one sheet was renamed, is still read by its headers
-    refdata_keys = (NUMBER_PATTERN_KEY,)  # the upload pipeline reads these and the state list for `classify`
+    refdata_keys = (NUMBER_PATTERN_KEY, MAX_DIFF_KEY)  # the upload pipeline reads these and the state list for `classify`
     # Confirm checks that the lines of one document agree on these (R1-M7 gate, r1-m5 plan section 7).
     document_key = ("seller_gstin", "doc_type", "doc_number")
     maps_documents = True  # confirm turns its rows into documents (documents.own_documents)
@@ -122,7 +123,7 @@ class OwnExcelReader(HeaderReader):
             dedup_key=DEDUP,
             occurrence_field="line",
             occurrence_by_position=True,
-            verified=False,  # our own layout, still unchecked against a month a seller really filled in
+            verified=True,  # our own layout, the same COLUMNS as the template download (CEO decision 28-Nov-2026, #533)
             notes="Own sales invoices template (R1-M5); one row per invoice line.",
         )
 
@@ -152,6 +153,9 @@ class OwnExcelReader(HeaderReader):
             return StagedRowStatus.held, "sanity"
         if _nonzero(n.get("igst")) and (_nonzero(n.get("cgst")) or _nonzero(n.get("sgst"))):
             return StagedRowStatus.held, "sanity"  # one line is inter-state or intra-state, not both
-        if (n.get("cgst") or 0) != (n.get("sgst") or 0):
-            return StagedRowStatus.held, "sanity"  # the two halves of an intra-state tax are equal
+        # The two halves of an intra-state tax are equal, give or take the rounding gap a halved total leaves (a paisa,
+        # refdata imports.cgst_sgst_max_diff). Within it the line is read as the invoice states it and confirm warns;
+        # a context with no value (a test, or a caller that did not ask) allows no gap.
+        if abs((n.get("cgst") or 0) - (n.get("sgst") or 0)) > (context.get(MAX_DIFF_KEY) or 0):
+            return StagedRowStatus.held, "sanity"
         return None

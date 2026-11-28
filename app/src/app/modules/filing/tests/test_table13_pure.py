@@ -17,7 +17,7 @@ from .test_gstr1_sections import PART_A as LINES
 
 
 def docs_of(*numbers, kind="invoice", live=False):
-    return [SimpleNamespace(doc_kind=kind, doc_number=n, source_ref=n if live else f"f.xlsx row {i}")
+    return [SimpleNamespace(source_kind="own_invoice", doc_kind=kind, doc_number=n, source_ref=n if live else f"f.xlsx row {i}")
             for i, n in enumerate(numbers, 2)]  # fmt: skip
 
 

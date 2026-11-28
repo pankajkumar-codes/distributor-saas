@@ -8,9 +8,35 @@
   valid_from: 2017-07-01
   source_url: team/docs/hld.md
   source_title: "HLD H-2: document dated in a locked return (CEO interim decision; CA question CA-1)"
-  last_checked: 2026-10-26
+  last_checked: 2026-11-28
   status: provisional
-  note: "Interim CEO default: invoices and marketplace rows dated in a locked return are refused (409); credit notes roll forward regardless. Changes only by a dated row after the CA answers CA-1 (team/product/ca-questions.md)."
+  note: "Lawful default. Missed documents can be added to a later GSTR-1 until 30 Nov after FY end (s.37(3), GSTR-1 FAQ Q11); the app does not offer that at go-live. A new invoice made today but dated into a filed month is a backdating red flag and carries s.50 interest, so it is refused. Unlocking a return to fix the ARN does not reopen it on the portal, so an unlocked return refuses too (CA go-live queue, CA-1 (a) and (b), a judgement)."
+
+# A marketplace credit note dated in a locked return (CA go-live queue, CA-1 (d)). Read by
+# target_return_instance for the kind "marketplace_credit_note" (R1b, no marketplace path calls it yet).
+- key: filing.mp_credit_note_locked_treatment
+  value: "roll_forward"
+  type: enum
+  allowed: [refuse, roll_forward]
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-1 (d): CGST Act s.34(2) applies to a marketplace return note the same way; refusing the whole upload stops the seller declaring a lawful note"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "s.34(2): note goes in the return of the month it is issued. Report in the open return covering the note's date; if that return is locked, the next open one. Judgement reasoned from s.34(2); a CA has not confirmed it."
+
+# Tax difference between the invoice and what the offline tool works out again (CA-2 and the paisa tolerance).
+- key: filing.tax_diff_tolerance
+  value: "0.01"
+  type: decimal
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-2 and paisa tolerance: the law has no paisa tolerance (s.170 rounds tax payable only); one paisa per tax head per row changes the wording of warning C-17 only"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "Per tax head, per row. A difference of this size or less shows C-17 in a softer form (a paisa from rounding; edit the row to match your invoice). A larger difference keeps the existing wording plus check the invoice. Nothing blocks. The invoice's figure is what GSTR-1 carries (rule 46(i), (j); s.76). A judgement, not confirmed by a CA."
 
 - key: filing.period_files.max_rows
   value: "10000"

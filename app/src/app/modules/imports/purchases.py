@@ -21,8 +21,8 @@ import re
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.modules.catalog.interface import (ConfirmedPurchaseLine, NewCatalogItem, product_for_line,
-                                           receive_confirmed_purchase_line)
+from app.modules.catalog.interface import (ConfirmedPurchaseLine, NewCatalogItem, fold_name, product_for_line,
+                                           products_named, receive_confirmed_purchase_line)
 from app.modules.business.interface import check_gstin, fy_of, gstin_message
 from app.modules.refdata import value_on
 from platform_common import audit, storage
@@ -57,6 +57,7 @@ REJECT_MESSAGES = {
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
 }
+PURPOSES = ("resale", "business_use")  # D-129: goods the business will sell, or setup and business use (no stock)
 DOC_FIELDS = ("seller_gstin", "doc_number", "doc_date", "invoice_total")  # what a draft must show, read or not
 _FIELD_NAME = {"seller_gstin": "supplier_gstin"}
 
@@ -71,6 +72,7 @@ class PurchaseFile:
     reject_reason: str | None
     s3_key: str
     created_at: datetime
+    purpose: str = "resale"
 
     @property
     def reject_message(self) -> str | None:
@@ -93,6 +95,17 @@ class DraftLine:
     sgst: str | None
     cess: str | None
     unclear: list[str]
+    match: "ProductMatch | None" = None  # an existing product with this line's name, offered for goods to sell
+
+
+@dataclass(frozen=True)
+class ProductMatch:
+    """The one active product whose name is the read description (case and spaces folded). A suggestion the screen shows
+    and the business can change; nothing is received into it until the business confirms."""
+
+    product_id: uuid.UUID
+    code: str
+    name: str
 
 
 @dataclass(frozen=True)
@@ -111,6 +124,7 @@ class Draft:
     unclear: list[str]
     lines: list[DraftLine]
     decision: str | None  # None until the business has confirmed or discarded it
+    purpose: str = "resale"  # the section the file was uploaded under
 
 
 @dataclass(frozen=True)
@@ -132,9 +146,9 @@ class LineIn:
     draft_line_id: uuid.UUID | None
     product_id: uuid.UUID | None  # an existing catalog product, or None with `new_item`
     new_item: ItemIn | None  # a product to create from this line; exactly one of the two
-    product_name: str
-    hsn: str
-    quantity: Decimal
+    product_name: str  # for a business-use line, what it is ("Laptop", "Shop rent")
+    hsn: str | None  # required for goods to sell; optional (HSN or SAC) for business use
+    quantity: Decimal | None  # required for goods to sell; optional for business use (a service has none)
     unit: str | None
     taxable_value: Decimal
     gst_rate: Decimal
@@ -157,13 +171,17 @@ class Confirmed:
     created_at: datetime
     received: tuple = ()  # per line: (line_no, product_id, created_product, price_needed), set at confirm
     warnings: tuple = ()  # (line_no, code): things worth a second look that never block the confirm
+    purpose: str = "resale"
+    reverse_charge: bool = False
+    tax_total: Decimal = Decimal()  # IGST + CGST + SGST + cess over the lines, as confirmed
+    received_on: date | None = None  # when the goods arrived, if not on the bill date: the credit's month (#550)
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
     return uow.principal.business_id
 
 
-_FILE_COLUMNS = "id, file_name, size_bytes, kind, status, reject_reason, s3_key, created_at"
+_FILE_COLUMNS = "id, file_name, size_bytes, kind, status, reject_reason, s3_key, created_at, purpose"
 
 
 def get_file(uow: UnitOfWork, file_id: uuid.UUID, *, lock: bool = False) -> PurchaseFile:
@@ -175,11 +193,18 @@ def get_file(uow: UnitOfWork, file_id: uuid.UUID, *, lock: bool = False) -> Purc
     return PurchaseFile(*row)
 
 
-def list_files(uow: UnitOfWork, limit: int, offset: int) -> tuple[list[PurchaseFile], bool]:
+def _purpose(purpose: str | None) -> str | None:
+    if purpose is not None and purpose not in PURPOSES:
+        raise Invalid("purpose_invalid", "Choose goods you'll sell, or setup and business use", field="purpose")
+    return purpose
+
+
+def list_files(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[PurchaseFile], bool]:
     rows = uow.tx.execute(
         text(f"select {_FILE_COLUMNS} from imports.purchase_files where business_id = :b"
+             " and (cast(:p as text) is null or purpose = :p)"
              " order by created_at desc, id desc limit :n offset :o"),
-        {"b": _business(uow), "n": limit + 1, "o": offset}).all()
+        {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
     return [PurchaseFile(*r) for r in rows[:limit]], len(rows) > limit
 
 
@@ -187,8 +212,9 @@ def content_type_for(file_name: str) -> str:
     return EXTENSIONS[file_name[file_name.rfind("."):].lower()][1]
 
 
-def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date) -> PurchaseFile:
-    """A `pending` file and the exact key it must be posted to."""
+def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date, purpose: str = "resale") -> PurchaseFile:
+    """A `pending` file and the exact key it must be posted to, under the section it was uploaded in."""
+    purpose = _purpose(purpose) or "resale"
     name = (file_name or "").strip()
     if not name or len(name) > MAX_FILE_NAME or not name.isprintable():
         raise Invalid("file_name_invalid", "Give the file's name", field="file_name")
@@ -200,10 +226,10 @@ def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date) -> Purc
         raise Invalid("file_too_large", f"The file can be at most {most // MB} MB", field="size_bytes")
     file_id = uuid7()
     uow.tx.execute(
-        text("insert into imports.purchase_files (id, business_id, s3_key, file_name, size_bytes, kind, created_by)"
-             " values (:i, :b, :k, :n, :z, :kind, :me)"),
+        text("insert into imports.purchase_files (id, business_id, s3_key, file_name, size_bytes, kind, created_by,"
+             " purpose) values (:i, :b, :k, :n, :z, :kind, :me, :pu)"),
         {"i": file_id, "b": _business(uow), "k": storage.key_for(_business(uow), "uploads", file_id), "n": name,
-         "z": size_bytes, "kind": EXTENSIONS[ext][0], "me": uow.principal.user_id})
+         "z": size_bytes, "kind": EXTENSIONS[ext][0], "me": uow.principal.user_id, "pu": purpose})
     return get_file(uow, file_id)
 
 
@@ -331,7 +357,7 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
 _DRAFT_COLUMNS = ("d.id, d.file_id, f.file_name, d.ordinal, d.reader_id, d.pages, d.doc_type, d.supplier_gstin,"
                   " d.doc_number, d.doc_date, d.invoice_total, d.unclear,"
                   " (select r.decision from imports.purchase_reviews r where r.draft_id = d.id and r.business_id = d.business_id)"
-                  " as decision")
+                  " as decision, f.purpose")
 
 
 def _draft(uow: UnitOfWork, row) -> Draft:
@@ -341,7 +367,13 @@ def _draft(uow: UnitOfWork, row) -> Draft:
         {"d": row[0], "b": _business(uow)}).all()
     cols = dict(row._mapping)
     cols["unclear"] = list(cols["unclear"])
-    return Draft(**cols, lines=[DraftLine(**{**r._mapping, "unclear": list(r.unclear)}) for r in lines])
+    matches: dict[str, ProductMatch] = {}
+    if cols["purpose"] == "resale" and cols["decision"] is None:
+        found = products_named(uow.tx, [r.description for r in lines if r.description])
+        matches = {k: ProductMatch(*v) for k, v in found.items()}
+    return Draft(**cols, lines=[DraftLine(**{**r._mapping, "unclear": list(r.unclear)},
+                                          match=matches.get(fold_name(r.description or "")))
+                                for r in lines])
 
 
 def get_draft(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
@@ -354,15 +386,17 @@ def get_draft(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
     return _draft(uow, row)
 
 
-def list_drafts(uow: UnitOfWork, *, file_id: uuid.UUID | None, open_only: bool, limit: int, offset: int):
+def list_drafts(uow: UnitOfWork, *, file_id: uuid.UUID | None, open_only: bool, limit: int, offset: int,
+                purpose: str | None = None):
     rows = uow.tx.execute(
         text(f"select {_DRAFT_COLUMNS} from imports.purchase_drafts d join imports.purchase_files f"
              " on f.id = d.file_id and f.business_id = d.business_id where d.business_id = :b"
              " and (cast(:f as uuid) is null or d.file_id = :f)"
+             " and (cast(:p as text) is null or f.purpose = :p)"
              " and (not :o or not exists (select 1 from imports.purchase_reviews r where r.draft_id = d.id"
              "                            and r.business_id = d.business_id))"
              " order by d.created_at desc, d.id desc limit :n offset :off"),
-        {"b": _business(uow), "f": file_id, "o": open_only, "n": limit + 1, "off": offset}).all()
+        {"b": _business(uow), "f": file_id, "p": _purpose(purpose), "o": open_only, "n": limit + 1, "off": offset}).all()
     return [_draft(uow, r) for r in rows[:limit]], len(rows) > limit
 
 
@@ -383,9 +417,20 @@ def _fold(number: str) -> str:
 
 
 def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, supplier_name: str | None, doc_number: str,
-            doc_date: date, invoice_total: Decimal | None, lines: list[LineIn], today: date) -> Confirmed:
+            doc_date: date, invoice_total: Decimal | None, lines: list[LineIn], today: date, purpose: str = "resale",
+            reverse_charge: bool = False, received_on: date | None = None) -> Confirmed:
     """Records what the business checked. The values are validated here, whatever the screen did: the GSTIN and HSN
-    patterns and the line cap are refdata; a tax column is never recomputed or "fixed", only checked for shape."""
+    patterns and the line cap are refdata; a tax column is never recomputed or "fixed", only checked for shape.
+
+    `purpose` (D-129) is the section the business confirms the bill under, whatever section it was uploaded in: "resale"
+    receives every line into a product with a stock-in movement; "business_use" receives nothing (no product, no stock)
+    and the bill counts only for the purchase register and the GSTR-3B worksheet.
+
+    `received_on` (#550) is when the goods or services arrived, for the last lot. Input tax credit is due only then
+    (s.16(2)(b)), so the GSTR-3B worksheet counts the bill in that month. None means on the bill date."""
+    purpose = _purpose(purpose) or "resale"
+    if not isinstance(reverse_charge, bool):
+        raise Invalid("reverse_charge_invalid", "Say whether this bill is under reverse charge", field="reverse_charge")
     draft = get_draft(uow, draft_id)
     get_file(uow, draft.file_id, lock=True)  # serialises two confirms of one file's drafts (the drafts take no lock)
     if get_draft(uow, draft_id).decision is not None:
@@ -401,6 +446,12 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
         raise Invalid("doc_number_invalid", "Give the invoice number as printed", field="doc_number")
     if doc_date > today:
         raise Invalid("doc_date_in_future", "The invoice date can't be in the future", field="doc_date")
+    if received_on == doc_date:
+        received_on = None
+    if received_on is not None and received_on < doc_date:
+        raise Invalid("received_on_before_bill", "The goods can't arrive before the bill date", field="received_on")
+    if received_on is not None and received_on > today:
+        raise Invalid("received_on_in_future", "The date the goods arrived can't be in the future", field="received_on")
     name = (supplier_name or "").strip() or None
     if name is not None and (len(name) > 120 or not name.isprintable()):
         raise Invalid("supplier_name_invalid", "The supplier's name is too long", field="supplier_name")
@@ -414,7 +465,7 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     hsn_ok = value_on(tx, "hsn.pattern", today)
     max_rate = Decimal(value_on(tx, "imports.purchase.max_gst_rate", today))
     for i, ln in enumerate(lines):
-        _check_line(ln, i, own, taken, hsn_ok, max_rate)
+        _check_line(ln, i, own, taken, hsn_ok, max_rate, purpose)
     key = _fold(number)
     fy = fy_of(doc_date)
     if _already_confirmed(tx, _business(uow), supplier_gstin, fy, key):
@@ -425,10 +476,11 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
         with tx.begin_nested():  # two confirms of one invoice from different files can pass the check together
             tx.execute(
                 text("insert into imports.purchase_reviews (id, business_id, draft_id, decision, supplier_gstin,"
-                     " supplier_name, doc_number, doc_key, fy, doc_date, invoice_total, created_by)"
-                     " values (:i, :b, :d, 'confirmed', :g, :sn, :n, :k, :fy, :dd, :t, :me)"),
+                     " supplier_name, doc_number, doc_key, fy, doc_date, invoice_total, created_by, purpose, reverse_charge,"
+                     " received_on) values (:i, :b, :d, 'confirmed', :g, :sn, :n, :k, :fy, :dd, :t, :me, :pu, :rc, :ro)"),
                 {"i": review_id, "b": _business(uow), "d": draft_id, "g": supplier_gstin, "sn": name, "n": number,
-                 "k": key, "fy": fy, "dd": doc_date, "t": invoice_total, "me": uow.principal.user_id})
+                 "k": key, "fy": fy, "dd": doc_date, "t": invoice_total, "me": uow.principal.user_id, "pu": purpose,
+                 "rc": reverse_charge, "ro": received_on})
     except IntegrityError as exc:
         if "purchase_reviews_one_confirmed" not in str(exc.orig):
             raise
@@ -437,20 +489,34 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     received = []
     for no, ln in enumerate(lines, 1):
         line_id = uuid7()
-        got = _receive(uow, review_id, line_id, ln, doc_date)
-        received.append((no, got.product_id, got.created_product, got.price_needed))
+        got = None  # a business-use line is recorded only: no product, no stock (D-129)
+        if purpose == "resale":
+            try:
+                got = _receive(uow, review_id, line_id, ln, doc_date)
+            except (Invalid, Conflict) as exc:
+                # The catalog names its own field ("code"); say which line it is on, so the screen puts the message
+                # under that line's field instead of a bare "That didn't work" (#524).
+                if exc.field and not exc.field.startswith("lines."):
+                    exc.field = f"lines.{no - 1}.{exc.field}"
+                raise
+            received.append((no, got.product_id, got.created_product, got.price_needed))
         tx.execute(
             text("insert into imports.purchase_review_lines (id, business_id, review_id, line_no, draft_line_id,"
                  " product_id, created_product, product_name, hsn, unit, quantity, taxable_value, gst_rate, igst, cgst,"
-                 " sgst, cess) values (:i, :b, :r, :n, :dl, :p, :cp, :pn, :h, :u, :q, :tv, :gr, :ig, :cg, :sg, :ce)"),
+                 " sgst, cess, purpose) values (:i, :b, :r, :n, :dl, :p, :cp, :pn, :h, :u, :q, :tv, :gr, :ig, :cg, :sg, :ce,"
+                 " :pu)"),
             {"i": line_id, "b": _business(uow), "r": review_id, "n": no, "dl": ln.draft_line_id,
-             "p": got.product_id, "cp": got.created_product, "pn": ln.product_name.strip(), "h": ln.hsn,
+             "p": None if got is None else got.product_id, "cp": got is not None and got.created_product,
+             "pn": ln.product_name.strip(),
+             "h": ln.hsn, "pu": purpose,
              "u": ln.unit, "q": ln.quantity, "tv": ln.taxable_value, "gr": ln.gst_rate, "ig": ln.igst,
              "cg": ln.cgst, "sg": ln.sgst, "ce": ln.cess})
     audit.record(uow, "imports.purchase_confirmed", "purchase_review", review_id,
-                 data={"review_id": str(review_id), "draft_id": str(draft_id), "lines": len(lines)})
+                 data={"review_id": str(review_id), "draft_id": str(draft_id), "lines": len(lines), "purpose": purpose,
+                       "reverse_charge": reverse_charge})
+    tax = sum((ln.igst + ln.cgst + ln.sgst + ln.cess for ln in lines), Decimal())
     return Confirmed(review_id, draft_id, supplier_gstin, name, number, doc_date, invoice_total, len(lines),
-                     get_clock().now(), tuple(received), tuple(warnings))
+                     get_clock().now(), tuple(received), tuple(warnings), purpose, reverse_charge, tax, received_on)
 
 
 def _already_confirmed(tx, business_id: uuid.UUID, gstin: str, fy: str, key: str) -> bool:
@@ -496,16 +562,19 @@ def _receive(uow: UnitOfWork, review_id: uuid.UUID, line_id: uuid.UUID, ln: Line
                                    unit_cost=_unit_cost(ln)), today=get_clock().today())
 
 
-def _check_line(ln: LineIn, i: int, own: set, taken: set, hsn_ok, max_rate: Decimal) -> None:
+def _check_line(ln: LineIn, i: int, own: set, taken: set, hsn_ok, max_rate: Decimal, purpose: str = "resale") -> None:
     where = f"lines.{i}"
+    stock = purpose == "resale"
     name = (ln.product_name or "").strip()
     if not name or len(name) > 120 or not name.isprintable():
-        raise Invalid("product_name_invalid", "Give each line's product name", field=f"{where}.product_name")
-    if not hsn_ok.match(ln.hsn or ""):
-        raise Invalid("hsn_invalid", "Check the HSN code", field=f"{where}.hsn")
+        raise Invalid("product_name_invalid", "Give each line's product name" if stock else "Say what each line is",
+                      field=f"{where}.product_name")
+    if (stock or ln.hsn is not None) and not hsn_ok.match(ln.hsn or ""):
+        raise Invalid("hsn_invalid", "Check the HSN code" if stock else "Check the HSN or SAC code, or leave it blank",
+                      field=f"{where}.hsn")
     if ln.unit is not None and (not ln.unit.strip() or len(ln.unit) > 40 or not ln.unit.isprintable()):
         raise Invalid("unit_invalid", "Check the unit", field=f"{where}.unit")
-    if not _positive(ln.quantity):
+    if (stock or ln.quantity is not None) and not _positive(ln.quantity):
         raise Invalid("quantity_invalid", "The quantity must be more than zero", field=f"{where}.quantity")
     for field in ("taxable_value", "gst_rate", "igst", "cgst", "sgst", "cess"):
         v = getattr(ln, field)
@@ -515,7 +584,10 @@ def _check_line(ln: LineIn, i: int, own: set, taken: set, hsn_ok, max_rate: Deci
         raise Invalid("gst_rate_invalid", "The GST rate can't be more than 100%", field=f"{where}.gst_rate")
     if ln.igst and (ln.cgst or ln.sgst):
         raise Invalid("tax_split_invalid", "A line has IGST, or CGST and SGST, not both", field=f"{where}.igst")
-    if (ln.product_id is None) == (ln.new_item is None):
+    if not stock and (ln.product_id is not None or ln.new_item is not None):
+        raise Invalid("business_use_has_no_product", "A setup or business-use bill adds no products. Move it to goods"
+                      " you'll sell to add products", field=f"{where}.product_id")
+    if stock and (ln.product_id is None) == (ln.new_item is None):
         raise Invalid("product_or_new_item", "Choose an existing product or give the new product's details",
                       field=f"{where}.product_id")
     if ln.draft_line_id is not None:
@@ -543,12 +615,18 @@ def discard(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
     return get_draft(uow, draft_id)
 
 
-def list_confirmed(uow: UnitOfWork, limit: int, offset: int) -> tuple[list[Confirmed], bool]:
+def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[Confirmed], bool]:
     rows = uow.tx.execute(
         text("select r.id, r.draft_id, r.supplier_gstin, r.supplier_name, r.doc_number, r.doc_date, r.invoice_total,"
-             " (select count(*) from imports.purchase_review_lines l where l.review_id = r.id"
-             "  and l.business_id = r.business_id), r.created_at"
-             " from imports.purchase_reviews r where r.business_id = :b and r.decision = 'confirmed'"
+              " t.n, r.created_at, r.purpose, r.reverse_charge, t.tax, r.received_on"
+             " from imports.purchase_reviews r cross join lateral (select count(*) as n,"
+             "  coalesce(sum(l.igst + l.cgst + l.sgst + l.cess), 0) as tax from imports.purchase_review_lines l"
+             "  where l.review_id = r.id and l.business_id = r.business_id) t"
+             " where r.business_id = :b and r.decision = 'confirmed' and (cast(:p as text) is null or r.purpose = :p)"
              " order by r.doc_date desc, r.id desc limit :n offset :o"),
-        {"b": _business(uow), "n": limit + 1, "o": offset}).all()
-    return [Confirmed(*r) for r in rows[:limit]], len(rows) > limit
+        {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
+    out = []
+    for *head, purpose_, reverse_charge, tax_total, received_on in rows[:limit]:
+        out.append(Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total,
+                             received_on=received_on))
+    return out, len(rows) > limit

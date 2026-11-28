@@ -23,7 +23,9 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   status: "held",
   hold_reason: "bill_ship_diff",
   reason_label: "Bill-to and ship-to states differ",
-  values: { invoice_number: `AMZ-${n}`, ship_to_state: "West Bengal", buyer_gstin: "27ABCDE1234F1Z5", taxable_value: "1000.00" },
+  values: { "Invoice Number": `AMZ-${n}` },
+  // The screen reads the server's whitelisted facts, not the raw file columns (#523).
+  shown: { invoice_number: `AMZ-${n}`, ship_to_state: "West Bengal", buyer_gstin: "27ABCDE1234F1Z5", taxable_value: "1000.00" },
   errors: [],
   needs_ca_check: true,
   ca_check_note: "Which state applies needs a CA check.",

@@ -101,3 +101,59 @@ def held() -> bytes:
         {**sale("16"), "IGST Rate": "18.0", "IGST Amount": "18.0"}, sale("17"),
     ]
     return workbook(sales)
+
+
+# The header rows of a real Flipkart Sales Report, in their order (the owner's August 2026 report, checked
+# 28-Nov-2026 for #539). Header names only: every value a test puts under them is made up.
+REAL_SALES_HEADERS = [
+    "Seller GSTIN", "Order ID", "Order Item ID", "Product Title/Description", "FSN", "SKU", "HSN Code", "Event Type",
+    "Event Sub Type", "Order Type", "Fulfilment Type", "Order Date", "Order Approval Date", "Item Quantity",
+    "Order Shipped From (State)", "Warehouse ID", "Price before discount", "Total Discount", "Seller Share",
+    "Bank Offer Share", "Price after discount (Price before discount-Total discount)", "Shipping Charges",
+    "Final Invoice Amount (Price after discount+Shipping Charges)", "Type of tax",
+    "Taxable Value (Final Invoice Amount -Taxes)", "CST Rate", "CST Amount", "VAT Rate", "VAT Amount",
+    "Luxury Cess Rate", "Luxury Cess Amount", "IGST Rate", "IGST Amount", "CGST Rate", "CGST Amount",
+    "SGST Rate (or UTGST as applicable)", "SGST Amount (Or UTGST as applicable)", "TCS IGST Rate", "TCS IGST Amount",
+    "TCS CGST Rate", "TCS CGST Amount", "TCS SGST Rate", "TCS SGST Amount", "Total TCS Deducted", "Buyer Invoice ID",
+    "Buyer Invoice Date", "Buyer Invoice Amount", "Customer's Billing Pincode", "Customer's Billing State",
+    "Customer's Delivery Pincode", "Customer's Delivery State", "Usual Price", "Is Shopsy Order?", "TDS Rate",
+    "TDS Amount", "IRN", "Business Name", "Business GST Number", "Beneficiary Name", "IMEI",
+]
+REAL_CASHBACK_HEADERS = [
+    "Seller GSTIN", "Order ID", "Order Item ID", "Document Type", "Document Sub Type", "Credit Note ID/ Debit Note ID",
+    "Invoice Amount", "Invoice Date", "Taxable Value", "Luxury Cess Rate", "Luxury Cess Amount", "IGST Rate",
+    "IGST Amount", "CGST Rate", "CGST Amount", "SGST Rate (or UTGST as applicable)",
+    "SGST Amount (Or UTGST as applicable)", "TCS IGST Rate", "TCS IGST Amount", "TCS CGST Rate", "TCS CGST Amount",
+    "TCS SGST Rate", "TCS SGST Amount", "Total TCS Deducted", "Customer's Delivery State", "Is Shopsy Order?",
+    "TDS Rate", "TDS Amount", "IRN", "Business Name", "Business GST Number",
+]
+_REAL_NAMES = {"SGST (or UTGST) Rate": "SGST Rate (or UTGST as applicable)",
+               "SGST (or UTGST) Amount": "SGST Amount (Or UTGST as applicable)"}
+
+
+def _as_real(r: dict, *date_headers: str) -> dict:
+    """A made-up row under the real names, with the real report's fractional-second dates."""
+    out = {_REAL_NAMES.get(k, k): v for k, v in r.items()}
+    for h in date_headers:
+        if out.get(h):
+            out[h] = f"{out[h]}.0"
+    return out
+
+
+def real_layout() -> bytes:
+    """The made-up rows of `good` under the real report's headers, in the real order."""
+    sales = [_as_real(r, "Buyer Invoice Date") for r in (
+        sale("1"), sale("2", intra=False, state="Maharashtra", taxable="200.0", invoice="236.0"),
+        sale("1", event="Return", sub="Return", taxable="-100.0", invoice="-118.0"))]
+    notes = [_as_real(note("CN-1"), "Invoice Date")]
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    wb.create_sheet("Help").append(["How to read this report", "Made-up text"])
+    for name, headers, rows in (("Sales Report", REAL_SALES_HEADERS, sales), ("Cash Back Report", REAL_CASHBACK_HEADERS, notes)):
+        ws = wb.create_sheet(name)
+        ws.append(headers)
+        for r in rows:
+            ws.append([r.get(h, "") for h in headers])
+    out = io.BytesIO()
+    wb.save(out)
+    return claim_one_row(out.getvalue())
