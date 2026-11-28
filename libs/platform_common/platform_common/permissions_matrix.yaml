@@ -64,6 +64,7 @@ permissions:
 # LLD-0 §3.3). audit.record refuses a blank one; these are its action names.
 reason_required:
   - returns.unlock
+  - returns.iff_submission_cleared
   - members.deactivate
   - members.reactivate
   - documents.s34_override

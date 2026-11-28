@@ -36,6 +36,7 @@ file is the only copy in code. Every business route declares one permission with
 A blank or whitespace-only reason is refused (422 `reason_required`). The reason goes into the audit row.
 
 - `returns.unlock`
+- `returns.iff_submission_cleared`
 - `members.deactivate`
 - `members.reactivate`
 - `documents.s34_override`

@@ -65,7 +65,8 @@ function landingAtRoot(): Plugin {
 export default defineConfig({
   plugins: [react(), landingAtRoot()],
   // No data: URIs: the CDN's CSP (default-src 'self') would block an inlined font subset.
-  build: { assetsInlineLimit: 0 },
+  // No source maps in production (#516): scripts/check-no-sourcemaps.mjs fails the build if any appear.
+  build: { assetsInlineLimit: 0, sourcemap: false },
   server: { port: 5173, strictPort: true, proxy: api },
   preview: { port: 5173, strictPort: true, proxy: api },
   test: {

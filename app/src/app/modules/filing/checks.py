@@ -184,10 +184,18 @@ def _tool_tax(taxable: Decimal, rate: Decimal, parts: int) -> Decimal:
 
 
 def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """C-17 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, CA go-live queue, D-124)."""
+    return c17_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
+
+
+def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tool works tax out again for every invoice-and-rate row (taxable value x rate), where we keep the sum of the
     tax of the row's lines. They can differ by a paisa. GSTR-3B is filled from GSTR-1, so the person is shown both figures
-    and told to edit the row in the tool; our figures stay as the invoices have them. No tolerance: any difference shows.
-    Cess is not compared (the rule says nothing about it). Which figure the return should carry is a CA question (CA-2)."""
+    and told to edit the row in the tool; our figures stay as the invoices have them. Every difference shows and nothing
+    blocks. Where each tax head is within `tolerance` (a paisa) of the tool's figure the wording is softer (a paisa from
+    rounding); a larger difference also says to check the invoice. The tolerance changes the wording only: the law has no
+    paisa tolerance (s.170 rounds tax payable only). Cess is not compared (the rule says nothing about it). The invoice's
+    figure is what the return carries (CA-2, answered as a judgement in D-124)."""
     s = b.sections
     out = []
     for table, rows in (("Table 4A (B2B)", s.b2b), ("Table 5 (B2CL)", s.b2cl), ("Table 7 (B2CS)", s.b2cs),
@@ -204,8 +212,13 @@ def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
                 continue
             figures = "; ".join(f"{head}: your invoice has {ours}, the tool will work out {tool}" for head, ours, tool in off)
             ref = ", ".join(r.source_refs)
-            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. The tool works tax out again "
-                               "for each row, so edit this row's tax in the tool to match your invoice.", r.source_refs,
+            if all(abs(ours - tool) <= tolerance for _, ours, tool in off):
+                advice = ("This is a paisa from rounding. The tool works tax out again for each row, so edit this row's "
+                          "tax in the tool to match your invoice.")
+            else:
+                advice = ("The tool works tax out again for each row, so edit this row's tax in the tool to match your "
+                          "invoice. The difference is more than a paisa, so check the invoice too.")
+            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
                                    *r.source_refs), True))
     return out
@@ -243,6 +256,17 @@ def c19_unfiled_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
             for label, refs in b.unfiled_iffs]
 
 
+def c20_submitted_iff(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """A quarter's IFF month was submitted on the portal and not filed (#489). The IFF can still be filed and must be, so
+    its documents stay with it and the portal will not take the quarterly GSTR-1 until it is filed (the CA's answer to
+    OQ-IFF-2). A block: marking the IFF filed here clears it."""
+    return [Finding("C-20", "block", f"The IFF for {label} was submitted on the GST portal but is not marked filed. File it"
+                    f" on the portal, then mark it filed here, before you make this quarterly return. Its {len(refs)}"
+                    " business-to-business document(s) stay in that IFF, not in this return.", refs,
+                    _fp("C-20", b.instance.id.hex, label, *refs))
+            for label, refs in b.submitted_iffs]
+
+
 def c11_iff_cap(tx: Session, b: ReturnBuild) -> list[Finding]:
     """An IFF month may carry B2B invoices up to a limit (CGST Rule 59(2)). Assignment already keeps within it (L5-3), so
     this is the second guard if the refdata value changed. Credit notes are not counted until the GST expert says how
@@ -269,17 +293,29 @@ def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
                     "filled. Check the suggested rows and confirm them.", (), _fp("C-08", b.instance.id.hex, b.fingerprint))]
 
 
-# -- Own-invoice and arithmetic findings (decision 6: report-only, no tolerance chosen) ---------------------
+# -- Own-invoice and arithmetic findings (decision 6: report-only; a paisa tolerance changes A-01's wording since D-124) --
 
 
 def a1_tax_arithmetic(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """A-01 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, D-124, issue #529)."""
+    return a1_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
+
+
+def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
+    """The tax on a line against taxable value x rate. Every difference is reported and nothing blocks. A difference
+    of `tolerance` (a paisa) or less per line is an info finding, because a product-issued invoice that rounds each
+    tax head to the paisa (CGST and SGST each half of the rate, 499.00 at 5% gives 12.48 and 12.48 against 12.475)
+    lands there, and it needs no acceptance to export; a larger one stays a warning for the CA (D-124, #529)."""
     out = []
     for ln in b.lines:
         expected, tax = ln.taxable_value * ln.rate / Decimal(100), ln.igst + ln.cgst + ln.sgst
         if expected != tax:
-            out += _per_line("A-01", "warn", [ln],
+            soft = abs(tax - expected) <= tolerance
+            tail = (" This is a paisa from rounding each tax head, so the invoice's figure stands." if soft
+                    else " Check the invoice.")
+            out += _per_line("A-01", "info" if soft else "warn", [ln],
                              lambda ln: f"{_unit(ln)} ({ln.source_ref}): tax is {tax} but taxable value x rate gives "
-                                        f"{expected} (difference {tax - expected}).", ca=True)
+                                        f"{expected} (difference {tax - expected})." + tail, ca=not soft)
     return out
 
 
@@ -318,7 +354,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
     c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items,
-    c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff,
+    c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip
 

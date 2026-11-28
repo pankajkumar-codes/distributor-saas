@@ -7,8 +7,9 @@ answered yet, so every screen, check and export shows the same list.
 
 Member sets (LLD-5 §5):
 - a monthly GSTR-1 or an IFF: the lines assigned to it;
-- a QRMP quarter's GSTR-1: its own lines plus the lines of skipped IFFs forwarded to it (liability tables),
-  and its own lines plus every IFF month of the quarter for Table 12.
+- a QRMP quarter's GSTR-1: its own lines plus the lines of skipped IFFs forwarded to it and of IFF months never filed
+  nor submitted (liability tables), and its own lines plus every IFF month of the quarter for Table 12. An IFF month
+  that is filed, or submitted on the portal and not filed yet (#489), keeps its lines in the IFF.
 """
 
 import hashlib
@@ -22,7 +23,7 @@ from app.modules.refdata import uqc_codes
 
 from .gstr1 import Amounts, Gstr1Sections, SupplyLine, build_sections
 from .gstr1.sections import PENDING_PLAIN, hsn_total, liability, reconciliation_gap
-from .periods import BOUND, ReturnInstance, instances_between
+from .periods import BOUND, ReturnInstance, instances_between, submitted_on
 
 _LINE_COLUMNS = (
     "source_kind, source_id, source_ref, gstin, doc_date, doc_number, doc_kind, supply_class, pos_state_code,"
@@ -67,6 +68,9 @@ class ReturnBuild:
     iff_sections: tuple[Gstr1Sections, ...] = ()  # a quarter's IFF months filed with the IFF; counted in `liability`
     # A quarter's IFF months not marked filed (#483): their lines are in the quarter's tables. (period label, document numbers)
     unfiled_iffs: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # A quarter's IFF months submitted on the portal and not filed (#489): their lines stay with the IFF, which must still
+    # be filed, so the quarter cannot be exported yet (check C-20). (period label, document numbers)
+    submitted_iffs: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,8 +96,9 @@ def build_return(tx: Session, instance: ReturnInstance) -> ReturnBuild:
     iff_months: list[uuid.UUID] = []
     iff_filed: list[uuid.UUID] = []  # IFF months whose lines were filed with the IFF, not with the quarter
     unfiled: list[uuid.UUID] = []  # forwarded IFF months that were never filed (#483), for check C-19
+    submitted: list[uuid.UUID] = []  # IFF months submitted on the portal and not filed (#489), for check C-20
     if quarter:
-        forwarded, unfiled = _forwarded_iffs(tx, instance)
+        forwarded, unfiled, submitted = _forwarded_iffs(tx, instance)
         own += forwarded
         for i in instances_between(tx, instance.gstin, instance.period_start, instance.period_end):
             if i.form == "IFF":
@@ -116,7 +121,7 @@ def build_return(tx: Session, instance: ReturnInstance) -> ReturnBuild:
         gap=Amounts() if instance.form == "IFF" else reconciliation_gap(sections, iff_builds=iff_builds),
         members=tuple(sorted({f"{ln.doc_number}|{ln.source_kind}|{ln.source_id}" for ln in all_lines})),
         line_items=sections.line_items,
-        fingerprint=_fingerprint(instance, all_lines, debit_notes, cancelled),
+        fingerprint=_fingerprint(instance, all_lines, debit_notes, cancelled, own),
         refdata_as_of={},  # nothing is read from refdata here: classification used its dated thresholds at confirm
         ca_flags=_flags(tx, instance, all_lines, sections, debit_notes),
         debit_notes=debit_notes,
@@ -124,7 +129,8 @@ def build_return(tx: Session, instance: ReturnInstance) -> ReturnBuild:
         lines=tuple(all_lines),
         iff_sections=tuple(iff_builds),
         cancelled=tuple(cancelled),
-        unfiled_iffs=_unfiled(tx, instance, unfiled, liability_lines),
+        unfiled_iffs=_months(tx, instance, unfiled, liability_lines),
+        submitted_iffs=_months(tx, instance, submitted, hsn_lines or []),
     )
 
 
@@ -141,13 +147,17 @@ def _is_qrmp_quarter(tx: Session, instance: ReturnInstance) -> bool:
     return r.filer_frequency == "qrmp"
 
 
-def _forwarded_iffs(tx: Session, instance: ReturnInstance) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
+def _forwarded_iffs(
+    tx: Session, instance: ReturnInstance
+) -> tuple[list[uuid.UUID], list[uuid.UUID], list[uuid.UUID]]:
     """The IFF months whose lines are liability of this quarter (LLD-5 §4, §8): a skipped IFF forwarded here, and an
     IFF of the quarter that was never marked filed (status still `open`). An IFF not filed by its due date can't be
     filed any more, so its invoices and notes go in the quarterly GSTR-1 (AC5-7). The daily skip job that would mark it
     skipped is not built yet (#483), and without this rule the quarter left those lines out of every table but Table
     12. A quarterly GSTR-1 is exported only after the quarter ends, by when every IFF of the quarter is past due, so
-    the rule needs no date. Returns (all forwarded, the open ones among them)."""
+    the rule needs no date. An open IFF marked submitted on the portal is the exception (#489, the CA's answer to
+    OQ-IFF-2): it can still be filed late and must be, so its lines stay with it, counted in the quarter's liability and
+    Table 12 like a filed IFF's. Returns (all forwarded, the open ones among them, the submitted ones left out)."""
     rows = tx.execute(
         text(
             "select id, status from filing.return_instances where "
@@ -156,12 +166,15 @@ def _forwarded_iffs(tx: Session, instance: ReturnInstance) -> tuple[list[uuid.UU
         ),
         {"to": instance.id, "g": instance.gstin, "s": instance.period_start, "e": instance.period_end},
     ).all()
-    return [r.id for r in rows], [r.id for r in rows if r.status == "open"]
+    sub = submitted_on(tx, [r.id for r in rows if r.status == "open"])
+    rows = [r for r in rows if r.id not in sub]
+    return [r.id for r in rows], [r.id for r in rows if r.status == "open"], sorted(sub)
 
 
-def _unfiled(
+def _months(
     tx: Session, instance: ReturnInstance, ids: list[uuid.UUID], lines: list[SupplyLine]
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """(period label, document numbers) for each IFF month in `ids` that has lines."""
     out = []
     for i in instances_between(tx, instance.gstin, instance.period_start, instance.period_end):
         if i.id in ids:
@@ -232,9 +245,13 @@ def _line_key(ln: SupplyLine) -> tuple:
 
 
 def _fingerprint(instance: ReturnInstance, lines: list[SupplyLine], debit_notes: int,
-                 cancelled: list[CancelledDoc] = ()) -> str:
+                 cancelled: list[CancelledDoc] = (), liability_sets: list[uuid.UUID] = ()) -> str:
     h = hashlib.sha256()
     h.update(f"{instance.id}|{instance.form}|{instance.period}|{debit_notes}\n".encode())
+    # A quarter's IFF month moving in or out of its liability tables (filed, submitted, cleared) changes the build even
+    # when the member lines are the same (they are all in Table 12), so the instances in them are part of it.
+    for i in sorted(str(i) for i in liability_sets if i != instance.id):
+        h.update(f"liability|{i}\n".encode())
     for k in sorted(_line_key(ln) for ln in lines):
         h.update("|".join(k).encode() + b"\n")
     for c in sorted((c.doc_kind, c.doc_number) for c in cancelled):  # a cancel changes Table 13, so the build too

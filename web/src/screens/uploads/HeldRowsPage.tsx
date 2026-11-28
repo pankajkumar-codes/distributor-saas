@@ -31,6 +31,7 @@ const CELLS: [string, string][] = [
   ["buyer_gstin", "Buyer GSTIN (Bill To)"],
   ["ship_to_state", "Ship To state"],
   ["hsn", "HSN"],
+  ["quantity", "Quantity"],
   ["taxable_value", "Taxable value"],
   ["invoice_amount", "Invoice amount"],
 ];
@@ -248,7 +249,9 @@ const stateOptions = (states: StateOption[]) => states.map((s) => ({ value: s.co
 
 function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTick }: { businessId: string; runId: string; row: HeldRow; open: boolean; bulk: boolean; states: StateOption[]; ticked: boolean; onTick: () => void }) {
   const decided = row.resolution;
-  const cells = CELLS.filter(([k]) => row.values[k]);
+  // The row's facts under fixed names (#523); `values` keeps the file's own headers, which never match these keys.
+  const facts: Record<string, string> = row.shown ?? {};
+  const cells = CELLS.filter(([k]) => facts[k]);
   const label = `Row ${row.row_number} of ${row.file_name}`;
   return (
     <li className="held-row">
@@ -263,7 +266,7 @@ function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTic
           {cells.map(([k, name]) => (
             <div key={k}>
               <dt>{name}</dt>
-              <dd className="num">{shown(k, row.values[k])}</dd>
+              <dd className="num">{shown(k, facts[k])}</dd>
             </div>
           ))}
         </dl>

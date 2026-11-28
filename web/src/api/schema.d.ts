@@ -1781,6 +1781,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/returns/{instance_id}/submitted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Submitted
+         * @description An IFF the user submitted on the GST portal and has not filed yet (#489, D-122). Its documents stay with the IFF and
+         *     the quarterly GSTR-1 is blocked (C-20) until the IFF is marked filed. 409 `not_iff`, `period_not_open`,
+         *     `already_submitted` or `quarter_locked`; 422 for a date in the future, before the month ends or after the due date.
+         */
+        post: operations["mark_submitted_api_v1_b__business_id__returns__instance_id__submitted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/returns/{instance_id}/submitted/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Submitted
+         * @description Takes back a submitted mark made by mistake, with a reason; the IFF's documents go back to the quarter (C-19).
+         */
+        post: operations["clear_submitted_api_v1_b__business_id__returns__instance_id__submitted_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/returns/{instance_id}/table13": {
         parameters: {
             query?: never;
@@ -3364,6 +3406,11 @@ export interface components {
             href: string;
             /** Key */
             key: string;
+        };
+        /** ClearSubmittedIn */
+        ClearSubmittedIn: {
+            /** Reason */
+            reason: string;
         };
         /** CodeSent */
         CodeSent: {
@@ -6241,6 +6288,8 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "filed_locked" | "unlocked" | "skipped";
+            /** Submitted On */
+            submitted_on?: string | null;
         };
         /** ReturnsOut */
         ReturnsOut: {
@@ -6292,6 +6341,13 @@ export interface components {
             row_number: number;
             /** Run Id */
             run_id: string;
+            /**
+             * Shown
+             * @default {}
+             */
+            shown: {
+                [key: string]: string;
+            };
             /**
              * Status
              * @enum {string}
@@ -6505,6 +6561,19 @@ export interface components {
             has_more: boolean;
             /** Items */
             items: components["schemas"]["StockItemOut"][];
+        };
+        /** SubmittedIn */
+        SubmittedIn: {
+            /**
+             * Submitted On
+             * Format: date
+             */
+            submitted_on: string;
+        };
+        /** SubmittedOut */
+        SubmittedOut: {
+            /** Submitted On */
+            submitted_on: string | null;
         };
         /** SupportGrant */
         SupportGrant: {
@@ -10673,6 +10742,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["B2BPage"] | components["schemas"]["B2CLPage"] | components["schemas"]["B2CSPage"] | components["schemas"]["CDNRPage"] | components["schemas"]["CDNURPage"] | components["schemas"]["HsnB2bPage"] | components["schemas"]["HsnB2cPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_submitted_api_v1_b__business_id__returns__instance_id__submitted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmittedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_submitted_api_v1_b__business_id__returns__instance_id__submitted_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instance_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearSubmittedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedOut"];
                 };
             };
             /** @description Validation Error */

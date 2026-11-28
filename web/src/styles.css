@@ -794,6 +794,11 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .adjgrid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 .adjgrid .qty { width: 96px; height: 30px; border: 1px solid var(--control); border-radius: var(--r-sm); text-align: right; padding: 0 6px; font-family: var(--mono); font-size: 13px; }
 .adjgrid .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
+.adjpick > fieldset { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
+.adjpick legend { flex-basis: 100%; }
+.adjpick .opt { margin: 0; border-width: 1px; border-radius: var(--r-md); }
+.adjpick .opt label.radio { min-height: 38px; padding: 2px 12px; font-size: 14px; }
+.adjpick .opt .hint { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* read with the radio, not drawn (#526) */
 .adjbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; }
 @media (max-width: 760px) { .adjgrid { grid-template-columns: minmax(0, 1fr); } }
 /* Upload page: the step that adds a read file to the returns (#521). */

@@ -89,9 +89,16 @@ def b2b(taxable, cgst, sgst, igst="0", rate="18", ref="f.xlsx row 1"):
                   Amounts(Decimal(taxable), Decimal(igst), Decimal(cgst), Decimal(sgst), Decimal()), (ref,))  # fmt: skip
 
 
+TOLERANCE = Decimal("0.01")  # refdata filing.tax_diff_tolerance
+
+
+def c17(b, tolerance=TOLERANCE):
+    return checks.c17_findings(b, tolerance)
+
+
 def test_three_lines_at_one_rate_that_round_apart_are_shown_with_both_figures():
     """Golden AC5-32: lines of 1,339.39 at 18% are 120.55 per head in the tool; our sum of line-rounded tax is 120.54."""
-    (f,) = checks.c17_tool_recompute(None, sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
+    (f,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
     assert f.code == "C-17" and f.level == "warn" and f.needs_ca_check and f.source_refs == ("f.xlsx row 1",)
     assert "CGST: your invoice has 120.54, the tool will work out 120.55" in f.message
     assert "SGST: your invoice has 120.54, the tool will work out 120.55" in f.message
@@ -99,16 +106,16 @@ def test_three_lines_at_one_rate_that_round_apart_are_shown_with_both_figures():
 
 
 def test_a_row_the_tool_agrees_with_is_not_reported_and_the_half_paisa_rounds_up():
-    assert checks.c17_tool_recompute(None, sections(b2b=(b2b("1339.39", "120.55", "120.55"),))) == []
-    assert checks.c17_tool_recompute(None, sections(b2b=(b2b("100.00", "9.00", "9.00"),))) == []
+    assert c17(sections(b2b=(b2b("1339.39", "120.55", "120.55"),))) == []
+    assert c17(sections(b2b=(b2b("100.00", "9.00", "9.00"),))) == []
     # 0.50 x 9% = 0.045 which is half a paisa: the tool's figure is 0.05, not 0.04
-    (f,) = checks.c17_tool_recompute(None, sections(b2b=(b2b("0.50", "0.04", "0.04", rate="18"),)))
+    (f,) = c17(sections(b2b=(b2b("0.50", "0.04", "0.04", rate="18"),)))
     assert "the tool will work out 0.05" in f.message
 
 
 def test_an_interstate_row_is_compared_on_igst_alone():
-    assert checks.c17_tool_recompute(None, sections(b2b=(b2b("100.00", "0", "0", igst="18.00"),))) == []
-    (f,) = checks.c17_tool_recompute(None, sections(b2b=(b2b("1339.39", "0", "0", igst="241.08"),)))
+    assert c17(sections(b2b=(b2b("100.00", "0", "0", igst="18.00"),))) == []
+    (f,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.08"),)))
     assert "IGST: your invoice has 241.08, the tool will work out 241.09" in f.message and "CGST" not in f.message
 
 
@@ -121,16 +128,16 @@ def test_every_invoice_and_note_table_is_covered_and_cess_is_not_compared():
         b2cs=(B2CSRow("19", Decimal("18"), amounts, ("r3",)),),
         cdnr=(CDNRRow("29AAAAA0000A1Z5", None, "CN", d, Decimal(), "29", Decimal("18"), amounts, None, None, ("r4",)),),
     )
-    found = checks.c17_tool_recompute(None, sections(**rows))
+    found = c17(sections(**rows))
     assert [f.source_refs for f in found] == [("f.xlsx row 1",), ("r2",), ("r3",), ("r4",)]
     assert [f.message.split(",")[0] for f in found][1:3] == ["Table 5 (B2CL)", "Table 7 (B2CS)"]
     cess_only = Amounts(Decimal("100"), Decimal(), Decimal("9"), Decimal("9"), Decimal("5"))
-    assert checks.c17_tool_recompute(None, sections(b2cs=(B2CSRow("19", Decimal("18"), cess_only, ("r",)),))) == []
+    assert c17(sections(b2cs=(B2CSRow("19", Decimal("18"), cess_only, ("r",)),))) == []
 
 
 def test_the_c17_acceptance_fingerprint_moves_with_the_row_figures():
-    a = checks.c17_tool_recompute(None, sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))[0]
-    b = checks.c17_tool_recompute(None, sections(b2b=(b2b("1339.39", "120.53", "120.53"),)))[0]
+    a = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))[0]
+    b = c17(sections(b2b=(b2b("1339.39", "120.53", "120.53"),)))[0]
     assert a.subject_fp != b.subject_fp
 
 
@@ -165,3 +172,41 @@ def test_a_paisa_of_difference_between_the_tables_and_the_hsn_summary_blocks_wit
     assert f.code == "C-09" and f.level == "block" and "do not add up" in f.message and not f.needs_ca_check
     other = SimpleNamespace(**{**vars(inv(s, gap=Amounts(cgst=Decimal("0.01")))), "fingerprint": "e" * 64})
     assert checks.c09_reconciliation(None, other)[0].subject_fp != f.subject_fp
+
+
+def test_a_paisa_difference_has_the_softer_wording_and_a_bigger_one_says_to_check_the_invoice():  # D-124
+    (soft,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
+    assert "a paisa from rounding" in soft.message and "check the invoice" not in soft.message
+    (big,) = c17(sections(b2b=(b2b("1339.39", "120.50", "120.54"),)))  # CGST is four paise off, SGST one
+    assert "check the invoice too" in big.message and "a paisa from rounding" not in big.message
+    assert "CGST: your invoice has 120.50, the tool will work out 120.55" in big.message
+    # Both are warnings the CA is told about; neither blocks, and the figure the return carries is the invoice's.
+    assert soft.level == big.level == "warn" and soft.needs_ca_check and big.needs_ca_check
+    # The tolerance is the refdata value: at zero every difference reads as a larger one.
+    (strict,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)), Decimal("0"))
+    assert "check the invoice too" in strict.message
+
+
+def test_a_difference_of_exactly_the_tolerance_is_soft_and_one_paisa_more_is_not():
+    (at,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.08"),)))  # tool 241.09: 0.01 off
+    assert "a paisa from rounding" in at.message
+    (over,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.07"),)))  # 0.02 off
+    assert "check the invoice too" in over.message
+
+
+def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_gap_says_check_the_invoice():  # D-124, #529
+    # 499.00 at 5%: CGST 12.48 and SGST 12.48 against 24.95 (issue #529)
+    rounded = ln(taxable_value=Decimal("499.00"), rate=Decimal("5"), cgst=Decimal("12.48"), sgst=Decimal("12.48"),
+                 igst=Decimal("0"))
+    (soft,) = checks.a1_findings(build(rounded), TOLERANCE)
+    assert soft.code == "A-01" and soft.level == "info" and not soft.needs_ca_check  # reported, no acceptance needed
+    assert "tax is 24.96" in soft.message and "gives 24.95" in soft.message and "a paisa from rounding" in soft.message
+    assert "Check the invoice" not in soft.message
+    off = replace(rounded, cgst=Decimal("12.50"), sgst=Decimal("12.50"))  # 0.05 off
+    (big,) = checks.a1_findings(build(off), TOLERANCE)
+    assert big.level == "warn" and big.needs_ca_check
+    assert "Check the invoice." in big.message and "a paisa from rounding" not in big.message
+    (strict,) = checks.a1_findings(build(rounded), Decimal("0"))
+    assert strict.level == "warn" and "Check the invoice." in strict.message  # the tolerance is the refdata value
+    exact = replace(rounded, cgst=Decimal("12.475"), sgst=Decimal("12.475"))
+    assert checks.a1_findings(build(exact), TOLERANCE) == []
