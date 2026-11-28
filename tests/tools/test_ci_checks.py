@@ -137,3 +137,54 @@ def test_python_pins_refuse_a_range_and_a_mismatch(tmp_path):
     assert any("'pytest'" in b for b in bad)
     assert any("sqlalchemy==2.0.0" in b for b in bad)
     assert len(bad) == 3
+
+
+pip_audit = _script("pip_audit")
+
+
+def test_pip_audit_ignore_file_on_the_repository_is_valid():
+    ids, problems = pip_audit.load_ignores()
+    assert problems == []
+
+
+def test_pip_audit_ignores_need_a_reason_and_a_live_expiry(tmp_path):
+    from datetime import date
+
+    f = tmp_path / "ignore.yaml"
+    f.write_text(
+        "- {id: GHSA-ok, package: a, reason: no fix yet, expires: 2026-12-31}\n"
+        "- {id: GHSA-old, package: b, reason: no fix yet, expires: 2026-11-01}\n"
+        "- {id: GHSA-noreason, package: c, reason: '', expires: 2026-12-31}\n"
+        "- {id: GHSA-far, package: d, reason: no fix yet, expires: 2027-12-31}\n"
+        "- {id: GHSA-baddate, package: e, reason: no fix yet, expires: soon}\n"
+    )
+    ids, problems = pip_audit.load_ignores(f, today=date(2026, 11, 28))
+    assert ids == ["GHSA-ok"]
+    assert len(problems) == 4
+    assert any("expired on 2026-11-01" in p for p in problems)
+
+
+class _Done:
+    def __init__(self, code):
+        self.returncode = code
+
+
+def test_pip_audit_retries_only_when_there_is_no_report():
+    calls, waits = [], []
+
+    def flaky(args):
+        calls.append(args)
+        if len(calls) == 3:  # the third try reaches PyPI and reports one finding
+            out = args[args.index("-o") + 1]
+            Path(out).write_text('{"dependencies": [{"name": "x", "version": "1", "vulns": [{"id": "PYSEC-1"}]}]}')
+            return _Done(1)
+        return _Done(1)  # no report: network trouble
+
+    code, report = pip_audit.run_with_retries(["-r", "req.txt"], runner=flaky, sleep=waits.append)
+    assert (code, len(calls), waits) == (1, 3, [15, 45])
+    assert pip_audit.findings(report) == ["x 1: PYSEC-1 (fixed in: no fixed version yet)"]
+
+
+def test_pip_audit_gives_up_after_three_tries_without_a_report():
+    code, report = pip_audit.run_with_retries([], runner=lambda args: _Done(2), sleep=lambda s: None)
+    assert (code, report) == (2, None)
