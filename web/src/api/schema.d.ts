@@ -6342,6 +6342,13 @@ export interface components {
             /** Run Id */
             run_id: string;
             /**
+             * Shown
+             * @default {}
+             */
+            shown: {
+                [key: string]: string;
+            };
+            /**
              * Status
              * @enum {string}
              */

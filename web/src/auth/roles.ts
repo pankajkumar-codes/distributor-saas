@@ -11,6 +11,8 @@ export const canConfirmRates = (role: string) => RATE_CONFIRMERS.has(role);
 
 const DOCUMENT_EDITORS = new Set(["owner", "admin", "billing"]); // documents.create
 export const canCreateDocuments = (role: string) => DOCUMENT_EDITORS.has(role);
+const DOCUMENT_VIEWERS = new Set(["owner", "admin", "billing", "ca"]); // documents.view (#522)
+export const canViewDocuments = (role: string) => DOCUMENT_VIEWERS.has(role);
 
 const UPLOADERS = new Set(["owner", "admin"]); // uploads.create
 const UPLOAD_VIEWERS = new Set(["owner", "admin", "ca"]); // uploads.view; billing gets a 404

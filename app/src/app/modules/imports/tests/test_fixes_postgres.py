@@ -50,6 +50,16 @@ def test_a_row_with_no_hsn_offers_enter_hsn_and_a_row_with_no_state_offers_pick_
     assert [a["action"] for a in rows["blank_qty"]["allowed_actions"]] == ["set_aside"]
 
 
+def test_a_held_row_carries_its_facts_under_the_screens_names(held):
+    # #523: `values` is keyed by the file's headers ("Order Id"), which the held-rows screen never matched.
+    rows, _ = held
+    shown = rows["blank_hsn"]["shown"]
+    assert shown.get("order_id") and shown.get("invoice_number") and shown.get("taxable_value")
+    assert "hsn" not in shown  # blank in the file, so not shown
+    assert set(shown) <= {"invoice_number", "invoice_date", "order_id", "buyer_gstin", "ship_to_state", "hsn", "quantity",
+                          "taxable_value", "invoice_amount"}
+
+
 def test_an_hsn_is_entered_and_kept_beside_the_row_and_the_counts_follow(shop, held):  # noqa: F811
     pg, biz, _ = shop
     rows, run_id = held
