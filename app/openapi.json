@@ -4854,6 +4854,16 @@
       "ExportGateOut": {
         "description": "Whether an export could start now, and why not (R1-M8). Nothing is exported by this read.",
         "properties": {
+          "period_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodGateRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
@@ -8122,6 +8132,37 @@
         "title": "PeriodGateOut",
         "type": "object"
       },
+      "PeriodGateRefOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "reasons"
+        ],
+        "title": "PeriodGateRefOut",
+        "type": "object"
+      },
       "PeriodReturnOut": {
         "properties": {
           "form": {
@@ -10220,7 +10261,8 @@
               "not_open",
               "blocks",
               "debit_notes",
-              "reconciliation"
+              "reconciliation",
+              "period_gate"
             ],
             "title": "Code",
             "type": "string"

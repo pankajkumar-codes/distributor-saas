@@ -90,7 +90,7 @@ const BY_CODE: Record<string, string> = {
   // Preparing and filing a GST return (R1-M8)
   not_ready: "This return is not ready yet. Look at the items above and try again.",
   download_not_available: "Downloading the file is not available on your plan yet.",
-  period_gate_closed: "This period is not ready to file yet. Check the two confirmations and try again.",
+  period_gate_closed: "This period is not ready to file yet. See what is left in File from your own invoices.",
   gate_item_invalid: "Choose one of the two confirmations.",
   period_not_ended: "That period has not ended yet. Come back after it has.",
   period_too_large: "This period has more rows than one file can hold. Choose a shorter one, or contact support.",
