@@ -157,9 +157,10 @@ def get_me(uow: UnitOfWork) -> Me:
 
 
 def dismiss_totp_nudge(uow: UnitOfWork) -> None:
-    """POST /me/totp-nudge/dismiss. app_rw may update only this column, and only its own row."""
+    """POST /me/totp-nudge/dismiss. app_rw may update only this column, and only its own row. Audited (#509)."""
     uow.tx.execute(text("update identity.users set totp_nudge_dismissed_at = now() where id = :i"),
                    {"i": uow.principal.user_id})
+    audit.record(uow, "auth.totp_nudge_dismissed", "user", uow.principal.user_id, user_level=True)  # #509
 
 
 def set_name(uow: UnitOfWork, name: str | None) -> Me:

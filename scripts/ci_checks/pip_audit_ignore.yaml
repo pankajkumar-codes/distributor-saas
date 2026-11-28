@@ -1,0 +1,9 @@
+# Advisories pip-audit skips (scripts/ci_checks/pip_audit.py, #509). Empty is the normal state.
+# Add an entry only for an advisory with no fixed version yet, or one that can't reach our code, and say which.
+# Each entry needs all four fields; `expires` is at most 90 days ahead, and an expired entry fails lint.
+#
+# - id: GHSA-xxxx-xxxx-xxxx        # or PYSEC-..., as pip-audit prints it
+#   package: example-package
+#   reason: "No fixed version yet; we never call the affected function (example.parse_untrusted)."
+#   expires: 2027-01-31
+[]
