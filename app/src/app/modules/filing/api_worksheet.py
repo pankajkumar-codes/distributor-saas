@@ -26,6 +26,7 @@ from . import entitlement, periods, worksheet, worksheet_pdf
 from .build import build_return
 from .gstr1 import Amounts
 from .gstr3b import FLAG_TEXT, drill, excel
+from .gstr3b import purchases as purchase_tax
 from .gstr3b.entries import net_itc
 from .gstr3b.labels import OFFSET_NOTE, PORTAL_NOTE, WORKSHEET_LABEL
 
@@ -162,6 +163,60 @@ def put_entries(instance_id: str, body: EntriesIn, uow: BusinessUoW) -> EntriesO
     worksheet.require_allowed(uow)
     e = worksheet.save_entries(uow, inst, dict(body.entries), body.based_on_seq)
     return EntriesOut(entries=e.entry, entries_seq=e.seq or None, net_itc=net_itc(e.entry) if e.entry else {})
+
+
+class PurchaseTaxOut(BaseModel):
+    igst: str
+    cgst: str
+    sgst: str
+    cess: str
+
+
+class PurchaseGroupOut(BaseModel):
+    key: str  # a section ("resale", "business_use") or a kept-out reason
+    bills: int
+    taxes: PurchaseTaxOut
+    refs: list[str]  # bill numbers (at most 20) for a kept-out reason; empty for a section
+    text: str | None  # why it is kept out, in words; null for a section
+
+
+class PurchaseItcOut(BaseModel):
+    """The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved."""
+
+    period_start: str
+    period_end: str
+    sections: list[PurchaseGroupOut]
+    total: PurchaseTaxOut  # what "Copy into 4(A)(5)" puts in the typed entries
+    copy_to: dict[str, str]  # head -> entries field, e.g. "igst" -> "t4a.other.igst"
+    excluded: list[PurchaseGroupOut]
+    warning: str = purchase_tax.GSTR2B_WARNING
+    credit_note_note: str = purchase_tax.CREDIT_NOTE_NOTE
+    blocked_note: str = purchase_tax.BLOCKED_NOTE
+    depreciation_note: str = purchase_tax.DEPRECIATION_NOTE
+    exempt_note: str = purchase_tax.EXEMPT_NOTE
+
+
+def _taxes(t: dict) -> PurchaseTaxOut:
+    return PurchaseTaxOut(**{h: str(t[h]) for h in purchase_tax.HEADS})
+
+
+@router.get("/returns/{instance_id}/worksheet/purchases", dependencies=PREPARE)
+def worksheet_purchases(instance_id: str, uow: BusinessUoW) -> PurchaseItcOut:
+    """Tax on the purchase bills confirmed for this return's period, by bill date, for 4(A)(5). 409 when the plan does
+    not allow the worksheet."""
+    inst = _instance_or_404(uow, instance_id)
+    worksheet.require_allowed(uow)
+    got = purchase_tax.purchase_itc(uow.tx, uow.principal.business_id, inst.gstin, inst.period_start, inst.period_end)
+
+    def group(g, is_reason: bool) -> PurchaseGroupOut:
+        return PurchaseGroupOut(key=g.key, bills=g.bills, taxes=_taxes(g.taxes), refs=g.refs if is_reason else [],
+                                text=purchase_tax.REASON_TEXT[g.key] if is_reason else None)
+
+    return PurchaseItcOut(
+        period_start=inst.period_start.isoformat(), period_end=inst.period_end.isoformat(),
+        sections=[group(g, False) for g in got.sections], total=_taxes(got.total),
+        copy_to={h: f"t4a.other.{h}" for h in purchase_tax.HEADS}, excluded=[group(g, True) for g in got.excluded],
+    )  # fmt: skip
 
 
 class ExcelOut(BaseModel):

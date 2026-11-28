@@ -384,3 +384,6 @@
 - path: app/src/app/modules/imports/marketplace_documents.py
   value: "2"
   reason: "the first two characters of a GSTIN are its state code, and Meesho's one tax amount is halved into CGST and SGST (CA marketplace answer M-7); not a rate"
+- path: app/src/app/modules/filing/gstr3b/purchases.py
+  value: "20"
+  reason: "bill numbers listed per kept-out reason on the 3B purchase tab (MAX_REFS); display cap, the count is always whole"
