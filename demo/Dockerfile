@@ -3,7 +3,7 @@
 # nginx serves the built web app and passes /api through to the API; the renderer image
 # draws PDF previews with the cloud renderer's own code (demo/render_watch.py, #387).
 
-FROM python:3.12-slim AS api
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS api
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY libs/platform_common libs/platform_common
@@ -14,7 +14,7 @@ RUN pip install -e libs/platform_common -e "app[dev]" -r migrator/requirements.t
 COPY demo demo
 ENV PLATFORM_ENV=local
 
-FROM node:22-slim AS webbuild
+FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS webbuild
 WORKDIR /srv/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -30,7 +30,7 @@ COPY landing /srv/landing
 RUN node /srv/landing/build.mjs
 
 # The built app behind nginx, which passes /api through to the API (demo/nginx.conf).
-FROM nginx:1.27-alpine AS web
+FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 AS web
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=webbuild /srv/web/dist /usr/share/nginx/html
 COPY --from=webbuild /srv/landing/dist /usr/share/nginx/html/_landing
@@ -39,7 +39,7 @@ EXPOSE 5173
 # The PDF renderer, built by scripts/build_renderer.py from the same locks as the Lambda zip (same WeasyPrint, pango,
 # Noto fonts and templates), for this computer's processor. The build downloads the pinned, hash-checked packages and
 # fonts the first time; Docker caches the result.
-FROM python:3.12-slim AS rendererbuild
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS rendererbuild
 WORKDIR /srv
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
@@ -50,7 +50,7 @@ RUN set -e; arch="$(uname -m)"; python scripts/build_renderer.py --arch "$arch";
     case "$arch" in aarch64) zip=build/renderer.zip ;; *) zip="build/renderer-$arch.zip" ;; esac; \
     python -c "import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$zip" /srv/renderer-task
 
-FROM python:3.12-slim AS renderer
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS renderer
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 RENDERER_TASK=/srv/renderer-task
 COPY --from=rendererbuild /srv/renderer-task /srv/renderer-task
