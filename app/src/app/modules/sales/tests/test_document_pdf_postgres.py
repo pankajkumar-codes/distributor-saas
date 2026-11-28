@@ -345,4 +345,4 @@ def test_a_cancelled_invoice_pdf_says_cancelled_and_one_made_before_the_cancel_i
                              " where document_id = :d"), {"d": doc["id"]}).scalar_one()
     assert body["cancelled"] == {"date": day.isoformat(), "reason": "Raised by mistake"}
     pages = rendered(body)
-    assert len(pages) == 3 and all(f"CANCELLED on {day.isoformat()}: Raised by mistake" in p for p in pages)
+    assert len(pages) == 3 and all(f"CANCELLED on {day:%d-%b-%Y}: Raised by mistake" in p for p in pages)
