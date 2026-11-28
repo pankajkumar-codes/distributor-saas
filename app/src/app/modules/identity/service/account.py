@@ -14,7 +14,7 @@ in between.
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import text
 
@@ -119,12 +119,14 @@ class Me:
     totp_enabled: bool
     memberships: list[MyMembership]
     is_support: bool = False  # support staff reach businesses through grants, never memberships (AC2-14)
+    totp_nudge_dismissed_at: datetime | None = None  # last "Not now" on Home's two-step prompt
 
 
 def _user(uow: UnitOfWork):
     # users_self also limits app_rw to the bound user's row; the filter says so here too.
     return uow.tx.execute(
-        text("select id, email, name, totp_enabled_at is not null as totp, is_support from identity.users where id = :me"),
+        text("select id, email, name, totp_enabled_at is not null as totp, is_support, totp_nudge_dismissed_at"
+             " from identity.users where id = :me"),
         {"me": uow.principal.user_id},
     ).one()
 
@@ -150,7 +152,14 @@ def get_me(uow: UnitOfWork) -> Me:
             for c in cards
         ],
         u.is_support,
+        u.totp_nudge_dismissed_at,
     )
+
+
+def dismiss_totp_nudge(uow: UnitOfWork) -> None:
+    """POST /me/totp-nudge/dismiss. app_rw may update only this column, and only its own row."""
+    uow.tx.execute(text("update identity.users set totp_nudge_dismissed_at = now() where id = :i"),
+                   {"i": uow.principal.user_id})
 
 
 def set_name(uow: UnitOfWork, name: str | None) -> Me:

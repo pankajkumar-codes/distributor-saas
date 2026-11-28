@@ -113,3 +113,27 @@ def test_every_function_role_is_refused_calls_outside_india():
     assert 'resource "aws_iam_role_policy" "india_only"' in text
     assert '"aws:RequestedRegion" = ["ap-south-1", "ap-south-2"]' in text
     assert 'Effect = "Deny"' in text
+
+
+python_pins = _script("python_pins")
+
+
+def test_python_pins_pass_on_the_repository():
+    assert python_pins.problems() == []
+    assert "fastapi" in " ".join(python_pins.runtime_requirements())
+
+
+def test_python_pins_refuse_a_range_and_a_mismatch(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "libs/platform_common").mkdir(parents=True)
+    (tmp_path / "migrator").mkdir()
+    (tmp_path / "app/pyproject.toml").write_text(
+        '[project]\ndependencies = ["fastapi>=0.121", "sqlalchemy==2.1.9"]\n'
+        '[project.optional-dependencies]\ndev = ["pytest"]\n')
+    (tmp_path / "libs/platform_common/pyproject.toml").write_text('[project]\ndependencies = ["sqlalchemy==2.0.0"]\n')
+    (tmp_path / "migrator/requirements.txt").write_text("# comment\nPyYAML==6.0.4\n")
+    bad = python_pins.problems(tmp_path)
+    assert any("fastapi>=0.121" in b for b in bad)
+    assert any("'pytest'" in b for b in bad)
+    assert any("sqlalchemy==2.0.0" in b for b in bad)
+    assert len(bad) == 3

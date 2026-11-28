@@ -85,6 +85,17 @@ jobs:
         run: pytest -q tests/tools
       - name: Tenant data stays in India (D-094)
         run: python scripts/ci_checks/india_only.py
+      - name: Python dependencies pinned exactly
+        run: python scripts/ci_checks/python_pins.py
+      - name: pip-audit (known vulnerabilities in the app, migrator and renderer dependencies)
+        # The app's pins resolve with their dependencies, as a Lambda build installs them; the renderer's lock is
+        # already its whole closure, so it is read as it is. Any known vulnerability fails the build.
+        run: |
+          pip install pip-audit==2.10.1
+          mkdir -p build
+          python scripts/ci_checks/python_pins.py --requirements > build/python-runtime.txt
+          pip-audit --strict -r build/python-runtime.txt
+          pip-audit --strict --disable-pip --no-deps -r renderer/requirements.txt
       - name: Destructive migrations carry an approval header
         # LLD-0 §5; the CLI skips grandfathered NNNN_ files
         run: PYTHONPATH=migrator python -m migrator.lint $(git ls-files 'app/src/app/modules/*/migrations/*.sql' 'libs/platform_common/migrations/*.sql')
@@ -302,7 +313,7 @@ jobs:
           python-version: "3.12"
       - name: Install
         working-directory: libs/platform_common
-        run: pip install -e . "psycopg[binary]>=3.2" pytest httpx pytest-cov
+        run: pip install -e . "psycopg[binary]==3.3.9" pytest httpx pytest-cov
       - name: Test
         working-directory: libs/platform_common
         run: pytest -q --cov=platform_common --cov-report=term-missing:skip-covered

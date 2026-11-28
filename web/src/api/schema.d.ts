@@ -2608,6 +2608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/totp-nudge/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Totp Nudge
+         * @description "Not now" on Home's prompt to turn on two-step sign-in (security audit item 10). Two-step stays optional.
+         */
+        post: operations["dismiss_totp_nudge_api_v1_me_totp_nudge_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/totp/confirm": {
         parameters: {
             query?: never;
@@ -5001,6 +5021,8 @@ export interface components {
             name: string | null;
             /** Totp Enabled */
             totp_enabled: boolean;
+            /** Totp Nudge Dismissed At */
+            totp_nudge_dismissed_at?: string | null;
         };
         /** MemberOut */
         MemberOut: {
@@ -12265,6 +12287,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
+            };
+        };
+    };
+    dismiss_totp_nudge_api_v1_me_totp_nudge_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
