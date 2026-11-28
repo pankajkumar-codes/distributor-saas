@@ -67,7 +67,7 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
   const line = (u: Upload) => (
     <li key={u.id}>
       <FileLine upload={u} />
-      <HeldLink businessId={businessId} upload={u} />
+      <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
     </li>
   );
   return (

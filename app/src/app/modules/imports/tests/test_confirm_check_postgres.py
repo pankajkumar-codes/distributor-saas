@@ -95,6 +95,21 @@ def test_a_short_hsn_blocks_and_a_fix_to_the_full_code_clears_it(shop, demo):  #
     assert [n["code"] for n in out["notes"]] == ["hsn_band_missing"]  # no turnover band: the stricter count applies
 
 
+def test_a_paisa_between_cgst_and_sgst_is_kept_with_a_note_and_more_than_a_paisa_is_still_held(shop, demo):  # noqa: F811
+    """CA go-live queue, CA-2 (D-124): imports.cgst_sgst_max_diff is 0.01. A line within it is read as the invoice states
+    it and the seller is told; a bigger gap is held as before."""
+    run_id = stage(shop, [good("INV-1", cgst="18.00", sgst="17.99"), good("INV-2")])
+    out = check(shop, run_id).json()
+    assert out["can_confirm"] and out["included"] == 2 and out["blockers"] == []
+    assert "cgst_sgst_paisa" in [n["code"] for n in out["notes"]]  # beside hsn_band_missing: no turnover band here
+    assert all(r["status"] != "held" for r in rows(shop, run_id))
+    wider = stage(shop, [good("INV-3", cgst="18.00", sgst="17.98")], name="b.xlsx")
+    out = check(shop, wider).json()
+    assert [(b["code"], b["rows"]) for b in out["blockers"]] == [("rows_undecided", [2])] and "cgst_sgst_paisa" not in [n["code"] for n in out["notes"]]
+    (held,) = [r for r in rows(shop, wider) if r["status"] == "held"]
+    assert held["hold_reason"] == "sanity"
+
+
 def test_lines_of_one_document_that_disagree_block_and_a_number_reused_in_another_year_does_not(shop, demo):  # noqa: F811
     run_id = stage(shop, [good("INV-1"), good("INV-1", date="04-07-2026")])
     out = check(shop, run_id).json()

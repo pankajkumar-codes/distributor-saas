@@ -375,6 +375,30 @@ def test_a_credit_note_is_refused_when_today_s_return_is_locked_too(biz):
         assign(pg, b, alice, "credit_note", date(2026, 10, 25), "CDNR", today=date(2026, 11, 3))
 
 
+def test_a_marketplace_credit_note_in_a_locked_month_rolls_forward_to_the_open_return(biz):  # CA-1 (d), D-124, s.34(2)
+    pg, b, alice = biz
+    choose(pg, b, "monthly", "2026-10-01")
+    inst = assign(pg, b, alice, "invoice", date(2026, 10, 20), "B2B", taxable=D("1.00"), today=date(2026, 10, 25))
+    lock(pg, b, inst.id)
+    note = assign(pg, b, alice, "marketplace_credit_note", date(2026, 10, 25), "CDNUR", today=date(2026, 11, 3))
+    assert (note.form, note.period, note.rolled_forward_from) == ("GSTR1", "2026-11", inst.id)
+    # An open month needs no roll-forward.
+    open_month = assign(pg, b, alice, "marketplace_credit_note", date(2026, 11, 2), "CDNUR", today=date(2026, 11, 3))
+    assert (open_month.period, open_month.rolled_forward_from) == ("2026-11", None)
+    # The same upload's invoice dated in the locked month is still refused (CA-1 (a)).
+    with pytest.raises(PeriodLocked):
+        assign(pg, b, alice, "invoice", date(2026, 10, 21), "B2B", taxable=D("1.00"), today=date(2026, 11, 3))
+
+
+def test_a_marketplace_credit_note_is_refused_when_today_s_return_is_locked_too(biz):
+    pg, b, alice = biz
+    choose(pg, b, "monthly", "2026-10-01")
+    for on in (date(2026, 10, 20), date(2026, 11, 3)):
+        lock(pg, b, assign(pg, b, alice, "invoice", on, "B2B", taxable=D("1.00"), today=on).id)
+    with pytest.raises(PeriodLocked):
+        assign(pg, b, alice, "marketplace_credit_note", date(2026, 10, 25), "CDNUR", today=date(2026, 11, 3))
+
+
 # -- Database guards, isolation ------------------------------------------------------------
 
 
