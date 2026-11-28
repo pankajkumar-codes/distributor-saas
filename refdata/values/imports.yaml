@@ -378,9 +378,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S1: Amazon MTR B2C layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2c_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S1: Amazon MTR B2C layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (33 of 33 headers, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.amazon_mtr_b2b_v1.verified
@@ -388,9 +399,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S1: Amazon MTR B2B layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2b_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S1: Amazon MTR B2B layout checked 28-Nov-2026 against the owner's real September 2026 report with scripts/check_reader.py (39 of 39 headers, every row read), #547"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.held.cashback_adjustment.label
@@ -408,6 +430,7 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: what leaving a cashback_adjustment row alone does"
   last_checked: 2026-11-13
@@ -448,6 +471,7 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: what leaving a price_adjustment row alone does"
   last_checked: 2026-11-13
@@ -478,9 +502,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: Flipkart layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S2: Flipkart Sales Report layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (24 of 24 headers, every row read) after #539 taught the reader the real SGST names and dates"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.flipkart_cashback_v1.verified
@@ -488,9 +523,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S2: Flipkart layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S2: Flipkart Cash Back Report layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (14 of 14 headers, every row read) after #539"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.requirement.amazon.note
@@ -528,9 +574,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S3: Meesho layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S3: Meesho tcs_sales layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (every header found, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_returns_v1.verified
@@ -538,9 +595,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S3: Meesho layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S3: Meesho tcs_sales_return layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (every header found, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.action.enter_hsn.label
@@ -688,9 +756,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m5-own-excel.md
   source_title: "R1-M5: our own layout; stays false until the owner has filled one real month and run the local checker"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.own_invoices_excel_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/engineering/r1-m5-own-excel.md
+  source_title: "R1-M5: our own layout, the same columns as the template download; verified by CEO decision 28-Nov-2026, #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.pdf.max_pages
@@ -942,6 +1021,54 @@
   last_checked: 2026-11-14
   status: provisional
 
+- key: imports.profile.flipkart_sales_v1.period_field
+  value: "buyer_invoice_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO approval of the GST CA expert answer M-4 (D-127, issue #543)"
+  confirmed_on: 2026-11-28
+  note: "Sales: the invoice date puts a sale in the return (CGST Act s.37(1), rule 59(4)(a)). Returns and cancellations: the Buyer Invoice ID and date on those rows are the credit note's own (s.34(2)). Matched all 60 real rows. Never Order Date or Order Approval Date."
+
+- key: imports.profile.flipkart_cashback_v1.period_field
+  value: "invoice_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "CEO approval of the GST CA expert answer M-4 (D-127, issue #543)"
+  confirmed_on: 2026-11-28
+  note: "The Cash Back Report's Invoice Date is the note's own date (s.34(2)). Matched all 20 real rows."
+
+- key: imports.profile.meesho_sales_v1.period_field
+  value: "manifest_date,order_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "manifest_date is the invoice date (104 of 106 real invoices); order_date is only the fallback for quantity-0 price-adjustment rows, which have no manifest date and stay held. Never order_date for a normal row."
+
+- key: imports.profile.meesho_returns_v1.period_field
+  value: "cancel_return_date"
+  type: text
+  kind: tax
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+  note: "The credit note date equals cancel_return_date, or is one day later, on 34 of 34 real notes."
+
 - key: imports.confirm.treatment_unconfirmed.label
   value: "How this report enters your return is waiting on your CA's answers (listed here). Nothing is wrong with your file; it is kept and can be confirmed once they are in."
   type: text
@@ -1047,9 +1174,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.open_ca_items
+  value: "M-1,M-2,M-8,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.flipkart_cashback_v1.treatment_confirmed
@@ -1067,9 +1205,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.open_ca_items
+  value: "M-3,H-8"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_sales_v1.treatment_confirmed
@@ -1087,9 +1236,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.open_ca_items
+  value: "M-1,M-2,M-5,M-6,M-7,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_returns_v1.treatment_confirmed
@@ -1107,9 +1267,20 @@
   type: text
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: the CA question-sheet items (team/program-lead/ca-question-sheet-v1.md) this report's treatment waits on"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.open_ca_items
+  value: "M-1,M-2,M-5,M-9,V-2"
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.own_invoices_excel_v1.treatment_confirmed
@@ -1218,7 +1389,7 @@
   source_title: "CA go-live queue, Flipkart cash back, Meesho price adjustments and Flipkart cancellations: s.15(3)(b) needs an agreement at or before the supply, specifically linked to invoices; the Finance Act 2026 rewrite is not yet notified"
   last_checked: 2026-11-28
   status: provisional
-  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back (treat as credit and debit notes); ticking it releases that row. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
+  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back, and the seller's statement is kept with the row; once cash back rows reach a return (R1b) a ticked row is treated as credit and debit notes. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
 
 - key: imports.action.accept.cashback_adjustment.label
   value: "I paid for this cash back"
@@ -1231,7 +1402,7 @@
   status: provisional
 
 - key: imports.action.accept.cashback_adjustment.effect_note
-  value: "You are saying you paid for this cash back, and it was offered when the item was sold. Your note is kept, and the row is then treated as a credit or debit note. If the bank or Flipkart paid, set it aside."
+  value: "You are saying you paid for this cash back, and it was offered when the item was sold. Your note is kept with the row. Flipkart cash back reports are not added to a return yet. If the bank or Flipkart paid, set it aside."
   type: text
   kind: product
   valid_from: 2026-11-13
@@ -1252,3 +1423,73 @@
   last_checked: 2026-11-28
   status: provisional
   note: "net_against_return: a Return Cancellation row that carries value is read as the signed row the file states, so it adds back what its Return row took off. hold: held as sanity, as before. A plain Cancellation (before shipment) is no supply and stays as built. A judgement, not confirmed by a CA."
+
+- key: imports.confirm.cgst_sgst_paisa.label
+  value: "On some lines CGST and SGST differ by a paisa from rounding. They are used as your invoice states them. Check them against your invoice."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-2: what a seller reads when a line's CGST and SGST differ by a paisa and the line is kept (wording to be settled)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.confirm.meesho_month_differs.label
+  value: "On some rows the date that places the row in a return falls in a different month from the month_number Meesho wrote in the file. Check those invoices or credit notes before you confirm."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "M-4 guard: Meesho's month matched the right date on every real row, so a difference is odd (a warning, not a block; D-127, issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.confirm.meesho_return_month_end.label
+  value: "Some returns are dated on the last day of a month. Meesho's credit note can be dated the next day, which belongs in next month's return. Check those credit notes."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
+  source_title: "M-4 guard: a return on the last day of a month may have its credit note dated the next day (a warning, not a block; D-127, issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.held.cashback_adjustment.effect_note
+  value: "This note is kept but left out of the return when you confirm the file. If you paid for this cash back, choose I paid for this cash back to bring it in."
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "CA marketplace confirm answers, M-3 set-aside default: set aside automatically when the file is confirmed (D-127, issue #544)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.held.cashback_adjustment.set_aside_at_confirm
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "CA marketplace confirm answers, M-3 set-aside default: a row held for this reason is set aside when the file is confirmed and counts as decided for the confirm gate (D-127, issue #544); pending a human CA"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.held.price_adjustment.effect_note
+  value: "This row is kept but left out of the return when you confirm the file."
+  type: text
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "CA marketplace confirm answers, M-5 set-aside default: set aside automatically when the file is confirmed (D-127, issue #544)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.held.price_adjustment.set_aside_at_confirm
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "CA marketplace confirm answers, M-5 set-aside default: a row held for this reason is set aside when the file is confirmed and counts as decided for the confirm gate (D-127, issue #544); pending a human CA"
+  last_checked: 2026-11-28
+  status: provisional

@@ -158,14 +158,19 @@ def invoices_in_portal(tx) -> bool:
         " nullif(current_setting('app.tenant_id', true), '')::uuid)")).scalar())
 
 
-def assert_open_for_instance(uow: UnitOfWork, instance, today: date) -> None:
-    """The file of a return is made only through the gate, for a business that invoices in our portal (it has own
-    invoices, finalized or practice, D-095). A marketplace seller with none files as in R1, whatever its business type.
-    GSTR-3B has no file here, so it is not gated."""
+def for_instance(uow: UnitOfWork, instance, today: date) -> Gate | None:
+    """The gate that stands before this return's file, or None when there is none. The file of a return is made only
+    through the gate, for a business that invoices in our portal (it has own invoices, finalized or practice, D-095). A
+    marketplace seller with none files as in R1, whatever its business type. GSTR-3B has no file here, so it is not gated."""
     if instance.form not in ("GSTR1", "IFF"):
-        return
+        return None
     if not invoices_in_portal(uow.tx):
-        return
+        return None
     kind = "month" if instance.period_start.month == instance.period_end.month else "quarter"
-    if not status(uow, kind, instance.period_start, today).can_file:
+    return status(uow, kind, instance.period_start, today)
+
+
+def assert_open_for_instance(uow: UnitOfWork, instance, today: date) -> None:
+    gate = for_instance(uow, instance, today)
+    if gate is not None and not gate.can_file:
         raise Conflict("period_gate_closed", CLOSED_MESSAGE)

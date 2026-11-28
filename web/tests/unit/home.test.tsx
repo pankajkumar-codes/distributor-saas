@@ -307,6 +307,22 @@ describe("next step and timeline (pure)", () => {
     expect(daysUntil("2027-01-01", "2026-12-31")).toBe(1);
   });
 
+  it("names the period of a marker that is not the card's month (#530)", () => {
+    const t = timeline("2026-11-28", [
+      { form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true, period_label: "November 2026" },
+      { form: "GSTR3B", due_date: "2026-11-20", due_date_confirmed: true, period_label: "October 2026" },
+    ], "November 2026");
+    expect(t.markers.map((m) => m.label)).toEqual(["Today", "GSTR-1", "GSTR-3B (October 2026)"]);
+  });
+
+  it("sends the Make the file step to the period screen while the period gate is closed (#525)", () => {
+    const row = { instance_id: "i-1", period_label: "November 2026", due_date: null, due_date_confirmed: false };
+    const build: Gstr1Build = { members_count: 3, findings: [], export: { to_accept: 0, period_gate: { kind: "month", start: "2026-11-01", reasons: ["period_not_ended"] } } };
+    const step = nextStep({ businessId: "b-1", today: "2026-11-28", checklist: [], gstr1: row, build, fileTaken: false });
+    expect(step.steps[3]).toMatchObject({ label: "Make the file", sub: "After the period ends", state: "cur" });
+    expect(step.action).toEqual({ label: "See when you can file", to: "/b/b-1/file-period?kind=month&start=2026-11-01" });
+  });
+
   it("places this month's markers on the track and keeps next month's in the list only", () => {
     const t = timeline("2026-12-07", [
       { form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true },

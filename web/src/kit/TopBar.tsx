@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { signOut } from "../auth/session";
 import type { Membership } from "../auth/landing";
-import { canCreateDocuments, canViewUploads } from "../auth/roles";
+import { canCreateDocuments, canViewDocuments, canViewUploads } from "../auth/roles";
 import { SUPPORT_ROLE } from "../auth/useMyBusinesses";
 import { FEATURES } from "../features";
 import { formatDateTimeIst } from "../format/dates";
@@ -49,7 +49,8 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
     if (!mine) return false;
     if (item.invoicing && !FEATURES.invoicing) return false;
     if (item.key === "uploads" && !canViewUploads(mine.role)) return false;
-    if (item.key === "invoice" && !canCreateDocuments(mine.role)) return false;
+    if ((item.key === "invoice" || item.key === "drafts") && !canCreateDocuments(mine.role)) return false;
+    if (item.key === "issued" && !canViewDocuments(mine.role)) return false; // documents.view: the CA reads them (#522)
     return true;
   };
   const href = (item: NavItem) => {
@@ -114,7 +115,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         {base && mine ? (
           <>
             <strong className="bizname">{title ?? mine.display_name}</strong>
-            <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canCreateDocuments(mine.role)} />
+            <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />
             <span className="sp" />
             {FEATURES.invoicing && numbering.practice && (
               numbering.liveAvailable ? (

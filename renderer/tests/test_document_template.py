@@ -28,7 +28,7 @@ def test_the_page_says_practice_not_a_tax_invoice_and_prints_the_rule_46_fields(
     assert "PRACTICE INVOICE, NOT A TAX INVOICE" in html and "not a tax invoice" in html
     assert "Do not give it to a customer as an invoice." in html
     assert html.index("PRACTICE INVOICE") < html.index("Test Traders LLP")  # said before anything else
-    for text in ("Practice number: PR-0001", "Date: 2026-11-18", "Place of supply: Maharashtra (27)", "Reverse charge: No",
+    for text in ("Practice number: PR-0001", "Date: 18-Nov-2026", "Place of supply: Maharashtra (27)", "Reverse charge: No",
                  "19AAPFU0939F1ZS", "27AAPFU0939F1ZV", "340111", "2.5 PCS", "45.50", "113.75", "IGST 18%: 20.48", "134.23",
                  "Amount in words: One hundred thirty-four rupees"):  # fmt: skip
         assert text in html
@@ -201,7 +201,7 @@ NOTE = {"kind": "credit_note", "original_number": "PR-0042", "original_date": "2
 def test_a_credit_note_names_its_invoice_and_reason_and_says_credit_amount():  # #456, Rule 53(1A)
     html = template.render_html(full_doc(note=NOTE, number="PR-CN-0001", due_date="2026-12-18"))
     assert document_template.PRACTICE_NOTE_TITLE in html and document_template.PRACTICE_TITLE not in html
-    assert "Against invoice: PR-0042 dated 2026-11-18" in html
+    assert "Against invoice: PR-0042 dated 18-Nov-2026" in html
     assert "Reason: Goods returned" in html
     assert "Credit amount ₹" in html and "Amount payable" not in html
     assert "Due date" not in html
@@ -221,7 +221,7 @@ def test_a_debit_note_says_debit_note_and_amount_payable():  # #456 part 3
     html = template.render_html(full_doc(note={**NOTE, "kind": "debit_note", "reason": "Taxable value charged too low"},
                                          number="PR-DN-0001"))
     assert document_template.PRACTICE_DEBIT_TITLE in html and document_template.PRACTICE_NOTE_TITLE not in html
-    assert "Against invoice: PR-0042 dated 2026-11-18" in html and "Reason: Taxable value charged too low" in html
+    assert "Against invoice: PR-0042 dated 18-Nov-2026" in html and "Reason: Taxable value charged too low" in html
     assert "Amount payable ₹" in html and "Credit amount" not in html
 
 
@@ -244,7 +244,7 @@ def test_a_cancelled_invoice_says_cancelled_on_every_copy():  # #468, #456 part 
     htmls = template.render_htmls(full_doc(cancelled=CANCELLED, copies=list(document_template.COPY_LABELS)))
     assert len(htmls) == 3
     for html in htmls:
-        assert '<div class="cancelled">CANCELLED on 2026-11-26: Raised by mistake</div>' in html
+        assert '<div class="cancelled">CANCELLED on 26-Nov-2026: Raised by mistake</div>' in html
         assert '<div class="wm2">CANCELLED</div>' in html
     assert "CANCELLED" not in template.render_html(full_doc())
 

@@ -647,6 +647,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/B2BRowOut"
@@ -774,6 +782,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/B2CLRowOut"
@@ -883,6 +899,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -1298,6 +1322,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/CDNRRowOut"
@@ -1453,6 +1485,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -4814,6 +4854,16 @@
       "ExportGateOut": {
         "description": "Whether an export could start now, and why not (R1-M8). Nothing is exported by this read.",
         "properties": {
+          "period_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodGateRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
@@ -5828,6 +5878,14 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/HSNRowOut"
@@ -5871,6 +5929,14 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -8066,6 +8132,37 @@
         "title": "PeriodGateOut",
         "type": "object"
       },
+      "PeriodGateRefOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "month",
+              "quarter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "reasons"
+        ],
+        "title": "PeriodGateRefOut",
+        "type": "object"
+      },
       "PeriodReturnOut": {
         "properties": {
           "form": {
@@ -9116,6 +9213,39 @@
         "title": "ProgressOut",
         "type": "object"
       },
+      "ProvisionalOut": {
+        "description": "Documents of an IFF month in a quarterly return only for now (#507): that IFF can still be filed until its due date,\nand if it is they leave the quarter. The CA's answer to OQ-IFF-2: label them as conditional.",
+        "properties": {
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "iff_due_date": {
+            "format": "date",
+            "title": "Iff Due Date",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_label",
+          "iff_due_date",
+          "documents",
+          "message"
+        ],
+        "title": "ProvisionalOut",
+        "type": "object"
+      },
       "PurchaseCodeCheckOut": {
         "properties": {
           "available": {
@@ -9165,6 +9295,32 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
+          "reverse_charge": {
+            "default": false,
+            "title": "Reverse Charge",
+            "type": "boolean"
           },
           "supplier_gstin": {
             "maxLength": 40,
@@ -9249,6 +9405,15 @@
             "title": "Line Count",
             "type": "integer"
           },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "received": {
             "default": [],
             "items": {
@@ -9256,6 +9421,23 @@
             },
             "title": "Received",
             "type": "array"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
+          "reverse_charge": {
+            "default": false,
+            "title": "Reverse Charge",
+            "type": "boolean"
           },
           "review_id": {
             "title": "Review Id",
@@ -9275,6 +9457,11 @@
               }
             ],
             "title": "Supplier Name"
+          },
+          "tax_total": {
+            "default": "0",
+            "title": "Tax Total",
+            "type": "string"
           },
           "warnings": {
             "default": [],
@@ -9374,6 +9561,16 @@
           "line_no": {
             "title": "Line No",
             "type": "integer"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseProductMatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "page": {
             "title": "Page",
@@ -9541,6 +9738,14 @@
             "title": "Pages",
             "type": "array"
           },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "reader": {
             "title": "Reader",
             "type": "string"
@@ -9578,7 +9783,8 @@
           "invoice_total",
           "unclear",
           "lines",
-          "decision"
+          "decision",
+          "purpose"
         ],
         "title": "PurchaseDraftOut",
         "type": "object"
@@ -9627,6 +9833,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
           "reject_message": {
             "anyOf": [
               {
@@ -9672,7 +9886,8 @@
           "status",
           "reject_reason",
           "reject_message",
-          "created_at"
+          "created_at",
+          "purpose"
         ],
         "title": "PurchaseFileOut",
         "type": "object"
@@ -9683,6 +9898,15 @@
           "file_name": {
             "maxLength": 255,
             "title": "File Name",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "resale",
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
             "type": "string"
           },
           "size_bytes": {
@@ -9735,6 +9959,120 @@
         "title": "PurchaseFilesOut",
         "type": "object"
       },
+      "PurchaseGroupOut": {
+        "properties": {
+          "bills": {
+            "title": "Bills",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "taxes": {
+            "$ref": "#/components/schemas/PurchaseTaxOut"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "key",
+          "bills",
+          "taxes",
+          "refs",
+          "text"
+        ],
+        "title": "PurchaseGroupOut",
+        "type": "object"
+      },
+      "PurchaseItcOut": {
+        "description": "The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved.",
+        "properties": {
+          "blocked_note": {
+            "default": "Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these, its tax goes in Table 4(B)(1) as a reversal, not as a claim.",
+            "title": "Blocked Note",
+            "type": "string"
+          },
+          "copy_to": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Copy To",
+            "type": "object"
+          },
+          "credit_note_note": {
+            "default": "Credit notes from suppliers reduce this figure; GSTR-2B already subtracts them.",
+            "title": "Credit Note Note",
+            "type": "string"
+          },
+          "depreciation_note": {
+            "default": "Do not claim this tax as input tax credit if you also include it in the asset's cost for income-tax depreciation (Section 16(3)).",
+            "title": "Depreciation Note",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "exempt_note": {
+            "default": "If you also sell exempt goods, part of this credit may need reversing (Rule 43).",
+            "title": "Exempt Note",
+            "type": "string"
+          },
+          "period_end": {
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "title": "Period Start",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/PurchaseTaxOut"
+          },
+          "warning": {
+            "default": "These totals come from the bills you confirmed. The GST portal fills Table 4 from your GSTR-2B, and you can claim only what is in GSTR-2B for this month (Rule 36(4)), for goods you have received (Section 16(2)(b)). If your total is higher, a bill may not be in GSTR-2B yet, or you may not have received the goods: claim it in the month it appears. The portal highlights Table 4(A) in red if you raise it above GSTR-2B.",
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "sections",
+          "total",
+          "copy_to",
+          "excluded"
+        ],
+        "title": "PurchaseItcOut",
+        "type": "object"
+      },
       "PurchaseJobRef": {
         "properties": {
           "job_id": {
@@ -9780,9 +10118,16 @@
             "type": "string"
           },
           "hsn": {
-            "maxLength": 8,
-            "title": "Hsn",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hsn"
           },
           "igst": {
             "default": "0",
@@ -9817,9 +10162,16 @@
             "type": "string"
           },
           "quantity": {
-            "maxLength": 24,
-            "title": "Quantity",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
           },
           "sgst": {
             "default": "0",
@@ -9847,8 +10199,6 @@
         },
         "required": [
           "product_name",
-          "hsn",
-          "quantity",
           "taxable_value",
           "gst_rate"
         ],
@@ -9944,6 +10294,29 @@
         "title": "PurchasePresignedPostOut",
         "type": "object"
       },
+      "PurchaseProductMatchOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "code",
+          "name"
+        ],
+        "title": "PurchaseProductMatchOut",
+        "type": "object"
+      },
       "PurchaseReceivedOut": {
         "properties": {
           "created_product": {
@@ -9970,6 +10343,34 @@
           "price_needed"
         ],
         "title": "PurchaseReceivedOut",
+        "type": "object"
+      },
+      "PurchaseTaxOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "igst",
+          "cgst",
+          "sgst",
+          "cess"
+        ],
+        "title": "PurchaseTaxOut",
         "type": "object"
       },
       "PurchaseWarningOut": {
@@ -10131,7 +10532,8 @@
               "not_open",
               "blocks",
               "debit_notes",
-              "reconciliation"
+              "reconciliation",
+              "period_gate"
             ],
             "title": "Code",
             "type": "string"
@@ -10460,6 +10862,14 @@
           "members_count": {
             "title": "Members Count",
             "type": "integer"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "report_only": {
             "const": true,
@@ -10792,6 +11202,14 @@
           "run_id": {
             "title": "Run Id",
             "type": "string"
+          },
+          "shown": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Shown",
+            "type": "object"
           },
           "status": {
             "enum": [
@@ -18110,6 +18528,26 @@
           },
           {
             "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18372,6 +18810,26 @@
           },
           {
             "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18604,6 +19062,26 @@
             "schema": {
               "title": "Business Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purpose",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "resale",
+                    "business_use"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose"
             }
           },
           {
@@ -19900,6 +20378,58 @@
           }
         },
         "summary": "Pdf Status",
+        "tags": [
+          "filing"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/returns/{instance_id}/worksheet/purchases": {
+      "get": {
+        "description": "Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,\n#550), for 4(A)(5). 409 when the plan does not allow the worksheet.",
+        "operationId": "worksheet_purchases_api_v1_b__business_id__returns__instance_id__worksheet_purchases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instance_id",
+            "required": true,
+            "schema": {
+              "title": "Instance Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseItcOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Worksheet Purchases",
         "tags": [
           "filing"
         ]

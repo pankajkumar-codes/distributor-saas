@@ -19,7 +19,11 @@ import { NoAccess } from "../../kit/NoAccess";
 const FILE_LABEL = { workbook: "Excel workbook", purchase_register: "Purchase register (JSON)" } as const;
 
 const today = () => new Date().toISOString().slice(0, 10);
-const periodText = (e: PeriodExport) => `${e.period_start} to ${e.period_end}`;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthOf = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1] ?? day.slice(5, 7)} ${day.slice(0, 4)}`;
+/** "Oct 2026" for a month, "Oct–Dec 2026" for a quarter, as the period pickers show them (#530). */
+const periodText = (e: Pick<PeriodExport, "period_start" | "period_end">) =>
+  monthOf(e.period_start) === monthOf(e.period_end) ? monthOf(e.period_start) : `${monthOf(e.period_start).slice(0, 3)}–${monthOf(e.period_end)}`;
 
 /** The two files of one export, each with its own Download link, and what is in them. */
 function Files({ businessId, exp }: { businessId: string; exp: PeriodExport }) {

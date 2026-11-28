@@ -1,9 +1,8 @@
 """Amazon's Merchant Tax Report readers (R1-M4 S1; platform-reader-spec section 2): the monthly
 `MTR_B2C-...csv` and `MTR_B2B-...csv` files, usually inside a zip, UTF-8 with a BOM.
 
-Written from the spec's header list, not yet from a checked sample: the profiles ship unverified and
-refdata `imports.profile.<id>.verified` is false, so every run carries the "layout unchecked" note
-until a real file confirms the headers. Only headers the spec names exactly are read; the shipping,
+Written from the spec's header list, then checked against the owner's real reports: both profiles are verified
+(B2C #533, B2B #547; refdata `imports.profile.<id>.verified` true). Only headers the spec names exactly are read; the shipping,
 gift-wrap and TCS columns are not (their exact names are not in the spec, and the shipping value basis
 is open with the CA).
 
@@ -134,8 +133,10 @@ class AmazonReader(HeaderReader):
             version="1",
             fields=COMMON + (B2B_FIELDS if self.kind == "b2b" else ()),
             dedup_key=DEDUP,
-            verified=False,  # written from the spec; a real file must confirm the headers
-            notes="Merchant Tax Report; headers from platform-reader-spec section 2, unchecked against a real file.",
+            # Checked on 28-Nov-2026 against the owner's real reports with scripts/check_reader.py: B2C July-September
+            # 2026 (33 of 33 headers, every row read; #533) and B2B September 2026 (39 of 39 headers, every row read; #547).
+            verified=True,
+            notes="Merchant Tax Report; headers from platform-reader-spec section 2, checked against real reports.",
         )
 
     def classify(self, row, context=None):

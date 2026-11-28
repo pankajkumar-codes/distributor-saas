@@ -73,8 +73,8 @@ describe("monthly and quarterly files", () => {
     open();
     expect(await screen.findByLabelText("For")).toBeInTheDocument();
     server.reply(`GET ${B}/period-files/e-1`, { status: 200, body: exp({ created: false }) });
-    fireEvent.click(await screen.findByRole("button", { name: "Get the files for 2026-10-01 to 2026-10-31" }));
-    expect(await screen.findByRole("link", { name: /Download Excel workbook, 2026-10-01/ })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Get the files for Oct 2026" }));
+    expect(await screen.findByRole("link", { name: /Download Excel workbook, Oct 2026/ })).toBeInTheDocument();
   });
 
   it("shows the server's reason when the download is not available", async () => {

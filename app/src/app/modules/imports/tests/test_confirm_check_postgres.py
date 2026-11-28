@@ -12,6 +12,7 @@ from .conftest import PG_ADMIN_URL, new_business
 from .fixtures import amazon as fxa
 from .fixtures import meesho as fxm
 from .fixtures import own_excel as fx
+from .fixtures.pdf import invoice_page, pdf
 from .test_parse_postgres import GSTIN, state
 from .test_uploads_postgres import get, post, run_jobs, shop, upload  # noqa: F401  (the shop fixture)
 
@@ -57,20 +58,37 @@ def good(number="INV-1", **kw):
     return fx.line(number, **{"gstin": GSTIN, "hsn": FULL, **kw})
 
 
-def test_a_clean_file_is_blocked_only_by_the_unverified_layout_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
+def test_a_clean_file_of_own_invoices_can_be_confirmed_without_the_demo_gate(shop, monkeypatch):  # noqa: F811
+    # The own-invoices template is our own layout and is verified (#533), so no demo flag is needed.
+    monkeypatch.delenv("DEMO_READERS", raising=False)
     run_id = stage(shop, [good("INV-1"), good("INV-2")])
     out = check(shop, run_id)
-    assert out.status_code == 200 and codes(out) == ["profile_not_verified"] and not out.json()["can_confirm"]
-    monkeypatch.setenv("DEMO_READERS", "1")
+    assert out.status_code == 200 and out.json()["can_confirm"] and out.json()["included"] == 2
+    assert out.json()["blockers"] == []
+
+
+def unverified_run(shop):  # noqa: F811
+    """A run from a layout no real file has confirmed yet (own-invoice PDFs, #547)."""
+    upload_id, _ = upload(shop, "own_invoices_pdf", "inv.pdf", pdf([invoice_page("INV-1", seller=GSTIN)]),
+                          "application/pdf")
+    run_jobs(shop)
+    return state(shop, upload_id)["run_id"]
+
+
+def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("DEMO_READERS", raising=False)
+    run_id = unverified_run(shop)
     out = check(shop, run_id)
-    assert out.json()["can_confirm"] and out.json()["included"] == 2 and out.json()["blockers"] == []
+    assert out.status_code == 200 and "profile_not_verified" in codes(out) and not out.json()["can_confirm"]
+    monkeypatch.setenv("DEMO_READERS", "1")
+    assert "profile_not_verified" not in codes(check(shop, run_id))
 
 
 def test_the_demo_flag_does_nothing_outside_a_debug_environment(shop, monkeypatch):  # noqa: F811
     monkeypatch.setenv("DEMO_READERS", "1")
     monkeypatch.setattr("app.modules.imports.confirm.debug_env", lambda: False)
-    run_id = stage(shop, [good()])
-    assert codes(check(shop, run_id)) == ["profile_not_verified"]
+    run_id = unverified_run(shop)
+    assert "profile_not_verified" in codes(check(shop, run_id))
 
 
 def test_held_rows_block_until_each_is_decided_and_a_fix_or_set_aside_clears_it(shop, demo):  # noqa: F811
@@ -93,6 +111,21 @@ def test_a_short_hsn_blocks_and_a_fix_to_the_full_code_clears_it(shop, demo):  #
     out = check(shop, run_id).json()
     assert [b["code"] for b in out["blockers"]] == ["hsn_too_short"] and out["blockers"][0]["rows"] == [2]
     assert [n["code"] for n in out["notes"]] == ["hsn_band_missing"]  # no turnover band: the stricter count applies
+
+
+def test_a_paisa_between_cgst_and_sgst_is_kept_with_a_note_and_more_than_a_paisa_is_still_held(shop, demo):  # noqa: F811
+    """CA go-live queue, CA-2 (D-124): imports.cgst_sgst_max_diff is 0.01. A line within it is read as the invoice states
+    it and the seller is told; a bigger gap is held as before."""
+    run_id = stage(shop, [good("INV-1", cgst="18.00", sgst="17.99"), good("INV-2")])
+    out = check(shop, run_id).json()
+    assert out["can_confirm"] and out["included"] == 2 and out["blockers"] == []
+    assert "cgst_sgst_paisa" in [n["code"] for n in out["notes"]]  # beside hsn_band_missing: no turnover band here
+    assert all(r["status"] != "held" for r in rows(shop, run_id))
+    wider = stage(shop, [good("INV-3", cgst="18.00", sgst="17.98")], name="b.xlsx")
+    out = check(shop, wider).json()
+    assert [(b["code"], b["rows"]) for b in out["blockers"]] == [("rows_undecided", [2])] and "cgst_sgst_paisa" not in [n["code"] for n in out["notes"]]
+    (held,) = [r for r in rows(shop, wider) if r["status"] == "held"]
+    assert held["hold_reason"] == "sanity"
 
 
 def test_lines_of_one_document_that_disagree_block_and_a_number_reused_in_another_year_does_not(shop, demo):  # noqa: F811
@@ -135,7 +168,7 @@ def test_a_file_that_repeats_a_record_of_another_live_file_with_other_values_cla
     out = check(shop, ids[1]).json()
     clash = next(b for b in out["blockers"] if b["code"] == "rows_conflict_across_runs")
     assert clash["count"] == 2
-    assert "period_date_unconfirmed" in [b["code"] for b in out["blockers"]]  # Flipkart and Meesho wait for CA item 1
+    assert "period_date_unconfirmed" not in [b["code"] for b in out["blockers"]]  # M-4 is answered (D-127, #543)
     listed = rows(shop, ids[1])
     assert [a["action"] for a in listed[0]["allowed_actions"]] == ["set_aside"]
     for r in listed:
@@ -170,3 +203,50 @@ def test_a_blank_key_part_still_clashes_across_files(shop):  # noqa: F811
     blockers = {b["code"]: b for b in check(shop, ids[1]).json()["blockers"]}
     assert blockers["rows_conflict_across_runs"]["count"] == 1
     assert [a["action"] for a in rows_two[0]["allowed_actions"]] == ["set_aside"]
+
+
+def meesho_run(shop, rows, headers, name="m.zip"):  # noqa: F811
+    entry = "tcs_sales_return.xlsx" if "cancel_return_date" in headers else "tcs_sales.xlsx"
+    upload_id, _ = upload(shop, "meesho", name, fxa.zipped({entry: fxm.workbook(rows, headers=headers)}), "application/zip")
+    run_jobs(shop)
+    return state(shop, upload_id)["run_id"]
+
+
+def on_day(day):
+    """Reads from `day` on: the shop's frozen clock is 13 Nov, before the 28 Nov refdata rows (D-127)."""
+    from datetime import datetime
+
+    from app.modules.imports.tests.test_uploads_postgres import app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(*day, 12, tzinfo=IST))
+
+
+def meesho_notes(shop, run_id):  # noqa: F811
+    on_day((2026, 11, 28))
+    return [n["code"] for n in check(shop, run_id).json()["notes"]]
+
+
+def test_a_meesho_row_whose_date_is_in_another_month_than_month_number_is_warned_never_blocked(shop):  # noqa: F811
+    same = meesho_run(shop, [fxm.sale("1", gstin=GSTIN)], fxm.SALES_HEADERS)  # manifest in July, month_number 7
+    assert "meesho_month_differs" not in meesho_notes(shop, same)
+    odd = meesho_run(shop, [fxm.sale("2", gstin=GSTIN, month_number="8")], fxm.SALES_HEADERS, name="n.zip")
+    on_day((2026, 11, 28))
+    out = check(shop, odd).json()
+    assert "meesho_month_differs" in [n["code"] for n in out["notes"]]
+    assert "meesho_month_differs" not in [b["code"] for b in out["blockers"]]  # a warning, not a block
+    unreadable = meesho_run(shop, [fxm.sale("3", gstin=GSTIN, month_number="null")], fxm.SALES_HEADERS, name="o.zip")
+    assert "meesho_month_differs" not in meesho_notes(shop, unreadable)  # no number to compare, nothing guessed
+
+
+def test_a_meesho_return_dated_on_the_last_day_of_a_month_is_warned(shop):  # noqa: F811
+    mid = meesho_run(shop, [fxm.sale("1", gstin=GSTIN, **{"cancel_return_date": "2026-07-20 00:00:00"})], fxm.RETURN_HEADERS)
+    assert "meesho_return_month_end" not in meesho_notes(shop, mid)
+    end = meesho_run(shop, [fxm.sale("2", gstin=GSTIN, **{"cancel_return_date": "2026-07-31 00:00:00"})], fxm.RETURN_HEADERS,
+                     name="e.zip")
+    on_day((2026, 11, 28))
+    out = check(shop, end).json()
+    assert "meesho_return_month_end" in [n["code"] for n in out["notes"]]
+    assert "meesho_return_month_end" not in [b["code"] for b in out["blockers"]]
+    sales_end = meesho_run(shop, [fxm.sale("3", gstin=GSTIN, manifest="2026-07-31 00:00:00")], fxm.SALES_HEADERS, name="s.zip")
+    assert "meesho_return_month_end" not in meesho_notes(shop, sales_end)  # only returns carry this guard

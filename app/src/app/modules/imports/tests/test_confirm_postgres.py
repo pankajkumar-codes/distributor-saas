@@ -102,7 +102,7 @@ def test_a_blocked_run_writes_nothing(shop, monkeypatch):  # noqa: F811
     pg, _, _ = shop
     monthly(shop)
     monkeypatch.delenv("DEMO_READERS")
-    run_id = stage(shop, [line("INV-1")])
+    run_id = stage(shop, [line("INV-1"), line("INV-2", hsn="")])  # the second row is held and not yet decided
     out = confirm(shop, run_id)
     assert out.status_code == 409 and out.json()["error"]["code"] == "confirm_blocked"
     assert scalar(pg.owner, "select count(*) from imports.documents") == 0
@@ -251,11 +251,18 @@ def test_flipkart_style_reports_without_a_confirmed_treatment_are_refused(shop):
     upload_id, _ = upload(shop, "meesho", "m.zip", z, "application/zip")
     run_jobs(shop)
     run_id = state(shop, upload_id)["run_id"]
+    from datetime import datetime
+
+    from platform_common.clock import IST, FrozenClock, get_clock
+
+    from .test_uploads_postgres import app_api
+
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 11, 28, 12, tzinfo=IST))
     codes = [b["code"] for b in get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()["blockers"]]
-    assert "treatment_unconfirmed" in codes and "period_date_unconfirmed" in codes
+    assert "treatment_unconfirmed" in codes and "period_date_unconfirmed" not in codes  # M-4 answered (D-127, #543)
     blocker = next(b for b in get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()["blockers"]
                    if b["code"] == "treatment_unconfirmed")
-    assert "M-4" in blocker["ca_items"] and "nothing is wrong" in blocker["label"].lower()
+    assert "M-4" not in blocker["ca_items"] and "M-6" in blocker["ca_items"] and "nothing is wrong" in blocker["label"].lower()
     assert confirm(shop, run_id).json()["error"]["code"] == "confirm_blocked"
 
 

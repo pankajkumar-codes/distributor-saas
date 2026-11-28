@@ -186,7 +186,7 @@ function BundleView({
     return (
       <>
         <p role="status">
-          Sent for reading: {readable.length} {readable.length === 1 ? "file" : "files"} from {shownName(bundle.file_name)}. Each result shows in its own card below.
+          Sent for reading: {readable.length} {readable.length === 1 ? "file" : "files"} from {shownName(bundle.file_name)}. Each result shows in its own card on this page.
         </p>
         <FileList bundle={bundle} locked choose={undefined} />
         <Button type="button" onClick={onAgain}>

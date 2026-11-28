@@ -124,6 +124,21 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
             require_confirmed(tx, key, GOLIVE)
 
 
+def test_the_marketplace_period_fields_are_loaded_flipkart_confirmed_meesho_provisional_and_m4_is_closed(tx):
+    """D-127 (issue #543): the date that puts a marketplace row in a return, by document date, never order date."""
+    day = dt.date(2026, 11, 28)
+    for key, value in (("flipkart_sales_v1", "buyer_invoice_date"), ("flipkart_cashback_v1", "invoice_date")):
+        assert value_on(tx, f"imports.profile.{key}.period_field", day) == value
+        require_confirmed(tx, f"imports.profile.{key}.period_field", day)
+    for key, value in (("meesho_sales_v1", "manifest_date,order_date"), ("meesho_returns_v1", "cancel_return_date")):
+        assert value_on(tx, f"imports.profile.{key}.period_field", day) == value
+        with pytest.raises(RefdataUnconfirmed):
+            require_confirmed(tx, f"imports.profile.{key}.period_field", day)
+    for key in ("flipkart_sales_v1", "flipkart_cashback_v1", "meesho_sales_v1", "meesho_returns_v1"):
+        assert "M-4" not in str(value_on(tx, f"imports.profile.{key}.open_ca_items", day)).split(",")
+        assert value_on(tx, f"imports.profile.{key}.treatment_confirmed", day) is False  # not until the mappers exist
+
+
 def test_no_row_on_the_date_raises_never_a_default(tx):
     with pytest.raises(RefdataMissing) as e:
         value_on(tx, "qrmp.option_window.start", TODAY)

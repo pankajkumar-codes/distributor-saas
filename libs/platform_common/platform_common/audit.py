@@ -110,7 +110,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.purchase_file_received": frozenset({"file_id"}),
     "imports.purchase_file_rejected": frozenset({"file_id", "reason"}),
     "imports.purchase_file_read": frozenset({"file_id", "drafts", "reader"}),
-    "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines"}),
+    "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines", "purpose", "reverse_charge"}),
     "imports.purchase_discarded": frozenset({"review_id", "draft_id"}),
     # Accepting a warning on a return as shown (R1-M8): the check code and how many items; the note is the reason.
     "filing.accept_warning": frozenset({"check_code", "count"}),

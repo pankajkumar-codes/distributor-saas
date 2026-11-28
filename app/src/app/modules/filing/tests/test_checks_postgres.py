@@ -71,13 +71,17 @@ def test_a_return_with_more_rows_than_one_file_holds_is_a_warning_that_names_the
     assert str(limit + 1) in f.message and "several files" in f.message and "5 MB" in f.message
 
 
-def _iff(taxable_rows, form="IFF"):
+def _iff(taxable_rows, form="IFF", notes=()):
     from app.modules.filing.gstr1 import Amounts, B2BRow, Gstr1Sections
+    from app.modules.filing.gstr1.model import CDNRRow
 
     rows = tuple(B2BRow("29AAAAA0000A1Z5", None, f"I{i}", date(2026, 10, 5), Decimal(), "29", Decimal("18"),
                         Amounts(Decimal(t)), (f"f.xlsx row {i}",)) for i, t in enumerate(taxable_rows, 1))
+    cdnr = tuple(CDNRRow("29AAAAA0000A1Z5", None, f"N{i}", date(2026, 10, 9), Decimal(), "29", Decimal("18"),
+                         Amounts(Decimal(t)), "I1", date(2026, 10, 5), (f"note {i}",), kind)
+                 for i, (kind, t) in enumerate(notes, 1))  # fmt: skip
     return SimpleNamespace(instance=SimpleNamespace(period_end=date(2026, 10, 31), form=form),
-                           sections=Gstr1Sections(kind="IFF", b2b=rows))
+                           sections=Gstr1Sections(kind="IFF", b2b=rows, cdnr=cdnr))
 
 
 def test_an_iff_over_the_b2b_limit_is_a_warning_and_at_the_limit_or_a_monthly_return_is_not(pg):
@@ -93,3 +97,23 @@ def test_an_iff_over_the_b2b_limit_is_a_warning_and_at_the_limit_or_a_monthly_re
     (f,) = over
     assert f.code == "C-11" and f.level == "warn" and f.needs_ca_check
     assert f.source_refs == ("f.xlsx row 1", "f.xlsx row 2") and str(cap) in f.message
+
+
+def test_the_iff_limit_counts_debit_notes_gross_and_leaves_credit_notes_out(pg):
+    """#507, the GST CA's answer to OQ-IFF-2: the portal refuses an IFF whose B2B and CDNR tables go over the limit; whether
+    a credit note reduces the total is not stated, so the warning sums the invoices and the debit notes only."""
+    biz = new_business(pg, "alice")
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "alice"), biz)
+        tx = Session(bind=c)
+        cap = Decimal(checks.value_on(tx, "iff.max_taxable_value", date(2026, 10, 31)))
+        with_debit = checks.c11_iff_cap(tx, _iff([str(cap - 100)], notes=[("D", "100.01")]))
+        at_with_debit = checks.c11_iff_cap(tx, _iff([str(cap - 100)], notes=[("D", "100.00")]))
+        with_credit = checks.c11_iff_cap(tx, _iff([str(cap - 100)], notes=[("C", "500.00")]))
+        over_less_credit = checks.c11_iff_cap(tx, _iff([str(cap + 1)], notes=[("C", "500.00")]))
+    assert at_with_debit == [] and with_credit == []
+    (f,) = with_debit
+    assert f.code == "C-11" and f.source_refs == ("f.xlsx row 1", "note 1")
+    assert "debit notes (100.01 of it)" in f.message and str(cap + Decimal("0.01")) in f.message
+    (g,) = over_less_credit  # a credit note does not bring an IFF back under the limit
+    assert g.source_refs == ("f.xlsx row 1",) and "debit notes" not in g.message
