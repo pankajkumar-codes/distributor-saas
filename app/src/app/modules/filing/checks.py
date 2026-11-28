@@ -184,10 +184,18 @@ def _tool_tax(taxable: Decimal, rate: Decimal, parts: int) -> Decimal:
 
 
 def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """C-17 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, CA go-live queue, D-124)."""
+    return c17_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
+
+
+def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tool works tax out again for every invoice-and-rate row (taxable value x rate), where we keep the sum of the
     tax of the row's lines. They can differ by a paisa. GSTR-3B is filled from GSTR-1, so the person is shown both figures
-    and told to edit the row in the tool; our figures stay as the invoices have them. No tolerance: any difference shows.
-    Cess is not compared (the rule says nothing about it). Which figure the return should carry is a CA question (CA-2)."""
+    and told to edit the row in the tool; our figures stay as the invoices have them. Every difference shows and nothing
+    blocks. Where each tax head is within `tolerance` (a paisa) of the tool's figure the wording is softer (a paisa from
+    rounding); a larger difference also says to check the invoice. The tolerance changes the wording only: the law has no
+    paisa tolerance (s.170 rounds tax payable only). Cess is not compared (the rule says nothing about it). The invoice's
+    figure is what the return carries (CA-2, answered as a judgement in D-124)."""
     s = b.sections
     out = []
     for table, rows in (("Table 4A (B2B)", s.b2b), ("Table 5 (B2CL)", s.b2cl), ("Table 7 (B2CS)", s.b2cs),
@@ -204,8 +212,13 @@ def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
                 continue
             figures = "; ".join(f"{head}: your invoice has {ours}, the tool will work out {tool}" for head, ours, tool in off)
             ref = ", ".join(r.source_refs)
-            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. The tool works tax out again "
-                               "for each row, so edit this row's tax in the tool to match your invoice.", r.source_refs,
+            if all(abs(ours - tool) <= tolerance for _, ours, tool in off):
+                advice = ("This is a paisa from rounding. The tool works tax out again for each row, so edit this row's "
+                          "tax in the tool to match your invoice.")
+            else:
+                advice = ("The tool works tax out again for each row, so edit this row's tax in the tool to match your "
+                          "invoice. The difference is more than a paisa, so check the invoice too.")
+            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
                                    *r.source_refs), True))
     return out

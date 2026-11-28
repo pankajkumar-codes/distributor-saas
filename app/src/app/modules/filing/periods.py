@@ -368,10 +368,18 @@ def _covering(
     return _instance(_lock(tx, gstin, "GSTR1", months[0], "for share"))
 
 
+_LOCKED_TREATMENT = {
+    "invoice": "filing.locked_return_treatment",
+    "credit_note": "filing.credit_note_locked_treatment",
+    "debit_note": "filing.credit_note_locked_treatment",
+    "marketplace_credit_note": "filing.mp_credit_note_locked_treatment",
+}
+
+
 def target_return_instance(
     tx: Session,
     gstin: str,
-    kind: Literal["invoice", "credit_note", "debit_note"],
+    kind: Literal["invoice", "credit_note", "debit_note", "marketplace_credit_note"],
     doc_date: date,
     supply_class: str,
     original: DocumentRef | None = None,
@@ -384,12 +392,16 @@ def target_return_instance(
     PeriodLocked when the covering return is not open and the dated treatment row
     (`filing.locked_return_treatment` for invoices, `filing.credit_note_locked_treatment`
     for credit and debit notes, L5-4) does not roll it forward to an open return covering today. A debit note is
-    reported in the return of the month it is issued (GSTR-1 FAQ 17), so it takes the notes' treatment (#462)."""
+    reported in the return of the month it is issued (GSTR-1 FAQ 17), so it takes the notes' treatment (#462).
+    A marketplace credit note (`marketplace_credit_note`, R1b) is reported in the return of the month it is issued too
+    (s.34(2)), so it rolls forward under its own row, `filing.mp_credit_note_locked_treatment` (CA go-live queue,
+    CA-1 (d), D-123); it joins the open return for today like any rolled-forward note. No marketplace path calls
+    it yet."""
     today = today or Clock().today()
     inst = _covering(tx, gstin, kind, doc_date, supply_class, taxable_value, today)
     if inst.status == "open":
         return inst
-    key = "filing.locked_return_treatment" if kind == "invoice" else "filing.credit_note_locked_treatment"
+    key = _LOCKED_TREATMENT[kind]
     # The treatment in force when the document is finalized (today), not on its date.
     if value_on(tx, key, today) == "roll_forward":
         now = _covering(tx, gstin, kind, today, supply_class, taxable_value, today)

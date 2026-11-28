@@ -1252,3 +1252,13 @@
   last_checked: 2026-11-28
   status: provisional
   note: "net_against_return: a Return Cancellation row that carries value is read as the signed row the file states, so it adds back what its Return row took off. hold: held as sanity, as before. A plain Cancellation (before shipment) is no supply and stays as built. A judgement, not confirmed by a CA."
+
+- key: imports.confirm.cgst_sgst_paisa.label
+  value: "On some lines CGST and SGST differ by a paisa from rounding. They are used as your invoice states them. Check them against your invoice."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-2: what a seller reads when a line's CGST and SGST differ by a paisa and the line is kept (wording to be settled)"
+  last_checked: 2026-11-28
+  status: provisional
