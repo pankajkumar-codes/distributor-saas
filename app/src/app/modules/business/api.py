@@ -256,8 +256,14 @@ class OperatorGstinOut(BaseModel):
     warnings: list[str]  # plain sentences; a warning never blocks saving
 
 
+class DefaultUnitIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    value: str = Field(max_length=10)  # a code from the portal's unit list; the server upper-cases it
+
+
 class MarketplaceSettingsOut(BaseModel):
     flipkart_gstin: OperatorGstinOut
+    default_units: dict[str, str | None]  # amazon, flipkart, meesho -> the portal unit (UQC) chosen, null until chosen
 
 
 def _operator_out(marketplace: str, got: mkt.OperatorGstin) -> OperatorGstinOut:
@@ -267,7 +273,9 @@ def _operator_out(marketplace: str, got: mkt.OperatorGstin) -> OperatorGstinOut:
 @router.get("/marketplace-settings")
 def get_marketplace_settings(uow: BusinessUoW) -> MarketplaceSettingsOut:
     uow.become_read_only()
-    return MarketplaceSettingsOut(flipkart_gstin=_operator_out("flipkart", mkt.current(uow.tx, "flipkart")))
+    return MarketplaceSettingsOut(
+        flipkart_gstin=_operator_out("flipkart", mkt.current(uow.tx, "flipkart")),
+        default_units={m: mkt.default_unit(uow.tx, m) for m in ("amazon", "flipkart", "meesho")})
 
 
 @router.put("/marketplace-settings/flipkart-gstin", dependencies=EDIT)
@@ -276,6 +284,13 @@ def put_flipkart_gstin(body: OperatorGstinIn, uow: BusinessUoW, clock: Today) ->
     admin). Checked for format, checksum and a real state code; a state other than the business's own, or a 14th
     character other than C, comes back as a warning. Saved as a new version only when it changes."""
     return _operator_out("flipkart", mkt.set_operator_gstin(uow, "flipkart", body.value, clock.today()))
+
+
+@router.put("/marketplace-settings/default-unit/{marketplace}", dependencies=EDIT)
+def put_default_unit(marketplace: mkt.Marketplace, body: DefaultUnitIn, uow: BusinessUoW, clock: Today) -> dict[str, str]:
+    """The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on
+    the portal's list; no unit is preselected or guessed. Saved as a new version only when it changes."""
+    return {"marketplace": marketplace, "value": mkt.set_default_unit(uow, marketplace, body.value, clock.today())}
 
 
 # --- Invoice numbering (#461) ---------------------------------------------------------

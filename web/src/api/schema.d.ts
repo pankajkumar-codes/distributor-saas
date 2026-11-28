@@ -876,6 +876,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/marketplace-settings/default-unit/{marketplace}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Default Unit
+         * @description The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on
+         *     the portal's list; no unit is preselected or guessed. Saved as a new version only when it changes.
+         */
+        put: operations["put_default_unit_api_v1_b__business_id__marketplace_settings_default_unit__marketplace__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin": {
         parameters: {
             query?: never;
@@ -3938,6 +3959,11 @@ export interface components {
             /** Notice */
             notice: string | null;
         };
+        /** DefaultUnitIn */
+        DefaultUnitIn: {
+            /** Value */
+            value: string;
+        };
         /** DocRefOut */
         DocRefOut: {
             /** Doc Number */
@@ -5167,6 +5193,10 @@ export interface components {
         };
         /** MarketplaceSettingsOut */
         MarketplaceSettingsOut: {
+            /** Default Units */
+            default_units: {
+                [key: string]: string | null;
+            };
             flipkart_gstin: components["schemas"]["OperatorGstinOut"];
         };
         /** MeMembership */
@@ -9216,6 +9246,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketplaceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_default_unit_api_v1_b__business_id__marketplace_settings_default_unit__marketplace__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                marketplace: "amazon" | "flipkart" | "meesho";
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultUnitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

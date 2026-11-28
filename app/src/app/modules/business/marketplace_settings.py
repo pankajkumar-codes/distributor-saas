@@ -14,7 +14,7 @@ from typing import Literal
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.modules.refdata import state_name
+from app.modules.refdata import state_name, uqc_codes
 from platform_common import audit
 from platform_common.errors import Invalid
 from platform_common.ids import uuid7
@@ -88,3 +88,25 @@ def set_operator_gstin(uow, marketplace: str, raw: str, today: date) -> Operator
         audit.record(uow, "business.marketplace_operator_gstin_set", "business", p.business_id,
                      data={"marketplace": marketplace})
     return OperatorGstin(check.normalised, _warnings(check.normalised, profile.state_code) if profile else ())
+
+
+def default_unit(tx: Session, marketplace: str) -> str | None:
+    """The portal unit (UQC) the bound business chose for `marketplace`'s lines, or None. Neither marketplace's file has a unit."""
+    return _latest(tx, marketplace, "default_unit")
+
+
+def set_default_unit(uow, marketplace: str, raw: str, today: date) -> str:
+    """Saves the default unit as a new version, unless it is already the value. The code must be on the portal's list on
+    `today`; nothing is mapped or guessed."""
+    tx, p = uow.tx, uow.principal
+    code = (raw or "").strip().upper()
+    if code not in uqc_codes(tx, today):
+        raise Invalid("unit_unknown", "That unit is not on the GST portal's list", field="value")
+    if _latest(tx, marketplace, "default_unit") != code:
+        tx.execute(
+            text("insert into business.marketplace_settings (id, business_id, marketplace, setting, value, created_by)"
+                 " values (:i, :b, :m, 'default_unit', :v, :u)"),
+            {"i": uuid7(), "b": p.business_id, "m": marketplace, "v": code, "u": p.user_id})
+        audit.record(uow, "business.marketplace_default_unit_set", "business", p.business_id,
+                     data={"marketplace": marketplace})
+    return code

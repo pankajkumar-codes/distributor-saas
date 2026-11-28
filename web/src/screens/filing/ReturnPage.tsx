@@ -169,6 +169,11 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
             <Link to={`/b/${businessId}/onboarding/marketplaces`}>Enter Flipkart's GSTIN for your state</Link>, then this check clears by itself.
           </p>
         )}
+        {group.code === "C-18" && mine.some((f) => f.message.includes("Marketplaces you sell on")) && (
+          <p className="hint">
+            <Link to={`/b/${businessId}/onboarding/marketplaces`}>Choose the unit for marketplace sales</Link>, then this check clears by itself.
+          </p>
+        )}
         {group.level === "block" && group.code !== "C-21" && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
         {canAccept && waiting > 0 && (
           <form
