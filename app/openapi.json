@@ -10767,6 +10767,14 @@
             "title": "Run Id",
             "type": "string"
           },
+          "shown": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Shown",
+            "type": "object"
+          },
           "status": {
             "enum": [
               "new",
