@@ -11,7 +11,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
-import { codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft } from "./usePurchases";
+import { PURPOSE_NAME, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
@@ -41,6 +41,7 @@ type LineState = {
   rateFrom: string;
   codeFree: boolean | null;
   unclear: string[];
+  match: { product_id: string; code: string; name: string } | null; // the one product with this line's name (D-128)
 };
 
 type Head = { gstin: string; supplierName: string; number: string; date: string; total: string };
@@ -58,7 +59,7 @@ export const isoDate = (read: string | null): string => {
 
 const blankLine = (rateFrom: string): LineState => ({
   draftLineId: null, productId: "", name: "", hsn: "", quantity: "", unit: "", taxable: "", rate: "", igst: "", cgst: "", sgst: "", cess: "",
-  code: "", uqc: "", category: "taxable", rateFrom, codeFree: null, unclear: [],
+  code: "", uqc: "", category: "taxable", rateFrom, codeFree: null, unclear: [], match: null,
 });
 
 export function startingState(d: Draft): { head: Head; lines: LineState[] } {
@@ -66,6 +67,9 @@ export function startingState(d: Draft): { head: Head; lines: LineState[] } {
   const lines: LineState[] = d.lines.map((l) => ({
     ...blankLine(date),
     draftLineId: l.id,
+    // A line named like exactly one of your products goes into it (D-128); the business sees the match and can change it.
+    productId: l.match?.product_id ?? "",
+    match: l.match ?? null,
     name: l.description ?? "", // as read from the bill (#429): offered for the business to check, never saved unseen
     hsn: l.hsn ?? "",
     quantity: l.quantity ?? "",
@@ -96,9 +100,13 @@ export const UNCLEAR_NOTE = "Hard to read. Please check.";
 export const check = (unclear: string[], field: string) => (unclear.includes(field) ? { className: "unclear", describedBy: "unclear-note" } : {});
 const anyUnclear = (d: Draft) => d.reader !== "none" && (d.unclear.length > 0 || d.lines.some((l) => l.unclear.length > 0));
 
-/** The body the server confirms: exactly what is on the screen. Nothing is worked out for the business. */
-export function confirmBody(head: Head, lines: LineState[]) {
+/** The body the server confirms: exactly what is on the screen. Nothing is worked out for the business. A setup or
+ * business-use bill (D-128) sends no product: its lines are recorded only, and HSN (or SAC) and quantity may be blank. */
+export function confirmBody(head: Head, lines: LineState[], purpose: Purpose = "resale", reverseCharge = false) {
+  const stock = purpose === "resale";
   return {
+    purpose,
+    reverse_charge: reverseCharge,
     supplier_gstin: head.gstin.trim(),
     supplier_name: head.supplierName.trim() || null,
     doc_number: head.number.trim(),
@@ -106,8 +114,8 @@ export function confirmBody(head: Head, lines: LineState[]) {
     invoice_total: head.total.trim() || null,
     lines: lines.map((l) => ({
       draft_line_id: l.draftLineId,
-      product_id: l.productId || null,
-      new_item: l.productId
+      product_id: stock ? l.productId || null : null,
+      new_item: !stock || l.productId
         ? null
         : {
             code: l.code.trim(),
@@ -118,8 +126,8 @@ export function confirmBody(head: Head, lines: LineState[]) {
             has_cess: false,
           },
       product_name: l.name.trim(),
-      hsn: l.hsn.trim(),
-      quantity: l.quantity.trim(),
+      hsn: stock ? l.hsn.trim() : l.hsn.trim() || null,
+      quantity: stock ? l.quantity.trim() : l.quantity.trim() || null,
       unit: l.unit.trim() || null,
       taxable_value: l.taxable.trim(),
       gst_rate: zero(l.rate),
@@ -137,6 +145,8 @@ export function ReviewPage() {
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const draft = useDraft(businessId, draftId);
+  const [purpose, setPurpose] = useState<Purpose | null>(null); // null: the section the bill was uploaded under
+  const shown: Purpose = purpose ?? draft.data?.purpose ?? "resale";
 
   if (businesses.isPending || (business && draft.isPending)) {
     return (
@@ -153,27 +163,34 @@ export function ReviewPage() {
       <TopBar title={business.display_name} gstin={business.gstin} />
       <main className="page page-wide">
         <PageHead
-          crumbs={[{ label: "Sell" }, { label: "Purchase invoices", to: `/b/${businessId}/purchases` }, { label: "Check" }]}
+          crumbs={[
+            { label: "Sell" },
+            { label: "Purchase invoices", to: `/b/${businessId}/purchases` },
+            { label: PURPOSE_NAME[shown], to: `/b/${businessId}/purchases${shown === "business_use" ? "?section=business_use" : ""}` },
+            { label: "Check" },
+          ]}
           title="Check this invoice"
-          sub={
+          sub={`${
             draft.data?.reader === "none"
               ? "We couldn't read this one, so please type it in from the paper. The file is kept to check against. Nothing counts until you confirm."
               : draft.data && anyUnclear(draft.data)
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
-          }
+          }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
         />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}
         </span>
-        {draft.data && <Review key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} />}
+        {draft.data && <Review key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} />}
       </main>
     </>
   );
 }
 
-function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Draft; mayEdit: boolean }) {
+function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
+  const stock = purpose === "resale";
+  const [reverseCharge, setReverseCharge] = useState(false);
   const navigate = useNavigate();
   const start = startingState(draft);
   const [head, setHead] = useState(start.head);
@@ -200,12 +217,33 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Dra
     }
   };
 
-  if (done) {
-    const needPrice = done.received.filter((r) => r.price_needed).length;
+  if (done && done.purpose === "business_use") {
     return (
       <>
         <Banner>
-          Confirmed. {done.line_count} line{done.line_count === 1 ? "" : "s"} added to your products and stock.
+          Confirmed. {done.line_count} line{done.line_count === 1 ? "" : "s"} recorded. Nothing was added to your products or stock. The tax shows on your GSTR-3B
+          worksheet for the month of the bill.
+        </Banner>
+        {done.warnings.length > 0 && (
+          <Banner>
+            Saved, but worth a look:
+            {done.warnings.map((w) => ` line ${w.line_no}: ${WARNING_TEXT[w.code]}.`)}
+          </Banner>
+        )}
+        <p>
+          <Link to={`/b/${businessId}/purchases?section=business_use`}>More setup and business-use bills</Link>
+        </p>
+      </>
+    );
+  }
+  if (done) {
+    const needPrice = done.received.filter((r) => r.price_needed).length;
+    const matched = done.received.filter((r) => !r.created_product).length;
+    return (
+      <>
+        <Banner>
+          Confirmed. {done.line_count} line{done.line_count === 1 ? "" : "s"} added to your products and stock
+          {matched > 0 && ` (${matched} to product${matched === 1 ? "" : "s"} you already had)`}.
           {needPrice > 0 && ` ${needPrice} still need${needPrice === 1 ? "s" : ""} a selling price per 1 qty.`}
         </Banner>
         {done.warnings.length > 0 && (
@@ -225,7 +263,7 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Dra
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        confirm.mutate(confirmBody(head, lines), {
+        confirm.mutate(confirmBody(head, lines, purpose, reverseCharge), {
           onSuccess: setDone,
           onError: (e) => {
             const at = /^lines\.(\d+)\./.exec(e.field ?? "");
@@ -273,9 +311,9 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Dra
             <fieldset key={i} className="plain">
               <legend className="visually-hidden">Line {i + 1}</legend>
               <div className="f6">
-              <Field label={`Product name, line ${i + 1}`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} {...check(l.unclear, "product_name")} error={e("product_name")} />
-              <Field label={`HSN, line ${i + 1}`} value={l.hsn} onChange={(ev) => setLine(i, { hsn: ev.target.value })} {...check(l.unclear, "hsn")} error={e("hsn")} />
-              <Field label={`Quantity, line ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} {...check(l.unclear, "quantity")} error={e("quantity")} />
+              <Field label={stock ? `Product name, line ${i + 1}` : `What it is, line ${i + 1}`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} {...check(l.unclear, "product_name")} error={e("product_name")} />
+              <Field label={stock ? `HSN, line ${i + 1}` : `HSN or SAC (optional), line ${i + 1}`} value={l.hsn} onChange={(ev) => setLine(i, { hsn: ev.target.value })} {...check(l.unclear, "hsn")} error={e("hsn")} />
+              <Field label={stock ? `Quantity, line ${i + 1}` : `Quantity (optional), line ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} {...check(l.unclear, "quantity")} error={e("quantity")} />
               <Field label={`Unit, line ${i + 1}`} value={l.unit} onChange={(ev) => setLine(i, { unit: ev.target.value })} {...check(l.unclear, "unit")} error={e("unit")} />
               <Field label={`Taxable value, line ${i + 1}`} inputMode="decimal" value={l.taxable} onChange={(ev) => setLine(i, { taxable: ev.target.value })} {...check(l.unclear, "taxable_value")} error={e("taxable_value")} />
               <Field label={`GST rate %, line ${i + 1}`} inputMode="decimal" value={l.rate} onChange={(ev) => setLine(i, { rate: ev.target.value })} {...check(l.unclear, "gst_rate")} error={e("gst_rate")} />
@@ -284,18 +322,30 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Dra
               <Field label={`SGST, line ${i + 1}`} inputMode="decimal" value={l.sgst} onChange={(ev) => setLine(i, { sgst: ev.target.value })} {...check(l.unclear, "sgst")} error={e("sgst")} />
               <Field label={`Cess, line ${i + 1}`} inputMode="decimal" value={l.cess} onChange={(ev) => setLine(i, { cess: ev.target.value })} {...check(l.unclear, "cess")} error={e("cess")} />
 
+              {stock && (
               <div className="field">
                 <label htmlFor={`product-${i}`}>Add line {i + 1} to</label>
-                <select id={`product-${i}`} value={l.productId} onChange={(ev) => setLine(i, { productId: ev.target.value })}>
+                <select id={`product-${i}`} value={l.productId} aria-describedby={l.match && l.productId === l.match.product_id ? `matched-${i}` : undefined} onChange={(ev) => setLine(i, { productId: ev.target.value })}>
                   <option value="">A new product</option>
+                  {l.match && !products.data?.some((p) => p.id === l.match?.product_id) && (
+                    <option value={l.match.product_id}>
+                      {l.match.code} {l.match.name}
+                    </option>
+                  )}
                   {products.data?.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.code} {p.name}
                     </option>
                   ))}
                 </select>
+                {l.match && l.productId === l.match.product_id && (
+                  <p id={`matched-${i}`} className="hint">
+                    Same name as your product {l.match.code}. Confirming adds the quantity to it.
+                  </p>
+                )}
               </div>
-              {!l.productId && (
+              )}
+              {stock && !l.productId && (
                 <>
                   <Field
                     label={`Product code, line ${i + 1}`}
@@ -351,12 +401,26 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: Dra
       {!decided && mayEdit && (
         <div className="savebar">
           <Button type="submit" busy={confirm.isPending}>
-            Confirm and add to my products
+            {stock ? "Confirm and add to my products" : "Confirm this bill"}
           </Button>
+          {/* Which section the bill is confirmed under (D-128), beside the button it changes, so the form keeps to one screen. */}
+          <fieldset className="seg2-field">
+            <legend className="visually-hidden">This bill is for</legend>
+            <div className="seg2">
+              {(["resale", "business_use"] as const).map((p) => (
+                <label key={p}>
+                  <input type="radio" name="purpose" value={p} checked={purpose === p} onChange={() => onPurpose(p)} />
+                  <span>{PURPOSE_NAME[p]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="check">
+            <input type="checkbox" checked={reverseCharge} onChange={(e) => setReverseCharge(e.target.checked)} /> Reverse charge
+          </label>
           <Button type="button" variant="secondary" busy={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => navigate(`/b/${businessId}/purchases`) })}>
             Set this invoice aside
           </Button>
-          <p className="hint">Nothing is added to your products or stock until you confirm.</p>
         </div>
       )}
     </form>

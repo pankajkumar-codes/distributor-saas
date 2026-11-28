@@ -67,3 +67,15 @@ export function useWorksheetPdfStatus(businessId: string, instanceId: string, jo
     gcTime: 0,
   });
 }
+
+export type PurchaseTax = components["schemas"]["PurchaseItcOut"];
+
+/** GET …/worksheet/purchases: tax on the purchase bills confirmed for this period, for 4(A)(5) (D-125). Reference only. */
+export function usePurchaseTax(businessId: string, instanceId: string, enabled = true) {
+  return useQuery<PurchaseTax, ApiError>({
+    queryKey: [...worksheetKey(businessId, instanceId), "purchases"],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/returns/{instance_id}/worksheet/purchases", { params: { path: path(businessId, instanceId) } })),
+    enabled,
+    retry: false,
+  });
+}

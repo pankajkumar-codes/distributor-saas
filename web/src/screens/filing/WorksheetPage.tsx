@@ -11,7 +11,7 @@ import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
-import { useBuildWorksheet, useSaveEntries, useStartWorksheetPdf, useWorksheetExcel, useWorksheetPdfStatus, useWorksheet, type Outward, type Worksheet } from "./worksheet";
+import { usePurchaseTax, useBuildWorksheet, useSaveEntries, useStartWorksheetPdf, useWorksheetExcel, useWorksheetPdfStatus, useWorksheet, type Outward, type PurchaseTax, type Worksheet } from "./worksheet";
 import { HEAD_NAME, TABLES, typedHeads, type Head, type Table } from "./worksheetRows";
 import { NoAccess } from "../../kit/NoAccess";
 import { Loading } from "../../kit/Loading";
@@ -273,8 +273,109 @@ function Inter32({ o }: { o: Outward | null }) {
 }
 
 /** What the seller types, across the tabs. The boxes keep what was typed, also when someone else has saved in the meantime. */
+const SECTION_NAME: Record<string, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
+const REASON_SHORT: Record<string, string> = { reverse_charge: "Reverse charge", other_state_cgst_sgst: "CGST and SGST from another state", no_tax: "No tax on the bill" };
+const isZero = (v: string) => /^\s*0*(\.0*)?\s*$/.test(v);
+
+/**
+ * Tax on the purchase bills confirmed for this period (#546, D-128), by bill date, for 4(A)(5) "All other ITC". Reference
+ * only: "Copy into 4(A)(5)" fills those boxes on the 4(A) tab, and nothing counts until the person saves. Bills kept out
+ * (reverse charge, CGST and SGST from another state, no tax) are listed with the reason. Wording from the GST CA expert.
+ */
+function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined; error: ApiError | null; onCopy: (values: Record<string, string>) => void }) {
+  if (error) return <Banner tone="error">{errorText(error)}</Banner>;
+  if (!data) return <p aria-busy="true">Loading…</p>;
+  const counted = data.sections.reduce((n, s) => n + s.bills, 0);
+  const plural = (n: number) => `${n} bill${n === 1 ? "" : "s"}`;
+  // State/UT tax is never typed: the worksheet takes it from central tax, as the offline utility does.
+  const copy = () => onCopy(Object.fromEntries(TAX_HEADS.filter((h) => h !== "sgst").map((h) => [data.copy_to[h], isZero(data.total[h]) ? "" : data.total[h]])));
+  return (
+    <Panel
+      title="From your purchase bills (by bill date)"
+      aside={
+        <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0} onClick={copy}>
+          Copy into 4(A)(5)
+        </Button>
+      }
+    >
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Purchase bills for 4(A)(5)">
+        <table className="ltable">
+          <thead>
+            <tr>
+              <th scope="col">Bills</th>
+              {TAX_HEADS.map((h) => (
+                <th scope="col" className="r" key={h}>
+                  {HEAD_NAME[h]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.sections.map((s) => (
+              <tr key={s.key}>
+                <th scope="row" className="rowname">
+                  {SECTION_NAME[s.key] ?? s.key} <span className="sub2">{plural(s.bills)}</span>
+                </th>
+                {TAX_HEADS.map((h) => (
+                  <td className="r num" key={h}>
+                    {amountOrDash(s.taxes[h])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {data.excluded.map((x) => (
+              <tr key={x.key}>
+                <th scope="row" className="rowname">
+                  Not in 4(A)(5): {REASON_SHORT[x.key] ?? x.key}{" "}
+                  <span className="sub2">
+                    {plural(x.bills)}: {x.refs.join(", ")}
+                  </span>
+                </th>
+                {TAX_HEADS.map((h) => (
+                  <td className="r num" key={h}>
+                    {amountOrDash(x.taxes[h])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className="rowname">
+                For 4(A)(5) All other ITC
+              </th>
+              {TAX_HEADS.map((h) => (
+                <td className="r num" key={h}>
+                  <b>{amountOrDash(data.total[h])}</b>
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div className="pad">
+        <p className="hint">{data.warning}</p>
+        <details>
+          <summary>Why some bills are not counted, and purchases that never get credit</summary>
+          <p className="hint">{data.credit_note_note}</p>
+          {data.excluded.map((x) => (
+            <p className="hint" key={x.key}>
+              {x.text}
+            </p>
+          ))}
+          <p className="hint">{data.blocked_note}</p>
+          <p className="hint">{data.depreciation_note}</p>
+          <p className="hint">{data.exempt_note}</p>
+        </details>
+      </div>
+    </Panel>
+  );
+}
+
 function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId: string; instanceId: string; ws: Worksheet; tab: number; onTab: (i: number) => void }) {
   const save = useSaveEntries(businessId, instanceId);
+  const purchaseTax = usePurchaseTax(businessId, instanceId);
+  const [copied, setCopied] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => typedOnly(ws.entries));
   const [saved, setSaved] = useState(false);
   // The save these boxes were last in step with. A second save from an old one is refused by the server, so a stale
@@ -320,10 +421,27 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
     { key: "31", label: WORKSHEET_TAB_LABELS[0], panel: <Outward31 o={o} entry={entry} /> },
     { key: "32", label: WORKSHEET_TAB_LABELS[1], panel: <Inter32 o={o} /> },
     {
-      key: "4a",
+      key: "4p",
       label: WORKSHEET_TAB_LABELS[2],
       panel: (
+        <PurchaseBills
+          data={purchaseTax.data}
+          error={purchaseTax.error}
+          onCopy={(copy) => {
+            setSaved(false);
+            setValues((cur) => ({ ...cur, ...copy }));
+            setCopied(true);
+            onTab(WORKSHEET_TABS.indexOf("4a"));
+          }}
+        />
+      ),
+    },
+    {
+      key: "4a",
+      label: WORKSHEET_TAB_LABELS[3],
+      panel: (
         <Panel title="4(A) ITC available" aside={<span className="hint">From your GSTR-2B on the GST portal.</span>}>
+          {copied && <Banner>4(A)(5) now shows the tax from your purchase bills. Check it against your GSTR-2B, then save.</Banner>}
           <EntryTable
             tables={[byId("t4a")]}
             entry={entry}
@@ -351,7 +469,7 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
     },
     {
       key: "4bd",
-      label: WORKSHEET_TAB_LABELS[3],
+      label: WORKSHEET_TAB_LABELS[4],
       panel: (
         <Panel title="4(B) ITC reversed and 4(D) other details">
           <EntryTable tables={[byId("t4b"), byId("t4d")]} entry={entry} cols={TAX_HEADS.slice()} first="Details" />
@@ -360,7 +478,7 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
     },
     {
       key: "5",
-      label: WORKSHEET_TAB_LABELS[4],
+      label: WORKSHEET_TAB_LABELS[5],
       panel: (
         <div className="grid2">
           <Panel title="5 Exempt, nil-rated and non-GST inward supplies">
@@ -402,8 +520,8 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
   );
 }
 
-export const WORKSHEET_TABS = ["31", "32", "4a", "4bd", "5"];
-const WORKSHEET_TAB_LABELS = ["3.1 Outward", "3.2 Inter-state", "4(A) Credit", "4(B), 4(D) Reversed", "5 Exempt and interest"];
+export const WORKSHEET_TABS = ["31", "32", "4p", "4a", "4bd", "5"];
+const WORKSHEET_TAB_LABELS = ["3.1 Outward", "3.2 Inter-state", "4 From purchase bills", "4(A) Credit", "4(B), 4(D) Reversed", "5 Exempt and interest"];
 /** The tab that holds a typed box, from the table id at the start of its field name (`t4a.<row>.cgst` is on 4(A)). -1 if none. */
 const TABLE_TAB: Record<string, string> = { t3_1: "31", t4a: "4a", t4b: "4bd", t4d: "4bd", t5: "5", t5_1: "5" };
 function tabOfField(field: string | null | undefined): number {
