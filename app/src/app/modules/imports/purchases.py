@@ -615,4 +615,7 @@ def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None
              " where r.business_id = :b and r.decision = 'confirmed' and (cast(:p as text) is null or r.purpose = :p)"
              " order by r.doc_date desc, r.id desc limit :n offset :o"),
         {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
-    return [Confirmed(*r[:9], purpose=r[9], reverse_charge=r[10], tax_total=r[11]) for r in rows[:limit]], len(rows) > limit
+    out = []
+    for *head, purpose_, reverse_charge, tax_total in rows[:limit]:
+        out.append(Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total))
+    return out, len(rows) > limit

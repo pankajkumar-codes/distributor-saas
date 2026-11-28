@@ -11,7 +11,7 @@ export type PurchaseFile = components["schemas"]["PurchaseFileOut"];
 export type Draft = components["schemas"]["PurchaseDraftOut"];
 export type ConfirmIn = components["schemas"]["PurchaseConfirmIn"];
 export type Confirmed = components["schemas"]["PurchaseConfirmedOut"];
-/** D-128: the two sections of Purchase invoices. */
+/** D-129: the two sections of Purchase invoices. */
 export type Purpose = "resale" | "business_use";
 export const PURPOSE_NAME: Record<Purpose, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
 

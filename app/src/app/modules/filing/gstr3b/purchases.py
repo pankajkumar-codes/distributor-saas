@@ -1,7 +1,7 @@
 """Purchase tax for the GSTR-3B worksheet (D-125, #546): the confirmed purchase bills of a period, totalled for Table 4(A)(5).
 
 Shown for reference only. Nothing here is saved into the worksheet: the screen's "Copy into 4(A)(5)" puts the total into the
-typed entries, which the business checks and saves. The rules are the GST CA expert's answer of 2026-11-28
+typed entries, which the business checks and saves. The rules are the GST CA expert's answer
 (team/program-lead/ca-purchase-itc-3b-answer-v1.md):
 
 - 4(A)(5) "All other ITC" takes domestic tax invoices from registered suppliers that are not under reverse charge, for both
@@ -23,6 +23,8 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import text
+
+from app.modules.business.interface import gstin_state
 
 HEADS = ("igst", "cgst", "sgst", "cess")
 PURPOSES = ("resale", "business_use")
@@ -79,7 +81,7 @@ def reason_for(bill: dict, own_state: str) -> str | None:
     """Why a bill is kept out of 4(A)(5), or None when it counts."""
     if bill["reverse_charge"]:
         return "reverse_charge"
-    if (bill["cgst"] or bill["sgst"]) and bill["supplier_gstin"][:2] != own_state:
+    if (bill["cgst"] or bill["sgst"]) and gstin_state(bill["supplier_gstin"]) != own_state:
         return "other_state_cgst_sgst"
     if not any(bill[h] for h in HEADS):
         return "no_tax"
@@ -108,4 +110,4 @@ def bills_in(tx, business: uuid.UUID, start: date, end: date) -> list[dict]:
 
 
 def purchase_itc(tx, business: uuid.UUID, gstin: str, start: date, end: date) -> PurchaseItc:
-    return totals(bills_in(tx, business, start, end), gstin[:2])
+    return totals(bills_in(tx, business, start, end), gstin_state(gstin))

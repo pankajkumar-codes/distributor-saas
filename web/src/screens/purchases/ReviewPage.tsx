@@ -41,7 +41,7 @@ type LineState = {
   rateFrom: string;
   codeFree: boolean | null;
   unclear: string[];
-  match: { product_id: string; code: string; name: string } | null; // the one product with this line's name (D-128)
+  match: { product_id: string; code: string; name: string } | null; // the one product with this line's name (D-129)
 };
 
 type Head = { gstin: string; supplierName: string; number: string; date: string; total: string };
@@ -67,7 +67,7 @@ export function startingState(d: Draft): { head: Head; lines: LineState[] } {
   const lines: LineState[] = d.lines.map((l) => ({
     ...blankLine(date),
     draftLineId: l.id,
-    // A line named like exactly one of your products goes into it (D-128); the business sees the match and can change it.
+    // A line named like exactly one of your products goes into it (D-129); the business sees the match and can change it.
     productId: l.match?.product_id ?? "",
     match: l.match ?? null,
     name: l.description ?? "", // as read from the bill (#429): offered for the business to check, never saved unseen
@@ -101,7 +101,7 @@ export const check = (unclear: string[], field: string) => (unclear.includes(fie
 const anyUnclear = (d: Draft) => d.reader !== "none" && (d.unclear.length > 0 || d.lines.some((l) => l.unclear.length > 0));
 
 /** The body the server confirms: exactly what is on the screen. Nothing is worked out for the business. A setup or
- * business-use bill (D-128) sends no product: its lines are recorded only, and HSN (or SAC) and quantity may be blank. */
+ * business-use bill (D-129) sends no product: its lines are recorded only, and HSN (or SAC) and quantity may be blank. */
 export function confirmBody(head: Head, lines: LineState[], purpose: Purpose = "resale", reverseCharge = false) {
   const stock = purpose === "resale";
   return {
@@ -403,7 +403,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           <Button type="submit" busy={confirm.isPending}>
             {stock ? "Confirm and add to my products" : "Confirm this bill"}
           </Button>
-          {/* Which section the bill is confirmed under (D-128), beside the button it changes, so the form keeps to one screen. */}
+          {/* Which section the bill is confirmed under (D-129), beside the button it changes, so the form keeps to one screen. */}
           <fieldset className="seg2-field">
             <legend className="visually-hidden">This bill is for</legend>
             <div className="seg2">

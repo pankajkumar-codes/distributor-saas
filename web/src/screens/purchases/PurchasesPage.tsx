@@ -27,7 +27,7 @@ const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
 };
 
 /**
- * Purchase invoices (R2-M2, #546 D-128): two sections. "Goods I'll sell": upload a supplier's bill, check what we read, and
+ * Purchase invoices (R2-M2, #546 D-129): two sections. "Goods I'll sell": upload a supplier's bill, check what we read, and
  * confirming adds the products and their stock. "Setup and business use": the same, but nothing reaches products or stock;
  * the bill counts for the purchase register and the GSTR-3B worksheet. The open section lives in the URL (`?section=`).
  */

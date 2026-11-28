@@ -378,3 +378,6 @@
 - path: app/src/app/modules/filing/api_table13.py
   value: "500"
   reason: "the most Table 13 rows one request may carry; an input bound, not a tax number"
+- path: app/src/app/modules/filing/gstr3b/purchases.py
+  value: "20"
+  reason: "bill numbers listed per kept-out reason on the 3B purchase tab (MAX_REFS); display cap, the count is always whole"
