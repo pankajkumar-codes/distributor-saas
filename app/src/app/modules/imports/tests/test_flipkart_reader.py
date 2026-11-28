@@ -70,6 +70,45 @@ def test_held_reasons():
     assert v["OI-17"][1] is None
 
 
+def _classified(sales, treatment):
+    from app.modules.imports.readers.flipkart import RETURN_CANCELLATION_KEY
+
+    table = sheet(fx.workbook(sales), "Sales Report")
+    context = None if treatment is None else {RETURN_CANCELLATION_KEY: treatment}
+    rows = parse(table, SALES.profile()).rows
+    return {r.normalized["order_item_id"] + "/" + r.normalized["event_subtype"]: (
+        SALES.classify(r) if context is None else SALES.classify(r, context)) for r in rows}
+
+
+PAIR = [
+    fx.sale("1", event="Return", sub="Return", taxable="-100.0", invoice="-118.0"),
+    fx.sale("1", event="Return", sub="Return Cancellation", taxable="100.0", invoice="118.0"),
+]
+
+
+def test_a_return_cancellation_nets_against_its_return_when_refdata_says_so():  # D-124, CA go-live queue
+    got = _classified(PAIR, "net_against_return")
+    assert got == {"OI-1/Return": None, "OI-1/Return Cancellation": None}  # both kept as the signed rows the file states
+    table = sheet(fx.workbook(PAIR), "Sales Report")
+    taxable = [r.normalized["taxable_value"] for r in parse(table, SALES.profile()).rows]
+    assert sum(taxable) == Decimal("0.0")  # the pair nets to nothing
+
+
+def test_a_return_cancellation_is_held_as_before_when_refdata_says_hold_or_no_context_is_given():
+    held = (StagedRowStatus.held, "sanity")
+    assert _classified(PAIR, "hold")["OI-1/Return Cancellation"] == held
+    assert _classified(PAIR, None)["OI-1/Return Cancellation"] == held
+
+
+def test_netting_is_only_for_a_return_cancellation_and_the_other_checks_still_apply():
+    plain = [fx.sale("2", sub="Cancellation", taxable="100.0", invoice="118.0")]  # before shipment: no supply
+    assert _classified(plain, "net_against_return")["OI-2/Cancellation"] == (StagedRowStatus.held, "sanity")
+    no_hsn = [fx.sale("3", event="Return", sub="Return Cancellation", hsn="")]
+    assert _classified(no_hsn, "net_against_return")["OI-3/Return Cancellation"] == (StagedRowStatus.held, "blank_hsn")
+    zero = [fx.sale("4", event="Return", sub="Return Cancellation", taxable="0.0", invoice="0.0")]
+    assert _classified(zero, "net_against_return")["OI-4/Return Cancellation"][0] == StagedRowStatus.skipped_zero
+
+
 def test_a_zero_value_cancellation_is_shown_and_left_out_not_dropped():
     v = verdicts(fx.good())
     assert v["OI-3"][1] == (StagedRowStatus.skipped_zero, None)

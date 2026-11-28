@@ -437,7 +437,14 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     received = []
     for no, ln in enumerate(lines, 1):
         line_id = uuid7()
-        got = _receive(uow, review_id, line_id, ln, doc_date)
+        try:
+            got = _receive(uow, review_id, line_id, ln, doc_date)
+        except (Invalid, Conflict) as exc:
+            # The catalog names its own field ("code"); say which line it is on, so the screen puts the message
+            # under that line's field instead of a bare "That didn't work" (#524).
+            if exc.field and not exc.field.startswith("lines."):
+                exc.field = f"lines.{no - 1}.{exc.field}"
+            raise
         received.append((no, got.product_id, got.created_product, got.price_needed))
         tx.execute(
             text("insert into imports.purchase_review_lines (id, business_id, review_id, line_no, draft_line_id,"

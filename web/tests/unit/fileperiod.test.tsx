@@ -89,7 +89,7 @@ describe("file from your own invoices", () => {
     });
     fireEvent.click(button);
     // the return opens right here, with the lock (mark filed) form, and a link to the full return
-    expect(await screen.findByRole("heading", { name: "GSTR1 return, October 2026" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "GSTR-1 return, October 2026" })).toBeInTheDocument();
     expect(screen.getByLabelText("ARN from the portal")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the full return" })).toHaveAttribute("href", "/b/b-1/filing/i-1");
   });
@@ -121,7 +121,7 @@ describe("file from your own invoices", () => {
     // saying there were no sales posts that month for that platform, then the gate is read again
     server.reply(`POST ${B}/uploads/none-this-month`, { status: 200, body: { section: "amazon", month: finished.start.slice(0, 7) } });
     server.reply(`GET ${B}/period-gate`, { status: 200, body: gate({ can_file: true, reasons: [], platform_files: [] }) });
-    fireEvent.click(screen.getByRole("button", { name: /No Amazon sales in/ }));
+    fireEvent.click(screen.getByRole("button", { name: /We had no sales there.*Amazon in/ }));
     await vi.waitFor(() => expect(screen.getByRole("button", { name: "Get my GSTR-1 file" })).toBeEnabled());
     expect(server.sent.find((x) => x.path === `${B}/uploads/none-this-month`)!.body).toEqual({ section: "amazon", month: finished.start.slice(0, 7) });
     expect(screen.queryByText("Marketplace files")).toBeNull();

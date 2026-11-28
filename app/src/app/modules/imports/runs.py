@@ -8,7 +8,7 @@ as well as relying on row-level security; an unknown or foreign id is a 404.
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy import text
@@ -61,6 +61,7 @@ class Row:
     ca_check_note: str | None
     allowed_actions: list[dict]
     resolution: dict | None
+    shown: dict = field(default_factory=dict)  # the row's facts under the screen's names (#523)
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -119,7 +120,7 @@ def list_rows(uow: UnitOfWork, run_id: uuid.UUID, status: str | None, limit: int
     return _build(uow, found[:limit], today), len(found) > limit
 
 
-_ROW_SELECT = ("select w.id, w.run_id, r.filename, w.row_number, w.status, w.hold_reason, w.raw, w.errors,"
+_ROW_SELECT = ("select w.id, w.run_id, r.filename, w.row_number, w.status, w.hold_reason, w.raw, w.normalized, w.errors,"
                " l.kind as res_kind, l.note as res_note, l.created_at as res_at, l.fix_field, l.fix_value,"
                " r.status as run_status"
                " from imports.import_rows w join imports.import_runs r on r.id = w.run_id and r.business_id = w.business_id"
@@ -152,10 +153,19 @@ def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status
     if status != "held" or run_status != "staged" or reason not in HOLD_REASONS:
         return []
     actions = ["set_aside"] + [a for a, r in FIX_REASON.items() if reason in r]
-    if bool(value_on(uow.tx, f"imports.held.{reason}.accept_allowed", today)):
+    # Cash back is funded by the seller, the bank or the marketplace and the report does not say which, so the rows stay
+    # held until the seller says they paid (refdata imports.cashback_treatment, CA go-live queue, D-124). That is
+    # `accept` with its own wording: "I paid for this cash back".
+    seller_says = reason == "cashback_adjustment" and (
+        value_on(uow.tx, "imports.cashback_treatment", today) == "hold_until_seller_confirms")
+    if seller_says or bool(value_on(uow.tx, f"imports.held.{reason}.accept_allowed", today)):
         actions.append("accept")
-    return [{"action": a, "label": _words(uow, f"imports.action.{a}.label", today),
-             "effect_note": _words(uow, f"imports.action.{a}.effect_note", today)} for a in actions]
+
+    def words(a: str, part: str) -> str:
+        own = f"imports.action.{a}.{reason}.{part}"
+        return _words(uow, own if a == "accept" and seller_says else f"imports.action.{a}.{part}", today)
+
+    return [{"action": a, "label": words(a, "label"), "effect_note": words(a, "effect_note")} for a in actions]
 
 
 def _build(uow: UnitOfWork, found, today: date) -> list[Row]:
@@ -189,8 +199,34 @@ def _build(uow: UnitOfWork, found, today: date) -> list[Row]:
                                                         w.id in clashing)
         rows.append(Row(w.id, w.run_id, w.filename, w.row_number, w.status, w.hold_reason,
                         {k: "" if v is None else str(v) for k, v in (w.raw or {}).items()},
-                        _errors(w.errors), label, ca, None, actions, resolution))
+                        _errors(w.errors), label, ca, None, actions, resolution, shown(w.normalized)))
     return rows
+
+
+# The facts a person needs to decide a held row (docs/HELD_ROWS_SCREEN.md item 2), under one name each whatever the
+# reader called them. `values` stays the row as the file states it, keyed by the file's own headers, so the held-rows
+# screen could match none of them (#523). Only these keys are passed: no buyer name or address ever leaves here.
+SHOWN = {
+    "invoice_number": ("invoice_number", "doc_number", "buyer_invoice_id"),
+    "invoice_date": ("invoice_date", "doc_date"),
+    "order_id": ("order_id", "sub_order_num"),
+    "buyer_gstin": ("buyer_gstin",),
+    "ship_to_state": ("ship_to_state", "place_of_supply"),
+    "hsn": ("hsn",),
+    "quantity": ("quantity", "qty"),
+    "taxable_value": ("taxable_value",),
+    "invoice_amount": ("invoice_amount", "invoice_total", "amount"),
+}
+
+
+def shown(normalized) -> dict[str, str]:
+    n = json.loads(normalized) if isinstance(normalized, str) else (normalized or {})
+    out = {}
+    for name, keys in SHOWN.items():
+        v = next((n[k] for k in keys if n.get(k) not in (None, "")), None)
+        if v is not None:
+            out[name] = str(v)
+    return out
 
 
 def _errors(value) -> list[dict]:

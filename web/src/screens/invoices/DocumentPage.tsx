@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canCreateDocuments } from "../../auth/roles";
+import { canCreateDocuments, canViewDocuments } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { NotFound } from "../../kit/NotFound";
@@ -19,7 +19,7 @@ export function DocumentPage() {
   const doc = useDocument(businessId, documentId);
   if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
   if (!business) return <NotFound />;
-  if (!canCreateDocuments(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewDocuments(business.role)) return <NoAccess businessId={businessId} />; // documents.view (#522)
   if (doc.error?.status === 404) return <NotFound />;
   return (
     <>
@@ -35,7 +35,7 @@ export function DocumentPage() {
         )}
         {doc.error && <Banner tone="error">{errorText(doc.error)}</Banner>}
         {doc.isPending && <Loading query={doc} />}
-        {doc.data && <FinalizedPanel businessId={businessId} doc={doc.data} />}
+        {doc.data && <FinalizedPanel businessId={businessId} doc={doc.data} mayAdjust={canCreateDocuments(business.role)} />}
       </main>
     </>
   );

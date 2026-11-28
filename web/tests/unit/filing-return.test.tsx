@@ -163,3 +163,27 @@ describe("A return (read-only)", () => {
     }
   });
 });
+
+describe("A quarter with an IFF month that can still be filed (#507)", () => {
+  const msg = "Will be included in this quarterly return unless you file the IFF for Nov 2026 by 13-Dec-2026.";
+  const provisional = [{ period_label: "Nov 2026", iff_due_date: "2026-12-13", documents: ["INV-3"], message: msg }];
+
+  it("says so above the sections and beside each of its rows", async () => {
+    server.reply(DETAIL, detail({ provisional }));
+    server.reply(B2B, page("fp-1", { provisional }));
+    open("owner", "contents");
+    expect(await screen.findByText(`${msg} That covers 1 document: INV-3.`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /See the rows of Sales to businesses/ }));
+    const row = (await screen.findByText("INV-3")).closest("tr")!;
+    expect(within(row).getByText(msg)).toBeInTheDocument();
+  });
+
+  it("shows nothing of the kind when there is none", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(B2B, page());
+    open("owner", "contents");
+    fireEvent.click(await screen.findByRole("button", { name: /See the rows of Sales to businesses/ }));
+    await screen.findByText("INV-3");
+    expect(screen.queryByText(/unless you file the IFF/)).toBeNull();
+  });
+});

@@ -207,11 +207,14 @@ The whole sheet is read whatever size it declares (the declared-size bug).
 - **Rates** are kept as written (percent numbers like 18.0); a rate outside 0 to 100 holds the row `sanity`.
 - **Sales rows** are held for: an event type or sub type outside Sale/Return and Sale/Cancellation/Return/Return
   Cancellation (`unknown_txn_type`), blank HSN, quantity or delivery state, IGST with CGST/SGST on one row, and a
-  Cancellation or Return Cancellation carrying value (`sanity`). A zero-value one is `skipped_zero`. How Cancellation and
-  Return Cancellation count is a CA question (spec section 5, item 4) and nothing here decides it.
+  Cancellation carrying value (`sanity`). A zero-value one is `skipped_zero`. A Return Cancellation carrying value undoes an
+  earlier Return, so with refdata `imports.flipkart_return_cancellation = net_against_return` (D-124, a judgement, provisional) it
+  is read as the signed row the file states and nets against its Return in the return; `hold` brings back the `sanity` hold.
+  The other checks (HSN, quantity, state, rate) still apply to it. Nothing marketplace is in a return before R1b, so this
+  only decides what the preview shows.
 - **Dedupe keys:** sales `(seller GSTIN, order item id, event type, event sub type)`; cash-back `(seller GSTIN, note
   id, order item id)`, a blank item id allowed.
-- **Cash Back rows** are all held as `cashback_adjustment` (new hold reason; accept is off and the CA check is on). Migration
+- **Cash Back rows** are all held as `cashback_adjustment` (new hold reason; the CA check is on). Cash back funded by the bank or Flipkart is not the seller's discount and the report does not say who funded it, so with refdata `imports.cashback_treatment = hold_until_seller_confirms` (D-124) the row offers `accept` worded "I paid for this cash back" (`imports.action.accept.cashback_adjustment.*`), with the usual required note; `hold_always` offers set aside only. The statement is kept and audited (`imports.row_accepted`). It does not make the Flipkart cash-back profile confirmable: `treatment_confirmed` stays false and whether a seller-funded bank offer meets s.15(3)(b)(i) is for a human CA. Migration
   `202611131400` widens the `hold_reason` check; no row changes.
 - **The same all-sellers rule as Amazon:** a sheet naming more than one seller GSTIN is refused whole.
 - **Personal columns** (customer name, address, pincodes) are not mapped, so never stored.
