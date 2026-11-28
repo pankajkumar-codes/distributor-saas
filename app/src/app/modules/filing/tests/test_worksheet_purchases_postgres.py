@@ -84,7 +84,6 @@ def test_the_periods_bills_are_totalled_for_4a5_with_the_kept_out_ones_named(ws)
 
 
 @pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
-@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 def test_a_bill_counts_in_the_month_its_goods_arrived(ws):  # noqa: F811
     pg, b, g3, _, _ = ws
     bill(pg, "LATE-1", date(2026, 9, 28), received=date(2026, 10, 5), biz=b)  # billed last period, arrived in this one
