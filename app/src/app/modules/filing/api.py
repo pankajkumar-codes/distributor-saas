@@ -251,8 +251,14 @@ class DebitNotesOut(BaseModel):
 
 
 class ReasonOut(BaseModel):
-    code: Literal["not_open", "blocks", "debit_notes", "reconciliation"]
+    code: Literal["not_open", "blocks", "debit_notes", "reconciliation", "period_gate"]
     message: str
+
+
+class PeriodGateRefOut(BaseModel):
+    kind: Literal["month", "quarter"]
+    start: date
+    reasons: list[str]
 
 
 class ExportGateOut(BaseModel):
@@ -261,6 +267,9 @@ class ExportGateOut(BaseModel):
     ready: bool
     reasons: list[ReasonOut]
     to_accept: int  # warnings still waiting for an acceptance
+    # R3 (#525): for a business that invoices here, the file waits on the period gate. None when no gate applies; else
+    # the period and the gate's reason codes (empty when open), so the screen says why and links to the period screen.
+    period_gate: PeriodGateRefOut | None = None
 
 
 class AcceptFindingIn(BaseModel):
@@ -553,10 +562,22 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
         findings=[FindingOut(code=f.code, level=f.level, message=f.message, source_refs=list(f.source_refs),
                              subject_fp=f.subject_fp, needs_ca_check=f.needs_ca_check, accepted=_acc(f)) for f in findings],
         finding_groups=list(groups.values()),
-        export=ExportGateOut(ready=gate.ready, reasons=[ReasonOut(code=r.code, message=r.message) for r in gate.reasons],
-                             to_accept=gate.to_accept),
+        export=_export_out(gate, period_gate.for_instance(uow, inst, clock.today())),
         provisional=_provisional(uow.tx, b, clock.today()),
     )  # fmt: skip
+
+
+def _export_out(gate, pgate) -> ExportGateOut:
+    """The export gate as shown, with the period gate in front of it when one applies (#525): the same rule that refuses
+    the export with 409 period_gate_closed, so the button is off and the reason is on screen before anyone presses it."""
+    reasons = [ReasonOut(code=r.code, message=r.message) for r in gate.reasons]
+    ref = None
+    if pgate is not None:
+        ref = PeriodGateRefOut(kind=pgate.kind, start=pgate.period_start, reasons=list(pgate.reasons))
+        if not pgate.can_file:
+            reasons.insert(0, ReasonOut(code="period_gate", message=period_gate.CLOSED_MESSAGE))
+    return ExportGateOut(ready=gate.ready and (pgate is None or pgate.can_file), reasons=reasons,
+                         to_accept=gate.to_accept, period_gate=ref)
 
 
 @router.post("/returns/{instance_id}/check-acceptances", dependencies=PREPARE)
