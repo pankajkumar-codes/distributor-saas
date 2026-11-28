@@ -12,6 +12,7 @@ from .conftest import PG_ADMIN_URL, new_business
 from .fixtures import amazon as fxa
 from .fixtures import meesho as fxm
 from .fixtures import own_excel as fx
+from .fixtures.pdf import invoice_page, pdf
 from .test_parse_postgres import GSTIN, state
 from .test_uploads_postgres import get, post, run_jobs, shop, upload  # noqa: F401  (the shop fixture)
 
@@ -66,17 +67,17 @@ def test_a_clean_file_of_own_invoices_can_be_confirmed_without_the_demo_gate(sho
     assert out.json()["blockers"] == []
 
 
-def amazon_b2b(shop):  # noqa: F811
-    """A run from a layout no real file has confirmed yet (Amazon MTR B2B, #533)."""
-    z = fxa.zipped({"MTR_B2B-JUL-2026.csv": fxa.b2b_good(gstin=GSTIN)})
-    upload_id, _ = upload(shop, "amazon", "b2b.zip", z, "application/zip")
+def unverified_run(shop):  # noqa: F811
+    """A run from a layout no real file has confirmed yet (own-invoice PDFs, #547)."""
+    upload_id, _ = upload(shop, "own_invoices_pdf", "inv.pdf", pdf([invoice_page("INV-1", seller=GSTIN)]),
+                          "application/pdf")
     run_jobs(shop)
     return state(shop, upload_id)["run_id"]
 
 
 def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
     monkeypatch.delenv("DEMO_READERS", raising=False)
-    run_id = amazon_b2b(shop)
+    run_id = unverified_run(shop)
     out = check(shop, run_id)
     assert out.status_code == 200 and "profile_not_verified" in codes(out) and not out.json()["can_confirm"]
     monkeypatch.setenv("DEMO_READERS", "1")
@@ -86,7 +87,7 @@ def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, mo
 def test_the_demo_flag_does_nothing_outside_a_debug_environment(shop, monkeypatch):  # noqa: F811
     monkeypatch.setenv("DEMO_READERS", "1")
     monkeypatch.setattr("app.modules.imports.confirm.debug_env", lambda: False)
-    run_id = amazon_b2b(shop)
+    run_id = unverified_run(shop)
     assert "profile_not_verified" in codes(check(shop, run_id))
 
 

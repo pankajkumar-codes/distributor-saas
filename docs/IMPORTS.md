@@ -27,9 +27,8 @@ so they can later be stored per business.
 
 A profile is set `verified=True` only after it has been checked against a real report
 (OPEN_QUESTIONS.md question 2), and confirm refuses a run from an unverified layout. Verified
-today (D-125, D-126): the own-invoices Excel template, Amazon MTR B2C, Meesho tcs_sales and
-tcs_sales_return, and Flipkart Sales and Cash Back. Still unverified: Amazon MTR B2B and own-invoice
-PDFs. Every result carries `profile_verified` so the UI can warn on an unverified layout.
+today (D-125, D-126, D-128): the own-invoices Excel template, Amazon MTR B2C and B2B, Meesho tcs_sales
+and tcs_sales_return, and Flipkart Sales and Cash Back. Still unverified: own-invoice PDFs. Every result carries `profile_verified` so the UI can warn on an unverified layout.
 
 ## Rules the parser enforces
 
