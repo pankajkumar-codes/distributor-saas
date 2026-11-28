@@ -76,6 +76,7 @@ def _zero(*values) -> bool:
 
 class MeeshoReader(HeaderReader):
     section = "meesho"
+    maps_documents = True  # confirm turns its rows into documents (marketplace_documents.meesho_documents)
     # Two live rows with this key and different values are a corrected re-issue or a clash: confirm
     # makes the user pick one (R1-M7 gate, r1-m4-readers section 6).
     cross_run_key = ("gstin", "sub_order_num", "order_date")

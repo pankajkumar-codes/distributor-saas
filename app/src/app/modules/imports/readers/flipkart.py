@@ -107,6 +107,7 @@ def _rate_out_of_range(n) -> bool:
 class FlipkartSalesReader(HeaderReader):
     id = "flipkart_sales_v1"
     section = "flipkart"
+    maps_documents = True  # confirm turns its rows into documents (marketplace_documents.flipkart_documents)
     report_type = "orders"
     coverage_field = "order_approval_date"  # for the coverage view only; not the return period (CA item 1)
     refdata_keys = (RETURN_CANCELLATION_KEY,)  # the upload pipeline reads it (and the state list) for `classify`
