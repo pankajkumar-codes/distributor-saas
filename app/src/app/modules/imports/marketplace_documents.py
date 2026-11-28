@@ -1,4 +1,4 @@
-"""Documents from a marketplace report's included rows (CA marketplace confirm answers, 2026-11-28; issue #544,
+"""Documents from a marketplace report's included rows (CA marketplace confirm answers; issue #544,
 slice D1). Pure: no database, no refdata. Nothing calls it yet, so no report enters a return because of this module:
 `treatment_confirmed` stays false for every platform profile until the confirm wiring and the return build exist.
 
