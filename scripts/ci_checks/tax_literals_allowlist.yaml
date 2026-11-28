@@ -387,3 +387,6 @@
 - path: app/src/app/modules/filing/gstr3b/purchases.py
   value: "20"
   reason: "bill numbers listed per kept-out reason on the 3B purchase tab (MAX_REFS); display cap, the count is always whole"
+- path: app/src/app/modules/imports/purchase_notes.py
+  value: "40"
+  reason: "a supplier note number's column width (varchar(40)), as for a purchase bill's number"

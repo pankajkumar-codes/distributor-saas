@@ -10030,6 +10030,11 @@
             "title": "Key",
             "type": "string"
           },
+          "notes": {
+            "default": 0,
+            "title": "Notes",
+            "type": "integer"
+          },
           "refs": {
             "items": {
               "type": "string"
@@ -10078,7 +10083,7 @@
             "type": "object"
           },
           "credit_note_note": {
-            "default": "Credit notes from suppliers reduce this figure; GSTR-2B already subtracts them.",
+            "default": "Credit notes from suppliers reduce this figure and debit notes add to it. Add them to the bill on the Purchase invoices page so this total matches GSTR-2B, which already counts them.",
             "title": "Credit Note Note",
             "type": "string"
           },
@@ -10098,6 +10103,14 @@
             "default": "If you also sell exempt goods, part of this credit may need reversing (Rule 43).",
             "title": "Exempt Note",
             "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupOut"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "period_end": {
             "title": "Period End",
@@ -10326,6 +10339,157 @@
           "tax_category"
         ],
         "title": "PurchaseNewItemIn",
+        "type": "object"
+      },
+      "PurchaseNoteIn": {
+        "additionalProperties": false,
+        "description": "A supplier's credit or debit note against a confirmed bill (#551). Amounts are what the note says.",
+        "properties": {
+          "cess": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Igst",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "credit",
+              "debit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note_date": {
+            "format": "date",
+            "title": "Note Date",
+            "type": "string"
+          },
+          "note_number": {
+            "maxLength": 40,
+            "title": "Note Number",
+            "type": "string"
+          },
+          "sgst": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Sgst",
+            "type": "string"
+          },
+          "taxable_value": {
+            "default": "0",
+            "maxLength": 24,
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "note_number",
+          "note_date"
+        ],
+        "title": "PurchaseNoteIn",
+        "type": "object"
+      },
+      "PurchaseNoteOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "credit",
+              "debit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note_date": {
+            "format": "date",
+            "title": "Note Date",
+            "type": "string"
+          },
+          "note_number": {
+            "title": "Note Number",
+            "type": "string"
+          },
+          "review_id": {
+            "title": "Review Id",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "tax_total": {
+            "title": "Tax Total",
+            "type": "string"
+          },
+          "taxable_value": {
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "review_id",
+          "kind",
+          "note_number",
+          "note_date",
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess",
+          "tax_total",
+          "created_at"
+        ],
+        "title": "PurchaseNoteOut",
+        "type": "object"
+      },
+      "PurchaseNotesOut": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "PurchaseNotesOut",
         "type": "object"
       },
       "PurchasePresignedPostOut": {
@@ -19288,6 +19452,184 @@
           }
         },
         "summary": "List Purchase Invoices",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}": {
+      "get": {
+        "operationId": "get_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseConfirmedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Purchase Invoice",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}/notes": {
+      "get": {
+        "operationId": "list_purchase_notes_api_v1_b__business_id__purchase_invoices__review_id__notes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Purchase Notes",
+        "tags": [
+          "purchases"
+        ]
+      },
+      "post": {
+        "description": "Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.",
+        "operationId": "add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseNoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Purchase Note",
         "tags": [
           "purchases"
         ]

@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
@@ -169,7 +169,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: saas
@@ -299,7 +299,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
@@ -325,7 +325,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
@@ -350,7 +350,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: saas
@@ -391,6 +391,18 @@ jobs:
       - name: API log
         if: failure()
         run: cat api.log
+
+  lambda-zips:
+    # app.zip and migrator.zip as the deploy builds them (scripts/build_lambda.sh): every pinned dependency must have an
+    # aarch64 wheel Lambda can run (#559), the botocore trim must leave every client the app builds (#558), and app.zip
+    # must stay under the build's size budget, well below Lambda's 50 MB direct-upload limit.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.15"
+      - run: scripts/build_lambda.sh all
 
   renderer:
     # The PDF renderer Lambda's zip (TD-9, D-042), built from renderer/'s locks only: the
@@ -444,7 +456,7 @@ jobs:
       - run: terraform fmt -check -recursive infra
       - name: Validate
         run: |
-          for d in infra/bootstrap infra/envs/staging infra/envs/prod; do
+          for d in infra/bootstrap infra/envs/staging infra/envs/prod infra/envs/emulator; do
             terraform -chdir=$d init -backend=false -input=false
             terraform -chdir=$d validate
           done

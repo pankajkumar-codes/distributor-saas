@@ -276,6 +276,7 @@ function Inter32({ o }: { o: Outward | null }) {
 const SECTION_NAME: Record<string, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
 const REASON_SHORT: Record<string, string> = { reverse_charge: "Reverse charge", other_state_cgst_sgst: "CGST and SGST from another state", no_tax: "No tax on the bill" };
 const isZero = (v: string) => /^\s*0*(\.0*)?\s*$/.test(v);
+const NOTE_NAME: Record<string, string> = { credit: "Credit notes from suppliers (taken off)", debit: "Debit notes from suppliers (added)" };
 
 /**
  * Tax on the purchase bills confirmed for this period (#546, D-129), by the date the goods arrived (else the bill date,
@@ -285,20 +286,26 @@ const isZero = (v: string) => /^\s*0*(\.0*)?\s*$/.test(v);
 function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined; error: ApiError | null; onCopy: (values: Record<string, string>) => void }) {
   if (error) return <Banner tone="error">{errorText(error)}</Banner>;
   if (!data) return <p aria-busy="true">Loading…</p>;
-  const counted = data.sections.reduce((n, s) => n + s.bills, 0);
-  const plural = (n: number) => `${n} bill${n === 1 ? "" : "s"}`;
+  const notes = data.notes ?? [];
+  const counted = data.sections.reduce((n, s) => n + s.bills, 0) + notes.reduce((n, s) => n + (s.notes ?? 0), 0);
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const plural = (n: number) => count(n, "bill");
+  const docs = (bills: number, nts = 0) => [bills ? count(bills, "bill") : "", nts ? count(nts, "note") : ""].filter(Boolean).join(", ");
+  // Supplier credit notes (#551) can outweigh a month's bills. A box can't take a negative figure, so nothing is copied.
+  const below = TAX_HEADS.some((h) => data.total[h].trim().startsWith("-"));
   // State/UT tax is never typed: the worksheet takes it from central tax, as the offline utility does.
   const copy = () => onCopy(Object.fromEntries(TAX_HEADS.filter((h) => h !== "sgst").map((h) => [data.copy_to[h], isZero(data.total[h]) ? "" : data.total[h]])));
   return (
     <Panel
       title="From your purchase bills (by date received, or bill date)"
       aside={
-        <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0} onClick={copy}>
+        <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0 || below} onClick={copy}>
           Copy into 4(A)(5)
         </Button>
       }
     >
-      <div className="tablewrap" tabIndex={0} role="region" aria-label="Purchase bills for 4(A)(5)">
+      {/* Scrolls inside once there are many kinds of rows (bills, notes, kept out), so the tab keeps to one screen. */}
+      <div className="tablewrap scrollpanel" tabIndex={0} role="region" aria-label="Purchase bills for 4(A)(5)">
         <table className="ltable">
           <thead>
             <tr>
@@ -323,12 +330,27 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
                 ))}
               </tr>
             ))}
+            {notes.map((n) => (
+              <tr key={n.key}>
+                <th scope="row" className="rowname">
+                  {NOTE_NAME[n.key] ?? n.key}{" "}
+                  <span className="sub2">
+                    {count(n.notes ?? 0, "note")}: {n.refs.join(", ")}
+                  </span>
+                </th>
+                {TAX_HEADS.map((h) => (
+                  <td className="r num" key={h}>
+                    {isZero(n.taxes[h]) ? amountOrDash(n.taxes[h]) : `${n.key === "credit" ? "−" : "+"}${amountOrDash(n.taxes[h])}`}
+                  </td>
+                ))}
+              </tr>
+            ))}
             {data.excluded.map((x) => (
               <tr key={x.key}>
                 <th scope="row" className="rowname">
                   Not in 4(A)(5): {REASON_SHORT[x.key] ?? x.key}{" "}
                   <span className="sub2">
-                    {plural(x.bills)}: {x.refs.join(", ")}
+                    {docs(x.bills, x.notes)}: {x.refs.join(", ")}
                   </span>
                 </th>
                 {TAX_HEADS.map((h) => (
@@ -354,9 +376,11 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
         </table>
       </div>
       <div className="pad">
-        <p className="hint">{data.warning}</p>
+        {below && <p className="hint">Credit notes from suppliers are more than this period's bills for at least one tax, so nothing is copied. Ask your CA how to show it on the return.</p>}
+        <p className="hint">Claim only what is in your GSTR-2B for this month, for goods you have received. More in the note below.</p>
         <details>
           <summary>Why some bills are not counted, and purchases that never get credit</summary>
+          <p className="hint">{data.warning}</p>
           <p className="hint">{data.credit_note_note}</p>
           {data.excluded.map((x) => (
             <p className="hint" key={x.key}>

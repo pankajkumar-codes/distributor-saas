@@ -201,7 +201,9 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                   {confirmed.data.map((c) => (
                     <tr key={c.review_id}>
                       <td>
-                        <span className="num">{c.doc_number}</span>
+                        <Link className="pname num" to={`/b/${businessId}/purchase-invoices/${c.review_id}`}>
+                          {c.doc_number}
+                        </Link>
                         <div className="sub2">
                           {c.supplier_name ?? c.supplier_gstin} · {c.line_count} line{c.line_count === 1 ? "" : "s"}
                           {c.reverse_charge ? " · Reverse charge" : ""}
