@@ -88,14 +88,11 @@ jobs:
       - name: Python dependencies pinned exactly
         run: python scripts/ci_checks/python_pins.py
       - name: pip-audit (known vulnerabilities in the app, migrator and renderer dependencies)
-        # The app's pins resolve with their dependencies, as a Lambda build installs them; the renderer's lock is
-        # already its whole closure, so it is read as it is. Any known vulnerability fails the build.
+        # Retries when no report comes back (network), and skips only advisories listed with a reason and an expiry in
+        # scripts/ci_checks/pip_audit_ignore.yaml (#509). Any other known vulnerability fails the build.
         run: |
           pip install pip-audit==2.10.1
-          mkdir -p build
-          python scripts/ci_checks/python_pins.py --requirements > build/python-runtime.txt
-          pip-audit --strict -r build/python-runtime.txt
-          pip-audit --strict --disable-pip --no-deps -r renderer/requirements.txt
+          python scripts/ci_checks/pip_audit.py
       - name: Destructive migrations carry an approval header
         # LLD-0 §5; the CLI skips grandfathered NNNN_ files
         run: PYTHONPATH=migrator python -m migrator.lint $(git ls-files 'app/src/app/modules/*/migrations/*.sql' 'libs/platform_common/migrations/*.sql')
@@ -157,6 +154,8 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
+      - name: No source maps in the production build (#516)
+        run: node scripts/check-no-sourcemaps.mjs
       - name: Landing page (no scripts, inline styles or third-party URLs) and the CloudFront routing function
         working-directory: .
         run: |

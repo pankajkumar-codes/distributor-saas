@@ -110,8 +110,14 @@ Use synthetic data in development and tests. Do not upload production customer r
 - Every Python dependency of the app, platform_common and the migrator is pinned to one exact version;
   `scripts/ci_checks/python_pins.py` (lint job) fails a range or two versions of one package. The renderer has its own
   hashed lock (`scripts/renderer_lock.py`); the web app's pins are checked by `web/scripts/check-pins.mjs`.
-- CI fails on any known vulnerability: `pip-audit --strict` on the app's runtime set and on the renderer lock (lint
-  job), `npm audit --omit=dev --audit-level=high` (web job). Gitleaks scans the whole history (secrets job).
+- CI fails on any known vulnerability: `scripts/ci_checks/pip_audit.py` runs `pip-audit --strict` on the app's runtime
+  set and on the renderer lock (lint job), retrying when no report comes back, and skips only advisories listed in
+  `scripts/ci_checks/pip_audit_ignore.yaml` with a reason and an expiry at most 90 days ahead (an expired entry fails
+  the job, #509). `npm audit --omit=dev --audit-level=high` runs in the web job. Gitleaks scans the whole history
+  (secrets job).
+- No source maps in the production web build: `web/scripts/check-no-sourcemaps.mjs` runs after every `npm run build`
+  (including the deploy workflow's) and in the CI web job (#516).
+- Local PostgreSQL (`docker-compose.yml`) listens on 127.0.0.1 only (#516).
 - Dependabot (`.github/dependabot.yml`) proposes upgrades weekly for pip and npm and monthly for GitHub Actions; each
   goes through CI and review like any PR. Transitive Python dependencies are resolved at install time and are covered
   by the audit, not by a lock.
@@ -120,4 +126,4 @@ Use synthetic data in development and tests. Do not upload production customer r
 
 Optional and off by default (TD-4a), required only for support staff. Home asks owners and CAs to turn it on; "Not
 now" hides the prompt for 30 days on every device (`identity.users.totp_nudge_dismissed_at`,
-`POST /api/v1/me/totp-nudge/dismiss`).
+`POST /api/v1/me/totp-nudge/dismiss`). Each dismissal is a user-level audit row, `auth.totp_nudge_dismissed` (#509).
