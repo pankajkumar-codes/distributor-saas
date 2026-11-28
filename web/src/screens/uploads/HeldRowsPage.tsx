@@ -18,6 +18,7 @@ import { Pager } from "../../kit/Pager";
 import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
 import { LedgerHead } from "../filing/ledger";
+import { AddToReturns } from "./AddToReturns";
 import { useDecide, useHeldRows, useRun, type Action, type HeldRow } from "./useHeldRows";
 
 const NOTE_MAX = 500;
@@ -179,6 +180,13 @@ export function HeldRowsPage() {
         {rows.data && list.length === 0 && (
           <section className="panel">
             <p className="pad">No rows are held. Nothing to decide.</p>
+          </section>
+        )}
+        {run.data && rows.data && undecided.length === 0 && !rows.hasNextPage && (
+          <section className="panel" aria-label="Add to your returns">
+            <div className="pad-x">
+              <AddToReturns businessId={businessId} run={run.data} canConfirm={mayDecide} />
+            </div>
           </section>
         )}
         {open && bulk && undecided.length > 0 && (

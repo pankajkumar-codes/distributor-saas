@@ -196,6 +196,9 @@ jobs:
         env:
           PLATFORM_ENV: local
           DATABASE_URL: postgresql+psycopg://app_rw:local-only@localhost:5432/saas
+          # Test setup only (debug environment, never Lambda): opens the verified-layout gate so the #521 e2e can
+          # add a synthetic file to the returns. Production readers stay unverified (imports/confirm.py demo_verified).
+          DEMO_READERS: "1"
         run: |
           python -m uvicorn app.api:asgi --app-dir app/src --port 8000 > api.log 2>&1 &
           for i in $(seq 30); do curl -sf http://localhost:8000/api/v1/health && exit 0; sleep 1; done

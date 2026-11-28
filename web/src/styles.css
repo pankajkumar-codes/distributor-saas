@@ -796,3 +796,12 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .adjgrid .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
 .adjbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; }
 @media (max-width: 760px) { .adjgrid { grid-template-columns: minmax(0, 1fr); } }
+/* Upload page: the step that adds a read file to the returns (#521). */
+.add-to-returns { margin: 8px 0 0; }
+.issue.ok .ic { background: var(--ok-soft); color: var(--ok); }
+.add-to-returns .blockers { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.add-to-returns .note, .add-to-returns .error { display: block; margin-top: 4px; }
+.add-to-returns .changed-choice { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.add-to-returns .changed-choice legend { font-weight: 500; margin-bottom: 2px; }
+.add-to-returns .row-links { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 600px) { .add-to-returns { flex-wrap: wrap; } .add-to-returns > .btn, .add-to-returns > .row-links { width: 100%; } }

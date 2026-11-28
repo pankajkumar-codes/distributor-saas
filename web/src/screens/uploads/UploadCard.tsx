@@ -74,7 +74,7 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
     <Panel title={label} aside={aside}>
       <p className="pad-x hint">{hint}</p>
       {latest && <Result upload={latest} />}
-      {latest && <HeldLink businessId={businessId} upload={latest} />}
+      {latest && <HeldLink businessId={businessId} upload={latest} canConfirm={canUpload} />}
       {uploadId && current.error && (
         <Banner tone="error">
           {errorText(current.error)} <Button type="button" variant="link" onClick={() => current.refetch()}>Try again</Button>
@@ -118,7 +118,7 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
                 {u.file_name} · {formatDateTimeIst(u.created_at)}
                 <br />
                 <span className="hint">{statusText(u)}</span>
-                <HeldLink businessId={businessId} upload={u} />
+                <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
               </li>
             ))}
           </ul>
