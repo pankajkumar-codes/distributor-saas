@@ -395,7 +395,7 @@ def target_return_instance(
     reported in the return of the month it is issued (GSTR-1 FAQ 17), so it takes the notes' treatment (#462).
     A marketplace credit note (`marketplace_credit_note`, R1b) is reported in the return of the month it is issued too
     (s.34(2)), so it rolls forward under its own row, `filing.mp_credit_note_locked_treatment` (CA go-live queue,
-    CA-1 (d), D-123); it joins the open return for today like any rolled-forward note. No marketplace path calls
+    CA-1 (d), D-124); it joins the open return for today like any rolled-forward note. No marketplace path calls
     it yet."""
     today = today or Clock().today()
     inst = _covering(tx, gstin, kind, doc_date, supply_class, taxable_value, today)
