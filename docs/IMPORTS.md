@@ -526,3 +526,26 @@ says `treatment_unconfirmed` for them (these paths are exercised in tests by swi
 cash back reader has no mapper, so a cash back row the seller brings in is not turned into a document yet. The return
 build has no B2CS Type E, no E-Commerce GSTIN on B2B and no marketplace netting (slice D3). Flipkart's file has no
 operator GSTIN, which still has to be sourced. The period field rows and the two Meesho warnings are slice C (#543).
+
+### Marketplace sales in the return (slice D3)
+
+A confirmed Meesho or Flipkart document is now a supply line (source kind `marketplace_row`, with the marketplace and the
+operator GSTIN), through the same two views as own documents (additive: columns appended to `imports.v_filing_lines`,
+`filing.v_supply_lines` keeps its v1 columns). In the return:
+
+- Table 7 keeps a marketplace's sales apart from the seller's own and writes them as type E, one row per place of supply,
+  rate and operator, with `etin` in the file. A marketplace return is netted into the row of its own operator. Own sales
+  stay type OE. The `typ` and `etin` names are our recollection of the GSTN format and have not been checked against a file
+  the portal accepted.
+- Check C-21 (block) names a marketplace row that has no operator GSTIN. Meesho's file has one; Flipkart's does not, so
+  Flipkart sales stay blocked from the file until the GSTIN is sourced (open, nothing is guessed).
+- The seller's own number rule (C-03) is not applied to a marketplace sale in Table 7, and a marketplace number is never
+  suggested as an own series in Table 13 (own series by default, D-127).
+- Any other marketplace row (one that would be B2B, B2CL or a note row) is refused by the builder as not built yet.
+
+**Not done yet:** `treatment_confirmed` is still false, so none of this runs for a real file. Check C-18 still blocks every
+marketplace line, because neither file has a unit and the portal's unit list needs one (a default unit is a CA/CEO
+choice, open). Marketplace B2B with the E-Commerce GSTIN (`gstr1.marketplace_b2b_fill_etin`) and CDNUR for marketplace B2CL
+returns are not built: no mapper produces a buyer GSTIN or links a return to its original invoice yet. Table 14 (tax collected by e-commerce operators, the M-1 TCS tab) is still not in the file: the seller enters it on the portal.
+The M7 omission text on the return still says marketplace reports are left out until slice E.
+

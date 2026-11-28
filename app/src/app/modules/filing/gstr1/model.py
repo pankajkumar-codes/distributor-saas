@@ -104,11 +104,13 @@ class B2CLRow:  # Table 5: one row per invoice x rate
 
 
 @dataclass(frozen=True)
-class B2CSRow:  # Table 7: one row per place of supply x rate, net of B2CS credit notes
+class B2CSRow:  # Table 7: one row per place of supply x rate (x operator for type E), net of B2CS credit notes
     pos_state_code: str
     rate: Decimal
     amounts: Amounts  # may be negative (check C-12 decides, gstr1-examples E3)
     source_refs: tuple[str, ...]
+    operator_gstin: str | None = None  # a marketplace's supplies are type E, one row per operator (D-127)
+    marketplace: bool = False  # the row's lines came from a marketplace report; type E needs `operator_gstin`
 
 
 @dataclass(frozen=True)

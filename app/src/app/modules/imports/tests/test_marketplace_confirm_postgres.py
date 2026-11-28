@@ -136,3 +136,36 @@ def test_the_documents_column_for_the_operator_is_additive_and_empty_for_own_inv
                    " where table_schema = 'imports' and table_name = 'documents' and column_name = 'operator_gstin'")
     assert col.is_nullable == "YES"
     assert scalar(pg.owner, "select count(*) from imports.documents where operator_gstin is not null") == 0
+
+
+def test_a_confirmed_meesho_sale_and_return_reach_the_return_as_type_e_for_their_operator(shop, monkeypatch):  # noqa: F811
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.modules.filing.interface import build_return, instances_between
+
+    from .conftest import ctx, user_id
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 11, 28))
+    switch_on(monkeypatch)
+    monthly(shop)
+    returns = fx.workbook([fx.sale("1", gstin=GSTIN, hsn=FULL, cancel_return_date="2026-07-20 00:00:00",
+                                   taxable="50", tax="9", invoice="59")], headers=fx.RETURN_HEADERS)
+    sales = fx.workbook([fx.sale("1", gstin=GSTIN, hsn=FULL, taxable="100", tax="18", invoice="118"),
+                         fx.sale("2", gstin=GSTIN, hsn=FULL, taxable="100", tax="18", invoice="118")])
+    upload_id, _ = upload(shop, "meesho", "july.zip", fxa.zipped({"tcs_sales.xlsx": sales, "tcs_sales_return.xlsx": returns}),
+                          "application/zip")
+    run_jobs(shop)
+    for (run_id,) in q(pg, "select id from imports.import_runs order by report_type"):
+        assert confirm(shop, str(run_id)).status_code == 200
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "alice"), biz)
+        tx = Session(bind=c)
+        inst = [i for i in instances_between(tx, GSTIN, date(2026, 7, 1), date(2026, 7, 31)) if i.form == "GSTR1"][0]
+        b = build_return(tx, inst)
+    (row,) = b.sections.b2cs
+    assert (row.marketplace, row.operator_gstin) == (True, "29DEMOC9999C1Z1")
+    assert row.amounts.taxable_value == 150 and row.amounts.igst + row.amounts.cgst + row.amounts.sgst == 27  # 200 - 50
+    assert {ln.source_kind for ln in b.lines} == {"marketplace_row"}
