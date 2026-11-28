@@ -177,9 +177,7 @@ def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_r
 
     from sqlalchemy.orm import Session
 
-    from app.modules.business.gstin import check_character
-    from app.modules.filing.checks import run_checks
-    from app.modules.filing.interface import build_return, instances_between
+    from app.modules.filing.interface import build_return, instances_between, run_checks
 
     from .conftest import as_user, ctx, user_id
 
@@ -204,8 +202,7 @@ def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_r
 
     _, codes = findings()
     assert "C-21" in codes
-    head = "29AABCF1234F1C"
-    value = head + check_character(head)
+    value = "29AABCF1234F1CB"  # made up; state 29, 14th character C, valid check character
     r = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/flipkart-gstin", json={"value": value}, headers=as_user("alice"))
     assert r.status_code == 200, r.text
     b, codes = findings()
