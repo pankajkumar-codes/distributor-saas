@@ -26,3 +26,13 @@ def test_the_fingerprint_ignores_order_and_moves_with_one_paisa_or_one_line():
     assert base != build._fingerprint(INST, [replace(a, taxable_value=Decimal("100.01")), b], 0)
     assert base != build._fingerprint(INST, [a], 0)
     assert base != build._fingerprint(INST, [a, b], 1)  # a debit note confirmed later changes the return too
+
+
+def test_an_iff_month_moving_into_or_out_of_a_quarters_tables_changes_it_and_the_own_instance_does_not():
+    a, iff1, iff2 = ln(1), uuid.UUID(int=11), uuid.UUID(int=12)
+    base = build._fingerprint(INST, [a], 0)
+    assert base == build._fingerprint(INST, [a], 0, (), [INST.id])  # a monthly return or an IFF: the same as before
+    both = build._fingerprint(INST, [a], 0, (), [INST.id, iff1, iff2])
+    assert both != base
+    assert both == build._fingerprint(INST, [a], 0, (), [iff2, INST.id, iff1])
+    assert both != build._fingerprint(INST, [a], 0, (), [INST.id, iff1])  # #489: one month submitted or filed
