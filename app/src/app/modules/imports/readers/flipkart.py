@@ -22,7 +22,8 @@ from ..parsing import FieldKind, FieldSpec, MappingProfile
 from .base import HeaderReader
 
 PERCENT = Decimal(100)
-DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
+# The real report writes Buyer Invoice Date and Invoice Date with a fraction of a second ("...10:00:00.0", #539).
+DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
 
 SALE_EVENTS = ("Sale", "Return")
 SALE_SUBTYPES = ("Sale", "Cancellation", "Return", "Return Cancellation")
@@ -50,8 +51,9 @@ TAX = (
     _money("igst_tax", "IGST Amount"),
     _money("cgst_rate", "CGST Rate"),
     _money("cgst_tax", "CGST Amount"),
-    _money("sgst_rate", "SGST (or UTGST) Rate"),
-    _money("sgst_tax", "SGST (or UTGST) Amount"),
+    # The real report's names first (#539); the spec's description of them is kept as an alias.
+    _money("sgst_rate", "SGST Rate (or UTGST as applicable)", "SGST (or UTGST) Rate"),
+    _money("sgst_tax", "SGST Amount (Or UTGST as applicable)", "SGST (or UTGST) Amount"),
 )
 
 SALES_FIELDS = (
