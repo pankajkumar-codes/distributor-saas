@@ -8,7 +8,7 @@ is an invoice dated by `manifest_date` (`order_date` where there is no manifest 
 dated by `cancel_return_date`. The value is `total_taxable_sale_value` as it stands: it already holds the shipping
 and other charges, so `taxable_shipping` is read and never added (M-6). The file states one `tax_amount`: with the
 customer in the seller's state it is CGST and SGST, each half rounded half up to the paisa, otherwise IGST (M-7). A
-paisa left over from halving is the rounding gap the checks word as rounding (`filing.tax_diff_tolerance`).
+paisa left over from halving is the rounding gap the checks word as rounding (the tax difference tolerance in refdata).
 
 Flipkart (item M-8). A Sale row is an invoice and a Return row a credit note, each by the Buyer Invoice ID and Buyer
 Invoice Date on the row. A Cancellation that carries value is a credit note, and a Return Cancellation is a sale
@@ -17,7 +17,7 @@ credit note takes the absolute value. Flipkart's file has no e-commerce operator
 filled for it here (open for the return build).
 
 Both: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None and the supply class follows
-`documents.supply_class`. Values are rounded half up to the paisa; never binary floating point.
+the same rule as own invoices. Values are rounded half up to the paisa; never binary floating point.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
