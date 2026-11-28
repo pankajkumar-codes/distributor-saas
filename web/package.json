@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p . && vite build",
+    "build": "tsc --noEmit -p . && vite build && node scripts/check-no-sourcemaps.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
