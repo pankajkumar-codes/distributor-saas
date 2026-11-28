@@ -26,7 +26,7 @@ export type Gstr1Row = { instance_id: string; period_label: string; due_date?: s
 export type Gstr1Build = {
   members_count: number;
   findings: { code: string; level: "block" | "warn" | "info"; accepted: boolean }[];
-  export: { to_accept: number };
+  export: { to_accept: number; period_gate?: { kind: string; start: string; reasons: string[] } | null };
 };
 
 /** M3's setup steps, in order, with the button each one gets when it is the current step. */
@@ -97,11 +97,16 @@ function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: bool
     "You file it yourself",
   ];
   const current = done.findIndex((d) => !d);
+  // A business that invoices here makes the file only once the period gate is open (#525): until then the step says why.
+  const pg = build.export.period_gate;
+  const gate = pg && pg.reasons.length > 0 ? `/b/${businessId}/file-period?kind=${pg.kind}&start=${pg.start}` : null;
+  const gateWaits = Boolean(pg?.reasons.includes("period_not_ended"));
+  if (gate) subs[3] = gateWaits ? "After the period ends" : "Two checks first";
   const actions = [
     canUpload ? { label: "Upload your reports", to: `/b/${businessId}/uploads` } : { label: "Open the return", to: ret },
     { label: toFix === 1 ? "Fix 1 thing" : `Fix ${toFix} things`, to: ret },
     { label: "Confirm documents issued", to: ret },
-    { label: "Make the file", to: ret },
+    gate ? { label: gateWaits ? "See when you can file" : "Confirm the two checks", to: gate } : { label: "Make the file", to: ret },
     { label: "Mark it filed", to: ret },
   ];
   return {
@@ -146,15 +151,18 @@ export type Marker = { key: string; label: string; day: string; due: boolean };
 /**
  * The month timeline: today and the GSTR-1 and GSTR-3B due dates from the server (refdata, by the
  * GSTIN's state for a quarterly GSTR-3B; D-106, #424). A return with no date is not drawn; a marker
- * outside this month stays in the list but not on the track.
+ * outside this month stays in the list but not on the track. A marker for a return of another period than `period`
+ * (the card's) names that period.
  */
-export function timeline(today: string, rows: { form: string; due_date?: string | null; due_date_confirmed: boolean }[]) {
+export function timeline(today: string, rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[], period?: string) {
   const [y, m] = today.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const markers: Marker[] = [{ key: "today", label: "Today", day: today, due: false }];
   for (const [form, label] of [["GSTR1", "GSTR-1"], ["GSTR3B", "GSTR-3B"]] as const) {
     const r = rows.find((x) => x.form === form);
-    if (r?.due_date) markers.push({ key: form, label, day: r.due_date, due: true });
+    // A return of another period than the card's (an earlier GSTR-3B still open) says which one it is (#530).
+    const of = r?.period_label && period && r.period_label !== period ? ` (${r.period_label})` : "";
+    if (r?.due_date) markers.push({ key: form, label: `${label}${of}`, day: r.due_date, due: true });
   }
   const month = today.slice(0, 7);
   const at = (day: string) => (Number(day.slice(8, 10)) - 1) / Math.max(daysInMonth - 1, 1);

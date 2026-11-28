@@ -160,6 +160,28 @@ def test_a_finalized_own_invoice_also_puts_the_business_behind_the_gate(shop):  
     assert (closed.status_code, closed.json()["error"]["code"]) == (409, "period_gate_closed")
 
 
+def test_the_return_says_the_period_gate_is_closed_before_the_button_is_pressed(shop):  # noqa: F811
+    """#525: the return detail carries the same rule the export enforces, with the gate's reasons and its period."""
+    pg, biz = shop
+    choose(pg, biz, "monthly")
+    inst = press_instances(pg, biz)
+
+    def export_info():
+        return pg.client.get(f"/api/v1/b/{biz}/returns/{inst}", headers=as_user("alice")).json()["export"]
+
+    assert export_info()["period_gate"] is None  # a marketplace seller files as in R1
+    sale(pg, biz, "P-1", date(2026, 11, 3), practice=True)
+    closed = export_info()
+    assert closed["ready"] is False
+    assert closed["reasons"][0]["code"] == "period_gate"
+    assert closed["period_gate"]["kind"] == "month" and closed["period_gate"]["start"] == "2026-11-01"
+    assert closed["period_gate"]["reasons"]  # the codes the period screen explains
+    both(pg, biz)
+    opened = export_info()
+    assert opened["period_gate"]["reasons"] == []
+    assert all(r["code"] != "period_gate" for r in opened["reasons"])
+
+
 def press_instances(pg, biz) -> uuid.UUID:
     """The GSTR-1 instance of November 2026, made by confirming and pressing the button once."""
     both(pg, biz)
