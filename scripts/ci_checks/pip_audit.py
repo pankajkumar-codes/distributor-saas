@@ -69,7 +69,10 @@ def run_with_retries(args: list[str], *, attempts: int = ATTEMPTS, waits=WAITS, 
             done = runner([sys.executable, "-m", "pip_audit", *args, "-f", "json", "-o", str(out)])
             code = done.returncode
             if out.exists() and out.stat().st_size:
-                return code, json.loads(out.read_text())
+                try:
+                    return code, json.loads(out.read_text())
+                except json.JSONDecodeError:  # cut short (network failure mid-run): retried like no report
+                    pass
         if attempt < attempts:
             wait = waits[min(attempt - 1, len(waits) - 1)]
             print(f"pip-audit gave no report (exit {code}); trying again in {wait}s", file=sys.stderr)

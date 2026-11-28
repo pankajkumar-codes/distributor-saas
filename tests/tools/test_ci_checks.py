@@ -188,3 +188,16 @@ def test_pip_audit_retries_only_when_there_is_no_report():
 def test_pip_audit_gives_up_after_three_tries_without_a_report():
     code, report = pip_audit.run_with_retries([], runner=lambda args: _Done(2), sleep=lambda s: None)
     assert (code, report) == (2, None)
+
+
+def test_pip_audit_retries_a_report_cut_short():
+    calls = []
+
+    def cut_then_whole(args):
+        calls.append(args)
+        out = Path(args[args.index("-o") + 1])
+        out.write_text('{"dependencies": [' if len(calls) == 1 else '{"dependencies": []}')
+        return _Done(1 if len(calls) == 1 else 0)
+
+    code, report = pip_audit.run_with_retries([], runner=cut_then_whole, sleep=lambda s: None)
+    assert (code, report, len(calls)) == (0, {"dependencies": []}, 2)
