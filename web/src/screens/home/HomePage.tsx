@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
@@ -27,6 +27,16 @@ type Home = components["schemas"]["HomeOut"];
 type Drafts = components["schemas"]["DraftPageOut"];
 type Documents = components["schemas"]["DocumentsOut"];
 // LLD-6 §3. The API types it as a plain object until insights (S6) gives it a model.
+// "Not now" on the two-step sign-in prompt keeps it away this long; the server remembers when, on every device.
+export const TOTP_SNOOZE_DAYS = 30;
+
+/** True while the person's last "Not now" (an ISO time from GET /me, or null) is under TOTP_SNOOZE_DAYS old. */
+export function totpSnoozed(dismissedAt: string | null | undefined, now = Date.now()): boolean {
+  if (!dismissedAt) return false;
+  const at = Date.parse(dismissedAt);
+  return Number.isFinite(at) && now - at < TOTP_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 type Nudge = { key: string; severity: "block" | "warn" | "info"; title: string; detail?: string; due?: string; href?: string };
 
 const SEVERITY = { block: "Needs action", warn: "Check", info: "For your information" } as const;
@@ -195,6 +205,14 @@ export function HomePage() {
   });
   // Owners and CAs are asked to turn on two-step sign-in (H-1 item 3); nobody else is asked.
   const me = useMe({ enabled: Boolean(business && TOTP_PROMPTED.has(role)) });
+  // Two-step sign-in stays optional (TD-4a): "Not now" hides the prompt at once and tells the server, which keeps it away
+  // for TOTP_SNOOZE_DAYS. If that call fails, the prompt simply comes back on the next visit.
+  const queryClient = useQueryClient();
+  const [notNowClicked, setNotNowClicked] = useState(false);
+  const notNow = useMutation<unknown, ApiError>({
+    mutationFn: () => call(() => api.POST("/api/v1/me/totp-nudge/dismiss")),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
+  });
   // Warnings from creating the business, handed over by /onboarding/business; gone on reload.
   const state = useLocation().state as { warnings?: unknown } | null;
   const warnings = Array.isArray(state?.warnings) ? state.warnings.filter((w): w is string => typeof w === "string") : [];
@@ -231,7 +249,7 @@ export function HomePage() {
     : null;
   const draftRows = drafts.data?.items ?? [];
   const docRows = docs.data?.documents ?? [];
-  const totp = me.data && !me.data.user.totp_enabled;
+  const totp = me.data && !me.data.user.totp_enabled && !notNowClicked && !totpSnoozed(me.data.user.totp_nudge_dismissed_at);
   const attentionCount = nudges.length + (draftRows.length > 0 ? 1 : 0) + (totp ? 1 : 0);
   const count = (n: number, more = false) => (n > 0 ? <span className="chip chip-warn num">{`${n}${more ? "+" : ""}`}</span> : null);
 
@@ -290,6 +308,16 @@ export function HomePage() {
           <Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/settings/security`}>
             Turn on
           </Link>
+          <Button
+            variant="link"
+            className="btn-sm"
+            onClick={() => {
+              setNotNowClicked(true);
+              notNow.mutate();
+            }}
+          >
+            Not now
+          </Button>
         </div>
       )}
     </div>

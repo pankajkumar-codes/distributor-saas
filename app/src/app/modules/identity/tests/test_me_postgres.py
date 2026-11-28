@@ -194,3 +194,17 @@ def test_a_failed_tx_b_still_signs_out_at_the_provider(env, monkeypatch, caplog)
     assert all(t.revoked for t in idp._refresh.values())  # so every provider token is ended
     assert live(admin) == 2 and len(mail.sent) == sent  # tx B rolled back: no rows revoked, no mail
     assert any(r.levelname == "ERROR" and "tx B failed" in r.getMessage() for r in caplog.records)
+
+
+def test_not_now_on_the_two_step_prompt_is_remembered_for_the_caller_only(env):  # security audit item 10
+    client, _, mail, admin = env
+    ravi = verify(client, sign_up(client, mail, email="ravi@example.com").params["code"], email="ravi@example.com")
+    assert ravi.status_code == 200
+    me = bearer(client)
+    assert client.get("/api/v1/me", headers=me).json()["user"]["totp_nudge_dismissed_at"] is None
+    r = client.post("/api/v1/me/totp-nudge/dismiss", headers=me)
+    assert r.status_code == 204, r.text
+    user = client.get("/api/v1/me", headers=me).json()["user"]
+    assert user["totp_nudge_dismissed_at"] is not None and user["totp_enabled"] is False  # still optional, still off
+    assert one(admin, "select count(*) from identity.users where totp_nudge_dismissed_at is not null") == 1  # not Ravi
+    assert client.post("/api/v1/me/totp-nudge/dismiss").status_code == 401  # needs a signed-in caller
