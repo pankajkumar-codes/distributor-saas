@@ -495,3 +495,18 @@ reasons and decisions stay; nothing is deleted. The rule ships off (`retention.p
 a dry run still counts) and a missing period row means keep. The definer may read only `id, business_id, status, created_at,
 raw_deleted_at` and change only `status, raw_deleted_at, updated_at` on `imports.uploads`; never a file name or checksum.
 
+
+## Marketplace documents (D-127, issue #544, slice D1)
+
+`imports/marketplace_documents.py` turns the included rows of a Meesho or Flipkart run into the same `Doc` objects
+as own invoices (pure, no database). Meesho: the value is `total_taxable_sale_value` (shipping is already in it and
+is never added); tax is CGST and SGST each half of `tax_amount` rounded half up when the customer is in the seller's
+state, else IGST; a sale is dated by `manifest_date` (`order_date` as a fallback), a return by
+`cancel_return_date`; the sub order number stands in as the document number. Flipkart: Sale is an invoice and Return
+a credit note by Buyer Invoice ID and date; a Cancellation with value is a credit note and a Return Cancellation a
+sale document; signed amounts on a credit note are made positive.
+
+**Not done yet (later slices):** nothing calls these mappers. Confirm still says `treatment_unconfirmed` for every
+platform profile, `imports.documents` has no operator GSTIN column, and the return build has no B2CS Type E, no
+E-Commerce GSTIN on B2B and no marketplace netting. Flipkart's file has no operator GSTIN, which still has to be
+sourced. The period field rows and the two Meesho warnings are slice C (#543).

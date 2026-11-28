@@ -378,6 +378,12 @@
 - path: app/src/app/modules/filing/api_table13.py
   value: "500"
   reason: "the most Table 13 rows one request may carry; an input bound, not a tax number"
+- path: app/src/app/modules/imports/marketplace_documents.py
+  value: "0"
+  reason: "a tax head that does not apply to a row (IGST on an in-state row, CGST and SGST on an inter-state one); not a tax value"
+- path: app/src/app/modules/imports/marketplace_documents.py
+  value: "2"
+  reason: "the first two characters of a GSTIN are its state code, and Meesho's one tax amount is halved into CGST and SGST (CA marketplace answer M-7); not a rate"
 - path: app/src/app/modules/filing/gstr3b/purchases.py
   value: "20"
   reason: "bill numbers listed per kept-out reason on the 3B purchase tab (MAX_REFS); display cap, the count is always whole"
