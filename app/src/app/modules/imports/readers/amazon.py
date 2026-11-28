@@ -2,8 +2,7 @@
 `MTR_B2C-...csv` and `MTR_B2B-...csv` files, usually inside a zip, UTF-8 with a BOM.
 
 Written from the spec's header list, then checked against the owner's real reports: both profiles are verified
-(B2C #533, B2B #547; refdata `imports.profile.<id>.verified` true)
-until a real file confirms the headers. Only headers the spec names exactly are read; the shipping,
+(B2C #533, B2B #547; refdata `imports.profile.<id>.verified` true). Only headers the spec names exactly are read; the shipping,
 gift-wrap and TCS columns are not (their exact names are not in the spec, and the shipping value basis
 is open with the CA).
 
