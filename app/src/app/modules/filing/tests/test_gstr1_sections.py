@@ -16,7 +16,6 @@ import pytest
 from app.modules.filing.gstr1 import (
     HSN_TAB,
     PENDING,
-    QUARTER_PENDING,
     ROUTE,
     Amounts,
     BadSupplyLine,
@@ -206,7 +205,7 @@ def test_part_b_iffs_and_the_quarter():
         ("0902", D("10"), amt("4000.00", cgst="100.00", sgst="100.00"))
     ]
     assert liability(quarter, iff_oct, iff_nov) == amt("114000.00", cgst="10000.00", sgst="10000.00")
-    assert QUARTER_PENDING in quarter.pending
+    assert quarter.pending == PENDING  # no extra flag for the quarter: the CA go-live answers keep it as built (D-124)
     # The quarter's Table 12 covers its IFF months, so it reconciles only with them.
     assert not reconciliation_gap(quarter).is_zero()
     assert reconciliation_gap(quarter, iff_builds=[iff_oct, iff_nov]).is_zero()
@@ -331,7 +330,7 @@ def test_an_iff_takes_no_hsn_lines():  # an IFF has no Table 12 (IFFQ FAQ 10)
 def test_every_pending_item_has_plain_words_for_an_owner_and_no_team_references():
     from app.modules.filing.gstr1 import PENDING_PLAIN
 
-    assert set(PENDING_PLAIN) == {*PENDING, QUARTER_PENDING}
+    assert set(PENDING_PLAIN) == set(PENDING)
     assert len({code for code, _ in PENDING_PLAIN.values()}) == len(PENDING_PLAIN)
     for _, text in PENDING_PLAIN.values():
         assert not any(t in text for t in ("gstr1-examples", "LLD", "QA ", "CA-2", "CA-3", "template", "[CA]", "R1b", "refdata", "offline tool recompute"))
@@ -341,12 +340,10 @@ def test_each_team_item_keeps_its_own_plain_code_whatever_the_order():
     from app.modules.filing.gstr1 import PENDING_PLAIN
 
     expect = {
-        "gstr1-examples A6": "credit_notes_in_hsn",
         "CA-2:": "row_tax_rounding",
         "CA-3:": "hsn_quantity_decimals",
         "LLD-5 C-12": "negative_consumer_sales",
         "b2cs Type E": "own_sales_not_via_operator",
-        "gstr1-examples Part B": "quarter_hsn_covers_months",
     }
     for team, (code, _) in PENDING_PLAIN.items():
         assert [c for prefix, c in expect.items() if team.startswith(prefix)] == [code]

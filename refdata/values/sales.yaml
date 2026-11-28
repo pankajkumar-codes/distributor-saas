@@ -43,11 +43,11 @@
   allowed: [gstin_kind_fy]
   kind: product
   valid_from: 2026-11-09
-  source_url: team/docs/lld-4.md
-  source_title: "LLD-4 §2.2 and L4-2: one series per GSTIN, document kind and FY, prefix fixed for the FY"
-  last_checked: 2026-11-09
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-1 (e), settled by the GST CA expert: format, uniqueness per FY and per document type, no reuse (CGST Rules 46(b), 53(1A)(c)); a series per GSTIN, document kind and FY matches the rule"
+  last_checked: 2026-11-28
   status: provisional
-  note: "D-010: the CA confirms the legal scope (CA-1). Another scope is a new allowed value plus code and a migration for its unique index."
+  note: "The GST CA expert settled the legal format and scope on 2026-11-28 (CA-1 (e), ca-golive-queue-answers-v1.md). The row stays provisional only because it is a product row and the loader allows product rows no expert status; a later change of kind is the CEO's call. This does not turn live finalize on: sales.finalize.live stays off until the conditions in ca-invoice-number-copies-answer-v1.md D-010 are met (atomic numbers assigned at finalize, no collision with series the seller used earlier in the FY, the e-invoice threshold guard) and Pankaj approves. Another scope is a new allowed value plus code and a migration for its unique index."
 
 - key: sales.numbering_scope
   value: "gstin_kind_month"

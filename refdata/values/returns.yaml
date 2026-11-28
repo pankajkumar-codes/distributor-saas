@@ -201,8 +201,10 @@
   allowed: [refuse, roll_forward]
   kind: tax
   valid_from: 2017-07-01
-  source_url: team/docs/lld-5.md
-  source_title: "LLD-5 L5-4 (GF-8: a credit note for a locked period goes into the current open period); CEO interim, CA question CA-1 (c)"
-  last_checked: 2026-11-09
-  status: provisional
-  note: "A credit note whose own date's return is not open rolls forward to the return covering today if that is open; otherwise it is refused (PeriodLocked)."
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-1 (c): CGST Act s.34(2) puts a credit note in the return for the month in which it is issued, so rolling forward is the law, not a workaround; LLD-5 L5-4 (GF-8)"
+  last_checked: 2026-11-28
+  status: expert_confirmed
+  confirmed_by: "GST CA expert thread, ca-golive-queue-answers-v1.md"
+  confirmed_on: 2026-11-28
+  note: "A credit note whose own date's return is not open rolls forward to the return covering today if that is open; otherwise it is refused (PeriodLocked). The last date is 30 November after the FY or the annual return date, whichever is earlier (ca-cancel-credit-note-answer-v2.md); the app checks it on the note date."
