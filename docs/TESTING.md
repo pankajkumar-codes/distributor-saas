@@ -82,8 +82,8 @@ old `b/<business>/<area>/` layout now read as missing: delete `build/objects` (o
 `LOCAL_OBJECTS_DIR`) after pulling that change.
 
 LLD-0 §7 checks not in CI yet, and why:
-- `route-coverage` (every route declares its permission and has a tenant test): waits
-  for the LLD-1 routes to settle; the stock-era routes in `identity/api.py` go first.
+- `route-coverage`: done; it runs in CI as `app/tests/test_route_permissions_postgres.py` (every business route declares
+  exactly one permission, and every role without it gets 404).
 - `openapi` (the generated schema matches the committed one): Junior's PR #38.
 - "every tenant table calls `platform.apply_tenant_policies`": no such function yet;
   tenant migrations write the policy pair out, and `migrations` checks ENABLE/FORCE.

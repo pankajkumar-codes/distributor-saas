@@ -6795,6 +6795,18 @@
           "totp_enabled": {
             "title": "Totp Enabled",
             "type": "boolean"
+          },
+          "totp_nudge_dismissed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Nudge Dismissed At"
           }
         },
         "required": [
@@ -21889,6 +21901,21 @@
           }
         },
         "summary": "Totp Remove",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/totp-nudge/dismiss": {
+      "post": {
+        "description": "\"Not now\" on Home's prompt to turn on two-step sign-in (security audit item 10). Two-step stays optional.",
+        "operationId": "dismiss_totp_nudge_api_v1_me_totp_nudge_dismiss_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dismiss Totp Nudge",
         "tags": [
           "me"
         ]
