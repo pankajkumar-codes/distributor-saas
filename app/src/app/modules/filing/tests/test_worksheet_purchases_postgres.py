@@ -33,12 +33,20 @@ def bill(pg, number, on, *, supplier=HERE, purpose="resale", rc=False, cgst="18.
              " '2026-27', :on, :u, :pu, :rc, :ro)", r=r, b=biz, d=d, g=supplier, n=number, on=on, u=uuid.uuid4(), pu=purpose,
          rc=rc, ro=received)
     stock = purpose == "resale"
+    pg.last_review = r
     for no in range(1, lines + 1):
         seed(pg, "insert into imports.purchase_review_lines (id, business_id, review_id, line_no, product_id,"
                  " created_product, product_name, hsn, quantity, taxable_value, gst_rate, igst, cgst, sgst, purpose)"
                  " values (:l, :b, :r, :no, :p, :cp, 'Item', :h, :q, 200, 18, :ig, :cg, :sg, :pu)",
              l=uuid.uuid4(), b=biz, r=r, no=no, p=uuid.uuid4() if stock else None, cp=stock, h="6109" if stock else None,
              q=1 if stock else None, ig=D(igst), cg=D(cgst), sg=D(sgst), pu=purpose)
+
+
+def supplier_note(pg, review, number, on, *, kind="credit", supplier=HERE, cgst="9.00", sgst="9.00", igst="0", biz):
+    seed(pg, "insert into imports.purchase_notes (id, business_id, review_id, kind, supplier_gstin, note_number, note_key,"
+             " fy, note_date, taxable_value, igst, cgst, sgst, created_by) values (:i, :b, :r, :k, :g, :n, :n, '2026-27',"
+             " :on, 50, :ig, :cg, :sg, :u)", i=uuid.uuid4(), b=biz, r=review, k=kind, g=supplier, n=number, on=on,
+         ig=D(igst), cg=D(cgst), sg=D(sgst), u=uuid.uuid4())
 
 
 def route(b, inst):
@@ -85,6 +93,28 @@ def test_a_bill_counts_in_the_month_its_goods_arrived(ws):  # noqa: F811
     out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
     assert out["sections"][0]["bills"] == 2
     assert out["total"]["cgst"] == "36.00"
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_supplier_notes_count_in_their_own_month_credit_off_and_debit_on(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "SEP-1", date(2026, 9, 10), biz=b)  # last period's bill
+    sep = pg.last_review
+    bill(pg, "OCT-1", date(2026, 10, 3), biz=b)  # 18 + 18
+    oct_ = pg.last_review
+    supplier_note(pg, sep, "CN-1", date(2026, 10, 5), biz=b)  # credit on last month's bill, dated this month
+    supplier_note(pg, oct_, "DN-1", date(2026, 10, 6), kind="debit", cgst="1.00", sgst="1.00", biz=b)
+    supplier_note(pg, oct_, "CN-NOV", date(2026, 11, 2), biz=b)  # next month's
+    bill(pg, "RC-1", date(2026, 9, 1), rc=True, biz=b)
+    supplier_note(pg, pg.last_review, "CN-RC", date(2026, 10, 7), biz=b)  # follows its reverse-charge bill out
+    bill(pg, "Z-1", date(2026, 9, 1), biz=b)
+    supplier_note(pg, pg.last_review, "CN-Z", date(2026, 10, 8), cgst="0", sgst="0", biz=b)  # no tax: changes nothing
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert [(n["key"], n["notes"], n["taxes"]["cgst"], n["refs"]) for n in out["notes"]] == [
+        ("credit", 1, "9.00", ["CN-1 (on SEP-1)"]), ("debit", 1, "1.00", ["DN-1 (on OCT-1)"])]
+    assert out["total"]["cgst"] == "10.00"  # 18 - 9 + 1
+    assert [(e["key"], e["bills"], e["notes"], e["refs"]) for e in out["excluded"]] == [
+        ("reverse_charge", 0, 1, ["CN-RC (on RC-1)"])]
 
 
 @pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
