@@ -43,8 +43,8 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   // Upload a photo of a supplier invoice: it is kept and the business types it in.
   await page.goto(`/b/${businessId}/purchases`);
   await expect(page.getByRole("heading", { name: "Purchase invoices" })).toBeVisible();
-  await page.getByLabel("Choose an invoice (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "supplier-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
-  const toCheck = page.getByRole("link", { name: /Invoice to type in from supplier-bill\.jpg/ });
+  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "supplier-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  const toCheck = page.getByRole("row", { name: /supplier-bill\.jpg/ }).getByRole("link", { name: /Invoice to type in/ });
   await expect(toCheck).toBeVisible({ timeout: 20_000 });
   await noSeriousAxeFindings(page);
   await toCheck.click();

@@ -86,8 +86,8 @@ test("catalogue screens: MRP, pages of five, one screen each", async ({ page }, 
 
   await page.goto(`${b}/purchases`);
   await expect(page.getByRole("heading", { level: 1, name: "Purchase invoices" })).toBeVisible();
-  await page.getByLabel("Choose an invoice (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "catalogue-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
-  const toCheck = page.getByRole("link", { name: /Invoice to type in from catalogue-bill\.jpg/ });
+  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "catalogue-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  const toCheck = page.getByRole("row", { name: /catalogue-bill\.jpg/ }).getByRole("link", { name: /Invoice to type in/ });
   await expect(toCheck).toBeVisible({ timeout: 20_000 });
   await fitsOneScreen(page);
   await toCheck.click();
