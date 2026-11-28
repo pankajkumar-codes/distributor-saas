@@ -92,3 +92,54 @@ def test_a_workbook_with_no_sheet_a_reader_names_is_an_unknown_layout(shop):  # 
     upload_id, _ = upload(shop, "flipkart", NAME, buf.getvalue(), XLSX)
     run_jobs(shop)
     assert state(shop, upload_id)["status"] == "rejected"
+
+
+def _stage(shop, sales, notes=()):  # noqa: F811
+    from .test_uploads_postgres import get
+    pg, biz, _ = shop
+    upload_id, _ = upload(shop, "flipkart", NAME, fx.workbook(sales, list(notes)), XLSX)
+    assert run_jobs(shop) == ["done"]
+    runs = {r.profile_id: r.id for r in pg.owner.connect().execute(text("select id, profile_id from imports.import_runs"))}
+    return {pid: get(pg, f"/api/v1/b/{biz}/runs/{rid}/rows").json()["rows"] for pid, rid in runs.items()}
+
+
+def test_a_return_cancellation_is_kept_beside_its_return_and_a_plain_cancellation_with_value_is_held(shop):  # noqa: F811
+    """D-124: imports.flipkart_return_cancellation = net_against_return, through the real pipeline."""
+    rows = _stage(shop, [
+        fx.sale("1", gstin=GSTIN, event="Return", sub="Return", taxable="-100.0", invoice="-118.0"),
+        fx.sale("1", gstin=GSTIN, event="Return", sub="Return Cancellation", taxable="100.0", invoice="118.0"),
+        fx.sale("2", gstin=GSTIN, sub="Cancellation", taxable="100.0", invoice="118.0"),
+    ])["flipkart/orders@1"]
+    by = {(r["values"].get("Order Item Id") or r["values"].get("Order Item ID"), r["values"].get("Event Sub Type")): r
+          for r in rows}
+    assert by[("OI-1", "Return")]["status"] == "new"
+    assert by[("OI-1", "Return Cancellation")]["status"] == "new"
+    assert (by[("OI-2", "Cancellation")]["status"], by[("OI-2", "Cancellation")]["hold_reason"]) == ("held", "sanity")
+
+
+def test_a_cash_back_row_offers_i_paid_for_this_cash_back_and_nothing_else_releases_it(shop):  # noqa: F811
+    """D-124: imports.cashback_treatment = hold_until_seller_confirms. The seller's statement is `accept` with its own wording."""
+    import uuid
+
+    from .conftest import new_business
+    from .test_uploads_postgres import post
+    pg, biz, _ = shop
+    (row,) = _stage(shop, [fx.sale("1", gstin=GSTIN)], [fx.note("CN-1", gstin=GSTIN)])["flipkart/cashback@1"]
+    assert (row["status"], row["hold_reason"]) == ("held", "cashback_adjustment")
+    actions = {a["action"]: a for a in row["allowed_actions"]}
+    assert list(actions) == ["set_aside", "accept"]
+    assert actions["accept"]["label"] == "I paid for this cash back"
+    assert "bank or Flipkart paid" in actions["accept"]["effect_note"]
+    url = f"/api/v1/b/{biz}/rows/{row['row_id']}/resolve"
+    # A note is required, like every decision; another business gets 404 and nothing is recorded.
+    assert post(pg, url, {"action": "accept", "note": ""}, key=uuid.uuid4().hex).status_code == 422
+    other = new_business(pg, "bob")
+    assert post(pg, f"/api/v1/b/{other}/rows/{row['row_id']}/resolve", {"action": "accept", "note": "Mine"},
+                sub="bob", key=uuid.uuid4().hex).status_code == 404
+    assert scalar(pg.owner, "select count(*) from imports.row_resolutions") == 0
+    done = post(pg, url, {"action": "accept", "note": "Offer ran on my listing, I paid"}, key=uuid.uuid4().hex)
+    assert done.status_code == 200
+    assert done.json()["resolution"]["action"] == "accept" and done.json()["allowed_actions"] == []
+    audit = scalar(pg.owner, "select data::text from platform.audit_log where action = 'imports.row_accepted'")
+    assert '"hold_reason": "cashback_adjustment"' in audit
+
