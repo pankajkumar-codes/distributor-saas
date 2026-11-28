@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canCreateDocuments } from "../../auth/roles";
+import { canCreateDocuments, canViewDocuments } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
@@ -23,7 +23,8 @@ export function DocumentsPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canCreateDocuments(business.role));
+  const allowed = Boolean(business && canViewDocuments(business.role)); // documents.view: the CA reads too (#522)
+  const mayCreate = Boolean(business && canCreateDocuments(business.role));
   const [page, setPage] = useState(0);
   const list = useQuery<Page, ApiError>({
     queryKey: ["b", businessId, "drafts", "documents", "page", page],
@@ -44,11 +45,15 @@ export function DocumentsPage() {
         <p className="eyebrow">Sell / Issued invoices</p>
         <div className="between">
           <h1>Issued invoices</h1>
-          <Link className="btn btn-primary" to={`/b/${businessId}/invoices/new`}>
-            New invoice
-          </Link>
+          {mayCreate && (
+            <Link className="btn btn-primary" to={`/b/${businessId}/invoices/new`}>
+              New invoice
+            </Link>
+          )}
         </div>
-        <p className="hint">Issued invoices are locked. To lower what a buyer owes, open the invoice and choose Adjust invoice.</p>
+        <p className="hint">
+          Issued invoices are locked.{mayCreate && " To lower what a buyer owes, open the invoice and choose Adjust invoice."}
+        </p>
         {list.error && <Banner tone="error">{errorText(list.error)}</Banner>}
         {list.isPending && <Loading query={list} />}
         {list.isSuccess && (
