@@ -51,7 +51,8 @@ SALES_COLUMNS = ("source_kind", "source_ref", "doc_number", "doc_date", "doc_kin
                  "doc_value")
 PURCHASE_COLUMNS = ("supplier_gstin", "supplier_name", "doc_number", "doc_date", "file_name", "source_pages",
                     "source_page", "source_line_no", "line_no", "product_name", "hsn", "unit", "quantity", "taxable_value",
-                    "gst_rate", "igst", "cgst", "sgst", "cess", "invoice_total", "purpose", "reverse_charge")
+                    "gst_rate", "igst", "cgst", "sgst", "cess", "invoice_total", "purpose", "reverse_charge",
+                    "received_on")
 PRACTICE_COLUMNS = ("doc_kind", "doc_number", "doc_date", "counterparty_gstin", "taxable_total", "igst_total",
                     "cgst_total", "sgst_total", "cess_total", "doc_total")
 SALES_HEADERS = ("Source", "Reference", "Number", "Date", "Kind", "Supply class", "Buyer GSTIN", "Place of supply",
@@ -59,7 +60,8 @@ SALES_HEADERS = ("Source", "Reference", "Number", "Date", "Kind", "Supply class"
                  "Document value")
 PURCHASE_HEADERS = ("Supplier GSTIN", "Supplier name", "Invoice number", "Date", "File", "File pages", "Page read from",
                     "Line read from", "Line", "Product or item", "HSN", "Unit", "Quantity", "Taxable value", "Rate %", "IGST",
-                    "CGST", "SGST/UTGST", "Cess", "Invoice total", "Section", "Reverse charge")
+                    "CGST", "SGST/UTGST", "Cess", "Invoice total", "Section", "Reverse charge",
+                    "Goods received on")
 SECTION_NAMES = {"resale": "Goods I'll sell", "business_use": "Setup and business use"}  # D-129
 PRACTICE_HEADERS = ("Kind", "Number", "Date", "Buyer GSTIN", "Taxable value", "IGST", "CGST", "SGST/UTGST", "Cess", "Total")
 REVIEW_AT = len(PURCHASE_COLUMNS)  # review_id follows the view's own columns in each purchase row
@@ -253,6 +255,7 @@ def build_register(gstin: str, period: Period, purchases) -> bytes:
             "supplier_gstin": g("supplier_gstin"), "supplier_name": g("supplier_name"), "number": g("doc_number"),
             "date": g("doc_date").isoformat(), "invoice_total": _text(g("invoice_total")) or None,
             "section": g("purpose"), "reverse_charge": g("reverse_charge"),
+            "received_on": g("received_on") and g("received_on").isoformat(),
             "source": {"file_id": str(g("file_id")), "file_name": g("file_name"), "pages": list(g("source_pages"))},
             "lines": []})
         inv["lines"].append({

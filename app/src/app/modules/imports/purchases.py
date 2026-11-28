@@ -174,6 +174,7 @@ class Confirmed:
     purpose: str = "resale"
     reverse_charge: bool = False
     tax_total: Decimal = Decimal()  # IGST + CGST + SGST + cess over the lines, as confirmed
+    received_on: date | None = None  # when the goods arrived, if not on the bill date: the credit's month (#550)
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -417,13 +418,16 @@ def _fold(number: str) -> str:
 
 def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, supplier_name: str | None, doc_number: str,
             doc_date: date, invoice_total: Decimal | None, lines: list[LineIn], today: date, purpose: str = "resale",
-            reverse_charge: bool = False) -> Confirmed:
+            reverse_charge: bool = False, received_on: date | None = None) -> Confirmed:
     """Records what the business checked. The values are validated here, whatever the screen did: the GSTIN and HSN
     patterns and the line cap are refdata; a tax column is never recomputed or "fixed", only checked for shape.
 
     `purpose` (D-129) is the section the business confirms the bill under, whatever section it was uploaded in: "resale"
     receives every line into a product with a stock-in movement; "business_use" receives nothing (no product, no stock)
-    and the bill counts only for the purchase register and the GSTR-3B worksheet."""
+    and the bill counts only for the purchase register and the GSTR-3B worksheet.
+
+    `received_on` (#550) is when the goods or services arrived, for the last lot. Input tax credit is due only then
+    (s.16(2)(b)), so the GSTR-3B worksheet counts the bill in that month. None means on the bill date."""
     purpose = _purpose(purpose) or "resale"
     if not isinstance(reverse_charge, bool):
         raise Invalid("reverse_charge_invalid", "Say whether this bill is under reverse charge", field="reverse_charge")
@@ -442,6 +446,12 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
         raise Invalid("doc_number_invalid", "Give the invoice number as printed", field="doc_number")
     if doc_date > today:
         raise Invalid("doc_date_in_future", "The invoice date can't be in the future", field="doc_date")
+    if received_on == doc_date:
+        received_on = None
+    if received_on is not None and received_on < doc_date:
+        raise Invalid("received_on_before_bill", "The goods can't arrive before the bill date", field="received_on")
+    if received_on is not None and received_on > today:
+        raise Invalid("received_on_in_future", "The date the goods arrived can't be in the future", field="received_on")
     name = (supplier_name or "").strip() or None
     if name is not None and (len(name) > 120 or not name.isprintable()):
         raise Invalid("supplier_name_invalid", "The supplier's name is too long", field="supplier_name")
@@ -466,11 +476,11 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
         with tx.begin_nested():  # two confirms of one invoice from different files can pass the check together
             tx.execute(
                 text("insert into imports.purchase_reviews (id, business_id, draft_id, decision, supplier_gstin,"
-                     " supplier_name, doc_number, doc_key, fy, doc_date, invoice_total, created_by, purpose, reverse_charge)"
-                     " values (:i, :b, :d, 'confirmed', :g, :sn, :n, :k, :fy, :dd, :t, :me, :pu, :rc)"),
+                     " supplier_name, doc_number, doc_key, fy, doc_date, invoice_total, created_by, purpose, reverse_charge,"
+                     " received_on) values (:i, :b, :d, 'confirmed', :g, :sn, :n, :k, :fy, :dd, :t, :me, :pu, :rc, :ro)"),
                 {"i": review_id, "b": _business(uow), "d": draft_id, "g": supplier_gstin, "sn": name, "n": number,
                  "k": key, "fy": fy, "dd": doc_date, "t": invoice_total, "me": uow.principal.user_id, "pu": purpose,
-                 "rc": reverse_charge})
+                 "rc": reverse_charge, "ro": received_on})
     except IntegrityError as exc:
         if "purchase_reviews_one_confirmed" not in str(exc.orig):
             raise
@@ -506,7 +516,7 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
                        "reverse_charge": reverse_charge})
     tax = sum((ln.igst + ln.cgst + ln.sgst + ln.cess for ln in lines), Decimal())
     return Confirmed(review_id, draft_id, supplier_gstin, name, number, doc_date, invoice_total, len(lines),
-                     get_clock().now(), tuple(received), tuple(warnings), purpose, reverse_charge, tax)
+                     get_clock().now(), tuple(received), tuple(warnings), purpose, reverse_charge, tax, received_on)
 
 
 def _already_confirmed(tx, business_id: uuid.UUID, gstin: str, fy: str, key: str) -> bool:
@@ -608,7 +618,7 @@ def discard(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
 def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[Confirmed], bool]:
     rows = uow.tx.execute(
         text("select r.id, r.draft_id, r.supplier_gstin, r.supplier_name, r.doc_number, r.doc_date, r.invoice_total,"
-             " t.n, r.created_at, r.purpose, r.reverse_charge, t.tax"
+              " t.n, r.created_at, r.purpose, r.reverse_charge, t.tax, r.received_on"
              " from imports.purchase_reviews r cross join lateral (select count(*) as n,"
              "  coalesce(sum(l.igst + l.cgst + l.sgst + l.cess), 0) as tax from imports.purchase_review_lines l"
              "  where l.review_id = r.id and l.business_id = r.business_id) t"
@@ -616,6 +626,7 @@ def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None
              " order by r.doc_date desc, r.id desc limit :n offset :o"),
         {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
     out = []
-    for *head, purpose_, reverse_charge, tax_total in rows[:limit]:
-        out.append(Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total))
+    for *head, purpose_, reverse_charge, tax_total, received_on in rows[:limit]:
+        out.append(Confirmed(*head, purpose=purpose_, reverse_charge=reverse_charge, tax_total=tax_total,
+                             received_on=received_on))
     return out, len(rows) > limit

@@ -44,7 +44,7 @@ type LineState = {
   match: { product_id: string; code: string; name: string } | null; // the one product with this line's name (D-129)
 };
 
-type Head = { gstin: string; supplierName: string; number: string; date: string; total: string };
+type Head = { gstin: string; supplierName: string; number: string; date: string; total: string; received?: string };
 
 /** The reader writes DD-MM-YYYY; the date input wants YYYY-MM-DD. Anything else is left blank to type. */
 const WARNING_TEXT = {
@@ -111,6 +111,8 @@ export function confirmBody(head: Head, lines: LineState[], purpose: Purpose = "
     supplier_name: head.supplierName.trim() || null,
     doc_number: head.number.trim(),
     doc_date: head.date,
+    // When the goods arrived, if later than the bill (#550): the GSTR-3B worksheet counts the bill's tax in that month.
+    received_on: head.received?.trim() || null,
     invoice_total: head.total.trim() || null,
     lines: lines.map((l) => ({
       draft_line_id: l.draftLineId,
@@ -275,12 +277,13 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
       {draft.decision && <Banner>This invoice was {draft.decision}. It can't be changed.</Banner>}
       <fieldset disabled={decided || !mayEdit} className="plain">
         <section className="panel" aria-label="Supplier invoice">
-        <div className="f5 pad">
+        <div className="f6 pad">
         <Field label="Supplier GSTIN" {...headCheck("supplier_gstin")} value={head.gstin} onChange={(e) => setHead({ ...head, gstin: e.target.value })} error={fieldError(err, "supplier_gstin")} />
         <Field label="Supplier name (optional)" value={head.supplierName} onChange={(e) => setHead({ ...head, supplierName: e.target.value })} />
         <Field label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} error={fieldError(err, "doc_number")} />
         <Field label="Invoice date" {...headCheck("doc_date")} type="date" value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} error={fieldError(err, "doc_date")} />
         <Field label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} />
+        <Field label="Received on (optional)" type="date" value={head.received ?? ""} onChange={(e) => setHead({ ...head, received: e.target.value })} error={fieldError(err, "received_on")} title="When the goods arrived, if after the bill date. The tax counts in that month on your GSTR-3B worksheet." />
         </div>
         </section>
 

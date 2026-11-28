@@ -234,6 +234,7 @@ class PurchaseConfirmIn(BaseModel):
     lines: list[PurchaseLineIn]
     purpose: Purpose = "resale"  # the section the bill is confirmed under; business_use adds no product or stock
     reverse_charge: bool = False  # the buyer pays the tax; kept out of the GSTR-3B 4(A)(5) total
+    received_on: date | None = None  # when the goods arrived, if later than the bill: the credit's month (#550)
 
 
 class PurchaseReceivedOut(BaseModel):
@@ -263,6 +264,7 @@ class PurchaseConfirmedOut(BaseModel):
     purpose: Purpose = "resale"
     reverse_charge: bool = False
     tax_total: str = "0"  # IGST + CGST + SGST + cess, as confirmed
+    received_on: date | None = None  # null: the goods arrived on the bill date
 
 
 class PurchaseConfirmedListOut(BaseModel):
@@ -278,7 +280,8 @@ def _confirmed_out(c: purchases.Confirmed) -> PurchaseConfirmedOut:
                         received=[PurchaseReceivedOut(line_no=n, product_id=str(p), created_product=cp, price_needed=pn)
                                   for n, p, cp, pn in c.received],
                         warnings=[PurchaseWarningOut(line_no=n, code=code) for n, code in c.warnings],
-                        purpose=c.purpose, reverse_charge=c.reverse_charge, tax_total=str(c.tax_total))
+                        purpose=c.purpose, reverse_charge=c.reverse_charge, tax_total=str(c.tax_total),
+                        received_on=c.received_on)
 
 
 @router.post("/b/{business_id}/purchase-drafts/{draft_id}/confirm", status_code=http.HTTP_201_CREATED,
@@ -309,7 +312,8 @@ def _confirm(uow, draft_id: str, body: PurchaseConfirmIn, clock: Clock) -> Purch
     done = purchases.confirm(uow, parse_id(draft_id), supplier_gstin=body.supplier_gstin,
                              supplier_name=body.supplier_name, doc_number=body.doc_number, doc_date=body.doc_date,
                              invoice_total=None if body.invoice_total is None else to_decimal(body.invoice_total, "invoice_total"),
-                             lines=lines, today=clock.today(), purpose=body.purpose, reverse_charge=body.reverse_charge)
+                             lines=lines, today=clock.today(), purpose=body.purpose, reverse_charge=body.reverse_charge,
+                             received_on=body.received_on)
     return _confirmed_out(done)
 
 
