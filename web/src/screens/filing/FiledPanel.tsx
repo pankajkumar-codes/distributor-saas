@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 
 import { errorText } from "../../api/errors";
 import { canLockReturns, canUnlockReturns } from "../../auth/roles";
-import { formatDate } from "../../format/dates";
+import { formatDate, todayIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { FileResult } from "./ExportPanel";
-import { useChanges, useLockFile, useMarkFiled, useUnlock } from "./export";
+import { useChanges, useClearSubmitted, useLockFile, useMarkFiled, useMarkSubmitted, useUnlock } from "./export";
 import { Panel } from "./ledger";
 import type { ReturnDetail } from "./returns";
 
@@ -87,6 +87,81 @@ function MarkFiled({ businessId, instance }: { businessId: string; instance: Ins
   );
 }
 
+/**
+ * An IFF submitted on the GST portal but not filed yet (#489, D-122). It can still be filed and must be, so its invoices
+ * stay out of the quarterly GSTR-1, which waits until the IFF is marked filed.
+ */
+function Submitted({ businessId, instance }: { businessId: string; instance: Instance }) {
+  const [on, setOn] = useState("");
+  const [reason, setReason] = useState("");
+  const [clearing, setClearing] = useState(false);
+  const [marking, setMarking] = useState(false); // one line until asked for: the panel sits on one-screen pages too
+  const mark = useMarkSubmitted(businessId, instance.instance_id);
+  const clear = useClearSubmitted(businessId, instance.instance_id);
+  if (instance.submitted_on) {
+    return (
+      <div className="pad stack">
+        <Banner>
+          You submitted this IFF on the portal on {formatDate(instance.submitted_on)} and have not filed it yet. File it on the portal, then mark it filed below. Until then its invoices stay in this IFF and the quarterly GSTR-1 can't be made.
+        </Banner>
+        {clearing ? (
+          <form
+            className="stack"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              clear.mutate(reason.trim(), { onSuccess: () => setClearing(false) });
+            }}
+          >
+            <Field label="Why are you taking back the submitted mark?" value={reason} onChange={(e) => setReason(e.target.value)} hint="Its invoices go back into the quarterly GSTR-1." error={clear.isError && clear.error.field === "reason" ? errorText(clear.error) : undefined} />
+            {clear.isError && clear.error.field !== "reason" && <Banner tone="error">{errorText(clear.error)}</Banner>}
+            <Button type="submit" variant="secondary" className="btn-sm" busy={clear.isPending} disabled={!reason.trim()}>
+              Take back the submitted mark
+            </Button>
+          </form>
+        ) : (
+          <p className="hint">
+            <Button variant="link" onClick={() => setClearing(true)}>
+              Not submitted after all?
+            </Button>{" "}
+            You give a reason.
+          </p>
+        )}
+      </div>
+    );
+  }
+  const error = mark.isError && mark.error.field === "submitted_on" ? errorText(mark.error) : undefined;
+  if (!marking) {
+    return (
+      <p className="pad hint">
+        <Button variant="link" onClick={() => setMarking(true)}>
+          Submitted it on the portal but not filed yet?
+        </Button>{" "}
+        Mark it submitted, so its invoices stay out of the quarterly GSTR-1.
+      </p>
+    );
+  }
+  return (
+    <form
+      className="pad stack"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        mark.mutate(on, { onSuccess: () => setMarking(false) });
+      }}
+    >
+      <p className="hint">The date you submitted this IFF on the portal. File it there later, then mark it filed below.</p>
+      <div className="f2">
+        <Field label="Date you submitted it" type="date" value={on} min={instance.period_end} max={todayIst()} onChange={(e) => setOn(e.target.value)} error={error} />
+      </div>
+      {mark.isError && !error && <Banner tone="error">{errorText(mark.error)}</Banner>}
+      <Button type="submit" variant="secondary" className="btn-sm" busy={mark.isPending} disabled={!on}>
+        Mark as submitted, not filed
+      </Button>
+    </form>
+  );
+}
+
 function Locked({ businessId, instance, role }: { businessId: string; instance: Instance; role: string }) {
   const kept = useLockFile(businessId, instance.instance_id);
   const unlock = useUnlock(businessId, instance.instance_id);
@@ -140,8 +215,11 @@ function Locked({ businessId, instance, role }: { businessId: string; instance: 
   );
 }
 
-/** Record that the return was filed on the portal and lock it, or show that it is locked (R1-M8 S6). */
-export function FiledPanel({ businessId, instance, role }: { businessId: string; instance: Instance; role: string }) {
+/**
+ * Record that the return was filed on the portal and lock it, or show that it is locked (R1-M8 S6). `offerSubmitted`: on
+ * the IFF's own page, also the "submitted, not filed" mark (#489); the one-screen period page leaves it out.
+ */
+export function FiledPanel({ businessId, instance, role, offerSubmitted = false }: { businessId: string; instance: Instance; role: string; offerSubmitted?: boolean }) {
   if (instance.status !== "open" && instance.status !== "unlocked" && instance.status !== "filed_locked") return null;
   return (
     <Panel title={instance.status === "filed_locked" ? "Filed" : "After you file on the portal"} aside={instance.status === "filed_locked" ? <span className="chip chip-ok">Filed and locked</span> : undefined}>
@@ -149,7 +227,10 @@ export function FiledPanel({ businessId, instance, role }: { businessId: string;
       {instance.status === "filed_locked" ? (
         <Locked businessId={businessId} instance={instance} role={role} />
       ) : canLockReturns(role) ? (
-        <MarkFiled businessId={businessId} instance={instance} />
+        <>
+          {offerSubmitted && instance.form === "IFF" && instance.status === "open" && <Submitted businessId={businessId} instance={instance} />}
+          <MarkFiled businessId={businessId} instance={instance} />
+        </>
       ) : (
         <p className="pad hint">The owner, an admin or the CA marks a return filed once it is filed on the portal.</p>
       )}

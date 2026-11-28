@@ -67,6 +67,7 @@ class ReturnOut(BaseModel):
     status: Literal["open", "filed_locked", "unlocked", "skipped"]
     filed_on: date | None = None  # when the user filed it on the portal, once it is locked
     arn: str | None = None  # the acknowledgement number they gave
+    submitted_on: date | None = None  # an open IFF the user submitted on the portal and has not filed yet (#489)
 
 
 def _filed_on_arn(tx, inst) -> dict:
@@ -81,6 +82,14 @@ def _filed_on_arn(tx, inst) -> dict:
         {"i": inst.id},
     ).first()
     return {} if r is None else {"filed_on": r.filed_on, "arn": r.arn}
+
+
+def _status_extra(tx, inst) -> dict:
+    """The filed date and ARN of a locked return, or the submitted date of an open IFF marked submitted (#489)."""
+    if inst.form == "IFF" and inst.status == "open":
+        on = periods.submitted_on(tx, [inst.id]).get(inst.id)
+        return {} if on is None else {"submitted_on": on}
+    return _filed_on_arn(tx, inst)
 
 
 class ReturnsOut(BaseModel):
@@ -119,7 +128,7 @@ def list_returns(uow: BusinessUoW, clock: Today, fy: Annotated[str | None, Query
                 instance_id=str(inst.id), form=inst.form, period=periods.period_key(inst),
                 period_label=periods.period_label(inst), period_start=inst.period_start,
                 period_end=inst.period_end, due_date=due.date, due_date_confirmed=due.confirmed,
-                due_date_source_url=due.source_url, status=inst.status, **_filed_on_arn(uow.tx, inst),
+                due_date_source_url=due.source_url, status=inst.status, **_status_extra(uow.tx, inst),
             ))  # fmt: skip
     return ReturnsOut(fy=fy, gstin=gstin, filing_frequency=None if current is None else current.frequency, returns=out)
 
@@ -497,7 +506,7 @@ def get_return(instance_id: str, uow: BusinessUoW) -> ReturnDetailOut:
             instance_id=str(inst.id), form=inst.form, period=periods.period_key(inst),
             period_label=periods.period_label(inst), period_start=inst.period_start, period_end=inst.period_end,
             due_date=due.date, due_date_confirmed=due.confirmed, due_date_source_url=due.source_url, status=inst.status,
-            **_filed_on_arn(uow.tx, inst),
+            **_status_extra(uow.tx, inst),
         ),
         draft=b.draft, banner=BANNER if b.draft else None, fingerprint=b.fingerprint, line_items=b.line_items,
         members_count=len(b.members),
@@ -679,6 +688,38 @@ def mark_completed(instance_id: str, body: CompletedIn, uow: BusinessUoW, clock:
     IFF is locked as it is now with the reason "Filed outside Kartaa"; 409 `period_not_open` when it is already locked."""
     inst = _any_instance_or_404(uow, instance_id)
     return CompletedOut(**lock.mark_completed_outside(uow, inst.id, body.filed_on, body.arn, clock.today()))
+
+
+class SubmittedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    submitted_on: date
+
+
+class SubmittedOut(BaseModel):
+    submitted_on: date | None  # None once the mark is taken back
+
+
+class ClearSubmittedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str
+
+
+@router.post("/returns/{instance_id}/submitted", dependencies=LOCK)
+def mark_submitted(instance_id: str, body: SubmittedIn, uow: BusinessUoW, clock: Today) -> SubmittedOut:
+    """An IFF the user submitted on the GST portal and has not filed yet (#489, D-122). Its documents stay with the IFF and
+    the quarterly GSTR-1 is blocked (C-20) until the IFF is marked filed. 409 `not_iff`, `period_not_open`,
+    `already_submitted` or `quarter_locked`; 422 for a date in the future, before the month ends or after the due date."""
+    inst = _instance_or_404(uow, instance_id)
+    return SubmittedOut(**lock.mark_submitted(uow, inst.id, body.submitted_on, clock.today()))
+
+
+@router.post("/returns/{instance_id}/submitted/clear", dependencies=LOCK)
+def clear_submitted(instance_id: str, body: ClearSubmittedIn, uow: BusinessUoW) -> SubmittedOut:
+    """Takes back a submitted mark made by mistake, with a reason; the IFF's documents go back to the quarter (C-19)."""
+    inst = _instance_or_404(uow, instance_id)
+    return SubmittedOut(**lock.clear_submitted(uow, inst.id, body.reason))
 
 
 @router.get("/returns/{instance_id}/lock-file", dependencies=PREPARE)
