@@ -378,9 +378,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S1: Amazon MTR B2C layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2c_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S1: Amazon MTR B2C layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (33 of 33 headers, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.amazon_mtr_b2b_v1.verified
@@ -528,9 +539,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S3: Meesho layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S3: Meesho tcs_sales layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (every header found, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.profile.meesho_returns_v1.verified
@@ -538,9 +560,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/gst/platform-reader-spec.md
   source_title: "R1-M4 S3: Meesho layout built from the spec; stays false until a real report is checked on the owner's machine"
   last_checked: 2026-11-13
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/gst/platform-reader-spec.md
+  source_title: "R1-M4 S3: Meesho tcs_sales_return layout checked 28-Nov-2026 against the owner's real July-September 2026 reports with scripts/check_reader.py (every header found, every row read), #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.action.enter_hsn.label
@@ -688,9 +721,20 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-28
   source_url: team/engineering/r1-m5-own-excel.md
   source_title: "R1-M5: our own layout; stays false until the owner has filled one real month and run the local checker"
   last_checked: 2026-11-14
+  status: provisional
+
+- key: imports.profile.own_invoices_excel_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-28
+  source_url: team/engineering/r1-m5-own-excel.md
+  source_title: "R1-M5: our own layout, the same columns as the template download; verified by CEO decision 28-Nov-2026, #533"
+  last_checked: 2026-11-28
   status: provisional
 
 - key: imports.pdf.max_pages

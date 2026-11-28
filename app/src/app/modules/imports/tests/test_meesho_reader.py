@@ -104,5 +104,5 @@ def test_personal_and_operator_columns_are_not_stored_as_personal_data():
     assert "Made Up Supplier" not in str(row.raw) + str(row.normalized)
 
 
-def test_the_profiles_are_unverified_until_a_real_file_confirms_them():
-    assert not SALES.profile().verified and not RETURNS.profile().verified
+def test_both_profiles_are_verified_against_real_reports():
+    assert SALES.profile().verified and RETURNS.profile().verified

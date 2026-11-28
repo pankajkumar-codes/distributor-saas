@@ -35,7 +35,7 @@ def rows_of(pg):
         text("select row_number, status, hold_reason from imports.import_rows order by row_number")).all()
 
 
-def test_a_workbook_is_staged_with_the_hold_and_an_unverified_note(shop):  # noqa: F811
+def test_a_workbook_is_staged_with_the_hold_and_a_verified_layout(shop):  # noqa: F811
     pg, _, _ = shop
     upload_id, _ = upload(shop, "own_invoices_excel", "invoices.xlsx", book(), XLSX)
     assert run_jobs(shop) == ["done"]
@@ -43,7 +43,7 @@ def test_a_workbook_is_staged_with_the_hold_and_an_unverified_note(shop):  # noq
     assert (out["status"], out["reject_reason"]) == ("parsed", None)
     assert [(r.status, r.hold_reason) for r in rows_of(pg)] == [("new", None), ("new", None), ("held", "blank_hsn")]
     run = pg.owner.connect().execute(text("select profile_id, profile_verified from imports.import_runs")).one()
-    assert (run.profile_id, run.profile_verified) == ("own_invoices/invoices@1", False)
+    assert (run.profile_id, run.profile_verified) == ("own_invoices/invoices@1", True)
 
 
 def test_the_state_list_and_the_number_pattern_come_from_refdata(shop):  # noqa: F811
