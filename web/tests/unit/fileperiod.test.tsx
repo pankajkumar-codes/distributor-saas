@@ -89,7 +89,7 @@ describe("file from your own invoices", () => {
     });
     fireEvent.click(button);
     // the return opens right here, with the lock (mark filed) form, and a link to the full return
-    expect(await screen.findByRole("heading", { name: "GSTR1 return, October 2026" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "GSTR-1 return, October 2026" })).toBeInTheDocument();
     expect(screen.getByLabelText("ARN from the portal")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the full return" })).toHaveAttribute("href", "/b/b-1/filing/i-1");
   });

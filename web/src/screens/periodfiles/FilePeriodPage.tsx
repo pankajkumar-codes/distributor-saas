@@ -76,7 +76,7 @@ function ReturnControls({ businessId, instanceId, role, action }: { businessId: 
       <div className={action ? "head2 bar" : "head2"}>
         {action}
         <h2 id={`ret-${instanceId}`}>
-          {d.instance.form} return, {d.instance.period_label}
+          {d.instance.form === "GSTR1" ? "GSTR-1" : d.instance.form} return, {d.instance.period_label}
         </h2>
         <Link to={`/b/${businessId}/filing/${instanceId}`}>Open the full return</Link>
       </div>

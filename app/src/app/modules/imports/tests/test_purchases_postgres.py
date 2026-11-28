@@ -308,12 +308,23 @@ def test_a_line_can_go_into_an_existing_product_and_a_taken_code_undoes_the_whol
         {**line(d2["lines"][0]["id"]), "new_item": None, "product_id": pid}, line(None, "TEE-2")])
     r = post(pg, f"{base}/purchase-drafts/{d2['id']}/confirm", bad)
     assert (r.status_code, r.json()["error"]["code"]) == (422, "code_taken")
+    assert r.json()["error"]["field"] == "lines.1.code"  # the line it is on, for the screen (#524)
     assert scalar(pg.owner, "select count(*) from imports.purchase_reviews where decision = 'confirmed'") == 1
     assert scalar(pg.owner, "select count(*) from catalog.stock_movements") == 2
     ok = confirm_body(d2, doc_number="SUP-2", lines=[{**line(d2["lines"][0]["id"]), "new_item": None, "product_id": pid}])
     out = post(pg, f"{base}/purchase-drafts/{d2['id']}/confirm", ok)
     assert out.status_code == 201 and out.json()["received"][0]["created_product"] is False
     assert scalar(pg.owner, "select sum(quantity) from catalog.stock_movements where product_id = :p", p=pid) == 4
+
+
+def test_a_new_product_with_no_code_is_refused_on_its_line(shop):  # noqa: F811
+    # #524: the catalog's own field ("code") came back bare, so the screen showed "That didn't work. Try again."
+    pg, biz, _ = shop
+    _, (d,) = read(shop, "bill.pdf", invoice())
+    r = post(pg, f"/api/v1/b/{biz}/purchase-drafts/{d['id']}/confirm", confirm_body(d, lines=[line(code="")]))
+    assert r.status_code == 422
+    assert (r.json()["error"]["code"], r.json()["error"]["field"]) == ("code_invalid", "lines.0.code")
+    assert scalar(pg.owner, "select count(*) from imports.purchase_reviews") == 0
 
 
 def test_a_line_names_an_existing_product_or_a_new_one_never_both_or_neither(shop):  # noqa: F811
