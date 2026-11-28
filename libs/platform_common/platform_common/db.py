@@ -14,6 +14,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from . import logsafe
+
+# Database errors never put values in logs (bound parameters or PostgreSQL's DETAIL text): see logsafe.py.
+logsafe.install()
+
 
 def _iam_engine() -> Engine:
     """IAM-token login, on Lambda only. Without DATABASE_URL anywhere else this refuses,
@@ -27,6 +32,7 @@ def _iam_engine() -> Engine:
     user = os.environ["DB_USER"]
     engine = create_engine(
         f"postgresql+psycopg://{user}@{host}:{port}/{os.environ['DB_NAME']}",
+        hide_parameters=True,  # an error message never carries the bound values (logsafe.py does the rest)
         connect_args={"sslmode": "require"},
         pool_pre_ping=True,
         pool_size=1,
@@ -48,7 +54,7 @@ def _iam_engine() -> Engine:
 def engine() -> Engine:
     url = os.environ.get("DATABASE_URL")
     if url:
-        return create_engine(url, **engine_options(url))
+        return create_engine(url, hide_parameters=True, **engine_options(url))
     return _iam_engine()
 
 

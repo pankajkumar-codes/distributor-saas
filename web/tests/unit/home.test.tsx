@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { greeting } from "../../src/screens/home/HomePage";
+import { greeting, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
 import { formatDate } from "../../src/format/dates";
 import { screenPath } from "../../src/screens/home/links";
 import { SETUP, daysUntil, dueWords, nextStep, timeline, type Gstr1Build } from "../../src/screens/home/nextStep";
@@ -354,4 +354,51 @@ it("doesn't retry a refusal", async () => {
   open();
   await screen.findByText(/That didn't work/);
   expect(server.paths().filter((p) => p === HOME)).toHaveLength(1);
+});
+
+describe("Two-step sign-in prompt (security audit item 10)", () => {
+  const ME_USER = "/api/v1/me";
+  const user = (over: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: {
+      user: { id: "u-1", email: "asha@example.com", name: "Asha", totp_enabled: false, is_support: false, totp_nudge_dismissed_at: null, ...over },
+      memberships: [],
+    },
+  });
+  const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+
+  it("asks an owner without two-step to turn it on, and Not now hides it and tells the server", async () => {
+    server.reply(HOME, home());
+    server.reply(`GET ${ME_USER}`, user(), user({ totp_nudge_dismissed_at: new Date().toISOString() }));
+    server.reply(`POST ${ME_USER}/totp-nudge/dismiss`, { status: 204 });
+    open();
+    const list = await screen.findByRole("region", { name: "Needs your attention" });
+    await within(list).findByText("Protect your account with two-step sign-in");
+    expect(within(list).getByRole("link", { name: "Turn on" })).toHaveAttribute("href", "/b/b-1/settings/security");
+    fireEvent.click(within(list).getByRole("button", { name: "Not now" }));
+    expect(within(list).queryByText("Protect your account with two-step sign-in")).toBeNull();
+    await waitFor(() => expect(server.sent.some((s) => s.method === "POST" && s.path === `${ME_USER}/totp-nudge/dismiss`)).toBe(true));
+  });
+
+  it("stays away for 30 days after Not now, then asks again", async () => {
+    expect(totpSnoozed(null)).toBe(false);
+    expect(totpSnoozed(daysAgo(3))).toBe(true);
+    expect(totpSnoozed(daysAgo(TOTP_SNOOZE_DAYS + 1))).toBe(false);
+    expect(totpSnoozed("not a date")).toBe(false);
+    server.reply(HOME, home());
+    server.reply(`GET ${ME_USER}`, user({ totp_nudge_dismissed_at: daysAgo(3) }));
+    open();
+    const list = await screen.findByRole("region", { name: "Needs your attention" });
+    await waitFor(() => expect(server.paths()).toContain(ME_USER));
+    expect(within(list).queryByText("Protect your account with two-step sign-in")).toBeNull();
+  });
+
+  it("doesn't ask once two-step is on", async () => {
+    server.reply(HOME, home());
+    server.reply(`GET ${ME_USER}`, user({ totp_enabled: true }));
+    open();
+    const list = await screen.findByRole("region", { name: "Needs your attention" });
+    await waitFor(() => expect(server.paths()).toContain(ME_USER));
+    expect(within(list).queryByText("Protect your account with two-step sign-in")).toBeNull();
+  });
 });

@@ -4,6 +4,7 @@ S1-d1 adds GET /me/businesses and POST /b, S1-c3 POST /me/sessions/revoke-all, S
 GET and PATCH /me and POST /me/password, S1-c4b TOTP enrolment.
 """
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, Response
@@ -47,6 +48,8 @@ class MeUser(BaseModel):
     name: str | None
     totp_enabled: bool
     is_support: bool = False  # the SPA lands support staff on /support (LLD-2 §6.2)
+    # When the person last said "Not now" to Home's prompt to turn on two-step sign-in; the SPA snoozes it from there.
+    totp_nudge_dismissed_at: datetime | None = None
 
 
 class MeMembership(MyBusiness):
@@ -93,7 +96,10 @@ def _access_token(request: Request) -> str:
 
 def _me_out(me: account.Me) -> MeOut:
     return MeOut(
-        user=MeUser(id=str(me.user_id), email=me.email, name=me.name, totp_enabled=me.totp_enabled, is_support=me.is_support),
+        user=MeUser(
+            id=str(me.user_id), email=me.email, name=me.name, totp_enabled=me.totp_enabled, is_support=me.is_support,
+            totp_nudge_dismissed_at=me.totp_nudge_dismissed_at,
+        ),
         memberships=[
             MeMembership(
                 business_id=str(m.business_id),
@@ -120,6 +126,12 @@ def me(uow: MeUoW) -> MeOut:
 @router.patch("/me")
 def set_my_name(body: NameBody, uow: MeUoW) -> MeOut:
     return _me_out(account.set_name(uow, body.name))
+
+
+@router.post("/me/totp-nudge/dismiss", status_code=204)
+def dismiss_totp_nudge(uow: MeUoW) -> None:
+    """"Not now" on Home's prompt to turn on two-step sign-in (security audit item 10). Two-step stays optional."""
+    account.dismiss_totp_nudge(uow)
 
 
 @router.post("/me/password", status_code=204, responses=error_responses(401, 422, 429))

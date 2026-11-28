@@ -64,6 +64,7 @@ These sharpen the priorities above for the approved design (docs/ARCHITECTURE.md
 | Formula injection in exports and uploads | Neutralise on every export and on parse | Export and import suites |
 | Malicious upload (zip bomb, huge XLSX) | Size limit in the presigned POST policy, row and column limits in the parser, worker memory and timeout caps | Oversize and bomb fixtures |
 | Codes, tokens or passwords in logs | Log filter on `password`, `code` and `token` fields; no request bodies in access logs; mail queue rules | Log-capture test for codes, tokens and the test password |
+| Request values in database error logs (GSTINs, names, amounts) | `hide_parameters=True` on every engine, and `platform_common/logsafe.py` replaces any database error in a log record with its type, SQLSTATE, table, constraint and SQL placeholders, never PostgreSQL's message or DETAIL (#501) | `libs/platform_common/tests/test_logsafe.py` on SQLite and PostgreSQL |
 | Support abuse | Grants only, read only, audited per request | Grant tests |
 | Tampering with filed figures | Insert-only snapshots, checksums, audit link | UPDATE/DELETE as `app_rw` fails |
 | Privilege escalation inside a tenant at the database (e.g. self-promotion, self-invite as owner) | RLS write policies by role, owner-row trigger, column-level grants on invitations (identity migrations 0004 and 0005) | PostgreSQL RLS write tests in `app/src/app/modules/identity/tests` |
@@ -103,3 +104,20 @@ Tenant data, files, backups and logs that hold them stay in AWS Mumbai (ap-south
 
 ## Data handling
 Use synthetic data in development and tests. Do not upload production customer records to external AI tools unless the data-handling implications have been explicitly reviewed and approved.
+
+## Dependencies (#502)
+
+- Every Python dependency of the app, platform_common and the migrator is pinned to one exact version;
+  `scripts/ci_checks/python_pins.py` (lint job) fails a range or two versions of one package. The renderer has its own
+  hashed lock (`scripts/renderer_lock.py`); the web app's pins are checked by `web/scripts/check-pins.mjs`.
+- CI fails on any known vulnerability: `pip-audit --strict` on the app's runtime set and on the renderer lock (lint
+  job), `npm audit --omit=dev --audit-level=high` (web job). Gitleaks scans the whole history (secrets job).
+- Dependabot (`.github/dependabot.yml`) proposes upgrades weekly for pip and npm and monthly for GitHub Actions; each
+  goes through CI and review like any PR. Transitive Python dependencies are resolved at install time and are covered
+  by the audit, not by a lock.
+
+## Two-step sign-in (D-123, #503)
+
+Optional and off by default (TD-4a), required only for support staff. Home asks owners and CAs to turn it on; "Not
+now" hides the prompt for 30 days on every device (`identity.users.totp_nudge_dismissed_at`,
+`POST /api/v1/me/totp-nudge/dismiss`).
