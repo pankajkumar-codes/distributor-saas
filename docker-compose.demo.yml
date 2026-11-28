@@ -137,5 +137,21 @@ services:
       api: { condition: service_healthy }
     restart: "no"
 
+  # The AWS emulator (D-075, docs/AWS_EMULATOR.md), only with ./demo.sh emulator: for the practice Terraform apply and
+  # make emulator-smoke, never for the demo itself. Built from source and trimmed (demo/emulator/), usage reporting off,
+  # reachable from this computer only. Signature checks are off (--auth off) so the fixed dummy keys "test"/"test" work;
+  # its certificate is written to build/emulator/ for AWS_CA_BUNDLE.
+  emulator:
+    profiles: ["emulator"]
+    build: { context: demo/emulator }
+    image: kartaa-aws-emulator
+    command: ["--telemetry", "off", "--auth", "off", "--bind", "0.0.0.0"]
+    environment:
+      EMULATOR_TELEMETRY: "off"
+    ports:
+      - "127.0.0.1:9297:9297"
+    volumes:
+      - ./build/emulator:/root/.aws/emulator
+
 volumes:
   build:

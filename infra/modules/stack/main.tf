@@ -89,6 +89,11 @@ variable "monthly_budget_usd" {
 variable "budget_alert_emails" {
   type = list(string)
 }
+variable "emulator" {
+  description = "Practice apply against the local AWS emulator only (infra/envs/emulator, docs/AWS_EMULATOR.md). True leaves out RDS (the emulator's is SQLite, not PostgreSQL) and CloudFront, and does not invoke the migrator (the emulator cannot run our Lambda code). Never true for staging or prod."
+  type        = bool
+  default     = false
+}
 
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
@@ -105,7 +110,23 @@ module "network" {
   name   = local.name
 }
 
+# These three became optional for the emulator run; the moves keep the addresses an
+# existing staging or prod state already holds, so nothing is replaced.
+moved {
+  from = module.database
+  to   = module.database[0]
+}
+moved {
+  from = module.cdn
+  to   = module.cdn[0]
+}
+moved {
+  from = aws_lambda_invocation.migrate
+  to   = aws_lambda_invocation.migrate[0]
+}
+
 module "database" {
+  count               = var.emulator ? 0 : 1
   source              = "../database"
   name                = local.name
   subnet_ids          = module.network.private_subnet_ids
@@ -166,15 +187,34 @@ resource "aws_sesv2_email_identity" "mail" {
 }
 
 locals {
+  # On the emulator the database is the local PostgreSQL (./demo.sh or make db-up), not RDS,
+  # so these are fixed local values with nothing behind the resource id.
+  db = var.emulator ? {
+    address                       = "127.0.0.1"
+    port                          = 5432
+    db_name                       = "saas"
+    resource_id                   = "db-emulator-local"
+    master_username               = "postgres"
+    master_password_parameter     = "/${local.name}/db/master-password"
+    master_password_parameter_arn = "arn:aws:ssm:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/db/master-password"
+    } : {
+    address                       = module.database[0].address
+    port                          = module.database[0].port
+    db_name                       = module.database[0].db_name
+    resource_id                   = module.database[0].resource_id
+    master_username               = module.database[0].master_username
+    master_password_parameter     = module.database[0].master_password_parameter
+    master_password_parameter_arn = module.database[0].master_password_parameter_arn
+  }
   db_env = {
     PLATFORM_ENV = var.env
-    DB_HOST      = module.database.address
-    DB_PORT      = tostring(module.database.port)
-    DB_NAME      = module.database.db_name
+    DB_HOST      = local.db.address
+    DB_PORT      = tostring(local.db.port)
+    DB_NAME      = local.db.db_name
   }
   # Read by nothing in the app: referencing the migrator's invocation is what makes
   # Terraform update the API and worker only after the migrations ran (HLD §11).
-  after_migrations = { MIGRATION_RUN = substr(sha256(aws_lambda_invocation.migrate.result), 0, 12) }
+  after_migrations = var.emulator ? {} : { MIGRATION_RUN = substr(sha256(aws_lambda_invocation.migrate[0].result), 0, 12) }
   queue_env = {
     JOBS_QUEUE_URL = module.jobs.url
     MAIL_QUEUE_URL = module.mail.url
@@ -214,6 +254,7 @@ locals {
 
 module "api_function" {
   source               = "../function"
+  region_guard         = !var.emulator
   name                 = "${local.name}-api"
   package_path         = local.app_zip
   handler              = "app.api.handler"
@@ -222,7 +263,7 @@ module "api_function" {
   reserved_concurrency = local.reserved.api
   vpc                  = local.vpc
   db_user              = "app_rw"
-  db_resource_id       = module.database.resource_id
+  db_resource_id       = local.db.resource_id
   environment          = local.api_env
   policy_statements = concat(local.object_statements, local.send_statements, [
     { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = [for p in aws_ssm_parameter.app_key : p.arn] },
@@ -260,6 +301,7 @@ module "api" {
 }
 
 module "cdn" {
+  count               = var.emulator ? 0 : 1
   source              = "../cdn"
   name                = local.name
   api_origin          = module.api.origin
@@ -272,6 +314,7 @@ module "cdn" {
 # Jobs from SQS and the EventBridge schedules (app.worker.handler). Same zip as the API.
 module "worker" {
   source               = "../function"
+  region_guard         = !var.emulator
   name                 = "${local.name}-worker"
   package_path         = local.app_zip
   handler              = "app.worker.handler"
@@ -280,7 +323,7 @@ module "worker" {
   reserved_concurrency = local.reserved.worker
   vpc                  = local.vpc
   db_user              = "app_rw"
-  db_resource_id       = module.database.resource_id
+  db_resource_id       = local.db.resource_id
   environment          = local.worker_env
   sqs_trigger          = { arn = module.jobs.arn, batch_size = 1 }
   policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements)
@@ -289,6 +332,7 @@ module "worker" {
 # Outside the VPC, no database, SES only (HLD §4). The handler comes with SqsMailer.
 module "mailer" {
   source               = "../function"
+  region_guard         = !var.emulator
   name                 = "${local.name}-mailer"
   package_path         = local.app_zip
   handler              = "app.mailer.handler"
@@ -304,6 +348,7 @@ module "mailer" {
 # Applies migrations and refdata as the master. Invoked by the deploy step, never by users.
 module "migrator" {
   source               = "../function"
+  region_guard         = !var.emulator
   name                 = "${local.name}-migrator"
   package_path         = "${var.packages_dir}/migrator.zip"
   handler              = "migrator.handler.handler"
@@ -311,12 +356,12 @@ module "migrator" {
   reserved_concurrency = local.reserved.migrator
   vpc                  = local.vpc
   environment = merge(local.db_env, {
-    DB_MASTER_USER           = module.database.master_username
-    DB_MASTER_PASSWORD_PARAM = module.database.master_password_parameter
+    DB_MASTER_USER           = local.db.master_username
+    DB_MASTER_PASSWORD_PARAM = local.db.master_password_parameter
     GIT_SHA                  = var.git_sha
   })
   policy_statements = [
-    { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = [module.database.master_password_parameter_arn] },
+    { Effect = "Allow", Action = ["ssm:GetParameter"], Resource = [local.db.master_password_parameter_arn] },
   ]
 }
 
@@ -324,6 +369,7 @@ module "migrator" {
 # invocation runs again whenever the migrator's code or the deployed commit changes, and
 # a function error fails the apply, so a saved plan applies in the right order.
 resource "aws_lambda_invocation" "migrate" {
+  count         = var.emulator ? 0 : 1
   function_name = module.migrator.function_name
   input         = jsonencode({})
   triggers = {
@@ -339,13 +385,14 @@ resource "aws_lambda_invocation" "migrate" {
 # never overlap and a second run would find nothing left to delete.
 module "retention" {
   source          = "../function"
+  region_guard    = !var.emulator
   name            = "${local.name}-retention"
   package_path    = local.app_zip
   handler         = "app.retention.handler"
   timeout_seconds = 900 # the handler stops itself after 10 minutes (BUDGET_SECONDS)
   vpc             = local.vpc
   db_user         = "app_retention"
-  db_resource_id  = module.database.resource_id
+  db_resource_id  = local.db.resource_id
   environment     = merge(local.db_env, local.after_migrations)
 }
 
@@ -377,6 +424,7 @@ module "render" {
 
 module "renderer" {
   source          = "../function"
+  region_guard    = !var.emulator
   name            = "${local.name}-renderer"
   package_path    = "${var.packages_dir}/renderer.zip"
   handler         = "renderer.handler.handler"
@@ -505,7 +553,7 @@ resource "aws_budgets_budget" "monthly" {
   }
 }
 
-output "app_url" { value = "https://${module.cdn.domain_name}" }
+output "app_url" { value = var.emulator ? "" : "https://${module.cdn[0].domain_name}" }
 output "api_endpoint" { value = module.api.endpoint }
 output "api_origin" { value = module.api.origin }
 # Point api_domain at this name in DNS (empty until api_domain is set).
@@ -515,5 +563,5 @@ output "user_pool_client_id" { value = module.auth.client_id }
 output "migrator_function" { value = module.migrator.function_name }
 output "renderer_function" { value = module.renderer.function_name }
 output "objects_bucket" { value = module.storage.bucket }
-output "web_bucket" { value = module.cdn.web_bucket }
-output "cdn_distribution_id" { value = module.cdn.distribution_id }
+output "web_bucket" { value = var.emulator ? "" : module.cdn[0].web_bucket }
+output "cdn_distribution_id" { value = var.emulator ? "" : module.cdn[0].distribution_id }
