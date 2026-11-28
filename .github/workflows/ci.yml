@@ -88,14 +88,11 @@ jobs:
       - name: Python dependencies pinned exactly
         run: python scripts/ci_checks/python_pins.py
       - name: pip-audit (known vulnerabilities in the app, migrator and renderer dependencies)
-        # The app's pins resolve with their dependencies, as a Lambda build installs them; the renderer's lock is
-        # already its whole closure, so it is read as it is. Any known vulnerability fails the build.
+        # Retries when no report comes back (network), and skips only advisories listed with a reason and an expiry in
+        # scripts/ci_checks/pip_audit_ignore.yaml (#509). Any other known vulnerability fails the build.
         run: |
           pip install pip-audit==2.10.1
-          mkdir -p build
-          python scripts/ci_checks/python_pins.py --requirements > build/python-runtime.txt
-          pip-audit --strict -r build/python-runtime.txt
-          pip-audit --strict --disable-pip --no-deps -r renderer/requirements.txt
+          python scripts/ci_checks/pip_audit.py
       - name: Destructive migrations carry an approval header
         # LLD-0 §5; the CLI skips grandfathered NNNN_ files
         run: PYTHONPATH=migrator python -m migrator.lint $(git ls-files 'app/src/app/modules/*/migrations/*.sql' 'libs/platform_common/migrations/*.sql')
@@ -157,6 +154,8 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
+      - name: No source maps in the production build (#516)
+        run: node scripts/check-no-sourcemaps.mjs
       - name: Landing page (no scripts, inline styles or third-party URLs) and the CloudFront routing function
         working-directory: .
         run: |
@@ -196,6 +195,9 @@ jobs:
         env:
           PLATFORM_ENV: local
           DATABASE_URL: postgresql+psycopg://app_rw:local-only@localhost:5432/saas
+          # Test setup only (debug environment, never Lambda): opens the verified-layout gate so the #521 e2e can
+          # add a synthetic file to the returns. Production readers stay unverified (imports/confirm.py demo_verified).
+          DEMO_READERS: "1"
         run: |
           python -m uvicorn app.api:asgi --app-dir app/src --port 8000 > api.log 2>&1 &
           for i in $(seq 30); do curl -sf http://localhost:8000/api/v1/health && exit 0; sleep 1; done

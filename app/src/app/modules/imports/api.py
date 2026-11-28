@@ -211,6 +211,7 @@ class RowOut(BaseModel):
     hold_reason: str | None  # a code, for tests and logs
     reason_label: str | None  # plain words for the screen
     values: dict[str, str]  # the cells as read: non-personal mapped cells only
+    shown: dict[str, str] = {}  # the same row's facts under fixed names for the held-rows screen (#523)
     errors: list[dict[str, str | None]]
     needs_ca_check: bool
     ca_check_note: str | None
@@ -253,7 +254,7 @@ def list_rows(run_id: str, uow: BusinessUoW, page: Annotated[PageParams, Depends
 
 def _row_out(r: runs.Row) -> RowOut:
     return RowOut(row_id=str(r.id), run_id=str(r.run_id), file_name=r.file_name, row_number=r.row_number,
-                  status=r.status, hold_reason=r.hold_reason, reason_label=r.reason_label, values=r.values,
+                  status=r.status, hold_reason=r.hold_reason, reason_label=r.reason_label, values=r.values, shown=r.shown,
                   errors=r.errors, needs_ca_check=r.needs_ca_check, ca_check_note=r.ca_check_note,
                   allowed_actions=[ActionOut(**a) for a in r.allowed_actions],
                   resolution=None if r.resolution is None else ResolutionOut(**r.resolution))

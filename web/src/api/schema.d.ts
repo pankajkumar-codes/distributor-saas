@@ -3011,6 +3011,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["B2BRowOut"][];
             /**
@@ -3056,6 +3061,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["B2CLRowOut"][];
             /**
@@ -3097,6 +3107,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["B2CSRowOut"][];
             /**
@@ -3218,6 +3233,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["CDNRRowOut"][];
             /**
@@ -3269,6 +3289,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["CDNURRowOut"][];
             /**
@@ -4761,6 +4786,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["HSNRowOut"][];
             /**
@@ -4777,6 +4807,11 @@ export interface components {
             has_more: boolean;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
             /** Rows */
             rows: components["schemas"]["HSNRowOut"][];
             /**
@@ -5789,6 +5824,24 @@ export interface components {
             /** Out Of */
             out_of: number | null;
         };
+        /**
+         * ProvisionalOut
+         * @description Documents of an IFF month in a quarterly return only for now (#507): that IFF can still be filed until its due date,
+         *     and if it is they leave the quarter. The CA's answer to OQ-IFF-2: label them as conditional.
+         */
+        ProvisionalOut: {
+            /** Documents */
+            documents: string[];
+            /**
+             * Iff Due Date
+             * Format: date
+             */
+            iff_due_date: string;
+            /** Message */
+            message: string;
+            /** Period Label */
+            period_label: string;
+        };
         /** PurchaseCodeCheckOut */
         PurchaseCodeCheckOut: {
             /** Available */
@@ -6241,6 +6294,11 @@ export interface components {
             /** Members Count */
             members_count: number;
             /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
+            /**
              * Report Only
              * @default true
              * @constant
@@ -6341,6 +6399,13 @@ export interface components {
             row_number: number;
             /** Run Id */
             run_id: string;
+            /**
+             * Shown
+             * @default {}
+             */
+            shown: {
+                [key: string]: string;
+            };
             /**
              * Status
              * @enum {string}

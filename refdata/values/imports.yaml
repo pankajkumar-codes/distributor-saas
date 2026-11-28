@@ -1262,7 +1262,7 @@
   source_title: "CA go-live queue, Flipkart cash back, Meesho price adjustments and Flipkart cancellations: s.15(3)(b) needs an agreement at or before the supply, specifically linked to invoices; the Finance Act 2026 rewrite is not yet notified"
   last_checked: 2026-11-28
   status: provisional
-  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back (treat as credit and debit notes); ticking it releases that row. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
+  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back, and the seller's statement is kept with the row; once cash back rows reach a return (R1b) a ticked row is treated as credit and debit notes. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
 
 - key: imports.action.accept.cashback_adjustment.label
   value: "I paid for this cash back"
@@ -1275,7 +1275,7 @@
   status: provisional
 
 - key: imports.action.accept.cashback_adjustment.effect_note
-  value: "You are saying you paid for this cash back, and it was offered when the item was sold. Your note is kept, and the row is then treated as a credit or debit note. If the bank or Flipkart paid, set it aside."
+  value: "You are saying you paid for this cash back, and it was offered when the item was sold. Your note is kept with the row. Flipkart cash back reports are not added to a return yet. If the bank or Flipkart paid, set it aside."
   type: text
   kind: product
   valid_from: 2026-11-13
@@ -1296,3 +1296,13 @@
   last_checked: 2026-11-28
   status: provisional
   note: "net_against_return: a Return Cancellation row that carries value is read as the signed row the file states, so it adds back what its Return row took off. hold: held as sanity, as before. A plain Cancellation (before shipment) is no supply and stays as built. A judgement, not confirmed by a CA."
+
+- key: imports.confirm.cgst_sgst_paisa.label
+  value: "On some lines CGST and SGST differ by a paisa from rounding. They are used as your invoice states them. Check them against your invoice."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: team/program-lead/ca-golive-queue-answers-v1.md
+  source_title: "CA go-live queue, CA-2: what a seller reads when a line's CGST and SGST differ by a paisa and the line is kept (wording to be settled)"
+  last_checked: 2026-11-28
+  status: provisional

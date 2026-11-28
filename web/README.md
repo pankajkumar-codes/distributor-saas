@@ -64,5 +64,5 @@ npx npm@11.6.2 install --package-lock-only --ignore-scripts
   Playwright tests check both.
 - Tokens live in memory only, never in `localStorage` or `sessionStorage` (LLD-1 §11.3).
   ESLint refuses either global under `src/`.
-- `playwright-core` is overridden to 1.63.0 so `@axe-core/playwright` uses the same
+- `playwright-core` is overridden to 1.65.1 so `@axe-core/playwright` uses the same
   Playwright as `@playwright/test`, not a newer copy.
