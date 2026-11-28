@@ -2,7 +2,7 @@
 
 A file goes to the object store on a presigned POST, `complete` queues the read, the client polls the job and then
 lists the file's drafts. The business confirms a draft with the values it checked, or discards it. Each file, and each
-confirmed bill, is in one of two sections (D-125): goods the business will sell (lines become products and stock) or setup and
+confirmed bill, is in one of two sections (D-129): goods the business will sell (lines become products and stock) or setup and
 business use (recorded for the purchase register and the GSTR-3B worksheet only). Same permissions as
 the other uploads: owner and admin upload and confirm (`uploads.create`), the CA also reads (`uploads.view`). Nothing
 here reaches the catalog or stock. Refusals are 404 (LLD-0).
@@ -33,7 +33,7 @@ router = APIRouter(tags=["purchases"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
 VIEW = [Depends(require(Permission.UPLOADS_VIEW))]
 Amount = Annotated[str, Field(max_length=24)]  # a decimal string, parsed and checked by purchases.to_decimal
-Purpose = Literal["resale", "business_use"]  # D-125: goods the business will sell, or setup and business use
+Purpose = Literal["resale", "business_use"]  # D-129: goods the business will sell, or setup and business use
 
 
 class PurchaseFileStartIn(BaseModel):

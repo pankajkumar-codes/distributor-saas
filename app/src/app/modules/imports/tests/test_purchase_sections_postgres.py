@@ -1,4 +1,4 @@
-"""Purchase invoices in two sections (#546, D-125), on PostgreSQL as app_rw: goods the business will sell (lines become
+"""Purchase invoices in two sections (#546, D-129), on PostgreSQL as app_rw: goods the business will sell (lines become
 products and stock, an existing product is matched by name) and setup and business use (recorded only, no product, no
 stock). Skipped unless PG_ADMIN_URL is set. Synthetic PDFs only."""
 

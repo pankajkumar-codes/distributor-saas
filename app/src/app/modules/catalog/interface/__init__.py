@@ -269,7 +269,7 @@ def fold_name(name: str) -> str:
 
 
 def products_named(tx: Session, names: list[str]) -> dict[str, tuple[uuid.UUID, str, str]]:
-    """For the purchase check screen (D-125): each folded name that exactly one active product of the bound business has,
+    """For the purchase check screen (D-129): each folded name that exactly one active product of the bound business has,
     with that product's id, code and name. A name two products share, or none has, is left out, so nothing is guessed."""
     wanted = sorted({fold_name(n) for n in names if n and n.strip()})
     if not wanted:

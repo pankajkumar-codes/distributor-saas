@@ -9937,7 +9937,7 @@
         "type": "object"
       },
       "PurchaseItcOut": {
-        "description": "The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-125). For reference: nothing is saved.",
+        "description": "The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved.",
         "properties": {
           "blocked_note": {
             "default": "Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these, its tax goes in Table 4(B)(1) as a reversal, not as a claim.",

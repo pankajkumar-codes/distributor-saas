@@ -70,7 +70,7 @@ export function useWorksheetPdfStatus(businessId: string, instanceId: string, jo
 
 export type PurchaseTax = components["schemas"]["PurchaseItcOut"];
 
-/** GET …/worksheet/purchases: tax on the purchase bills confirmed for this period, for 4(A)(5) (D-125). Reference only. */
+/** GET …/worksheet/purchases: tax on the purchase bills confirmed for this period, for 4(A)(5) (D-129). Reference only. */
 export function usePurchaseTax(businessId: string, instanceId: string, enabled = true) {
   return useQuery<PurchaseTax, ApiError>({
     queryKey: [...worksheetKey(businessId, instanceId), "purchases"],

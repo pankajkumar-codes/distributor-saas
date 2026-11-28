@@ -124,7 +124,7 @@ def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(sh
     assert [r[0] for r in sheet(book, "Practice (not filed)")[2:]] == ["invoice"]
     purchases = sheet(book, "Purchases")[2:]
     assert [(r[2], r[4], r[5], r[6]) for r in purchases] == [("SUP-1", "bill.pdf", "1, 2", 2)]  # file, pages, page read from
-    assert sheet(book, "Purchases")[1][-2:] == ["Section", "Reverse charge"]  # D-125
+    assert sheet(book, "Purchases")[1][-2:] == ["Section", "Reverse charge"]  # D-129
     assert [r[-2:] for r in purchases] == [["Goods I'll sell", "No"]]
     summary = {r[0]: r[1] for r in sheet(book, "Summary") if r and r[0]}
     assert summary["Sales: invoices"] == "1 document(s), 1 line(s)" and summary["Due dates"] == "Check on the GST portal"

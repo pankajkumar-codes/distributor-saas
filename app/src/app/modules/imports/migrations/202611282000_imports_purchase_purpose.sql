@@ -1,4 +1,4 @@
--- #546, D-125: Purchase invoices has two sections. "resale" (goods the business will sell: each line is received into a
+-- #546, D-129: Purchase invoices has two sections. "resale" (goods the business will sell: each line is received into a
 -- new or existing product, with a stock-in movement, as before) and "business_use" (setup and business use: laptops,
 -- furniture, rent, professional fees; recorded for the purchase register and the GSTR-3B worksheet only, with no product
 -- and no stock). Forward-only and additive: every existing file, review and line is "resale", which is what it was, and

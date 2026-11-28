@@ -1,4 +1,4 @@
-"""Purchase tax on the GSTR-3B worksheet (#546, D-125): the confirmed purchase bills of the return's period, totalled for
+"""Purchase tax on the GSTR-3B worksheet (#546, D-129): the confirmed purchase bills of the return's period, totalled for
 4(A)(5), with the bills kept out and why. On PostgreSQL as app_rw through the route; purchases are seeded as the database
 holds them. Plus the rules on their own, without a database."""
 

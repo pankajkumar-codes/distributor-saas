@@ -6107,7 +6107,7 @@ export interface components {
         };
         /**
          * PurchaseItcOut
-         * @description The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-125). For reference: nothing is saved.
+         * @description The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved.
          */
         PurchaseItcOut: {
             /**

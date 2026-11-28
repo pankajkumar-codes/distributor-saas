@@ -181,7 +181,7 @@ class PurchaseGroupOut(BaseModel):
 
 
 class PurchaseItcOut(BaseModel):
-    """The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-125). For reference: nothing is saved."""
+    """The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved."""
 
     period_start: str
     period_end: str

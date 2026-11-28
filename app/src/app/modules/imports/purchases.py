@@ -57,7 +57,7 @@ REJECT_MESSAGES = {
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
 }
-PURPOSES = ("resale", "business_use")  # D-125: goods the business will sell, or setup and business use (no stock)
+PURPOSES = ("resale", "business_use")  # D-129: goods the business will sell, or setup and business use (no stock)
 DOC_FIELDS = ("seller_gstin", "doc_number", "doc_date", "invoice_total")  # what a draft must show, read or not
 _FIELD_NAME = {"seller_gstin": "supplier_gstin"}
 
@@ -421,7 +421,7 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     """Records what the business checked. The values are validated here, whatever the screen did: the GSTIN and HSN
     patterns and the line cap are refdata; a tax column is never recomputed or "fixed", only checked for shape.
 
-    `purpose` (D-125) is the section the business confirms the bill under, whatever section it was uploaded in: "resale"
+    `purpose` (D-129) is the section the business confirms the bill under, whatever section it was uploaded in: "resale"
     receives every line into a product with a stock-in movement; "business_use" receives nothing (no product, no stock)
     and the bill counts only for the purchase register and the GSTR-3B worksheet."""
     purpose = _purpose(purpose) or "resale"
@@ -479,7 +479,7 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     received = []
     for no, ln in enumerate(lines, 1):
         line_id = uuid7()
-        got = None  # a business-use line is recorded only: no product, no stock (D-125)
+        got = None  # a business-use line is recorded only: no product, no stock (D-129)
         if purpose == "resale":
             try:
                 got = _receive(uow, review_id, line_id, ln, doc_date)

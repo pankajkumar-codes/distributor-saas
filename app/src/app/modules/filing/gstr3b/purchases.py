@@ -1,4 +1,4 @@
-"""Purchase tax for the GSTR-3B worksheet (D-125, #546): the confirmed purchase bills of a period, totalled for Table 4(A)(5).
+"""Purchase tax for the GSTR-3B worksheet (D-129, #546): the confirmed purchase bills of a period, totalled for Table 4(A)(5).
 
 Shown for reference only. Nothing here is saved into the worksheet: the screen's "Copy into 4(A)(5)" puts the total into the
 typed entries, which the business checks and saves. The rules are the GST CA expert's answer
