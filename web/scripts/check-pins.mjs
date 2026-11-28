@@ -23,6 +23,16 @@ function checkOverrides(node, path) {
 }
 checkOverrides(pkg.overrides ?? {}, []);
 
+// playwright-core is overridden so @axe-core/playwright shares the test runner's core (web/README.md). The override must
+// move with @playwright/test: a group bump that changed only the runner left the core behind, and every e2e test failed
+// at start ("createCallIdGenerator is not a function", #513).
+const runner = pkg.devDependencies?.["@playwright/test"];
+const core = pkg.overrides?.["playwright-core"];
+if (runner && core && runner !== core) {
+  console.error(`overrides: playwright-core@${core} must equal @playwright/test@${runner}; set the override to ${runner}`);
+  process.exit(1);
+}
+
 if (loose.length) {
   console.error(`not pinned to an exact version: ${loose.join(", ")}`);
   process.exit(1);

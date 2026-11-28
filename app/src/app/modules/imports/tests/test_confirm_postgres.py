@@ -102,7 +102,7 @@ def test_a_blocked_run_writes_nothing(shop, monkeypatch):  # noqa: F811
     pg, _, _ = shop
     monthly(shop)
     monkeypatch.delenv("DEMO_READERS")
-    run_id = stage(shop, [line("INV-1")])
+    run_id = stage(shop, [line("INV-1"), line("INV-2", hsn="")])  # the second row is held and not yet decided
     out = confirm(shop, run_id)
     assert out.status_code == 409 and out.json()["error"]["code"] == "confirm_blocked"
     assert scalar(pg.owner, "select count(*) from imports.documents") == 0

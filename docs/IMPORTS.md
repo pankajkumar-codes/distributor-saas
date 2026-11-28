@@ -25,10 +25,11 @@ header spellings that may carry each one, its kind (`text`, `integer`, `decimal`
 fields form the de-duplication key. Profiles are plain data (`MappingProfile.from_dict`)
 so they can later be stored per business.
 
-**No marketplace profiles exist yet.** They are written by the channel-adapter owner
-from real, redacted sample reports (OPEN_QUESTIONS.md question 2) and set
-`verified=True` only after being checked against those samples. Every result carries
-`profile_verified` so the UI can warn on an unverified layout.
+A profile is set `verified=True` only after it has been checked against a real report
+(OPEN_QUESTIONS.md question 2), and confirm refuses a run from an unverified layout. Verified
+today (D-125, D-126): the own-invoices Excel template, Amazon MTR B2C, Meesho tcs_sales and
+tcs_sales_return, and Flipkart Sales and Cash Back. Still unverified: Amazon MTR B2B and own-invoice
+PDFs. Every result carries `profile_verified` so the UI can warn on an unverified layout.
 
 ## Rules the parser enforces
 

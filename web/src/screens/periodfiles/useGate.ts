@@ -8,6 +8,16 @@ export type Gate = components["schemas"]["PeriodGateOut"];
 export type GateItem = components["schemas"]["GateConfirmIn"]["item"];
 export type GateKind = Gate["kind"];
 
+/** What the gate's reason codes mean, in words: the period screen and the return's File tab both show them. */
+export const GATE_REASON_TEXT: Record<string, string> = {
+  period_not_ended: "This period has not ended yet.",
+  purchases_uploaded_missing: "Confirm that all your purchase invoices are uploaded.",
+  invoices_in_portal_missing: "Confirm that every invoice is in the portal.",
+  purchases_uploaded_stale: "Your purchase invoices or sales changed after you confirmed. Confirm again.",
+  platform_files_missing: "Add the files of the marketplaces you sell on, or say there were no sales.",
+  invoices_in_portal_stale: "Your invoices changed after you confirmed. Confirm again.",
+};
+
 const gateKey = (businessId: string, kind: string, start: string) => ["b", businessId, "period-gate", kind, start] as const;
 
 /** GET …/period-gate: whether a period's file button is open, and why not. Asked again after every answer. */

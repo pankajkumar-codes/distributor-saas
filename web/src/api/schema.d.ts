@@ -4410,6 +4410,7 @@ export interface components {
          * @description Whether an export could start now, and why not (R1-M8). Nothing is exported by this read.
          */
         ExportGateOut: {
+            period_gate?: components["schemas"]["PeriodGateRefOut"] | null;
             /** Ready */
             ready: boolean;
             /** Reasons */
@@ -5552,6 +5553,21 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** PeriodGateRefOut */
+        PeriodGateRefOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "month" | "quarter";
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
         /** PeriodReturnOut */
         PeriodReturnOut: {
             /** Form */
@@ -6327,7 +6343,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_open" | "blocks" | "debit_notes" | "reconciliation";
+            code: "not_open" | "blocks" | "debit_notes" | "reconciliation" | "period_gate";
             /** Message */
             message: string;
         };

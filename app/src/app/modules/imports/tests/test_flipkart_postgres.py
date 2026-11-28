@@ -39,7 +39,7 @@ def test_one_workbook_stages_a_sales_run_and_a_cash_back_run(shop):  # noqa: F81
     runs = pg.owner.connect().execute(
         text("select profile_id, sheet, profile_verified from imports.import_runs order by profile_id")).all()
     assert [(r.profile_id, r.sheet, r.profile_verified) for r in runs] == [
-        ("flipkart/cashback@1", "Cash Back Report", False), ("flipkart/orders@1", "Sales Report", False)]
+        ("flipkart/cashback@1", "Cash Back Report", True), ("flipkart/orders@1", "Sales Report", True)]
     counts = {(r.status, r.hold_reason): r.n for r in pg.owner.connect().execute(
         text("select status, hold_reason, count(*) n from imports.import_rows group by 1, 2"))}
     assert counts == {("new", None): 1, ("held", "blank_hsn"): 1, ("skipped_zero", None): 1,

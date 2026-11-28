@@ -25,6 +25,26 @@ B2B_EXTRA = ["Customer Bill To Gstid", "Customer Ship To Gstid", "Irn Number", "
              "Irn Error Code"]
 
 
+# The header row of a real MTR B2C report, in its order (78 columns; the owner's September 2026 report, checked
+# 28-Nov-2026 for #533). Header names only: every value a test puts under them is made up.
+REAL_B2C_HEADERS = [
+    "Seller Gstin", "Invoice Number", "Invoice Date", "Transaction Type", "Order Id", "Shipment Id", "Shipment Date",
+    "Order Date", "Shipment Item Id", "Quantity", "Item Description", "Asin", "Hsn/sac", "Sku", "Product Tax Code",
+    "Bill From City", "Bill From State", "Bill From Country", "Bill From Postal Code", "Ship From City", "Ship From State",
+    "Ship From Country", "Ship From Postal Code", "Ship To City", "Ship To State", "Ship To Country", "Ship To Postal Code",
+    "Invoice Amount", "Tax Exclusive Gross", "Total Tax Amount", "Cgst Rate", "Sgst Rate", "Utgst Rate", "Igst Rate",
+    "Compensatory Cess Rate", "Principal Amount", "Principal Amount Basis", "Cgst Tax", "Sgst Tax", "Igst Tax", "Utgst Tax",
+    "Compensatory Cess Tax", "Shipping Amount", "Shipping Amount Basis", "Shipping Cgst Tax", "Shipping Sgst Tax",
+    "Shipping Utgst Tax", "Shipping Igst Tax", "Shipping Cess Tax Amount", "Gift Wrap Amount", "Gift Wrap Amount Basis",
+    "Gift Wrap Cgst Tax", "Gift Wrap Sgst Tax", "Gift Wrap Utgst Tax", "Gift Wrap Igst Tax", "Gift Wrap Compensatory Cess Tax",
+    "Item Promo Discount", "Item Promo Discount Basis", "Item Promo Tax", "Shipping Promo Discount",
+    "Shipping Promo Discount Basis", "Shipping Promo Tax", "Gift Wrap Promo Discount", "Gift Wrap Promo Discount Basis",
+    "Gift Wrap Promo Tax", "Tcs Cgst Rate", "Tcs Cgst Amount", "Tcs Sgst Rate", "Tcs Sgst Amount", "Tcs Utgst Rate",
+    "Tcs Utgst Amount", "Tcs Igst Rate", "Tcs Igst Amount", "Warehouse Id", "Fulfillment Channel", "Payment Method Code",
+    "Credit Note No", "Credit Note Date",
+]
+
+
 def row(headers, **v):
     return [str(v.get(h, "")) for h in headers]
 
@@ -124,3 +144,14 @@ def zipped(files: dict[str, bytes]) -> bytes:
         for name, data in files.items():
             z.writestr(name, data)
     return buf.getvalue()
+
+
+def b2c_real_layout(gstin=OWN) -> bytes:
+    """The made-up rows of `b2c_good` under the real report's 78 headers, in the real order."""
+    rows = [
+        sale("1", gstin=gstin, inv="INV-1"),
+        sale("3", gstin=gstin, inv="INV-2", intra=False, state="MAHARASHTRA", amount="236.00", taxable="200.00",
+             tax="36.00"),
+        sale("5", gstin=gstin, inv="INV-3", kind="FreeReplacement", amount="0.00", taxable="0.00", tax="0.00"),
+    ]
+    return csv_bytes(REAL_B2C_HEADERS, rows)

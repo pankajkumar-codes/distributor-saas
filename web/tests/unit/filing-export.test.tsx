@@ -91,6 +91,17 @@ describe("Making the file", () => {
     expect(screen.getByRole("button", { name: "Make my GSTR-1 file" })).toBeDisabled();
   });
 
+  it("says why the period gate is closed and links to the period screen, before the button is pressed (#525)", async () => {
+    const period_gate = { kind: "month", start: "2026-11-01", reasons: ["period_not_ended", "invoices_in_portal_missing"] };
+    server.reply(DETAIL, detail({ findings: [], finding_groups: [], export: { ready: false, reasons: [{ code: "period_gate", message: "This period is not ready to file yet." }], to_accept: 0, period_gate } }));
+    open();
+    expect(await screen.findByText("This period is not ready to file yet.")).toBeInTheDocument();
+    expect(screen.getByText("This period has not ended yet.")).toBeInTheDocument();
+    expect(screen.getByText("Confirm that every invoice is in the portal.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to File from your own invoices" })).toHaveAttribute("href", "/b/b-1/file-period?kind=month&start=2026-11-01");
+    expect(screen.getByRole("button", { name: "Make my GSTR-1 file" })).toBeDisabled();
+  });
+
   it("makes the file, waits for it, and says it has not been through the portal", async () => {
     server.reply(DETAIL, detail({ export: ready, findings: [], finding_groups: [] }));
     server.reply(`${DETAIL}/exports`, { status: 202, body: { job_id: "job-1" } });
