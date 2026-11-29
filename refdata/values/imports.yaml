@@ -1164,6 +1164,7 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-29
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: how this report enters the return waits on the CA's answers; a reviewed change to true, with a mapper in code, switches the platform on"
   last_checked: 2026-11-14
@@ -1185,6 +1186,7 @@
   type: text
   kind: product
   valid_from: 2026-11-28
+  valid_to: 2026-11-29
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
   last_checked: 2026-11-28
@@ -1195,6 +1197,7 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-29
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: how this report enters the return waits on the CA's answers; a reviewed change to true, with a mapper in code, switches the platform on"
   last_checked: 2026-11-14
@@ -1216,6 +1219,7 @@
   type: text
   kind: product
   valid_from: 2026-11-28
+  valid_to: 2026-11-29
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
   last_checked: 2026-11-28
@@ -1226,6 +1230,7 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-29
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: how this report enters the return waits on the CA's answers; a reviewed change to true, with a mapper in code, switches the platform on"
   last_checked: 2026-11-14
@@ -1247,6 +1252,7 @@
   type: text
   kind: product
   valid_from: 2026-11-28
+  valid_to: 2026-11-29
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
   last_checked: 2026-11-28
@@ -1257,6 +1263,7 @@
   type: boolean
   kind: product
   valid_from: 2026-11-13
+  valid_to: 2026-11-29
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 section 9: how this report enters the return waits on the CA's answers; a reviewed change to true, with a mapper in code, switches the platform on"
   last_checked: 2026-11-14
@@ -1278,8 +1285,89 @@
   type: text
   kind: product
   valid_from: 2026-11-28
+  valid_to: 2026-11-29
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "The CA question-sheet items this report's treatment still waits on; M-4 (the period date) is answered, D-127 (issue #543)"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "Switched on by D-127 (issue #544, slice E): the mapper, the set-aside defaults, the return build, the operator GSTIN and the unit are built. The treatment rests on the GST CA expert's reading, not a human CA's; the items still open are in open_ca_items"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.flipkart_sales_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "What a human CA still has to decide for this report (D-127, slice E). 'none' means no open item. M-1, M-2, M-6, M-7, M-8, M-9 and V-2 are answered by the CA expert's reading and no longer open; M-3, H-8 (Flipkart cash back) and M-5 (Meesho price adjustments) run on their safe defaults pending a human CA"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "Switched on by D-127 (issue #544, slice E): the mapper, the set-aside defaults, the return build, the operator GSTIN and the unit are built. The treatment rests on the GST CA expert's reading, not a human CA's; the items still open are in open_ca_items"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.open_ca_items
+  value: "M-3,H-8"
+  type: text
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "What a human CA still has to decide for this report (D-127, slice E). 'none' means no open item. M-1, M-2, M-6, M-7, M-8, M-9 and V-2 are answered by the CA expert's reading and no longer open; M-3, H-8 (Flipkart cash back) and M-5 (Meesho price adjustments) run on their safe defaults pending a human CA"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "Switched on by D-127 (issue #544, slice E): the mapper, the set-aside defaults, the return build, the operator GSTIN and the unit are built. The treatment rests on the GST CA expert's reading, not a human CA's; the items still open are in open_ca_items"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.open_ca_items
+  value: "M-5"
+  type: text
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "What a human CA still has to decide for this report (D-127, slice E). 'none' means no open item. M-1, M-2, M-6, M-7, M-8, M-9 and V-2 are answered by the CA expert's reading and no longer open; M-3, H-8 (Flipkart cash back) and M-5 (Meesho price adjustments) run on their safe defaults pending a human CA"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "Switched on by D-127 (issue #544, slice E): the mapper, the set-aside defaults, the return build, the operator GSTIN and the unit are built. The treatment rests on the GST CA expert's reading, not a human CA's; the items still open are in open_ca_items"
+  last_checked: 2026-11-28
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.open_ca_items
+  value: "M-5"
+  type: text
+  kind: product
+  valid_from: 2026-11-29
+  source_url: team/program-lead/ca-marketplace-confirm-items-answer-v1.md
+  source_title: "What a human CA still has to decide for this report (D-127, slice E). 'none' means no open item. M-1, M-2, M-6, M-7, M-8, M-9 and V-2 are answered by the CA expert's reading and no longer open; M-3, H-8 (Flipkart cash back) and M-5 (Meesho price adjustments) run on their safe defaults pending a human CA"
   last_checked: 2026-11-28
   status: provisional
 

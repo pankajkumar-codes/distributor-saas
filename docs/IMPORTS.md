@@ -576,3 +576,20 @@ lines that have no unit; a unit a line already has is never replaced. C-18's mes
 Not done yet: using the matched product's own unit (by SKU or name) before the default. Only Flipkart's file has a SKU, and
 the documents do not keep it, so this needs the row's SKU carried to the build; it is the next slice (F2b). Until then the
 default is the only source. Treatment flags stay false until slice E.
+
+
+### Marketplace treatment switched on (slice E)
+
+From 2026-11-29 the refdata flag `treatment_confirmed` is true for `flipkart_sales_v1`, `flipkart_cashback_v1`, `meesho_sales_v1`
+and `meesho_returns_v1` (the old false rows are closed, new rows added; no value was changed). Amazon's profiles are not
+changed and still say `treatment_unconfirmed`. `open_ca_items` no longer lists M-1, M-2, M-6, M-7, M-8, M-9 or V-2; what is left
+is M-3 and H-8 (Flipkart cash back) and M-5 (Meesho price adjustments), which run on their safe defaults (set aside at confirm,
+left out of the return at full sale value) pending a human CA. Flipkart sales has no open item, which a row says as `none`.
+The marketplace line in the return's CA flags (`marketplace_reports`) now says what is true: Flipkart and Meesho sales are in on
+an AI reading of the law, cash back and price adjustments are out, Amazon is not in yet. The treatment rests on the GST CA
+expert's reading (D-127), not a human CA's.
+
+Still not built: Table 14 (tax collected at source), marketplace B2B with the e-commerce GSTIN (`gstr1.marketplace_b2b_fill_etin`
+is not in refdata), CDNUR for returns of marketplace B2CL sales, and the matched product's unit (F2b). Rows the portal's file
+types (`typ` E, `etin`) are not verified against a portal-accepted file. Check C-18 and C-21 stay blocking until the seller has
+set the unit and Flipkart's GSTIN.

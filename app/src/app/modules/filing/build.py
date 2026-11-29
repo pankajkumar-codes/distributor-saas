@@ -36,8 +36,10 @@ _LINE_COLUMNS = (
 # What every build of uploaded invoices rests on and the CA has not answered (OPEN_QUESTIONS). Shown with
 # the return, never hidden. Codes are stable; the wording is for people.
 M7_OMISSIONS = (
-    ("marketplace_reports", "Amazon, Flipkart and Meesho reports are not in this return until the CA answers"
-                            " how they are treated."),
+    ("marketplace_reports", "Flipkart and Meesho sales are in this return on an AI reading of the GST law, not a human"
+                            " CA's. Flipkart cash back and Meesho price adjustments are left out at full sale value until"
+                            " a CA decides, Table 14 (tax collected at source) is not built, and Amazon reports are not in"
+                            " this return yet; confirm all of this with your CA."),
     ("exports_sez_rcm", "Exports, SEZ supplies, reverse charge, advances, nil-rated and exempt supplies are"
                         " not built from uploads yet; confirm with your CA."),
     ("uqc_mapping", "Units come from your file as typed; the match to the portal's unit list needs a CA check."),
