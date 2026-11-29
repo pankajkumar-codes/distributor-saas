@@ -45,6 +45,12 @@ updates:
     groups:
       docker-images:
         patterns: ["*"]
+    ignore:
+      # Held 2026-11-28 (#566): the demo's web build image stays on the Node major that CI (setup-node "22") and
+      # web/package.json engines use. Move all three together by hand when the project changes Node major; minor,
+      # patch and digest bumps still arrive.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
   - package-ecosystem: docker-compose
     directory: /
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
