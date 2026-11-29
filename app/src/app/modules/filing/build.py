@@ -204,12 +204,21 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
         if entered:
             lines = [replace(ln, operator_gstin=entered) if ln.marketplace == "flipkart" and not ln.operator_gstin else ln
                      for ln in lines]
-    # Neither marketplace's file has a unit. The seller's default for that marketplace (D-127, F2) fills the lines that have
-    # none, at build time like the GSTIN above. A unit the line has already is never replaced.
+    # Neither marketplace's file has a unit. A line whose SKU is the code of an active catalog product takes that product's
+    # unit (F2b); otherwise the seller's default for that marketplace (D-127, F2) fills it. Both happen at build time, like
+    # the GSTIN above, and a unit the line has already is never replaced.
     if any(ln.marketplace and ln.uqc == "NA" for ln in lines):
+        from app.modules.imports.interface import units_for_lines  # here: imports.interface imports filing at load
+
+        units = units_for_lines(tx, sorted({ln.source_id for ln in lines if ln.marketplace and ln.uqc == "NA"}))
         chosen = {m: marketplace_default_unit(tx, m) for m in {ln.marketplace for ln in lines if ln.marketplace}}
-        lines = [replace(ln, uqc=chosen[ln.marketplace]) if ln.marketplace and ln.uqc == "NA" and chosen[ln.marketplace] else ln
-                 for ln in lines]
+
+        def _unit(ln: SupplyLine) -> str:
+            if not (ln.marketplace and ln.uqc == "NA"):
+                return ln.uqc
+            return units.get((str(ln.source_id), ln.source_ref)) or chosen[ln.marketplace] or ln.uqc
+
+        lines = [replace(ln, uqc=_unit(ln)) for ln in lines]
     return lines
 
 

@@ -218,6 +218,43 @@ def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_r
     assert "C-18" not in codes and {ln.uqc for ln in b.lines} == {"PCS"}
 
 
+def test_a_flipkart_sku_that_is_a_catalog_product_code_takes_that_products_unit_before_the_default(shop, monkeypatch):  # noqa: F811
+    """F2b: the SKU (Flipkart only) is matched to an active product's code; no match falls back to the default unit."""
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.modules.filing.interface import build_return, instances_between
+
+    from .conftest import as_user, ctx, user_id
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 11, 28))
+    switch_on(monkeypatch)
+    monthly(shop)
+    upload(shop, "flipkart", "fk.xlsx", fxf.workbook([fxf.sale("1", gstin=GSTIN, hsn=FULL)], []),
+           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    run_jobs(shop)
+    for (run_id,) in q(pg, "select id from imports.import_runs where profile_id <> 'flipkart/cashback@1'"):
+        assert confirm(shop, str(run_id)).status_code == 200
+    headers = {**as_user("alice"), "Idempotency-Key": uuid.uuid4().hex}
+    assert pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/default-unit/flipkart", json={"value": "PCS"},
+                         headers=as_user("alice")).status_code == 200
+
+    def units():
+        with pg.app_rw.begin() as c:
+            ctx(c, user_id(pg.owner, "alice"), biz)
+            tx = Session(bind=c)
+            inst = [i for i in instances_between(tx, GSTIN, date(2026, 7, 1), date(2026, 7, 31)) if i.form == "GSTR1"][0]
+            return {ln.uqc for ln in build_return(tx, inst).lines}
+
+    assert units() == {"PCS"}  # no product has the SKU: the default
+    body = {"code": "sku-1", "name": "Some made up item", "hsn": "6109", "uqc": "KGS", "sale_rate": "100", "mrp": "118",
+            "tax_category": "taxable", "rate": {"rate": "18", "valid_from": "2026-04-01"}}
+    assert pg.client.post(f"/api/v1/b/{biz}/products", json=body, headers=headers).status_code == 201
+    assert units() == {"KGS"}  # the code matches the SKU, case ignored: the product's unit
+
+
 def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_amazon_stays_closed(shop):  # noqa: F811
     """Slice E: no code switch here, the refdata flags themselves. Amazon's flag was not touched."""
     pg, _, _ = shop
