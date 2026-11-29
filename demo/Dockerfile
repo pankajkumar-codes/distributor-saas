@@ -30,7 +30,7 @@ COPY landing /srv/landing
 RUN node /srv/landing/build.mjs
 
 # The built app behind nginx, which passes /api through to the API (demo/nginx.conf).
-FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 AS web
+FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS web
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=webbuild /srv/web/dist /usr/share/nginx/html
 COPY --from=webbuild /srv/landing/dist /usr/share/nginx/html/_landing
