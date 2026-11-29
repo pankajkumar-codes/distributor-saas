@@ -161,7 +161,7 @@ rule follow it.
 
 ### Deploy
 
-`.github/workflows/deploy-staging.yml` does these steps (a reviewed plan, then that plan
+`.github/workflows/deploy.yml` does these steps (a reviewed plan, then that plan
 applied; docs/DEPLOYMENT.md) once Pankaj has finished the deploy setup. Run by hand,
 they are:
 

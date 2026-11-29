@@ -50,7 +50,7 @@ ARCHES = {
                "base": GLIBC_LIBS | {"ld-linux-x86-64.so.2"}, "zip": "renderer-x86_64.zip"},
 }
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
-# The toolchain the deployed zip is built with (CI and deploy-staging pin both). Another
+# The toolchain the deployed zip is built with (CI and deploy.yml pin both). Another
 # 3.12 builds a working zip, but its bytes may differ.
 PYTHON_PIN, PIP_PIN = "3.12.15", "26.2.2"
 

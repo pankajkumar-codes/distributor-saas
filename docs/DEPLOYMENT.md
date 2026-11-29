@@ -40,10 +40,15 @@ Compare:
 - Vendor lock-in.
 
 ## Current state (D-040)
-AWS in Mumbai (`ap-south-1`) is chosen (TD-1). **Tenant data stays in India (D-094):** only `ap-south-1` and `ap-south-2` are used for anything that holds tenant data; CI enforces it (`scripts/ci_checks/india_only.py`). The Terraform under `infra/` and the
-manual workflow `.github/workflows/deploy-staging.yml` are written but **not applied**:
-no AWS resource exists until Pankaj decides on staging, and the first staging deploy needs
-the CEO's approval (TD-20, TD-21). How to deploy and test: `docs/TESTING.md` §3.
+AWS in Mumbai (`ap-south-1`) is chosen (TD-1). **Tenant data stays in India (D-094):** only `ap-south-1` and `ap-south-2` are used for anything that holds tenant data; CI enforces it (`scripts/ci_checks/india_only.py`).
+
+**Test launch (D-131, 2026-11-29):** one production environment (`prod`, no staging), the backend and database on
+AWS Mumbai through Terraform, and the static web app and landing page on **Cloudflare Pages** (CloudFront stays as
+a fallback, `web_host = "cloudfront"`). The manual workflow `.github/workflows/deploy.yml` (plan, apply, web) and
+the one-time AWS setup in `infra/bootstrap` (state bucket and GitHub deploy role) are written but **not applied**:
+no AWS or Cloudflare resource exists until Pankaj sets up his accounts and approves the first production deploy.
+**How to deploy, roll back, restore and handle incidents: `docs/RUNBOOK.md`.** The sections below on staging keep
+the earlier design for when staging is built.
 
 The stack has six functions: `api`, `worker`, `mailer`, `migrator`, `retention`
 (D-041, L6-5), the only one that logs in as `app_retention`, and `renderer` (D-042), the
@@ -82,8 +87,8 @@ a month at Lambda list prices (not verified against an AWS bill).
   keeps 100 of the account quota unreserved, so the apply fails on a smaller quota. The
   increase is requested in Service Quotas and costs nothing. Staging leaves the caps off.
 - The deploy setup below.
-- A domain, two ACM certificates (one in us-east-1 for CloudFront's web names, one in
-  ap-south-1 for the API's `api.<domain>`, D-096), and SES production access for that
+- A domain and an ACM certificate in ap-south-1 for the API's `api.<domain>` (D-096; with the CloudFront fallback
+  also one in us-east-1 for CloudFront's web names), and SES production access for that
   domain (tech plan §0, §4.5). Both names must be on the same registrable domain: the
   refresh cookie is SameSite=Strict. After the apply, point `api.<domain>` at the
   `api_regional_domain_name` output. Nothing enforces the sibling name: if `api_domain` is
@@ -92,13 +97,14 @@ a month at Lambda list prices (not verified against an AWS bill).
   401 from API Gateway's JWT authorizer still carries the CORS headers (the web's refresh
   and retry reads that status).
 
-## How a staging deploy runs (`.github/workflows/deploy-staging.yml`)
-Started by hand from `main` only. Two jobs, both in the `staging` environment, so each
-waits for its required reviewer:
+## How a deploy runs (`.github/workflows/deploy.yml`)
+Started by hand from `main` only, for the target picked at the start (`prod` or `staging`). Three jobs, all in the
+GitHub environment of that name, so each waits for its required reviewer (the third, `web`, deploys the web files to
+Cloudflare Pages without AWS credentials; `docs/RUNBOOK.md`):
 1. **plan** builds `app.zip`, `migrator.zip`, `renderer.zip` and the web files, runs `terraform plan
    -out=tfplan`, and shows the plan in the run summary (sensitive values hidden). The
    plan, its provider lock file and the built files go to the state bucket under
-   `plans/staging/<run id>/`. A plan file contains state, secrets included, so it never
+   `plans/<target>/<run id>/`. A plan file contains state, secrets included, so it never
    becomes a GitHub artifact; a 7-day lifecycle rule removes any plan whose apply never
    ran.
 2. **apply** fetches exactly those files and runs `terraform apply tfplan`, so what is
@@ -113,7 +119,7 @@ Terraform is installed from HashiCorp and checked against its published SHA-256
 (`scripts/deploy/install_terraform.sh`), and the sign-in uses the preinstalled AWS CLI
 (`scripts/deploy/aws_oidc_login.sh`). Only GitHub's own `actions/*` are used.
 
-## Deploy setup checklist (Pankaj, once, after the staging decision)
+## Deploy setup checklist (staging, if it is built later; prod: `docs/RUNBOOK.md`, "First deploy")
 1. Apply `infra/bootstrap` once from your machine (`docs/TESTING.md` §3) and note its
    `state_bucket` output.
 2. IAM: add GitHub as an OIDC identity provider (`token.actions.githubusercontent.com`,

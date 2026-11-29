@@ -1,6 +1,6 @@
 # Kartaa landing page
 
-A static page, separate from the app bundle (it is meant to be served on its own, for example from Cloudflare Pages, which is not set up).
+A static page, separate from the app bundle. For the test launch it is served with the app from Cloudflare Pages (D-131, `docs/RUNBOOK.md`); not deployed yet.
 
 - `index.template.html` and `styles.css`: the page. Light or dark follows the device; phone and desktop layouts. No scripts, no third-party fonts or analytics, no tenant data.
 - `site.config.json`: the one place for sign-up and sign-in addresses and every placeholder (support contact, legal entity, privacy and terms links, hosting wording). A value starting with `TODO` shows on the page as a visible TODO marker.
@@ -10,9 +10,9 @@ Sign up and Sign in go to `/signup` and `/signin` on the same host. If the page 
 
 Locally, `http://localhost:5173/` shows this page: the Vite dev and preview servers (`web/vite.config.ts`) and the demo's nginx (`demo/nginx.conf`) serve the built page at `/` for a visitor with no session, and the app for someone signed in (a plain `kartaa_in` cookie the app sets, `web/src/auth/session.ts`). This is for trying the product by hand; hosting the page for real is a separate step.
 
-## Production routing (kartaa.com)
+## Production routing
 
-One CloudFront distribution serves both the landing page and the app from the same private web bucket in Mumbai (static files only; no new service, no new data location). `infra/modules/cdn/viewer_request.js` decides the file for each path before the cache lookup:
+On Cloudflare Pages (D-131), `scripts/deploy/build_pages.mjs` puts this site under `_landing/` beside the app and its worker routes every path with the same function as CloudFront below (`node scripts/deploy/pages/worker.test.mjs`). With the CloudFront fallback, one distribution serves both the landing page and the app from the same private web bucket in Mumbai (static files only; no new service, no new data location). `infra/modules/cdn/viewer_request.js` decides the file for each path before the cache lookup:
 
 | Path | File |
 | --- | --- |

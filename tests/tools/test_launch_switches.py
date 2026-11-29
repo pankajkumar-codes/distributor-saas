@@ -1,0 +1,68 @@
+"""The production switches for the test launch (D-131), read as text and YAML like test_demo_finalize_switch: no
+database or AWS needed.
+
+Live invoice numbers, the paid PDF reader and the GSTIN lookup ship off, and nothing in the deployed stack sets a
+demo, debug or fake-provider switch. Turning any of them on in production is a separate approved change, not a
+side effect of deploying."""
+
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+INFRA = "\n".join(p.read_text() for p in sorted((ROOT / "infra").rglob("*.tf")) if "envs/emulator" not in str(p))
+DEPLOY = (ROOT / ".github/workflows/deploy.yml").read_text()
+
+
+def _refdata(area: str, key: str) -> list[str]:
+    rows = yaml.safe_load((ROOT / f"refdata/values/{area}.yaml").read_text())
+    return [r["value"] for r in rows if r["key"] == key]
+
+
+def test_live_numbering_ships_off():
+    """Pankaj approves live numbering separately (D-121); a deploy never turns it on."""
+    assert _refdata("sales", "sales.finalize.live") == ["false"]
+
+
+def test_the_paid_pdf_reader_ships_off():
+    assert _refdata("imports", "imports.pdf.bedrock_enabled") == ["false"]  # D-077
+
+
+def test_no_demo_debug_or_fake_switch_in_the_deployed_stack():
+    for name in ("DEMO_READERS", "DEMO_AUTH_STATE_FILE", "GSTIN_LOOKUP_PROVIDER", "DEBUG"):
+        assert not re.search(rf"\b{name}\b", INFRA), f"{name} must not be set by Terraform for a deployed environment"
+        assert not re.search(rf"\b{name}\b", DEPLOY), f"{name} must not be set by the deploy workflow"
+
+
+def test_platform_env_is_the_environment_name_never_a_debug_one():
+    """auth.debug_env() is never true on Lambda, and PLATFORM_ENV is the env name (staging or prod)."""
+    values = re.findall(r"PLATFORM_ENV\s*=\s*([\w.]+)", INFRA)
+    assert values and set(values) == {"var.env"}, values
+    for env in ("staging", "prod"):
+        assert re.search(rf'env\s*=\s*"{env}"', (ROOT / f"infra/envs/{env}/main.tf").read_text())
+
+
+def test_prod_keeps_deletion_protection_and_backups():
+    prod = (ROOT / "infra/envs/prod/main.tf").read_text()
+    assert re.search(r"deletion_protection\s*=\s*true", prod)
+    database = (ROOT / "infra/modules/database/main.tf").read_text()
+    retention = re.search(r'variable "backup_retention_days" \{[^}]*default\s*=\s*(\d+)', database, re.S)
+    assert retention and int(retention.group(1)) >= 7, "keep automated backups (TD-22)"
+
+
+def test_deploys_run_from_main_only_and_need_the_environment():
+    assert "github.ref != 'refs/heads/main'" in DEPLOY
+    assert "workflow_dispatch" in DEPLOY and "push:" not in DEPLOY and "pull_request" not in DEPLOY
+    jobs = re.findall(r"^  (\w+):\n    (?:needs: \w+\n    )?(?:#.*\n    )?(?:if: .*\n    )?runs-on", DEPLOY, re.M)
+    assert set(jobs) == {"plan", "apply", "web"}, jobs
+    assert DEPLOY.count("environment: ${{ inputs.target }}") == 3
+
+
+def test_no_third_party_code_where_aws_credentials_are_minted():
+    """Only GitHub's own actions anywhere, and the Cloudflare CLI only in the web job, which has no id-token."""
+    assert set(re.findall(r"uses:\s*([\w-]+)/", DEPLOY)) == {"actions"}
+    web = DEPLOY[DEPLOY.index("\n  web:\n") :]
+    before_web = DEPLOY[: DEPLOY.index("\n  web:\n")]
+    assert "id-token" not in web
+    assert "wrangler" not in before_web.split("\njobs:\n", 1)[1]

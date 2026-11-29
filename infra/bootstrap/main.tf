@@ -1,5 +1,6 @@
-# Run once per AWS account with local state, before the environments.
-# Creates the private, versioned bucket that holds Terraform state.
+# Run once per AWS account with local state, before the environments (docs/RUNBOOK.md, "First deploy").
+# Creates the private, versioned bucket that holds Terraform state, and the role GitHub Actions signs in as
+# to deploy (OIDC: no stored AWS keys anywhere).
 
 terraform {
   required_version = ">= 1.10"
@@ -13,6 +14,17 @@ terraform {
 
 provider "aws" {
   region = "ap-south-1"
+}
+
+variable "github_repository" {
+  description = "owner/name of the repository whose deploy workflow may assume the deploy role"
+  type        = string
+  default     = "pankajkumar-codes/distributor-saas"
+}
+variable "deploy_environments" {
+  description = "GitHub environments (Settings > Environments) whose jobs may assume the deploy role. Each must have required reviewers and deployment branches limited to main."
+  type        = list(string)
+  default     = ["prod"]
 }
 
 data "aws_caller_identity" "current" {}
@@ -40,7 +52,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   }
 }
 
-# Saved plans from .github/workflows/deploy-staging.yml hold state, secrets included.
+# Saved plans from .github/workflows/deploy.yml hold state, secrets included.
 # The apply job deletes its plan; this removes any whose apply never ran.
 resource "aws_s3_bucket_lifecycle_configuration" "state" {
   bucket     = aws_s3_bucket.state.id
@@ -69,3 +81,58 @@ resource "aws_s3_bucket_public_access_block" "state" {
 }
 
 output "state_bucket" { value = aws_s3_bucket.state.bucket }
+
+# GitHub Actions as an identity provider. AWS no longer checks these thumbprints for GitHub's issuer, but
+# the provider field is still asked for by older AWS provider versions.
+resource "aws_iam_openid_connect_provider" "github" {
+  url             = "https://token.actions.githubusercontent.com"
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1", "1c58a3a8518e8759bf075b76b750d4f2df264fcd"]
+}
+
+# Only a job of this repository running in one of the listed GitHub environments can assume it, exactly
+# (no wildcard on the subject), so a pull request or another branch never gets AWS credentials.
+resource "aws_iam_role" "deploy" {
+  name                 = "distsaas-github-deploy"
+  max_session_duration = 3600
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = [for e in var.deploy_environments : "repo:${var.github_repository}:environment:${e}"]
+        }
+      }
+    }]
+  })
+}
+
+# Terraform creates IAM roles, VPC endpoints, RDS and the rest of infra/modules, so the role is broad. A
+# least-privilege policy is a follow-up (docs/DEPLOYMENT.md). The deny below keeps it to India (D-094):
+# outside Mumbai and Hyderabad it may only call the global services (IAM, STS, budgets, and CloudFront with
+# the certificate CloudFront needs for the fallback web host).
+resource "aws_iam_role_policy_attachment" "deploy_admin" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+resource "aws_iam_role_policy" "deploy_india_only" {
+  name = "india-only"
+  role = aws_iam_role.deploy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "IndiaOnly"
+      Effect    = "Deny"
+      NotAction = ["iam:*", "sts:*", "budgets:*", "cloudfront:*", "acm:*", "support:*", "health:*", "ce:*"]
+      Resource  = "*"
+      Condition = { StringNotEquals = { "aws:RequestedRegion" = ["ap-south-1", "ap-south-2"] } }
+    }]
+  })
+}
+
+output "deploy_role_arn" { value = aws_iam_role.deploy.arn }

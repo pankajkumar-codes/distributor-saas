@@ -12,6 +12,7 @@ build/
 .coverage
 *.egg-info/
 web/node_modules/
+scripts/deploy/cloudflare/node_modules/
 web/dist/
 web/test-results/
 web/playwright-report/
