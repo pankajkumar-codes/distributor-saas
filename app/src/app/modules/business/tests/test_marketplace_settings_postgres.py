@@ -32,7 +32,7 @@ def rows(pg):
 
 def test_nothing_is_set_until_the_seller_enters_it(biz):  # noqa: F811
     pg, bid = biz
-    assert get(pg, bid).json() == {"flipkart_gstin": {"marketplace": "flipkart", "value": None, "warnings": []}}
+    assert get(pg, bid).json()["flipkart_gstin"] == {"marketplace": "flipkart", "value": None, "warnings": []}
 
 
 def test_a_good_gstin_is_saved_once_audited_and_read_back(biz):  # noqa: F811
@@ -79,3 +79,23 @@ def test_only_an_owner_or_admin_may_save_and_another_business_sees_nothing(biz):
     assert r.status_code == 201, r.text
     assert get(pg, r.json()["business_id"], sub="bob").json()["flipkart_gstin"]["value"] is None
     assert get(pg, bid, sub="bob").status_code == 404
+
+
+def put_unit(pg, bid, marketplace, value, sub="alice"):
+    return pg.client.put(url(bid, f"/marketplace-settings/default-unit/{marketplace}"), headers=as_user(sub), json={"value": value})
+
+
+def test_a_default_unit_is_chosen_from_the_portal_list_once_per_marketplace(biz):  # noqa: F811
+    pg, bid = biz
+    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": None}
+    assert put_unit(pg, bid, "meesho", "ZZZ").status_code == 422
+    assert put_unit(pg, bid, "meesho", "").status_code == 422
+    assert put_unit(pg, bid, "nobody", "PCS").status_code in (404, 422)
+    assert put_unit(pg, bid, "meesho", "pcs").json() == {"marketplace": "meesho", "value": "PCS"}
+    assert put_unit(pg, bid, "meesho", "PCS").status_code == 200
+    assert scalar(pg.owner, "select count(*) from business.marketplace_settings where setting = 'default_unit'") == 1
+    assert put_unit(pg, bid, "meesho", "NOS").status_code == 200  # a change is a new version
+    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": "NOS"}
+    assert "business.marketplace_default_unit_set" in actions(pg, bid)
+    add_member(pg, bid, "bill", "billing")
+    assert put_unit(pg, bid, "meesho", "PCS", sub="bill").status_code in (403, 404)
