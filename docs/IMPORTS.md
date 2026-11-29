@@ -593,3 +593,19 @@ Still not built: Table 14 (tax collected at source), marketplace B2B with the e-
 is not in refdata), CDNUR for returns of marketplace B2CL sales, and the matched product's unit (F2b). Rows the portal's file
 types (`typ` E, `etin`) are not verified against a portal-accepted file. Check C-18 and C-21 stay blocking until the seller has
 set the unit and Flipkart's GSTIN.
+
+### The matched product's unit (slice F2b)
+
+A marketplace line has no unit in the file, and F2 filled it from the seller's default for the marketplace. F2b looks
+for something better first: Flipkart's sales report has a SKU, and when it equals the code of an active product of the
+business (spaces trimmed, case ignored, nothing fuzzy), the line takes that product's unit. A line with no SKU or no
+matching product still takes the default; a unit the line already has is never replaced.
+
+- **Meesho** has no SKU and no product name in its files, so its lines never match and always take the default. A name
+  match is not possible until a name column is mapped, which has not been checked against a real Meesho file.
+- Read at return-build time, like the GSTIN and the default unit. Nothing is stored on a confirmed document, so adding a
+  product (or fixing its unit) changes the next build with no new upload.
+- `imports.v_filing_lines` gets one appended column, `sku` (the row's SKU for marketplace documents, null otherwise),
+  in an additive migration. `filing.v_supply_lines` and its v1 contract are unchanged: `imports.units_for_lines` reads the
+  imports view and asks the catalog through its interface, and filing asks imports.
+- The unit is the product's as saved; C-18 still blocks a unit that is not on the portal's list.

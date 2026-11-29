@@ -48,6 +48,7 @@ __all__ = [
     "customer_snapshot",
     "fold_name",
     "products_named",
+    "units_by_code",
     "movements_for_document",
     "mark_used",
     "product_for_line",
@@ -283,6 +284,19 @@ def products_named(tx: Session, names: list[str]) -> dict[str, tuple[uuid.UUID, 
     for r in rows:
         found.setdefault(fold_name(r.name), []).append((r.id, r.code, r.name))
     return {k: v[0] for k, v in found.items() if len(v) == 1}
+
+
+def units_by_code(tx: Session, codes: list[str]) -> dict[str, str]:
+    """For a marketplace line's SKU (D-127, F2b): each folded product code that an active product of the bound business
+    has, with that product's unit. Matching is exact on the code (spaces trimmed, case ignored); no fuzzy matching.
+    A code can belong to only one product of a business, so nothing is ambiguous."""
+    wanted = sorted({c.strip().casefold() for c in codes if c and c.strip()})
+    if not wanted:
+        return {}
+    rows = tx.execute(
+        text(f"select code, uqc from catalog.products where {_MINE} and status = 'active'"
+             " and lower(btrim(code)) in :codes").bindparams(bindparam("codes", expanding=True)), {"codes": wanted}).all()
+    return {r.code.strip().casefold(): r.uqc for r in rows}
 
 
 def movements_for_document(tx: Session, document_id: uuid.UUID) -> int:
