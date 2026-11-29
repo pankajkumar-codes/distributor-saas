@@ -95,6 +95,16 @@ variable "emulator" {
   default     = false
 }
 
+variable "web_host" {
+  description = "Where the static web files and the landing page are served from: \"cloudflare_pages\" (D-131, the test launch; deployed by the workflow, nothing in AWS) or \"cloudfront\" (the CloudFront and S3 fallback in ../cdn). Either way they are static files only and the API stays in Mumbai (D-094)."
+  type        = string
+  default     = "cloudfront"
+  validation {
+    condition     = contains(["cloudfront", "cloudflare_pages"], var.web_host)
+    error_message = "web_host must be \"cloudfront\" or \"cloudflare_pages\"."
+  }
+}
+
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
@@ -103,6 +113,10 @@ locals {
   app_zip  = "${var.packages_dir}/app.zip"
   vpc      = { subnet_ids = module.network.private_subnet_ids, security_group_ids = [module.network.lambda_security_group_id] }
   reserved = var.reserved_concurrency == null ? { api = -1, worker = -1, mailer = -1, migrator = -1 } : var.reserved_concurrency
+  # The presigned POST goes to the bucket's regional host (R1-M3), so the web CSP names it (CloudFront's
+  # policy here, or the Cloudflare Pages worker built by scripts/deploy/build_pages.mjs from the output).
+  upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.name}.amazonaws.com"
+  cloudfront    = !var.emulator && var.web_host == "cloudfront"
 }
 
 module "network" {
@@ -301,14 +315,13 @@ module "api" {
 }
 
 module "cdn" {
-  count               = var.emulator ? 0 : 1
+  count               = local.cloudfront ? 1 : 0
   source              = "../cdn"
   name                = local.name
   api_origin          = module.api.origin
   aliases             = var.cdn_aliases
   acm_certificate_arn = var.cdn_certificate_arn
-  # The presigned POST goes to the bucket's regional host (R1-M3), so the CSP names it.
-  upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.name}.amazonaws.com"
+  upload_origin       = local.upload_origin
 }
 
 # Jobs from SQS and the EventBridge schedules (app.worker.handler). Same zip as the API.
@@ -529,6 +542,58 @@ resource "aws_cloudwatch_metric_alarm" "retention_errors" {
   alarm_actions       = [aws_sns_topic.alarms.arn]
 }
 
+# Launch alarms (D-131): a function that crashed, the API answering 5xx, and a busy database. Each is a
+# standard CloudWatch alarm, about USD 0.10 a month (list price, not checked against a bill).
+resource "aws_cloudwatch_metric_alarm" "function_errors" {
+  for_each = {
+    api      = module.api_function.function_name
+    worker   = module.worker.function_name
+    renderer = module.renderer.function_name
+  }
+  alarm_name          = "${local.name}-${each.key}-errors"
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = each.value }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+}
+
+# More than five 5xx answers in five minutes, twice running: the app or the database is failing, not one
+# unlucky request.
+resource "aws_cloudwatch_metric_alarm" "api_5xx" {
+  alarm_name          = "${local.name}-api-5xx"
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "5xx"
+  dimensions          = { ApiId = module.api.api_id, Stage = "$default" }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 5
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "db_cpu" {
+  count               = var.emulator ? 0 : 1
+  alarm_name          = "${local.name}-db-cpu"
+  namespace           = "AWS/RDS"
+  metric_name         = "CPUUtilization"
+  dimensions          = { DBInstanceIdentifier = module.database[0].identifier }
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+}
+
 resource "aws_budgets_budget" "monthly" {
   name         = "${local.name}-monthly"
   budget_type  = "COST"
@@ -553,7 +618,7 @@ resource "aws_budgets_budget" "monthly" {
   }
 }
 
-output "app_url" { value = var.emulator ? "" : "https://${module.cdn[0].domain_name}" }
+output "app_url" { value = local.cloudfront ? "https://${module.cdn[0].domain_name}" : var.web_origins[0] }
 output "api_endpoint" { value = module.api.endpoint }
 output "api_origin" { value = module.api.origin }
 # Point api_domain at this name in DNS (empty until api_domain is set).
@@ -563,5 +628,6 @@ output "user_pool_client_id" { value = module.auth.client_id }
 output "migrator_function" { value = module.migrator.function_name }
 output "renderer_function" { value = module.renderer.function_name }
 output "objects_bucket" { value = module.storage.bucket }
-output "web_bucket" { value = var.emulator ? "" : module.cdn[0].web_bucket }
-output "cdn_distribution_id" { value = var.emulator ? "" : module.cdn[0].distribution_id }
+output "upload_origin" { value = local.upload_origin }
+output "web_bucket" { value = local.cloudfront ? module.cdn[0].web_bucket : "" }
+output "cdn_distribution_id" { value = local.cloudfront ? module.cdn[0].distribution_id : "" }

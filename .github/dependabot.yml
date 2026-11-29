@@ -29,6 +29,14 @@ updates:
       # accept it, so `npm ci` fails. Remove this entry when both support it.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+  # The Cloudflare CLI the deploy workflow's web job runs (D-131); not part of the app.
+  - package-ecosystem: npm
+    directory: /scripts/deploy/cloudflare
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 1
+    groups:
+      deploy-cli:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }

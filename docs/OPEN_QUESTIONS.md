@@ -238,6 +238,19 @@ Every row in `refdata/` is `provisional`. Before go-live:
 - **Devanagari proof:** the self-test shows the glyphs are shaped and that only Noto fonts are embedded; an Indian-language reader should check a real invoice before launch.
 - **Other scripts** (for example Bengali for West Bengal sellers) each add one Noto family, about 0.2–0.5 MB per weight. That is a product decision.
 
+## Test launch deployment (D-131, 2026-11-29)
+Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "First deploy".
+1. **Final product name and domain** (blocks the deploy: sign-in needs the app and API on one domain). Buy it at Cloudflare Registrar.
+2. **Cloudflare account** and a Pages-only API token.
+3. **AWS:** run `infra/bootstrap` once; request the Lambda quota of 156 (deploy with `RESERVE_CONCURRENCY=false` meanwhile); the API certificate in ap-south-1; move to a paid plan before 2027-01-25 (P-5).
+4. **GitHub:** the `prod` environment with required reviewers, main only, its variables and the Cloudflare secret.
+5. **Approve the first production deploy** (paid resources, about USD 49 a month).
+6. **SES production access** for the domain, so invites reach any address.
+7. **Support contact** and the landing placeholders (`landing/site.config.json`).
+8. **Privacy policy and terms**, written or checked by a lawyer, before businesses upload GST data; and the breach-reporting obligations (CERT-In directions, DPDP Act) confirmed.
+9. **A human CA check** of the filing rules and the **portal test upload** of a Kartaa GSTR-1 file, before customers file from Kartaa's files (not needed to deploy).
+10. **Own GST registration:** the earlier rule was "before production"; decide whether it still comes before a free test launch.
+
 ## Staging infrastructure follow-ups (S0b, D-040)
 - The `purge` (hourly) and `retention` (daily, 02:30 IST) schedules target the `retention` Lambda (L6-5) and stay **disabled** until the staging decision; each rule is also off in refdata. Raw uploads now expire 90 days after upload through the `uploads/` lifecycle rule (TD-18; `upload_retention_days`).
 - **Mail wording** (`platform_common/mail_templates.py`) is a first draft with no product name and no code lifetime in it. The PO should review it before launch.

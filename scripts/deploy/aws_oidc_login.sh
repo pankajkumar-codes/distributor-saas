@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signs the job in to AWS as AWS_DEPLOY_ROLE_ARN with GitHub's OIDC token (TD-20), using
 # only the preinstalled AWS CLI. The role's trust policy accepts this repository's
-# `staging` environment only (docs/DEPLOYMENT.md). Credentials last an hour and are
+# deploy environments only (infra/bootstrap, docs/RUNBOOK.md). Credentials last an hour and are
 # masked in the log.
 set -euo pipefail
 : "${AWS_DEPLOY_ROLE_ARN:?}" "${ACTIONS_ID_TOKEN_REQUEST_URL:?needs permissions: id-token: write}"
