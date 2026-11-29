@@ -44,7 +44,9 @@ Steps marked **Pankaj** need his accounts. Do them in order.
    permission, Account > Cloudflare Pages > Edit, for your account only. Note the token and your account ID
    (dashboard home, right side).
 6. **Pankaj: GitHub environment.** Repository Settings > Environments > New environment `prod`:
-   - Required reviewers: yourself. Deployment branches: `main` only.
+   - Required reviewers: yourself. Deployment branches: `main` only. **Do not skip these two:** the AWS deploy
+     role trusts any job that runs in the `prod` environment, so these settings are what keep it to reviewed runs
+     from `main`.
    - Environment variables: `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` (step 2), `WEB_ORIGINS`
      (`["https://<domain>"]`), `API_DOMAIN` (`api.<domain>`), `API_CERT_ARN` (step 4), `BUDGET_ALERT_EMAILS`
      (`["you@…"]`), `CLOUDFLARE_ACCOUNT_ID`, `PAGES_PROJECT` (for example `kartaa`), and `RESERVE_CONCURRENCY`
@@ -155,7 +157,7 @@ Owner for the test launch: Pankaj. Support contact: still to be chosen (on the l
   emulated, so the first real deploy is also the first test of: the india-only Deny on VPC functions (check each
   function is created with it; if AWS refuses, stop and fix the policy, never switch the guard off), Cognito's
   real token claims, SES, and the CORS answer on an expired-token 401 from API Gateway.
-- The deploy role has AdministratorAccess (with the India-only deny). A least-privilege policy is a follow-up.
+- The deploy role has AdministratorAccess (with the India-only deny). A least-privilege policy is a follow-up (#574).
 - One availability zone for the database and the private endpoints; Multi-AZ is a later decision (TD-22).
 
 ## What was rehearsed (2026-11-29)
