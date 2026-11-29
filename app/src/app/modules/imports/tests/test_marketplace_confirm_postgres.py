@@ -208,3 +208,11 @@ def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_r
     b, codes = findings()
     assert "C-21" not in codes
     assert [(row.marketplace, row.operator_gstin) for row in b.sections.b2cs] == [(True, value)]
+    # F2: neither file has a unit, so C-18 blocks until the seller chooses a default one for Flipkart
+    assert "C-18" in codes
+    bad = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/default-unit/flipkart", json={"value": "XYZ"}, headers=as_user("alice"))
+    assert bad.status_code == 422
+    ok = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/default-unit/flipkart", json={"value": "pcs"}, headers=as_user("alice"))
+    assert ok.status_code == 200 and ok.json() == {"marketplace": "flipkart", "value": "PCS"}, ok.text
+    b, codes = findings()
+    assert "C-18" not in codes and {ln.uqc for ln in b.lines} == {"PCS"}

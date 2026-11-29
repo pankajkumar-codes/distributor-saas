@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.modules.business.interface import marketplace_operator_gstin
+from app.modules.business.interface import marketplace_default_unit, marketplace_operator_gstin
 from app.modules.refdata import uqc_codes
 
 from .gstr1 import Amounts, Gstr1Sections, SupplyLine, build_sections
@@ -202,6 +202,12 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
         if entered:
             lines = [replace(ln, operator_gstin=entered) if ln.marketplace == "flipkart" and not ln.operator_gstin else ln
                      for ln in lines]
+    # Neither marketplace's file has a unit. The seller's default for that marketplace (D-127, F2) fills the lines that have
+    # none, at build time like the GSTIN above. A unit the line has already is never replaced.
+    if any(ln.marketplace and ln.uqc == "NA" for ln in lines):
+        chosen = {m: marketplace_default_unit(tx, m) for m in {ln.marketplace for ln in lines if ln.marketplace}}
+        lines = [replace(ln, uqc=chosen[ln.marketplace]) if ln.marketplace and ln.uqc == "NA" and chosen[ln.marketplace] else ln
+                 for ln in lines]
     return lines
 
 

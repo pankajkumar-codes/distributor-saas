@@ -31,7 +31,7 @@ export function MarketplaceGstinSection({ businessId, canEdit }: { businessId: s
     mutationFn: (value) =>
       call(() => api.PUT("/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin", { params: { path: { business_id: businessId } }, body: { value } })),
     onSuccess: (out) => {
-      queryClient.setQueryData<SettingsOut>(key, { flipkart_gstin: out });
+      queryClient.setQueryData<SettingsOut>(key, (old) => (old ? { ...old, flipkart_gstin: out } : old));
       void queryClient.invalidateQueries({ queryKey: ["b", businessId, "returns"] }); // a return's checks may now pass
       setTyped(null);
     },

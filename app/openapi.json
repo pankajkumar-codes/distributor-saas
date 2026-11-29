@@ -3072,6 +3072,21 @@
         "title": "DebitNotesOut",
         "type": "object"
       },
+      "DefaultUnitIn": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "maxLength": 10,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "DefaultUnitIn",
+        "type": "object"
+      },
       "DocRefOut": {
         "properties": {
           "doc_number": {
@@ -6779,12 +6794,27 @@
       },
       "MarketplaceSettingsOut": {
         "properties": {
+          "default_units": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Default Units",
+            "type": "object"
+          },
           "flipkart_gstin": {
             "$ref": "#/components/schemas/OperatorGstinOut"
           }
         },
         "required": [
-          "flipkart_gstin"
+          "flipkart_gstin",
+          "default_units"
         ],
         "title": "MarketplaceSettingsOut",
         "type": "object"
@@ -16332,6 +16362,77 @@
           }
         },
         "summary": "Get Marketplace Settings",
+        "tags": [
+          "business"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/marketplace-settings/default-unit/{marketplace}": {
+      "put": {
+        "description": "The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on\nthe portal's list; no unit is preselected or guessed. Saved as a new version only when it changes.",
+        "operationId": "put_default_unit_api_v1_b__business_id__marketplace_settings_default_unit__marketplace__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "marketplace",
+            "required": true,
+            "schema": {
+              "enum": [
+                "amazon",
+                "flipkart",
+                "meesho"
+              ],
+              "title": "Marketplace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultUnitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Put Default Unit Api V1 B  Business Id  Marketplace Settings Default Unit  Marketplace  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Default Unit",
         "tags": [
           "business"
         ]

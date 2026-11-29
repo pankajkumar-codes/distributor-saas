@@ -563,3 +563,16 @@ message and the return page link to the setting. Help text follows `ca-eco-gstin
 
 Not done yet: the default unit (F2, C-18 still blocks every marketplace line), and the refdata treatment flags stay false
 until slice E.
+
+### Unit for marketplace sales (slice F2)
+
+Neither marketplace's report has a unit, and C-18 blocks a line whose unit is not on the portal's list. The seller chooses one
+unit per marketplace (Amazon, Flipkart, Meesho) in Settings, Marketplaces you sell on, from the portal's list
+(`GET /units`); none is preselected. `PUT /marketplace-settings/default-unit/{marketplace}` (owner or admin) refuses a code not on
+the list and saves a new version only when the value changes (`business.marketplace_settings`, setting `default_unit`; audited
+as `business.marketplace_default_unit_set`). It is applied when a return is built (`filing/build.py::_lines`), to marketplace
+lines that have no unit; a unit a line already has is never replaced. C-18's message and the return page link to the setting.
+
+Not done yet: using the matched product's own unit (by SKU or name) before the default. Only Flipkart's file has a SKU, and
+the documents do not keep it, so this needs the row's SKU carried to the build; it is the next slice (F2b). Until then the
+default is the only source. Treatment flags stay false until slice E.
