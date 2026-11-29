@@ -216,3 +216,18 @@ def test_a_flipkart_sale_needs_the_sellers_flipkart_gstin_and_then_reaches_the_r
     assert ok.status_code == 200 and ok.json() == {"marketplace": "flipkart", "value": "PCS"}, ok.text
     b, codes = findings()
     assert "C-18" not in codes and {ln.uqc for ln in b.lines} == {"PCS"}
+
+
+def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_amazon_stays_closed(shop):  # noqa: F811
+    """Slice E: no code switch here, the refdata flags themselves. Amazon's flag was not touched."""
+    pg, _, _ = shop
+    on_day(shop, (2026, 11, 29))
+    monthly(shop)
+    run_id = stage_meesho(shop, [fx.sale("1", gstin=GSTIN, hsn=FULL), fx.adjustment("2", gstin=GSTIN, hsn=FULL)])
+    out = check(shop, run_id)
+    assert out["blockers"] == [] and out["included"] == 1 and out["left_out"]["set_aside"] == 1
+    done = confirm(shop, run_id)
+    assert done.status_code == 200 and done.json()["documents"] == 1
+    assert scalar(pg.owner, "select count(*) from imports.documents where source = 'marketplace'") == 1
+    assert scalar(pg.owner, "select value from refdata.values where key = 'imports.profile.amazon_mtr_b2c_v1.treatment_confirmed'"
+                  " and valid_to is null") == "false"

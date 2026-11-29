@@ -207,7 +207,8 @@ def _open_ca_items(uow: UnitOfWork, reader, today: date) -> tuple[str, ...]:
     key = f"imports.profile.{reader.id}.open_ca_items"
     if first_valid_from(uow.tx, key) is None:
         return ()
-    return tuple(i.strip() for i in str(value_on(uow.tx, key, today)).split(",") if i.strip())
+    # A refdata row cannot be empty, so "none" is how a profile with no open items says so.
+    return tuple(i.strip() for i in str(value_on(uow.tx, key, today)).split(",") if i.strip() and i.strip() != "none")
 
 
 def _states(uow: UnitOfWork, today: date) -> dict[str, str]:
