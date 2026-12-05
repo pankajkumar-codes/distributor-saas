@@ -10,6 +10,11 @@ def appConfig = new JsonSlurper().parse(file('../../app.config.json'))
 // ever committed. Without these variables a release build is left unsigned and cannot be installed or uploaded.
 def releaseStore = System.getenv('ANDROID_KEYSTORE_FILE')
 
+// The demo target (CAP_TARGET=demo, see capacitor.config.js) gets its own id and name, so it installs beside a real
+// build instead of silently replacing it, and the home screen says which one it is (#585).
+def demo = System.getenv('CAP_TARGET') == 'demo'
+def appName = (demo ? "${appConfig.appName} Demo" : appConfig.appName).toString()
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -25,11 +30,12 @@ android {
     }
     defaultConfig {
         applicationId appConfig.appId
+        if (demo) applicationIdSuffix '.demo'
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv('ANDROID_VERSION_CODE') ?: '1') as int)
         versionName(System.getenv('ANDROID_VERSION_NAME') ?: '0.1.0')
-        resValue 'string', 'app_name', appConfig.appName
-        resValue 'string', 'title_activity_main', appConfig.appName
+        resValue 'string', 'app_name', appName
+        resValue 'string', 'title_activity_main', appName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

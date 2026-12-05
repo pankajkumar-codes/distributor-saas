@@ -53,18 +53,19 @@ jobs:
           npx cap sync android
           (cd android && ./gradlew --no-daemon assembleDebug)
           mkdir -p ../out && cp android/app/build/outputs/apk/debug/app-debug.apk ../out/app-demo-debug.apk
-      - name: Debug APK, production target (web app packed inside)
+      - name: Debug APK, production target (web app packed inside; built as a check, not uploaded)
+        # Not uploaded until the production API exists (D-131): it calls a placeholder API origin, so on a phone it
+        # only shows "We couldn't reach the server" (#585).
         working-directory: mobile
         run: |
           npx cap sync android
           node scripts/check-config.mjs
           (cd android && ./gradlew --no-daemon assembleDebug)
-          cp android/app/build/outputs/apk/debug/app-debug.apk ../out/app-prod-debug.apk
       - name: Release build compiles (unsigned, R8 on)
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleRelease
       - uses: actions/upload-artifact@v7
         with:
-          name: android-debug-apks
-          path: out/*.apk
+          name: android-demo-apk
+          path: out/app-demo-debug.apk
           retention-days: 14
