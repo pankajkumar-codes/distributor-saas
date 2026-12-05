@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import type { CapacitorConfig } from "@capacitor/cli";
 
 // The Android app is the web app (web/) in an Android WebView. It has no screens, data or API of its own.
 //
@@ -13,11 +12,13 @@ import type { CapacitorConfig } from "@capacitor/cli";
 //   demo            The app opens the local demo (./demo.sh) at http://localhost:5173 on the computer, reached from
 //                   an emulator or a USB phone through `adb reverse tcp:5173 tcp:5173`. Plain http is allowed in
 //                   this target only. Never ship a demo build.
-type AppConfig = { appId: string; appName: string; webHost: string };
-const app = JSON.parse(readFileSync(new URL("./app.config.json", import.meta.url), "utf8")) as AppConfig;
+// Plain JavaScript, not TypeScript: the Capacitor CLI would need TypeScript installed just to read a .ts config.
+/** @type {{ appId: string, appName: string, webHost: string }} */
+const app = JSON.parse(readFileSync(new URL("./app.config.json", import.meta.url), "utf8"));
 const demo = process.env.CAP_TARGET === "demo";
 
-const config: CapacitorConfig = {
+/** @type {import("@capacitor/cli").CapacitorConfig} */
+const config = {
   appId: app.appId,
   appName: app.appName,
   webDir: "../web/dist",
