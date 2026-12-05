@@ -1,0 +1,25 @@
+{
+  "name": "distributor-saas-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Android app: the same web app (web/) packaged with Capacitor. No screens of its own.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:web": "npm --prefix ../web run build",
+    "sync": "cap sync android",
+    "check": "node scripts/check-config.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  },
+  "overrides": {
+    "tar": "8.1.3"
+  }
+}

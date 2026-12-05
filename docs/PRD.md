@@ -26,7 +26,7 @@ The product has one shared business core with configurable workflows. It is not 
 - Complex multi-company consolidation.
 - Advanced warehouse optimization, demand forecasting, or route planning.
 - Subscription billing and sophisticated SaaS plan management.
-- Native mobile apps.
+- Native mobile apps. (Android is now proposed as the web app packaged with Capacitor, D-132, `docs/MOBILE.md`.)
 
 ## 4. Personas
 
