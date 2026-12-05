@@ -451,7 +451,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-IFF-2 (CA): answered 2026-11-27** (`team/program-lead/ca-iff-quarterly-answer-v1.md`). Right for an IFF never submitted; a preview before the due date is fine. Exception: an IFF submitted before its due date but not filed must still be filed, its documents stay out of the quarter, and the quarterly GSTR-1 waits for it. The "submitted" state is built (#489, D-122: the quarter leaves a submitted IFF out and block C-20 waits for it to be filed). The preview label and C-11 counting debit notes against the Rs 50 lakh limit are built too (#507). Still open for the CA: whether a credit note reduces that total (C-11 leaves it out meanwhile). Debit notes are allowed in an IFF (IFF manual 4.2.7).
 
 ## Android app (2026-12-05, D-132, `docs/MOBILE.md`)
-- **OQ-AND-1 (Pankaj):** approach: Capacitor wrapper of the web app (recommended, built), Play Store link to the website (TWA), or a native app.
+- **OQ-AND-1 (Pankaj): answered 2026-12-05.** Capacitor wrapper of the web app (D-132 approved).
 - **OQ-AND-2 (Pankaj, blocks a Play Store release):** final product name and domain, which fix the Play Store id (`appId`, permanent after the first upload) and `webHost`.
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.

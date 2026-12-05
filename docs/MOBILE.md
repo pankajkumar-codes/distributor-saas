@@ -1,6 +1,6 @@
 # Android app
 
-Status: first build (D-132, proposed). Nothing is on Google Play. The product name, the domain and the Play Store id are
+Status: first build (D-132, approved by Pankaj 2026-12-05). Nothing is on Google Play. The product name, the domain and the Play Store id are
 still placeholders.
 
 ## What it is
