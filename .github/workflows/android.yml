@@ -1,0 +1,70 @@
+name: android
+
+# Builds the Android app (mobile/, the web app in Capacitor) as installable debug APKs. Not one of the required checks
+# on main: it runs only when web/ or mobile/ changes, and on demand. Nothing is signed for release or uploaded to
+# Google Play here.
+
+on:
+  pull_request:
+    paths: ["web/**", "mobile/**", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["web/**", "mobile/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24" # Capacitor 9's CLI needs Node 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the web app and the Android tooling from their lockfiles
+        run: |
+          npm ci --ignore-scripts --prefix web
+          npm ci --ignore-scripts --prefix mobile
+      - name: npm audit (mobile, high and critical fail)
+        working-directory: mobile
+        run: npm audit --audit-level=high
+      - name: Config checks
+        working-directory: mobile
+        run: node scripts/check-config.mjs
+      - name: Build the web app for the app
+        # The production API origin is not decided yet (it needs the final domain), so the packed build points at a
+        # placeholder. The demo APK below does not use the packed build at all.
+        working-directory: web
+        env:
+          VITE_API_ORIGIN: ${{ vars.ANDROID_API_ORIGIN || 'https://api.example.invalid' }}
+        run: npm run build
+      - name: Debug APK, demo target (opens ./demo.sh on the computer through adb reverse)
+        working-directory: mobile
+        env:
+          CAP_TARGET: demo
+        run: |
+          npx cap sync android
+          (cd android && ./gradlew --no-daemon assembleDebug)
+          mkdir -p ../out && cp android/app/build/outputs/apk/debug/app-debug.apk ../out/app-demo-debug.apk
+      - name: Debug APK, production target (web app packed inside)
+        working-directory: mobile
+        run: |
+          npx cap sync android
+          node scripts/check-config.mjs
+          (cd android && ./gradlew --no-daemon assembleDebug)
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../out/app-prod-debug.apk
+      - name: Release build compiles (unsigned, R8 on)
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-apks
+          path: out/*.apk
+          retention-days: 14

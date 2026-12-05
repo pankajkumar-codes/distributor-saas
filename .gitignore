@@ -12,6 +12,7 @@ build/
 .coverage
 *.egg-info/
 web/node_modules/
+mobile/node_modules/
 scripts/deploy/cloudflare/node_modules/
 .wrangler/
 web/dist/

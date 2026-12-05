@@ -1,0 +1,6 @@
+{
+  "_comment": "Placeholders until the product name and domain are final (see docs/MOBILE.md). appId can never change once the app is on Google Play.",
+  "appId": "app.placeholder.gstseller",
+  "appName": "Kartaa",
+  "webHost": "app.example.invalid"
+}

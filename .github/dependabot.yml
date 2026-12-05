@@ -37,6 +37,22 @@ updates:
     groups:
       deploy-cli:
         patterns: ["*"]
+  # The Android app's Capacitor packages (mobile/) and its Gradle build (mobile/android). Capacitor's npm packages and
+  # its Android template move together, so a major Capacitor update needs `npx cap migrate`, not just a version bump.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 1
+    groups:
+      mobile-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /mobile/android
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
+    open-pull-requests-limit: 1
+    groups:
+      android-minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
