@@ -1,5 +1,6 @@
 // Guards for the Android project that can run without the Android SDK (CI's `android` job and locally).
 // Fails with a list of every problem found.
+import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 
 const here = new URL("..", import.meta.url);
@@ -32,7 +33,18 @@ for (const p of ["android/app/release.keystore", "android/app/upload.keystore", 
   if (existsSync(new URL(p, here))) problems.push(`${p} must not be in the repository`);
 }
 
-// 5. A release build (RELEASE=1) must not use placeholders.
+// 5. The Gradle wrapper is the one Gradle published. The distribution is checked by Gradle itself against
+//    distributionSha256Sum; the committed wrapper jar is checked here. Values from https://gradle.org/release-checksums/.
+//    When the Gradle version changes, update both from that page.
+const WRAPPER_JAR_SHA256 = { "9.8.2": "3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98" };
+const wrapper = read("android/gradle/wrapper/gradle-wrapper.properties");
+const gradleVersion = /gradle-([\d.]+)-(?:all|bin)\.zip/.exec(wrapper)?.[1];
+if (!/^distributionSha256Sum=[0-9a-f]{64}$/m.test(wrapper)) problems.push("gradle-wrapper.properties: distributionSha256Sum is missing");
+const jarSha = createHash("sha256").update(readFileSync(new URL("android/gradle/wrapper/gradle-wrapper.jar", here))).digest("hex");
+if (!WRAPPER_JAR_SHA256[gradleVersion]) problems.push(`no published wrapper jar checksum pinned for Gradle ${gradleVersion}: add it to WRAPPER_JAR_SHA256`);
+else if (WRAPPER_JAR_SHA256[gradleVersion] !== jarSha) problems.push(`gradle-wrapper.jar sha256 ${jarSha} is not Gradle ${gradleVersion}'s published wrapper jar`);
+
+// 6. A release build (RELEASE=1) must not use placeholders.
 if (process.env.RELEASE === "1") {
   if (/placeholder|example/.test(app.appId) || /\.invalid$|example/.test(app.webHost)) problems.push("app.config.json still has placeholder values; set the real id and host first");
   if (!/^https:\/\/[a-z0-9.-]+$/.test(process.env.VITE_API_ORIGIN ?? "")) problems.push("VITE_API_ORIGIN must be the https API origin for a release build");

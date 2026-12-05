@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only the folder Capacitor's file chooser uses for a photo taken with the camera
+     (BridgeWebChromeClient: getExternalFilesDir(Pictures)). The provider is not exported. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <external-files-path name="camera_photos" path="Pictures/" />
 </paths>
