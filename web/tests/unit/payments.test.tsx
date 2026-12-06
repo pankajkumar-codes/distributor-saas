@@ -94,7 +94,7 @@ describe("with the switch off nothing new shows", () => {
 });
 
 describe("with the switch on", () => {
-  it("shows the Payments panel and records a payment with one key", async () => {
+  it("shows the Payments panel and records a payment, with a new key after a refusal", async () => {
     server.reply(`GET ${B}/payments/settings`, ON, ON, ON);
     server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
     server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit });
@@ -125,7 +125,8 @@ describe("with the switch on", () => {
       expect.objectContaining({ amount: "700", mode: "cash" }),
       expect.objectContaining({ amount: "680.00", mode: "cash" }),
     ]);
-    expect(posts[0].headers.get("Idempotency-Key")).toBe(posts[1].headers.get("Idempotency-Key"));
+    // The refusal saved nothing, so the edited retry is a new request with a new key (a reused one would be idempotency_mismatch).
+    expect(posts[0].headers.get("Idempotency-Key")).not.toBe(posts[1].headers.get("Idempotency-Key"));
   });
 
   it("opens WhatsApp with the reminder and the typed number", async () => {

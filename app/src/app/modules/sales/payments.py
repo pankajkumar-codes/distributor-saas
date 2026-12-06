@@ -1,6 +1,6 @@
 """Payments received against issued invoices, money owed, and the UPI details on invoices (#599, docs/PAYMENTS.md).
 
-Off until refdata `payments.enabled` is true (D-134): the routes answer 404, finalize copies no UPI details and the
+Off until refdata `payments.enabled` is true (D-137): the routes answer 404, finalize copies no UPI details and the
 PDF prints no QR. A payment is a business record beside the invoice, never a ledger posting, and nothing in GST
 filing reads it (CLAUDE.md rules 9 and 11).
 
@@ -23,7 +23,6 @@ from sqlalchemy import text
 from app.modules.catalog.interface import customer_names
 from app.modules.refdata import RefdataMissing, value_on
 from platform_common import audit
-from platform_common.clock import get_clock
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
@@ -87,19 +86,23 @@ def put_settings(uow: UnitOfWork, body: dict) -> dict:
         raise Invalid("upi_name_too_long", "Enter a name of up to 100 characters", field="upi_name")
     if upi_id is not None and upi_name is None:
         raise Invalid("upi_name_required", "Enter the name the buyer sees when paying", field="upi_name")
+    stale = Conflict("stale_record", "Someone changed the payment settings since you opened them",
+                     fix="Reload them and make your change again")
     current = tx.execute(
         text("select version from sales.payment_settings where business_id = :b for update"), {"b": b}
     ).scalar_one_or_none()
     if (current or 0) != body.get("version"):
-        raise Conflict("stale_record", "Someone changed the payment settings since you opened them",
-                       fix="Reload them and make your change again")
+        raise stale
     me = uow.principal.user_id
     if current is None:
-        tx.execute(
+        # Two first saves at once: the second finds the row the first inserted and is told to reload, never a 500.
+        made = tx.execute(
             text("insert into sales.payment_settings (business_id, upi_id, upi_name, updated_by)"
-                 " values (:b, :u, :n, :me)"),
+                 " values (:b, :u, :n, :me) on conflict (business_id) do nothing returning version"),
             {"b": b, "u": upi_id, "n": upi_name, "me": me},
-        )
+        ).scalar_one_or_none()
+        if made is None:
+            raise stale
     else:
         tx.execute(
             text("update sales.payment_settings set upi_id = :u, upi_name = :n, version = version + 1,"
@@ -110,11 +113,11 @@ def put_settings(uow: UnitOfWork, body: dict) -> dict:
     return get_settings(tx, b)
 
 
-def print_upi(uow: UnitOfWork) -> dict:
+def print_upi(uow: UnitOfWork, today: date) -> dict:
     """What finalize adds to an invoice's print snapshot (U-2): `{"upi": {"id", "name"}}` while the switch is on and a
     UPI ID is saved, else nothing, so with the switch off the snapshot is exactly what it was."""
     tx, b = uow.tx, _business(uow)
-    if not enabled(tx, get_clock().today()):
+    if not enabled(tx, today):
         return {}
     s = get_settings(tx, b)
     if s["upi_id"] is None:

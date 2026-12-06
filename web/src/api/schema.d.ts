@@ -1099,7 +1099,7 @@ export interface paths {
         /**
          * Get Payment Settings
          * @description Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
-         *     the switch is off it answers `{"enabled": false}` only.
+         *     the switch is off it answers `enabled: false` with the other fields null.
          */
         get: operations["get_payment_settings_api_v1_b__business_id__payments_settings_get"];
         /**

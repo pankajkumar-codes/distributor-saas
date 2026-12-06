@@ -56,7 +56,7 @@ function useRefresh(businessId: string, documentId: string) {
 }
 
 /** Records a payment. One key per form fill, so a retry or a double tap records one payment. */
-export function useRecordPayment(businessId: string, documentId: string, key: () => string, onDone: () => void) {
+export function useRecordPayment(businessId: string, documentId: string, key: () => string, onDone: () => void, onRefused?: () => void) {
   const refresh = useRefresh(businessId, documentId);
   return useMutation<InvoicePayments, ApiError, PaymentIn>({
     mutationFn: (body) =>
@@ -70,10 +70,15 @@ export function useRecordPayment(businessId: string, documentId: string, key: ()
       refresh(state);
       onDone();
     },
+    // The server answered and refused (a 4xx): nothing was saved, so the next try is a new request with a new key.
+    // Keeping the key would make an edited retry an idempotency_mismatch. Network failures keep it (outcome unknown).
+    onError: (e) => {
+      if (e.status >= 400 && e.status < 500) onRefused?.();
+    },
   });
 }
 
-export function useRemovePayment(businessId: string, documentId: string, key: () => string, onDone: () => void) {
+export function useRemovePayment(businessId: string, documentId: string, key: () => string, onDone: () => void, onRefused?: () => void) {
   const refresh = useRefresh(businessId, documentId);
   return useMutation<InvoicePayments, ApiError, { paymentId: string; reason: string }>({
     mutationFn: ({ paymentId, reason }) =>
@@ -86,6 +91,11 @@ export function useRemovePayment(businessId: string, documentId: string, key: ()
     onSuccess: (state) => {
       refresh(state);
       onDone();
+    },
+    // The server answered and refused (a 4xx): nothing was saved, so the next try is a new request with a new key.
+    // Keeping the key would make an edited retry an idempotency_mismatch. Network failures keep it (outcome unknown).
+    onError: (e) => {
+      if (e.status >= 400 && e.status < 500) onRefused?.();
     },
   });
 }

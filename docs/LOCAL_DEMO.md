@@ -96,7 +96,7 @@ numbers, never in GST filing). To issue live numbers:
 
 ### Trying payments received, money owed and reminders
 
-Payments are **off in the product** until Pankaj turns them on after testing (#599, D-134, `docs/PAYMENTS.md`). To try
+Payments are **off in the product** until Pankaj turns them on after testing (#599, D-137, `docs/PAYMENTS.md`). To try
 them, start the demo with the switch (combine it with `--finalize` so you can issue invoices to record payments against):
 
 ```bash

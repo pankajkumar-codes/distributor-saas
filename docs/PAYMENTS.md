@@ -1,6 +1,6 @@
 # Payments received, money owed and reminders (feature flag `payments.enabled`)
 
-Status: built behind a switch that is **off by default** (D-134). Pankaj turns it on after testing.
+Status: built behind a switch that is **off by default** (D-137). Pankaj turns it on after testing.
 Source: PM research 2026-12-06, feature #1 ("payments received and outstanding, WhatsApp reminders, UPI QR").
 Mocks (the contract): `docs/mocks/payments-mocks-v1.html`.
 
@@ -23,8 +23,10 @@ record money as it comes in, see what is still owed, and send a polite reminder 
 
 - Refdata key `payments.enabled` (boolean, product row), `false` from 2026-12-06 in `refdata/values/payments.yaml`.
 - While it is off: every payments route answers 404 (like an unknown page), `GET /b/{id}/payments/settings` answers
-  `{"enabled": false}` so the web hides the screens, the sidebar has no "Money owed", invoices show no Payments panel,
-  finalize snapshots no UPI details, and PDFs print no QR. Nothing else in the app changes.
+  `enabled: false` (other fields null) so the web hides the screens, the sidebar has no "Money owed", invoices show no Payments panel,
+  finalize snapshots no UPI details, and newly issued invoices print no QR. An invoice finalized while the switch was on
+  keeps its QR (it is part of the issued invoice), even if the switch is later turned off. Nothing else in the app
+  changes.
 - Demo: `./demo.sh --payments` (or `.\demo.ps1 -Payments`) turns it on in the demo's throwaway database only.
   It can be combined with `--finalize`. Staging and production stay off until Pankaj approves a refdata row.
 
@@ -49,7 +51,9 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
   payment; the payment stays in the record and in the audit log. Removing twice is refused (`already_removed`).
 - P-7 Idempotency-Key on record and remove: the same key and body give the same result once (a double tap or retry
   records one payment). Record and remove take the invoice's lock, so two payments made at once can't overpay.
-- P-8 Every record and removal is audited (`payment.recorded`, `payment.removed`) with the invoice number and amount.
+- P-8 Every record and removal is audited (`payment.recorded`, `payment.removed`) with the payment id, invoice number,
+  mode and date. Amounts stay out of the audit data (audit policy: no money values); the payment row itself holds the
+  amount and is insert-only.
 - P-9 The CA (`documents.view` only) sees payments and money owed but can't record or remove.
 
 ### 2. See what each invoice and customer still owes
@@ -95,7 +99,7 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
 
 | Method and path | Permission | What |
 |---|---|---|
-| `GET /payments/settings` | documents.view | `{enabled, upi_id, upi_name, version}`; while off only `{enabled: false}` (never 404) |
+| `GET /payments/settings` | documents.view | `{enabled, upi_id, upi_name, version}`; while off `enabled: false` and the rest null (never 404) |
 | `PUT /payments/settings` | settings.edit | Saves UPI ID and name; If-Match version |
 | `GET /documents/{id}/payments` | documents.view | The invoice's money: total, notes, received, balance, status, due date, days overdue, payments |
 | `POST /documents/{id}/payments` | documents.mark_paid | Records a payment; Idempotency-Key; returns the invoice's money |
@@ -133,3 +137,9 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
 Advance or unallocated payments and splitting one payment across invoices; storing a customer's WhatsApp number;
 automatic or scheduled reminders and the WhatsApp Business API (paid, Pankaj's approval); payment links from a
 gateway (Razorpay); bank statement matching; customer statements PDF; TDS deducted by the buyer.
+
+## Limitations
+
+- Money owed and a customer's open invoices are worked out on each request from every issued invoice of the business
+  (one query, summed in the database). That is fine for the expected size (thousands of invoices) but has no paging or
+  cache yet; a later change can add a summary table or paging if a business grows past that (OQ-PAY-5).

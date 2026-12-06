@@ -456,8 +456,9 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
 
-## Payments received and reminders (2026-12-06, #599, D-134, `docs/PAYMENTS.md`)
+## Payments received and reminders (2026-12-06, #599, D-137, `docs/PAYMENTS.md`)
 - **OQ-PAY-1 (Pankaj):** turn `payments.enabled` on outside the demo once he has tested it (`./demo.sh --finalize --payments`).
 - **OQ-PAY-2 (Pankaj, paid):** automatic or scheduled WhatsApp reminders need the WhatsApp Business API through a provider (paid, an external service); not built.
 - **OQ-PAY-3 (PO, later):** advance or unallocated payments, one payment across several invoices, and saving a customer's WhatsApp number.
 - **OQ-PAY-4 (CA, later):** TDS deducted by the buyer (s.194Q / 194C) shown against an invoice's balance; not modelled.
+- **OQ-PAY-5 (Eng, later):** Money owed sums every issued invoice per request with no paging or cache; add a summary table or paging if a business passes a few thousand open invoices.

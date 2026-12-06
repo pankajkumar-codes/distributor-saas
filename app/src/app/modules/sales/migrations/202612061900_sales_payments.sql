@@ -1,4 +1,4 @@
--- Payments received against issued invoices, and the UPI details printed on them (#599, docs/PAYMENTS.md, D-134).
+-- Payments received against issued invoices, and the UPI details printed on them (#599, docs/PAYMENTS.md, D-137).
 -- Additive only. Everything is read and written only while refdata `payments.enabled` is true.
 --
 -- - payments and payment_removals are insert-only (the documents' pattern): a payment is never edited or deleted;

@@ -1,4 +1,4 @@
-"""Payments ship off, and the only way to turn them on outside a test is the demo flag (#599, D-134).
+"""Payments ship off, and the only way to turn them on outside a test is the demo flag (#599, D-137).
 
 Read as text and YAML, like test_demo_finalize_switch: no database needed."""
 

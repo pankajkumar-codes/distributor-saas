@@ -37,10 +37,16 @@ export function RecordPaymentDialog({ businessId, documentId, number, balance, i
   const [mode, setMode] = useState<PaymentIn["mode"]>("upi");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
-  const record = useRecordPayment(businessId, documentId, key.current, () => {
-    key.reset();
-    onClose();
-  });
+  const record = useRecordPayment(
+    businessId,
+    documentId,
+    key.current,
+    () => {
+      key.reset();
+      onClose();
+    },
+    key.reset,
+  );
   const e = record.error;
   const save = () =>
     once((done) => {
@@ -106,10 +112,16 @@ export function RemovePaymentDialog({ businessId, documentId, payment, onClose }
   const key = useFormKey(`remove-payment:${payment.id}`);
   const once = useSingleFlight();
   const [reason, setReason] = useState("");
-  const remove = useRemovePayment(businessId, documentId, key.current, () => {
-    key.reset();
-    onClose();
-  });
+  const remove = useRemovePayment(
+    businessId,
+    documentId,
+    key.current,
+    () => {
+      key.reset();
+      onClose();
+    },
+    key.reset,
+  );
   const e = remove.error;
   const go = () =>
     once((done) => {

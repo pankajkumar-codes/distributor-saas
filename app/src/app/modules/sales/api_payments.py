@@ -1,6 +1,6 @@
 """Payments received, money owed and the UPI settings (#599, docs/PAYMENTS.md), under /api/v1/b/{business_id}.
 
-Every route but GET /payments/settings answers 404 while refdata `payments.enabled` is off (D-134); that one says
+Every route but GET /payments/settings answers 404 while refdata `payments.enabled` is off (D-137); that one says
 `enabled: false` so the web knows to hide the screens. Money is a 2-place decimal string both ways: a JSON number is
 refused by the type, so a float never reaches the service. Recording and removing take an Idempotency-Key.
 """
@@ -58,7 +58,7 @@ class PaymentSettingsIn(BaseModel):
 @router.get("/b/{business_id}/payments/settings", response_model=PaymentSettingsOut, dependencies=VIEW)
 def get_payment_settings(uow: BusinessUoW, clock: Today):
     """Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
-    the switch is off it answers `{"enabled": false}` only."""
+    the switch is off it answers `enabled: false` with the other fields null."""
     uow.become_read_only()
     if not payments.enabled(uow.tx, clock.today()):
         return {"enabled": False}

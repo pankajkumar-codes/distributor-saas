@@ -1,4 +1,4 @@
-# Payments received, money owed, WhatsApp reminders and the UPI QR on invoices (issue #599, docs/PAYMENTS.md, D-134).
+# Payments received, money owed, WhatsApp reminders and the UPI QR on invoices (issue #599, docs/PAYMENTS.md, D-137).
 # Product rows, provisional until the PO confirms them.
 
 - key: payments.enabled

@@ -3,13 +3,14 @@
 Made-up data. Skipped unless PG_ADMIN_URL points at a disposable server.
 """
 
+import threading
 import uuid
 from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, as_user
+from .conftest import PG_ADMIN_URL, as_user, ctx, user_id
 from .test_cancel_postgres import MISTAKE, cancel
 from .test_credit_notes_postgres import invoice, note, state
 from .test_debit_notes_postgres import by_value, debit
@@ -174,6 +175,58 @@ def test_the_same_key_records_one_payment(on):
     b = pay(pg, biz, inv["id"], "10.00", key="same")
     assert a.status_code == b.status_code == 201 and a.json() == b.json()
     assert money(pg, biz, inv["id"]).json()["received"] == "10.00"
+
+
+def test_two_payments_at_once_never_take_more_than_due(on):
+    """P-3 under a race: both 60.00 on a 118.00 invoice; the invoice lock lets one in, the other is more_than_due."""
+    pg, biz, _ = on
+    inv = invoice(pg, biz, qty="1", price="100")
+    out = []
+    ts = [threading.Thread(target=lambda: out.append(pay(pg, biz, inv["id"], "60.00"))) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert sorted(r.status_code for r in out) == [201, 409], [r.text for r in out]
+    assert next(r for r in out if r.status_code == 409).json()["error"]["code"] == "more_than_due"
+    assert money(pg, biz, inv["id"]).json()["received"] == "60.00"
+
+
+def test_the_same_key_removes_once(on):
+    """A retried remove with the same key gives the same answer and writes one removal row."""
+    pg, biz, _ = on
+    inv = invoice(pg, biz, qty="1", price="100")
+    p = pay(pg, biz, inv["id"], "18.00").json()["payments"][0]
+    a = remove(pg, biz, p["id"], key="rm-same")
+    b = remove(pg, biz, p["id"], key="rm-same")
+    assert a.status_code == b.status_code == 200 and a.json() == b.json()
+    with pg.owner.connect() as c:
+        assert c.execute(text("select count(*) from sales.payment_removals")).scalar() == 1
+
+
+def test_row_level_security_hides_another_business_rows(on):
+    """Straight at the database as app_rw: business B sees none of A's payments, removals or UPI settings, and can't
+    write a row in A's name."""
+    pg, biz, other = on
+    inv = invoice(pg, biz, qty="1", price="100")
+    p = pay(pg, biz, inv["id"], "18.00").json()["payments"][0]
+    assert remove(pg, biz, p["id"]).status_code == 200
+    s = pg.client.get(f"/api/v1/b/{biz}/payments/settings", headers=as_user("alice")).json()
+    r = pg.client.put(f"/api/v1/b/{biz}/payments/settings", json={"upi_id": "shop@okhdfc", "upi_name": "Shop",
+                                                                   "version": s["version"]}, headers=as_user("alice"))
+    assert r.status_code == 200, r.text
+    with pg.app_rw.connect() as c, c.begin():
+        ctx(c, user_id(pg.owner, "alice"), tenant=biz)
+        for table in ("payments", "payment_removals", "payment_settings"):
+            assert c.execute(text(f"select count(*) from sales.{table}")).scalar() == 1, table
+    with pg.app_rw.connect() as c, c.begin():
+        ctx(c, user_id(pg.owner, "bob"), tenant=other)
+        for table in ("payments", "payment_removals", "payment_settings"):
+            assert c.execute(text(f"select count(*) from sales.{table}")).scalar() == 0, table
+    with pg.app_rw.connect() as c, c.begin(), pytest.raises(Exception, match="row-level security"):
+        ctx(c, user_id(pg.owner, "bob"), tenant=other)
+        c.execute(text("insert into sales.payment_settings (business_id, upi_id, upi_name, version, updated_by)"
+                       " values (:b, 'x@okhdfc', 'X', 0, :u)"), {"b": biz, "u": user_id(pg.owner, "bob")})
 
 
 def test_roles_and_other_businesses(on):
