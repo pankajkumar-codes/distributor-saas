@@ -2,6 +2,7 @@
 shape sales produces for a finalized document, and the GSTR-1 section builder."""
 
 from ..build import CaFlag, ReturnBuild, build_return
+from ..client_status import ClientStatus, DueReturn, client_status
 from ..checks import Finding, run_checks
 from ..periods import (
     DocumentRef,
@@ -24,6 +25,9 @@ def free_for_now() -> bool:
 
 
 __all__ = [
+    "ClientStatus",
+    "DueReturn",
+    "client_status",
     "FREE_INVOICES",
     "GST_NOTE",
     "INVOICING",

@@ -9,8 +9,9 @@ from datetime import datetime
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, as_user, new_business, scalar
-from .test_periods_postgres import choose, lock
+# `pg` (a fresh copy of the migrated database per test, as app_rw) comes from the filing suite via conftest.py.
+from app.modules.filing.tests.conftest import PG_ADMIN_URL, as_user, new_business, scalar
+from app.modules.filing.tests.test_periods_postgres import choose, lock
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 
@@ -200,16 +201,16 @@ def test_the_role_is_checked_again_for_each_business(world, monkeypatch):
 def test_one_failing_business_is_named_unavailable_and_the_rest_still_show(world, monkeypatch):
     pg, b = world
     switch(pg, True)
-    from app.workspace import api as ws
+    from app.modules.filing import client_status as cs
 
-    real = ws._expected
+    real = cs._expected
 
     def flaky(tx, gstin, today):
         if tx.execute(text("select current_setting('app.tenant_id')")).scalar() == str(b["quarterly"]):
             raise RuntimeError("a refdata gap")
         return real(tx, gstin, today)
 
-    monkeypatch.setattr(ws, "_expected", flaky)
+    monkeypatch.setattr(cs, "_expected", flaky)
     r = get(pg)
     assert r.status_code == 200
     by_id = {c["business_id"]: c for c in r.json()["clients"]}

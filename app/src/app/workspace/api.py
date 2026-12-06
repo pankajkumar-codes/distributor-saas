@@ -7,13 +7,13 @@ Tenant isolation: the business IDs come from the caller's own memberships (`list
 /me context). Each business is then read in its own `member_read_uow`, which checks the session and the active
 membership with `identity.auth_resolve` exactly as a /b/{business_id} route does, binds row-level security to that
 one business and turns the transaction read only as `app_ro`. A business whose check fails is left out. Nothing
-here creates or changes a row: returns that "Your GST filing" has not created yet are worked out from the
-frequency and the due-date rules, the same ones `ensure_instances` uses.
+here creates or changes a row: returns that "Your GST filing" has not created yet are worked out by filing's
+`client_status` from the frequency and the due-date rules.
 """
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Annotated, Literal
 
@@ -21,8 +21,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from app.modules.business.interface import add_months, filing_frequency_on, get_profile, quarter_start
-from app.modules.filing import periods
+from app.modules.filing import interface as filing
 from app.modules.identity.interface import list_my_businesses
 from app.modules.refdata import value_on
 from platform_common.auth import Caller, current_caller
@@ -36,10 +35,6 @@ log = logging.getLogger("app.workspace")
 
 ENABLED = "workspace.clients.enabled"
 MAX = "workspace.clients.max"
-QUARTERS = 4  # this quarter and the three before it (spec rule 2)
-SOON_DAYS = 7  # "Due this week": due today or within the next 7 days (spec rule 5)
-FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B", "IFF": "IFF", "PMT06": "PMT-06"}
-DONE = ("filed_locked", "skipped")  # rule 4; an IFF marked submitted counts too, an unlocked return does not
 
 
 class ClientReturnOut(BaseModel):
@@ -88,50 +83,13 @@ def _memberships(caller: Caller, rid: str, today: date) -> tuple[list[_Membershi
     return mine, cap
 
 
-def _expected(tx, gstin: str, today: date) -> list[tuple[periods.ReturnInstance | None, str, str, date, date, date | None]]:
-    """(row or None, form, period label, period start, period end, due date) for every return of the last QUARTERS
-    quarters whose period has started, read only: existing rows where "Your GST filing" made them, otherwise
-    worked out from the frequency in force at the quarter's start and the due-date refdata (as ensure_instances)."""
-    first = add_months(quarter_start(today), -3 * (QUARTERS - 1))
-    rows = {(r.form, r.period_start, r.period_end): r for r in periods.instances_between(tx, gstin, first, today)}
-    out = []
-    for i in range(QUARTERS):
-        q = add_months(first, 3 * i)
-        if filing_frequency_on(tx, gstin, q) is None:
-            continue  # no frequency chosen yet for this quarter: no returns (as list_returns)
-        for spec in periods.specs(periods.filer_on(tx, gstin, q), q):
-            if spec.start > today:
-                continue
-            row = rows.get((spec.form, spec.start, spec.end))
-            inst = row or periods.ReturnInstance(None, gstin, spec.form, spec.end.strftime("%Y-%m"), spec.start, spec.end, None, "open")
-            due = periods.due_now(tx, inst).date
-            out.append((row, spec.form, periods.period_label(inst), spec.start, spec.end, due))
-    return out
-
-
 def _client(tx, m: _Membership, role: str, today: date) -> ClientOut:
-    profile = get_profile(tx)
-    gstin = None if profile is None else profile.gstin
-    current = None if gstin is None else filing_frequency_on(tx, gstin, today)
-    base = dict(business_id=str(m.business_id), display_name=m.display_name, gstin=gstin, role=role)
-    if gstin is None or current is None:
-        return ClientOut(**base, filing_frequency=None if current is None else current.frequency, status="setup_needed",
-                         overdue_count=0, overdue=[], next_due=None, days_to_next_due=None)  # fmt: skip
-    expected = _expected(tx, gstin, today)
-    submitted = periods.submitted_on(tx, [r.id for r, *_ in expected if r is not None and r.form == "IFF"])
-    pending = []
-    for row, form, label, _start, _end, due in expected:
-        if row is not None and (row.status in DONE or row.id in submitted):
-            continue
-        pending.append(ClientReturnOut(instance_id=None if row is None else str(row.id), form=form,
-                                       form_name=FORM_NAMES[form], period_label=label, due_date=due))  # fmt: skip
-    overdue = sorted((p for p in pending if p.due_date is not None and p.due_date < today), key=lambda p: p.due_date)
-    upcoming = sorted((p for p in pending if p.due_date is not None and p.due_date >= today), key=lambda p: p.due_date)
-    nxt = upcoming[0] if upcoming else None
-    days = None if nxt is None else (nxt.due_date - today).days
-    status = "overdue" if overdue else "due_soon" if days is not None and days <= SOON_DAYS else "on_track"
-    return ClientOut(**base, filing_frequency=current.frequency, status=status, overdue_count=len(overdue),
-                     overdue=overdue, next_due=nxt, days_to_next_due=days)  # fmt: skip
+    st = filing.client_status(tx, today)
+    ret = lambda r: ClientReturnOut(**asdict(r))  # noqa: E731
+    return ClientOut(business_id=str(m.business_id), display_name=m.display_name, gstin=st.gstin, role=role,
+                     filing_frequency=st.filing_frequency, status=st.status, overdue_count=len(st.overdue),
+                     overdue=[ret(r) for r in st.overdue], next_due=None if st.next_due is None else ret(st.next_due),
+                     days_to_next_due=st.days_to_next_due)  # fmt: skip
 
 
 _ORDER = {"overdue": 0, "unavailable": 1, "due_soon": 2, "on_track": 3, "setup_needed": 4}
