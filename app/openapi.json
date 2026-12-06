@@ -11849,6 +11849,82 @@
         "title": "ShipToIn",
         "type": "object"
       },
+      "SignatureImageOut": {
+        "properties": {
+          "content_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg"
+            ],
+            "title": "Content Type",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content_type",
+          "width",
+          "height",
+          "saved_at",
+          "image"
+        ],
+        "title": "SignatureImageOut",
+        "type": "object"
+      },
+      "SignatureIn": {
+        "additionalProperties": false,
+        "properties": {
+          "image": {
+            "maxLength": 136600,
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "SignatureIn",
+        "type": "object"
+      },
+      "SignatureOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignatureImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "signature"
+        ],
+        "title": "SignatureOut",
+        "type": "object"
+      },
       "SignedInOut": {
         "properties": {
           "access_token": {
@@ -21532,6 +21608,147 @@
         "summary": "List Rows",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/signature": {
+      "delete": {
+        "description": "Removes the signature from documents finalized from now on (owner and admin). Documents already issued keep it.",
+        "operationId": "delete_signature_api_v1_b__business_id__signature_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "the feature is switched off"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Signature",
+        "tags": [
+          "business"
+        ]
+      },
+      "get": {
+        "description": "The business's invoice signature, if any, and whether the feature is switched on. Any member may read it: it\nprints on the documents they see.",
+        "operationId": "get_signature_api_v1_b__business_id__signature_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Signature",
+        "tags": [
+          "business"
+        ]
+      },
+      "put": {
+        "description": "Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the\nfile's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.",
+        "operationId": "put_signature_api_v1_b__business_id__signature_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignatureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "the feature is switched off"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Signature",
+        "tags": [
+          "business"
         ]
       }
     },

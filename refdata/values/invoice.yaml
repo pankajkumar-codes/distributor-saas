@@ -124,3 +124,15 @@
   last_checked: 2026-11-28
   status: provisional
   note: "taxable = round_half_up(MRP / (1 + r), 0.01); tax = round_half_up(taxable x r) per head; the remaining 0.01 or 0.02 goes to the round-off line so the total equals the MRP. Judgement; the Legal Metrology point is from memory, not in the documents. Pankaj's D-111 (no round-off line, exact paise) conflicts with the round-off line and must be reconciled when CA-5 is built."
+
+# The optional invoice signature (#601, D-135). Off until Pankaj has tried it and switches it on with a later row.
+- key: invoice.signature.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/601
+  source_title: "#601, D-135: a business may add a signature picture that prints in the Authorised Signatory block of the invoices, credit notes and debit notes it issues; built behind a switch that ships off, like the other new features"
+  last_checked: 2026-12-06
+  status: provisional
+  note: "While false, GET/PUT/DELETE /b/{id}/signature answer 404, Settings shows no Invoice signature page, and finalize records no signature, so every PDF is exactly as before. The local demo turns it on with ./demo.sh --signature (demo/enable-signature.sql). A document finalized while it was on keeps its signature on its PDF if it is later turned off: an issued document never changes."

@@ -455,3 +455,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-2 (Pankaj, blocks a Play Store release):** final product name and domain, which fix the Play Store id (`appId`, permanent after the first upload) and `webHost`.
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
+
+## Invoice signature (2026-12-06, #601, D-135)
+- **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)
+- **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo.

@@ -5,6 +5,7 @@
  .DESCRIPTION
   .\demo.ps1            start the demo (about 5 minutes the first time) and show sign-up codes here
   .\demo.ps1 -Finalize  start with finalize and live numbering available (an owner turns live on in Settings)
+  .\demo.ps1 -Signature  start with the optional invoice signature on (Settings > Invoice signature); combine with -Finalize
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
   .\demo.ps1 check      quick health check: is each piece up, and does the page answer
@@ -21,7 +22,8 @@
 param(
     [Parameter(Position = 0)][string]$Command = "start",
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Rest,
-    [switch]$Finalize
+    [switch]$Finalize,
+    [switch]$Signature
 )
 
 Set-Location -Path $PSScriptRoot
@@ -86,6 +88,11 @@ switch ($Command.ToLower()) {
             Say "Finalize and live numbering are available in this demo only." Yellow
             Say "To issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering." Yellow
             Say "For live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing." Yellow
+        }
+        if ($Signature) {
+            Get-Content -Raw "demo\enable-signature.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching the invoice signature on failed." "Run '.\demo.ps1 stop' and start again without -Signature." }
+            Say "The invoice signature is on in this demo only: Settings > Invoice signature. It prints on documents finalized after you save it." Yellow
         }
         Write-Host ""
         Say "==================================================================" Green

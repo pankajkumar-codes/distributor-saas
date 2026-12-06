@@ -3,6 +3,7 @@
 # Mac and Linux twin of demo.ps1 (Windows); `make demo` calls this.
 #   ./demo.sh            start (about 5 minutes the first time) and show sign-up codes here
 #   ./demo.sh --finalize start with finalize and live numbering available (an owner turns live on in Settings)
+#   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
 #   ./demo.sh check      quick health check: is each piece up, and does the page answer
@@ -48,9 +49,13 @@ wait_open() {
 }
 
 FINALIZE=0
-for arg in "$@"; do [ "$arg" = "--finalize" ] && FINALIZE=1; done
+SIGNATURE=0
+for arg in "$@"; do
+  [ "$arg" = "--finalize" ] && FINALIZE=1
+  [ "$arg" = "--signature" ] && SIGNATURE=1
+done
 cmd="${1:-start}"
-[ "$cmd" = "--finalize" ] && cmd=start
+case "$cmd" in --finalize|--signature) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -66,6 +71,11 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-finalize.sql >/dev/null \
         || die "Switching finalize on failed." "Run './demo.sh stop' and start again without --finalize, or send demo-logs.txt."
       printf '\nFinalize and live numbering are available in this demo only.\nTo issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering.\nFor live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing.\n'
+    fi
+    if [ "$SIGNATURE" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-signature.sql >/dev/null \
+        || die "Switching the invoice signature on failed." "Run './demo.sh stop' and start again without --signature, or send demo-logs.txt."
+      printf '\nThe invoice signature is on in this demo only: Settings > Invoice signature. It prints on documents finalized after you save it.\n'
     fi
     cat <<MSG
 

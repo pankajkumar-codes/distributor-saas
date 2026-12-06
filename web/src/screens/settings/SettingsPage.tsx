@@ -18,6 +18,7 @@ import { CompanyPage, EDITORS } from "./CompanyPage";
 import { FilingPage, FREQUENCY_LABEL } from "./FilingPage";
 import { PlatformsSection } from "./PlatformsSection";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { useSignature } from "./SignaturePage";
 import { SUPPORT_VIEWERS } from "./SupportPage";
 
 type Profile = components["schemas"]["ProfileOut"];
@@ -124,6 +125,8 @@ export function SettingsPage() {
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const member = Boolean(business && business.role !== SUPPORT_ROLE);
+  // #601: the Invoice signature link shows only while the feature is switched on (the server says so).
+  const signature = useSignature(businessId, member && FEATURES.invoicing);
 
   if (businesses.isPending) {
     return (
@@ -178,6 +181,11 @@ export function SettingsPage() {
         {member && FEATURES.invoicing && (
           <li>
             <Link to={`${base}/numbering`}>Invoice numbering</Link>
+          </li>
+        )}
+        {member && FEATURES.invoicing && signature.data?.available && (
+          <li>
+            <Link to={`${base}/signature`}>Invoice signature</Link>
           </li>
         )}
       </ul>

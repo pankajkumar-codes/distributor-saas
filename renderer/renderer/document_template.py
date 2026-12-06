@@ -35,11 +35,21 @@ cancel date and reason, and a CANCELLED watermark, so the PDF can't pass for a v
                 "discount_percent"?, "taxable", "taxes": [{"component", "rate", "amount"}], "total"}],
      "hsn_summary"?: [{"hsn", "rate", "taxable", "taxes": [{"component", "amount"}]}],
      "charges": [{"label", "amount"}], "invoice_discount"?,
-     "totals": {"taxable", "taxes": [{"component", "amount"}], "round_off"?, "total", "in_words"}}
+     "totals": {"taxable", "taxes": [{"component", "amount"}], "round_off"?, "total", "in_words"},
+     "signature"?: {"type": "image/png" | "image/jpeg", "data": base64 str}}
 
 Every value is a string, goes through `_t` (escaped, nothing placed in an attribute or style),
 and the template does no arithmetic.
+
+The signature (#601, D-135) is the one thing that is not text: the business's signature picture, printed inside the
+signatory block's existing 12 mm space, so the block keeps its size. It is checked here (type, base64, size, and the
+file's first bytes matching its type) and never placed in the page: the page names it by the fixed SIGNATURE_URL, and
+the handler's fetcher hands out those bytes for that one name and still refuses every other URL. With no signature the
+page is exactly what it was before #601, byte for byte (renderer/tests/test_signature.py).
 """
+
+import base64
+import binascii
 
 from .template import LINE_STYLE, MAX_LINES, _bill_to, _lines_table, _list, _obj, _party, _t
 
@@ -117,6 +127,43 @@ td.n, th.n { text-align: right; white-space: nowrap }
 .sign { margin-top: 3mm; text-align: right }
 .sign .space { height: 12mm }
 """
+
+
+# #601: the signature picture. The URL is a fixed name, never input; the fetcher answers it from memory.
+SIGNATURE_URL = "kartaa-signature:image"
+SIGNATURE_TYPES = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+SIGNATURE_MAX_BYTES = 100 * 1024  # business.signature.MAX_BYTES
+# Added to the style only when the page has a signature, so a page without one is unchanged.
+SIGNATURE_STYLE = """
+.sign .space img { display: block; margin-left: auto; height: 12mm; width: 60mm; object-fit: contain;
+  object-position: right center }
+"""
+
+
+def signature_image(doc: dict) -> tuple[str, bytes] | None:
+    """(content type, bytes) of the input's signature picture, or None when it has none. Raises ValueError on a
+    malformed one: an unknown type, bad base64, too large, or bytes that are not the type they claim."""
+    if not isinstance(doc, dict) or doc.get("signature") is None:
+        return None
+    sig = _obj(doc.get("signature"))
+    kind, data = sig.get("type"), sig.get("data")
+    if kind not in SIGNATURE_TYPES or not isinstance(data, str):
+        raise ValueError("signature must be a PNG or JPEG in base64")
+    if len(data) > (SIGNATURE_MAX_BYTES + 2) // 3 * 4:
+        raise ValueError("signature too large")
+    try:
+        image = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("signature is not base64") from None
+    if not image or len(image) > SIGNATURE_MAX_BYTES or not image.startswith(SIGNATURE_TYPES[kind]):
+        raise ValueError("signature bytes do not match its type")
+    return kind, image
+
+
+def resources(doc: dict) -> dict[str, tuple[bytes, str]]:
+    """What the fetcher may hand out for this input: the signature picture under SIGNATURE_URL, else nothing."""
+    found = signature_image(doc)
+    return {} if found is None else {SIGNATURE_URL: (found[1], found[0])}
 
 
 def _note(doc: dict) -> dict | None:
@@ -206,6 +253,7 @@ def render_html(doc: dict) -> str:
     note = _note(doc)
     debit = note is not None and note.get("kind") == "debit_note"
     cancelled = _cancelled(doc, note)
+    signed = signature_image(doc) is not None
     if note is None:
         title, notice, payable = PRACTICE_TITLE, PRACTICE_NOTICE, "Amount payable"
     elif debit:
@@ -228,7 +276,7 @@ def render_html(doc: dict) -> str:
         details_right.append(f"Reason: {_t(note.get('reason'), optional=False)}")
     out = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',
-        f"<style>{STYLE}{LINE_STYLE}</style><body>",
+        f"<style>{STYLE}{LINE_STYLE}{SIGNATURE_STYLE if signed else ''}</style><body>",
         '<div class="wm">PRACTICE</div>' if practice else "",
         '<div class="wm2">CANCELLED</div>' if cancelled else "",
         f'<table class="top"><tr><td><h1>{title}</h1></td>'
@@ -264,6 +312,7 @@ def render_html(doc: dict) -> str:
     if totals.get("in_words"):
         out.append(f'<p class="words">Amount in words: {_t(totals.get("in_words"))}</p>')
     name = _t((seller or {}).get("name"))
-    out.append(f'<div class="sign">For {name}<div class="space"></div>Authorised Signatory</div></div>')
+    space = f'<img src="{SIGNATURE_URL}" alt="Signature">' if signed else ""
+    out.append(f'<div class="sign">For {name}<div class="space">{space}</div>Authorised Signatory</div></div>')
     out.append("</body></html>")
     return "".join(out)

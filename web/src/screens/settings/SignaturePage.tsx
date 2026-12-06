@@ -1,0 +1,276 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type PointerEvent } from "react";
+import { useParams } from "react-router-dom";
+
+import { api, call } from "../../api/client";
+import { errorText, type ApiError } from "../../api/errors";
+import type { components } from "../../api/schema";
+import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
+import { FEATURES } from "../../features";
+import { formatDate } from "../../format/dates";
+import { Banner } from "../../kit/Banner";
+import { Button } from "../../kit/Button";
+import { NotFound } from "../../kit/NotFound";
+import { TopBar } from "../../kit/TopBar";
+import { EDITORS } from "./CompanyPage";
+import { SettingsEyebrow } from "./SettingsEyebrow";
+import { MAX_H, MAX_W, canvasToImage, fileToImage } from "./signatureImage";
+
+type SignatureOut = components["schemas"]["SignatureOut"];
+
+export const signatureKey = (businessId: string) => ["b", businessId, "signature"];
+
+/** GET /signature: whether the feature is switched on, and the saved signature. Settings shows its link only when on. */
+export function useSignature(businessId: string, enabled = true) {
+  return useQuery<SignatureOut, ApiError>({
+    queryKey: signatureKey(businessId),
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/signature", { params: { path: { business_id: businessId } } })),
+    enabled,
+  });
+}
+
+/** A signing pad: pointer events, so a mouse, a finger on Android and a stylus all draw the same way. */
+function DrawPad({ onChange }: { onChange: (drawn: boolean) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const point = (e: PointerEvent<HTMLCanvasElement>) => {
+    const c = e.currentTarget;
+    const r = c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) * c.width) / (r.width || 1), y: ((e.clientY - r.top) * c.height) / (r.height || 1) };
+  };
+  const down = (e: PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    last.current = point(e);
+  };
+  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+    const from = last.current;
+    const ctx = e.currentTarget.getContext("2d");
+    if (!from || !ctx) return;
+    const to = point(e);
+    ctx.strokeStyle = "#111111";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    last.current = to;
+    onChange(true);
+  };
+  const up = () => {
+    last.current = null;
+  };
+  return (
+    <canvas
+      ref={canvas}
+      id="signature-pad"
+      className="sig-pad"
+      width={MAX_W}
+      height={MAX_H}
+      aria-label="Signature pad: sign here with your mouse, finger or stylus"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerLeave={up}
+      onPointerCancel={up}
+    />
+  );
+}
+
+/**
+ * Settings › Invoice signature (#601, D-135): an optional picture of the authorised signatory's signature, drawn or
+ * uploaded, that prints above "Authorised Signatory" on invoices, credit notes and debit notes issued from now on.
+ * Owners and admins change it; every member sees it. Hidden (not found) while the feature is switched off.
+ * Desktop and the Android app show the same page.
+ */
+export function SignaturePage() {
+  const { businessId = "" } = useParams();
+  const businesses = useMyBusinesses();
+  const business = businesses.data?.find((b) => b.business_id === businessId);
+  const member = Boolean(business && business.role !== SUPPORT_ROLE);
+  const signature = useSignature(businessId, member && FEATURES.invoicing);
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"draw" | "upload">("draw");
+  const [replacing, setReplacing] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const [padKey, setPadKey] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const done = (out: SignatureOut) => {
+    queryClient.setQueryData(signatureKey(businessId), out);
+    setReplacing(false);
+    setDrawn(false);
+    setPicked(null);
+    setPadKey((k) => k + 1);
+  };
+  const save = useMutation<SignatureOut, ApiError, string>({
+    mutationFn: (image) =>
+      call(() => api.PUT("/api/v1/b/{business_id}/signature", { params: { path: { business_id: businessId } }, body: { image } })),
+    onSuccess: done,
+  });
+  const remove = useMutation<SignatureOut, ApiError, void>({
+    mutationFn: () => call(() => api.DELETE("/api/v1/b/{business_id}/signature", { params: { path: { business_id: businessId } } })),
+    onSuccess: done,
+  });
+
+  if (businesses.isPending || (member && signature.isPending)) {
+    return (
+      <main className="page" aria-busy="true">
+        <p>Loading…</p>
+      </main>
+    );
+  }
+  if (businesses.error) {
+    return (
+      <main className="page page-wide">
+        <Banner tone="error">{errorText(businesses.error)}</Banner>
+      </main>
+    );
+  }
+  if (!business || !member || !FEATURES.invoicing || signature.data?.available === false) return <NotFound />;
+
+  const canEdit = EDITORS.has(business.role);
+  const saved = signature.data?.signature ?? null;
+  const editing = canEdit && (!saved || replacing);
+
+  const submit = () => {
+    setProblem(null);
+    if (mode === "upload") {
+      if (picked) save.mutate(picked);
+      return;
+    }
+    const pad = document.getElementById("signature-pad") as HTMLCanvasElement | null;
+    const image = pad ? canvasToImage(pad) : null;
+    if (image) save.mutate(image);
+    else setProblem("We couldn't read the signature. Try drawing it again.");
+  };
+  const pick = async (file: File | undefined) => {
+    setProblem(null);
+    setPicked(null);
+    if (!file) return;
+    const image = await fileToImage(file);
+    if (image) setPicked(image);
+    else setProblem("Use a PNG or JPG picture of your signature, under 100 KB once fitted.");
+  };
+
+  return (
+    <>
+      <TopBar title={business.display_name} gstin={business.gstin} />
+      <main className="page page-wide">
+        <SettingsEyebrow businessId={businessId} here="Invoice signature" />
+        <h1>Invoice signature</h1>
+        <p className="lead">
+          Optional. Your signature prints above "Authorised Signatory" on invoices, credit notes and debit notes you issue from
+          now on. Documents already issued keep what they had. Without one, the space stays blank for a hand signature.
+        </p>
+        {signature.isError && <Banner tone="error">We couldn't load this. {errorText(signature.error)}</Banner>}
+
+        {saved && !replacing && (
+          <section className="panel" aria-labelledby="sig-saved">
+            <div className="panel-h">
+              <h2 id="sig-saved">Your signature</h2>
+            </div>
+            <div className="pad">
+              <div className="sig-box">
+                <img src={saved.image} alt="Your saved signature" />
+              </div>
+              <p className="hint">Saved {formatDate(saved.saved_at.slice(0, 10))}. Prints on new documents.</p>
+              {canEdit && (
+                <div className="sig-actions">
+                  <Button type="button" variant="secondary" onClick={() => setReplacing(true)}>
+                    Replace
+                  </Button>
+                  <Button type="button" variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+                    Remove
+                  </Button>
+                </div>
+              )}
+              {!canEdit && <p className="hint">Only an owner or admin can change the signature.</p>}
+              {remove.isError && <Banner tone="error">{errorText(remove.error)}</Banner>}
+            </div>
+          </section>
+        )}
+
+        {!saved && !canEdit && <p className="hint">No signature yet. Only an owner or admin can add one.</p>}
+
+        {editing && (
+          <section className="panel" aria-labelledby="sig-add">
+            <div className="panel-h">
+              <h2 id="sig-add">{saved ? "Replace your signature" : "Add a signature"}</h2>
+            </div>
+            <div className="pad">
+              <div className="sig-tabs" role="radiogroup" aria-label="How to add your signature">
+                {(["draw", "upload"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m}
+                    className={`sig-tab${mode === m ? " on" : ""}`}
+                    onClick={() => {
+                      setMode(m);
+                      setProblem(null);
+                    }}
+                  >
+                    {m === "draw" ? "Draw" : "Upload a picture"}
+                  </button>
+                ))}
+              </div>
+              {mode === "draw" ? (
+                <>
+                  <DrawPad key={padKey} onChange={setDrawn} />
+                  <p className="hint">Sign with your mouse, finger or stylus, on the line.</p>
+                </>
+              ) : (
+                <>
+                  <label className="field">
+                    <span>Picture of your signature (PNG or JPG)</span>
+                    <input type="file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
+                  </label>
+                  <p className="hint">Sign on plain white paper, take a photo and crop it close around the signature.</p>
+                  {picked && (
+                    <div className="sig-box">
+                      <img src={picked} alt="The picture you chose" />
+                    </div>
+                  )}
+                </>
+              )}
+              {problem && <Banner tone="error">{problem}</Banner>}
+              {save.isError && <Banner tone="error">{errorText(save.error)}</Banner>}
+              <div className="sig-actions">
+                <Button
+                  type="button"
+                  variant="primary"
+                  busy={save.isPending}
+                  disabled={mode === "draw" ? !drawn : !picked}
+                  onClick={submit}
+                >
+                  Save signature
+                </Button>
+                {mode === "draw" && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setDrawn(false);
+                      setPadKey((k) => k + 1);
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+                {saved && (
+                  <Button type="button" variant="link" onClick={() => setReplacing(false)}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+    </>
+  );
+}

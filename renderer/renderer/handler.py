@@ -19,8 +19,9 @@ Two kinds of event:
 
 Rendering fetches nothing (D-042): `DenyAllFetcher` refuses every URL, whatever its
 scheme, so no field can make the renderer reach the network, the file system or another
-AWS service; the template also escapes every field (renderer.template). Nothing from a
-render input is logged.
+AWS service; the template also escapes every field (renderer.template). The one exception is
+an in-memory picture the renderer checked itself (#601: the signature), handed out only for
+its fixed name. Nothing from a render input is logged.
 """
 
 import json
@@ -32,7 +33,7 @@ import time
 from renderer import boot  # noqa: F401  must come before weasyprint
 
 import weasyprint  # noqa: E402
-from weasyprint.urls import URLFetcher  # noqa: E402
+from weasyprint.urls import URLFetcher, URLFetcherResponse  # noqa: E402
 
 from renderer import inputs, template  # noqa: E402
 
@@ -57,13 +58,20 @@ td.amt { text-align: right }
 class DenyAllFetcher(URLFetcher):
     """Refuses every URL: http(s), file, data, anything. WeasyPrint treats the refusal as
     a missing resource and carries on, so a planted URL costs nothing but a warning.
-    `refused` lists what was asked for, for the tests."""
+    `refused` lists what was asked for, for the tests.
 
-    def __init__(self):
+    `resources` (#601) are in-memory files the renderer checked itself, keyed by fixed names
+    (template.resources); an exact match is answered from memory and nothing is fetched."""
+
+    def __init__(self, resources: dict[str, tuple[bytes, str]] | None = None):
         super().__init__(allowed_protocols=(), allow_redirects=False, timeout=1)
         self.refused: list[str] = []
+        self.resources = dict(resources or {})
 
     def fetch(self, url, headers=None):  # noqa: ARG002
+        if url in self.resources:
+            body, content_type = self.resources[url]
+            return URLFetcherResponse(url, body=body, headers={"Content-Type": content_type})
         self.refused.append(url)
         raise ValueError("the renderer fetches nothing")
 
@@ -110,7 +118,8 @@ def render_one(s3, bucket: str, key: str) -> str:
     body = obj["Body"].read(MAX_INPUT_BYTES + 1)
     if len(body) > MAX_INPUT_BYTES:
         raise ValueError("render input too large")
-    pdf = render_pdfs(template.render_htmls(json.loads(body)))
+    doc = json.loads(body)
+    pdf = render_pdfs(template.render_htmls(doc), DenyAllFetcher(template.resources(doc)))
     # One PutObject: S3 shows the whole object or none of it. The bucket's default
     # encryption (SSE-KMS, our key) applies.
     s3.put_object(Bucket=bucket, Key=out, Body=pdf, ContentType="application/pdf")

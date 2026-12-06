@@ -94,6 +94,22 @@ numbers, never in GST filing). To issue live numbers:
 > forgotten when the demo stops. The switches are not available in staging or production configuration, and stay off there
 > until Pankaj approves them (D-010, D-044, D-121). Without the flag the demo behaves as the product ships.
 
+### Trying the invoice signature
+
+The optional invoice signature (#601, D-135) is **off in the product** until Pankaj switches it on. To try it:
+
+```bash
+./demo.sh --finalize --signature      # Windows: .\demo.ps1 -Finalize -Signature
+```
+
+1. **Settings > Invoice signature:** draw a signature (mouse, finger or stylus) or upload a PNG or JPG, then **Save
+   signature**.
+2. Finalize an invoice and download its PDF: the signature sits above "Authorised Signatory".
+3. **Remove** it and finalize another: that PDF has the blank space, exactly as before. The first invoice still shows its
+   signature, because an issued document never changes.
+
+> **Demo only**, like `--finalize`: the switch is turned on in this demo's throwaway database and nowhere else.
+
 ### Windows with WSL (an alternative that is partly verified)
 
 **Status, so you know what to trust:** `.\demo.ps1` is the simplest way and needs none of the steps below, but it has

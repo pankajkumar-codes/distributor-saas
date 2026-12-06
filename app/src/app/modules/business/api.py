@@ -10,6 +10,7 @@ Business keeps the rules in `frequency.add_frequency_row` and the row's reply sh
 (`frequency.FrequencyRowOut`).
 """
 
+import base64
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -28,6 +29,7 @@ from . import frequency as freq
 from . import profile as prof
 from . import marketplace_settings as mkt
 from . import series
+from . import signature as sig
 from .fiscal import fy_of, previous_fy
 from .registration import STATE
 
@@ -291,6 +293,63 @@ def put_default_unit(marketplace: mkt.Marketplace, body: DefaultUnitIn, uow: Bus
     """The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on
     the portal's list; no unit is preselected or guessed. Saved as a new version only when it changes."""
     return {"marketplace": marketplace, "value": mkt.set_default_unit(uow, marketplace, body.value, clock.today())}
+
+
+# --- Invoice signature (#601, D-135) ------------------------------------------------------
+
+class SignatureImageOut(BaseModel):
+    content_type: Literal["image/png", "image/jpeg"]
+    width: int
+    height: int
+    saved_at: str  # ISO 8601 date-time
+    image: str  # a data: URL of the picture, for the preview (at most 100 KB)
+
+
+class SignatureOut(BaseModel):
+    available: bool  # the platform switch invoice.signature.enabled is on; while off, Settings shows no signature page
+    signature: SignatureImageOut | None  # null: none set, or removed
+
+
+class SignatureIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image: Annotated[str, Field(max_length=sig.MAX_BASE64 + 64)]  # base64 PNG or JPEG (a data: URL is accepted too)
+
+
+def _signature_out(uow: BusinessUoW, today: date) -> SignatureOut:
+    if not sig.enabled(uow.tx, today):
+        return SignatureOut(available=False, signature=None)
+    s = sig.current(uow.tx)
+    if s is None:
+        return SignatureOut(available=True, signature=None)
+    data = base64.b64encode(s.image).decode()
+    return SignatureOut(available=True, signature=SignatureImageOut(
+        content_type=s.content_type, width=s.width, height=s.height, saved_at=s.created_at.isoformat(),
+        image=f"data:{s.content_type};base64,{data}"))
+
+
+@router.get("/signature")
+def get_signature(uow: BusinessUoW, clock: Today) -> SignatureOut:
+    """The business's invoice signature, if any, and whether the feature is switched on. Any member may read it: it
+    prints on the documents they see."""
+    uow.become_read_only()
+    return _signature_out(uow, clock.today())
+
+
+@router.put("/signature", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
+def put_signature(body: SignatureIn, uow: BusinessUoW, clock: Today) -> SignatureOut:
+    """Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the
+    file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
+    sig.require_enabled(uow.tx, clock.today())
+    sig.save(uow, body.image)
+    return _signature_out(uow, clock.today())
+
+
+@router.delete("/signature", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
+def delete_signature(uow: BusinessUoW, clock: Today) -> SignatureOut:
+    """Removes the signature from documents finalized from now on (owner and admin). Documents already issued keep it."""
+    sig.require_enabled(uow.tx, clock.today())
+    sig.remove(uow)
+    return _signature_out(uow, clock.today())
 
 
 # --- Invoice numbering (#461) ---------------------------------------------------------

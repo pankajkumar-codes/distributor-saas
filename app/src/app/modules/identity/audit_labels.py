@@ -32,6 +32,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "business.marketplace_operator_gstin_set": ("Set the marketplace's GSTIN for the state", "team_settings"),
     "business.marketplace_default_unit_set": ("Chose the marketplace default unit", "team_settings"),
     "business.numbering_live_on": ("Turned on live invoice numbering", "invoices"),
+    "business.signature_set": ("Saved the invoice signature", "invoices"),
+    "business.signature_removed": ("Removed the invoice signature", "invoices"),
     "business.gstin_locked": ("GSTIN locked after the first invoice", "team_settings"),
     "member.invite": ("Invited a member", "team_settings"),
     "member.invite_resend": ("Resent an invite", "team_settings"),
