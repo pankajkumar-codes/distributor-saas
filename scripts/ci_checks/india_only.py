@@ -24,6 +24,7 @@ SKIP_FILES = {
     "libs/platform_common/tests/test_regions.py",
     "libs/platform_common/tests/test_aws_client_config.py",
     "app/src/app/modules/imports/tests/test_pdf_bedrock_reader.py",
+    "app/src/app/modules/imports/tests/test_bill_reader.py",  # #595: the same refusal checks for the AI bill reader
 }
 TEXT_SUFFIXES = {".tf", ".py", ".yaml", ".yml", ".sh", ".json", ".ts", ".tsx", ".toml", ".conf", ".md", ".sql", ".hcl"}
 IN_INDIA = {"ap-south-1", "ap-south-2"}
