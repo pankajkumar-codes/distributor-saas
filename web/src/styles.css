@@ -814,6 +814,16 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .add-to-returns .row-links { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 600px) { .add-to-returns { flex-wrap: wrap; } .add-to-returns > .btn, .add-to-returns > .row-links { width: 100%; } }
 
+/* Client view for accountants (D-135, mocks ca-workspace v1). The way back from a business: under its name in the
+   sidebar on a laptop, in the top bar on a phone (the sidebar is hidden there). */
+.side .biz .clients-link { display: inline-block; margin-top: 4px; font-size: 12px; }
+.top .clients-link.phone-only { display: none; }
+@media (max-width: 760px) { .top .clients-link.phone-only { display: inline; flex: none; font-size: 13px; white-space: nowrap; } }
+.clients .toolbar { margin-bottom: 12px; }
+.clients .fchip .num { margin-left: 4px; font-family: var(--mono); font-size: 12px; }
+.clients .empty-note { color: var(--muted); }
+.clients-table td .pname { display: block; }
+@media (max-width: 700px) { .clients-table td:last-child .btn { width: 100%; min-height: 44px; justify-content: center; } }
 /* Payments received and money owed (#599, mocks payments-v1). Shown only while the server's payments switch is on. */
 .stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .stats3 .stat { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; color: var(--ink); min-width: 0; }

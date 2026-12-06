@@ -462,6 +462,11 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AI-4 (Pankaj):** a few real supplier bill photos to check reading quality before switch-on (never committed).
 - **OQ-AI-5 (product):** own sales invoice scans (R1-M6) still held as `pdf_unclear`; the same reader could fill them later.
 
+## Client view for accountants (2026-12-06, D-135, `docs/CA_WORKSPACE.md`)
+- **OQ-CAW-1 (Pankaj, after testing):** turn the client view on in production (a refdata row `workspace.clients.enabled` = true). Try it first with `./demo.sh --ca-workspace`.
+- **OQ-CAW-2 (PO, later):** pricing for an accountant who looks after many clients (today each business pays its own plan; the CA pays nothing). Not built.
+- **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).
+
 ## Payments received and reminders (2026-12-06, #599, D-137, `docs/PAYMENTS.md`)
 - **OQ-PAY-1 (Pankaj):** turn `payments.enabled` on outside the demo once he has tested it (`./demo.sh --finalize --payments`).
 - **OQ-PAY-2 (Pankaj, paid):** automatic or scheduled WhatsApp reminders need the WhatsApp Business API through a provider (paid, an external service); not built.

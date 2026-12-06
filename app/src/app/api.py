@@ -8,6 +8,7 @@ from mangum import Mangum
 
 from app import runtime
 from app.home.api import router as home_router
+from app.workspace.api import router as workspace_router
 from app.modules.business.api import router as business_router
 from app.modules.business.api_lookup import router as gstin_lookup_router
 from app.modules.catalog.api_customers import router as customers_router
@@ -136,6 +137,7 @@ app.include_router(team_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(business_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(gstin_lookup_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(home_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(workspace_router, prefix=API_PREFIX, dependencies=THROTTLE)  # /me/clients (D-135), off by default
 app.include_router(product_imports_router, prefix=API_PREFIX, dependencies=THROTTLE)  # before products: /products/import-template
 app.include_router(products_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(stock_router, prefix=API_PREFIX, dependencies=THROTTLE)

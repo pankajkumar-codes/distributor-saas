@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, call } from "../api/client";
 import type { ApiError } from "../api/errors";
 import type { Membership } from "./landing";
+import { FEATURES_KEY, FEATURES_OFF } from "./useFeatures";
 
 export const SUPPORT_ROLE = "support";
 
@@ -12,10 +13,12 @@ export const SUPPORT_ROLE = "support";
  * with role "support" and the grant's end. The server checks the grant on every request.
  */
 export function useMyBusinesses() {
+  const client = useQueryClient();
   return useQuery<Membership[], ApiError>({
     queryKey: ["me", "businesses"],
     queryFn: async () => {
       const mine = await call(() => api.GET("/api/v1/me/businesses"));
+      client.setQueryData(FEATURES_KEY, mine.features ?? FEATURES_OFF); // read by useFeatures (D-135)
       if (!mine.is_support) return mine.businesses;
       const { grants } = await call(() => api.GET("/api/v1/support/grants"));
       return grants.map((g) => ({

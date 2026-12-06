@@ -94,6 +94,8 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
   debit notes or cancelled invoices. The QR is drawn as vector boxes in the PDF (no image fetch: the renderer still
   fetches nothing).
 - U-4 The QR is a convenience. It does not record a payment; the seller records it when the money arrives.
+  The QR amount is the invoice total at issue: after a part payment, a buyer scanning the old PDF sees the full total
+  and can change the amount in their UPI app before paying (the PDF can't change once issued).
 
 ## API (all under `/api/v1/b/{business_id}`, 404 while the switch is off unless said)
 

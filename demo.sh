@@ -3,6 +3,7 @@
 # Mac and Linux twin of demo.ps1 (Windows); `make demo` calls this.
 #   ./demo.sh            start (about 5 minutes the first time) and show sign-up codes here
 #   ./demo.sh --finalize start with finalize and live numbering available (an owner turns live on in Settings)
+#   ./demo.sh --ca-workspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
 #   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
@@ -50,12 +51,14 @@ wait_open() {
 
 FINALIZE=0
 PAYMENTS=0
+CA_WORKSPACE=0
 for arg in "$@"; do
   [ "$arg" = "--finalize" ] && FINALIZE=1
   [ "$arg" = "--payments" ] && PAYMENTS=1
+  [ "$arg" = "--ca-workspace" ] && CA_WORKSPACE=1
 done
 cmd="${1:-start}"
-case "$cmd" in --finalize|--payments) cmd=start ;; esac
+case "$cmd" in --finalize|--payments|--ca-workspace) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -71,6 +74,13 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-finalize.sql >/dev/null \
         || die "Switching finalize on failed." "Run './demo.sh stop' and start again without --finalize, or send demo-logs.txt."
       printf '\nFinalize and live numbering are available in this demo only.\nTo issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering.\nFor live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing.\n'
+    fi
+    if [ "$CA_WORKSPACE" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-ca-workspace.sql >/dev/null \
+        || die "Switching the client view on failed." "Run './demo.sh stop' and start again without --ca-workspace, or send demo-logs.txt."
+      dc run --rm seed python demo/seed_ca.py http://api:8000 \
+        || die "Adding the demo accountant failed." "Run './demo.sh stop' and start again, or send demo-logs.txt."
+      printf '\nThe client view for accountants is on in this demo only.\nSign in as ca@example.com (password Seven-Lamps-42!) and open Your businesses > Open client view, or go to /clients.\n'
     fi
     if [ "$PAYMENTS" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payments.sql >/dev/null \
