@@ -114,6 +114,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.purchase_file_received": frozenset({"file_id"}),
     "imports.purchase_file_rejected": frozenset({"file_id", "reason"}),
     "imports.purchase_file_read": frozenset({"file_id", "drafts", "reader"}),
+    "imports.purchase_ai_read_skipped": frozenset({"file_id", "reader", "outcome"}),  # #595: a fixed code, no value
     "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines", "purpose", "reverse_charge"}),
     "imports.purchase_discarded": frozenset({"review_id", "draft_id"}),
     "imports.purchase_note_added": frozenset({"note_id", "review_id", "kind"}),  # #551: never the number or amounts

@@ -151,10 +151,13 @@ class PurchaseDraftOut(BaseModel):
     file_id: str
     file_name: str
     ordinal: int
-    reader: str  # "pdf_text_v1", or "none" when nothing could be read and the business types it in
+    # "pdf_text_v1"; "ai_bedrock_v1" (AI read a photo or scan, #595) or "ai_practice_v1" (the local demo's practice
+    # reading); or "none" when nothing could be read and the business types it in
+    reader: str
     pages: list[int]
     doc_type: str | None
     supplier_gstin: str | None
+    supplier_name: str | None = None  # as the AI bill reader read it, to check; None from the other readers
     doc_number: str | None
     doc_date: str | None  # as read, DD-MM-YYYY
     invoice_total: str | None
@@ -172,7 +175,8 @@ class PurchaseDraftsOut(BaseModel):
 def _draft_out(d: purchases.Draft) -> PurchaseDraftOut:
     return PurchaseDraftOut(
         id=str(d.id), file_id=str(d.file_id), file_name=d.file_name, ordinal=d.ordinal, reader=d.reader_id,
-        pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, doc_number=d.doc_number,
+        pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, supplier_name=d.supplier_name,
+        doc_number=d.doc_number,
         doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision, purpose=d.purpose,
         lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id), "match": None if ln.match is None else
                                        PurchaseProductMatchOut(product_id=str(ln.match.product_id), code=ln.match.code,

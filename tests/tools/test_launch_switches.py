@@ -39,6 +39,12 @@ def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
     assert "invoice.signature" not in INFRA and "invoice.signature" not in DEPLOY
 
 
+def test_the_ai_bill_reader_ships_off_and_nothing_deployed_configures_it():
+    """#595, D-134: Pankaj switches it on after launch; the India profile id comes from the AWS console then."""
+    assert _refdata("imports", "imports.purchase.ai_reader_enabled") == ["false"]
+    assert not re.search(r"\bBILL_READER_PROFILE\b", INFRA) and not re.search(r"\bBILL_READER_PROFILE\b", DEPLOY)
+
+
 def test_no_demo_debug_or_fake_switch_in_the_deployed_stack():
     for name in ("DEMO_READERS", "DEMO_AUTH_STATE_FILE", "GSTIN_LOOKUP_PROVIDER", "DEBUG"):
         assert not re.search(rf"\b{name}\b", INFRA), f"{name} must not be set by Terraform for a deployed environment"

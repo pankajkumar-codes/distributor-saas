@@ -5,7 +5,8 @@ import { createBusiness, fitsOneScreen, signUp } from "./helpers";
 // Mocks v16 catalogue screens (#398): the product form saves an MRP (required since D-107), the lists page five at a
 // time, and every catalogue screen fits one laptop screen. Laptop only: phone views may scroll.
 
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("e2e catalogue photo ".repeat(8))]);
+// HEIC, which no reader takes (not even the demo's practice AI reader, #595), so the bill is a blank draft to type in.
+const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic"), Buffer.from("e2e catalogue photo ".repeat(8))]);
 
 async function addProduct(page: Page, businessId: string, name: string, code: string, mrp: string) {
   await page.goto(`/b/${businessId}/products/new`);
@@ -86,8 +87,8 @@ test("catalogue screens: MRP, pages of five, one screen each", async ({ page }, 
 
   await page.goto(`${b}/purchases`);
   await expect(page.getByRole("heading", { level: 1, name: "Purchase invoices" })).toBeVisible();
-  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "catalogue-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
-  const toCheck = page.getByRole("row", { name: /catalogue-bill\.jpg/ }).getByRole("link", { name: /Invoice to type in/ });
+  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "catalogue-bill.heic", mimeType: "image/heic", buffer: HEIC });
+  const toCheck = page.getByRole("row", { name: /catalogue-bill\.heic/ }).getByRole("link", { name: /Invoice to type in/ });
   await expect(toCheck).toBeVisible({ timeout: 20_000 });
   await fitsOneScreen(page);
   await toCheck.click();
