@@ -1,4 +1,4 @@
-/* Design tokens from mocks v16 (Direction A, "Ledger"): white paper, ink, one biro-blue action colour,
+/* Design tokens from mocks v16 (Direction A, "Ledger"): white paper, ink, one teal action colour (was biro blue; teal from the logo, #594),
    sharp 4/6/8 px corners, Geist for words and Geist Mono for figures. Ledger is a light design only. */
 :root {
   color-scheme: light;
@@ -12,12 +12,12 @@
   --ink: #111111;
   --muted: #5b5b5b;
   --faint: #767676;
-  --accent: #1a4be0;
-  --accent-h: #1640c2;
+  --accent: #0f5f57;
+  --accent-h: #0b4a44;
   --accent-ink: #ffffff;
-  --accent-soft: #eef2fd;
-  --gst: #1a4be0;
-  --gst-soft: #eef2fd;
+  --accent-soft: #e8f3f1;
+  --gst: #0f5f57;
+  --gst-soft: #e8f3f1;
   --ok: #137333;
   --ok-soft: #e6f4ea;
   --warn: #8a4b00;
@@ -289,7 +289,7 @@ h1 .muted { color: var(--faint); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .row-actions p { flex-basis: 100%; margin: 0; }
 .kartaa-mark { display: block; flex: none; }
-.brand .wordmark { font-family: var(--display); font-weight: 600; font-size: 22px; letter-spacing: -0.01em; line-height: 1; }
+.kartaa-wordmark { display: block; flex: none; color: var(--ink); }
 
 /* A member card inside a .list keeps the card's own padding (the plain list-row padding made it flush to the edge). */
 .list li.card { padding: 14px 18px; border-bottom: 1px solid var(--line); }
@@ -522,7 +522,6 @@ ul.link-row { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 
 .page-auth-wide { max-width: 45rem; }
 body:has(.page-auth) { background: var(--sunk); }
 .page-auth .brand { margin: 0 0 20px; color: var(--muted); }
-.page-auth .brand .wordmark { font-family: var(--body); font-weight: 500; font-size: 15px; color: var(--muted); }
 .auth-card { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px 28px; }
 .auth-card > h1 { margin-bottom: 8px; }
 .auth-card .card { border: 0; padding: 0; margin: 0 0 12px; background: none; }
