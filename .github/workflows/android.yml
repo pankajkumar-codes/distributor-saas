@@ -35,8 +35,18 @@ jobs:
       - name: npm audit (mobile, high and critical fail)
         working-directory: mobile
         run: npm audit --audit-level=high
+      - name: Gradle's published checksums for the wrapper version (#589)
+        working-directory: mobile/android/gradle/wrapper
+        run: |
+          version=$(sed -n 's#^distributionUrl=.*gradle-\([0-9.]*\)-all\.zip$#\1#p' gradle-wrapper.properties)
+          test -n "$version"
+          base=https://services.gradle.org/distributions/gradle-$version
+          echo "GRADLE_PUBLISHED_JAR_SHA256=$(curl -sSfL "$base-wrapper.jar.sha256")" >> "$GITHUB_ENV"
+          echo "GRADLE_PUBLISHED_DIST_SHA256=$(curl -sSfL "$base-all.zip.sha256")" >> "$GITHUB_ENV"
       - name: Config checks
         working-directory: mobile
+        env:
+          REQUIRE_GRADLE_CHECKSUMS: "1"
         run: node scripts/check-config.mjs
       - name: Build the web app for the app
         # The production API origin is not decided yet (it needs the final domain), so the packed build points at a

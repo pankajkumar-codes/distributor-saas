@@ -33,16 +33,25 @@ for (const p of ["android/app/release.keystore", "android/app/upload.keystore", 
   if (existsSync(new URL(p, here))) problems.push(`${p} must not be in the repository`);
 }
 
-// 5. The Gradle wrapper is the one Gradle published. The distribution is checked by Gradle itself against
-//    distributionSha256Sum; the committed wrapper jar is checked here. Values from https://gradle.org/release-checksums/.
-//    When the Gradle version changes, update both from that page.
-const WRAPPER_JAR_SHA256 = { "9.8.2": "3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98" };
+// 5. The Gradle wrapper is the one Gradle published (#589). The committed jar and distributionSha256Sum are compared
+//    with Gradle's published checksums for the version named in gradle-wrapper.properties, which the android job
+//    fetches from services.gradle.org and passes in as GRADLE_PUBLISHED_JAR_SHA256 and GRADLE_PUBLISHED_DIST_SHA256
+//    (the same values as https://gradle.org/release-checksums/). So a wrapper bump passes when, and only when, it is
+//    Gradle's own. Gradle itself also refuses a distribution that does not match distributionSha256Sum.
+//    REQUIRE_GRADLE_CHECKSUMS=1 (set in CI) makes missing published values a failure; locally they are optional.
 const wrapper = read("android/gradle/wrapper/gradle-wrapper.properties");
-const gradleVersion = /gradle-([\d.]+)-(?:all|bin)\.zip/.exec(wrapper)?.[1];
-if (!/^distributionSha256Sum=[0-9a-f]{64}$/m.test(wrapper)) problems.push("gradle-wrapper.properties: distributionSha256Sum is missing");
+const distSum = /^distributionSha256Sum=([0-9a-f]{64})$/m.exec(wrapper)?.[1];
+if (!distSum) problems.push("gradle-wrapper.properties: distributionSha256Sum is missing");
+if (!/gradle-[\d.]+-all\.zip/.test(wrapper)) problems.push("gradle-wrapper.properties: distributionUrl must be a gradle-<version>-all.zip");
 const jarSha = createHash("sha256").update(readFileSync(new URL("android/gradle/wrapper/gradle-wrapper.jar", here))).digest("hex");
-if (!WRAPPER_JAR_SHA256[gradleVersion]) problems.push(`no published wrapper jar checksum pinned for Gradle ${gradleVersion}: add it to WRAPPER_JAR_SHA256`);
-else if (WRAPPER_JAR_SHA256[gradleVersion] !== jarSha) problems.push(`gradle-wrapper.jar sha256 ${jarSha} is not Gradle ${gradleVersion}'s published wrapper jar`);
+const publishedJar = (process.env.GRADLE_PUBLISHED_JAR_SHA256 ?? "").trim();
+const publishedDist = (process.env.GRADLE_PUBLISHED_DIST_SHA256 ?? "").trim();
+if (publishedJar || publishedDist || process.env.REQUIRE_GRADLE_CHECKSUMS === "1") {
+  if (!/^[0-9a-f]{64}$/.test(publishedJar)) problems.push("GRADLE_PUBLISHED_JAR_SHA256 is missing or not a sha256");
+  else if (publishedJar !== jarSha) problems.push(`gradle-wrapper.jar sha256 ${jarSha} is not Gradle's published wrapper jar (${publishedJar})`);
+  if (!/^[0-9a-f]{64}$/.test(publishedDist)) problems.push("GRADLE_PUBLISHED_DIST_SHA256 is missing or not a sha256");
+  else if (distSum && publishedDist !== distSum) problems.push(`distributionSha256Sum ${distSum} is not Gradle's published checksum (${publishedDist})`);
+}
 
 // 6. A release build (RELEASE=1) must not use placeholders.
 if (process.env.RELEASE === "1") {
