@@ -1,4 +1,4 @@
-"""The client view for accountants ships off (D-134, issue #598), and outside a test only the demo flag turns it on.
+"""The client view for accountants ships off (D-135, issue #598), and outside a test only the demo flag turns it on.
 
 Read as text and YAML, like test_demo_finalize_switch: no database needed."""
 

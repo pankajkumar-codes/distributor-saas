@@ -40,7 +40,7 @@ class MyBusiness(BaseModel):
 class Features(BaseModel):
     """Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off."""
 
-    client_workspace: bool = False  # refdata workspace.clients.enabled: the client view (D-134)
+    client_workspace: bool = False  # refdata workspace.clients.enabled: the client view (D-135)
 
 
 class MyBusinessesOut(BaseModel):

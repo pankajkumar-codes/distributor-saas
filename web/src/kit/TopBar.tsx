@@ -46,7 +46,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const returns = useReturnLinks(businessId ?? "", !!base);
   // #477: the practice label follows the business's own numbering, not a build flag.
   const numbering = usePracticeMode(base && FEATURES.invoicing ? businessId : undefined);
-  // The client view's way back (D-134): only while its switch is on, and not for a support session.
+  // The client view's way back (D-135): only while its switch is on, and not for a support session.
   const roles = (businesses ?? []).map((b) => b.role);
   const features = useFeatures();
   const clientsLink = base && !support && features.client_workspace && showClientView(roles) ? `All ${pageTitle(roles) === "Clients" ? "clients" : "businesses"}` : null;

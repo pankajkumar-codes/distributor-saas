@@ -316,7 +316,7 @@ async def business_uow(business_id: str, request: Request) -> AsyncIterator[Unit
 
 @contextmanager
 def me_read_uow(caller: Caller, request_id_: str) -> Iterator[UnitOfWork]:
-    """`me_uow` for code that opens its units of work itself (the client view, D-134): the caller's session is
+    """`me_uow` for code that opens its units of work itself (the client view, D-135): the caller's session is
     checked with no business bound, then the transaction runs as `app_ro`, so the /me read policies apply and
     nothing can be written. Not read only at the start: the resolver touches the session first."""
     with unit_of_work(Principal(user_sub=caller.user_sub, request_id=request_id_)) as uow:
@@ -328,7 +328,7 @@ def me_read_uow(caller: Caller, request_id_: str) -> Iterator[UnitOfWork]:
 @contextmanager
 def member_read_uow(caller: Caller, business_id: uuid.UUID, request_id_: str) -> Iterator[UnitOfWork]:
     """A read-only unit of work bound to one business, for a /me route that reads several of the caller's
-    businesses one after another (the client view, D-134). The same check as `business_uow`: the resolver
+    businesses one after another (the client view, D-135). The same check as `business_uow`: the resolver
     confirms the session and an active membership of this business, and only then are `app.tenant_id` and
     `app.role` set, so row-level security limits every read to this one business. A support grant is not a
     membership and is refused here (`Deny("not_found")`). The resolver's session touch (`last_activity_at`, as on

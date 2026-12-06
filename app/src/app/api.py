@@ -136,7 +136,7 @@ app.include_router(team_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(business_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(gstin_lookup_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(home_router, prefix=API_PREFIX, dependencies=THROTTLE)
-app.include_router(workspace_router, prefix=API_PREFIX, dependencies=THROTTLE)  # /me/clients (D-134), off by default
+app.include_router(workspace_router, prefix=API_PREFIX, dependencies=THROTTLE)  # /me/clients (D-135), off by default
 app.include_router(product_imports_router, prefix=API_PREFIX, dependencies=THROTTLE)  # before products: /products/import-template
 app.include_router(products_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(stock_router, prefix=API_PREFIX, dependencies=THROTTLE)

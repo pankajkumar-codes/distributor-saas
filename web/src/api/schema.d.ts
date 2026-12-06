@@ -6266,6 +6266,8 @@ export interface components {
             reader: string;
             /** Supplier Gstin */
             supplier_gstin: string | null;
+            /** Supplier Name */
+            supplier_name?: string | null;
             /** Unclear */
             unclear: string[];
         };

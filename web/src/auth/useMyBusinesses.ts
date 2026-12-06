@@ -18,7 +18,7 @@ export function useMyBusinesses() {
     queryKey: ["me", "businesses"],
     queryFn: async () => {
       const mine = await call(() => api.GET("/api/v1/me/businesses"));
-      client.setQueryData(FEATURES_KEY, mine.features ?? FEATURES_OFF); // read by useFeatures (D-134)
+      client.setQueryData(FEATURES_KEY, mine.features ?? FEATURES_OFF); // read by useFeatures (D-135)
       if (!mine.is_support) return mine.businesses;
       const { grants } = await call(() => api.GET("/api/v1/support/grants"));
       return grants.map((g) => ({

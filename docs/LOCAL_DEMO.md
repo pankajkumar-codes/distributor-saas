@@ -73,7 +73,7 @@ It does the same things and prints the same box.
 
 ### Trying the client view for accountants
 
-The client view (one screen with every client business, its next return due and anything overdue; D-134,
+The client view (one screen with every client business, its next return due and anything overdue; D-135,
 `docs/CA_WORKSPACE.md`) is **off in the product** until Pankaj turns it on. To try it:
 
 ```bash

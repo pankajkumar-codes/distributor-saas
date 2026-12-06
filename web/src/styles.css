@@ -814,7 +814,7 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .add-to-returns .row-links { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 600px) { .add-to-returns { flex-wrap: wrap; } .add-to-returns > .btn, .add-to-returns > .row-links { width: 100%; } }
 
-/* Client view for accountants (D-134, mocks ca-workspace v1). The way back from a business: under its name in the
+/* Client view for accountants (D-135, mocks ca-workspace v1). The way back from a business: under its name in the
    sidebar on a laptop, in the top bar on a phone (the sidebar is hidden there). */
 .side .biz .clients-link { display: inline-block; margin-top: 4px; font-size: 12px; }
 .top .clients-link.phone-only { display: none; }

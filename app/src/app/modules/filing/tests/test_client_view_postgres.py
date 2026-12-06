@@ -1,4 +1,4 @@
-"""GET /me/clients, the client view for accountants (docs/CA_WORKSPACE.md, issue #598, D-134).
+"""GET /me/clients, the client view for accountants (docs/CA_WORKSPACE.md, issue #598, D-135).
 
 Carol is the accountant: CA in three businesses, Billing in a fourth, deactivated in a fifth, never in a sixth.
 """

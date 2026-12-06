@@ -1,5 +1,5 @@
 """Local demo only, and only with `./demo.sh --ca-workspace` (or `.\\demo.ps1 -CaWorkspace`): a made-up accountant
-for the client view (docs/CA_WORKSPACE.md, D-134).
+for the client view (docs/CA_WORKSPACE.md, D-135).
 
     python demo/seed_ca.py http://api:8000        # inside the demo containers, after demo/seed.py
 

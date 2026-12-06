@@ -1,4 +1,4 @@
-"""GET /api/v1/me/clients: the client view for accountants (docs/CA_WORKSPACE.md, issue #598, D-134).
+"""GET /api/v1/me/clients: the client view for accountants (docs/CA_WORKSPACE.md, issue #598, D-135).
 
 Every business the caller is an active member of, whose role there may see returns, with its next return due,
 how many returns are overdue and one status. Off until refdata `workspace.clients.enabled` is true (a 404).
