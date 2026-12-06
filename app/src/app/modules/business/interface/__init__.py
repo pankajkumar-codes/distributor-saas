@@ -48,6 +48,7 @@ from ..marketplace_settings import default_unit as marketplace_default_unit
 from ..marketplace_settings import operator_gstin as marketplace_operator_gstin
 from ..registration import Address, Registration, blank_to_none, check_state, registration
 from ..series import SeriesSetting, default_series_setting, series_setting
+from ..signature import signature_for_print, signature_image
 from ..thresholds import (
     EinvoiceStatus,
     HsnBandMissing,
@@ -101,6 +102,8 @@ __all__ = [
     "ready_for_documents",
     "SeriesSetting",
     "series_setting",
+    "signature_for_print",
+    "signature_image",
     "default_series_setting",
     "setup_state",
 ]

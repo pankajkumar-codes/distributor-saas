@@ -104,6 +104,8 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/payments/{{payment_id}}/remove"): "write",
     ("POST", f"{P}/numbering/live"): "write",
     ("PUT", f"{P}/period-gate"): "write",
+    ("PUT", f"{P}/signature"): "write",
+    ("DELETE", f"{P}/signature"): "write",
     ("POST", f"{P}/period-gate/file"): "write",
     ("POST", f"{P}/product-imports/{{import_id}}/confirm"): "write",
     ("POST", f"{P}/product-imports/{{import_id}}/discard"): "write",

@@ -17,7 +17,14 @@ from datetime import date, timedelta
 from sqlalchemy import bindparam, text
 from sqlalchemy.types import JSON
 
-from app.modules.business.interface import Profile, SeriesSetting, fy_of, get_profile, series_setting
+from app.modules.business.interface import (
+    Profile,
+    SeriesSetting,
+    fy_of,
+    get_profile,
+    series_setting,
+    signature_for_print,
+)
 from app.modules.filing.interface import FREE_INVOICES, invoicing_allowed, target_return_instance
 from app.modules.catalog.interface import customer_snapshot, mark_used, record_sale_out
 from app.modules.refdata import RefdataMissing, first_valid_from, value_on
@@ -225,7 +232,7 @@ def finalize(uow: UnitOfWork, draft_id: uuid.UUID, if_match: int | None, today: 
     mark_used(uow.tx, [ln.product.product_id for ln in c.lines], d["customer_id"])
     document_id = _insert(
         uow, d, c, profile, series_id=series_id, number=number, doc_date=doc_date, fy=fy, practice=practice,
-        assigned=assigned, today=today,
+        assigned=assigned, today=today, signature_id=signature_for_print(uow.tx, today),
     )
     uow.tx.execute(
         text("update sales.drafts set status = 'finalized' where id = :d and business_id = :b"),
@@ -366,6 +373,7 @@ def _insert(
     practice: bool,
     assigned=None,
     today: date,
+    signature_id: str | None = None,
 ) -> uuid.UUID:
     tx, b = uow.tx, _business(uow)
     document_id = uuid7()
@@ -416,7 +424,7 @@ def _insert(
             "round_off": c.round_off,
             "total": c.doc_total,
             "words": c.amount_in_words,
-            "print": {**_print(d, profile), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
+            "print": {**_print(d, profile, signature_id), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
             "rounding": c.rounding_mode,
             "method": c.method_version,
             "me": uow.principal.user_id,
@@ -488,11 +496,12 @@ def _insert(
     return document_id
 
 
-def _print(d: dict, profile: Profile) -> dict:
+def _print(d: dict, profile: Profile, signature_id: str | None = None) -> dict:
     """What the PDF shows besides the money (L4-9), as it is at finalize: later edits to
     the profile or the customer never change it. No amounts. Branding waits for LLD-1's
-    branding table and is empty until then."""
-    return {
+    branding table and is empty until then. `signature_id` (#601) names the business's signature picture at finalize,
+    while the switch is on; with none the key is left out, so the snapshot is exactly as before."""
+    snap = {
         "seller": {
             "legal_name": profile.legal_name,
             "trade_name": profile.trade_name,
@@ -512,3 +521,6 @@ def _print(d: dict, profile: Profile) -> dict:
         "charge_labels": [ch["label"] for ch in d["charges"]],
         "branding": {},
     }
+    if signature_id is not None:
+        snap["signature_id"] = signature_id
+    return snap

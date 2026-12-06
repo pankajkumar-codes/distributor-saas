@@ -186,6 +186,15 @@ def render_htmls(doc: dict) -> list[str]:
     return [render_html(doc)]
 
 
+def resources(doc: dict) -> dict[str, tuple[bytes, str]]:
+    """In-memory files the page may name (#601: an invoice document's signature picture), checked; else none."""
+    if isinstance(doc, dict) and doc.get("template") == "invoice-document":
+        from .document_template import resources as document_resources  # imports this module's helpers
+
+        return document_resources(doc)
+    return {}
+
+
 def render_html(doc: dict) -> str:
     """The whole page for one render input. Raises ValueError on a malformed input."""
     if isinstance(doc, dict) and doc.get("template") == "gstr3b-worksheet":

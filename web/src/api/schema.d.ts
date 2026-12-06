@@ -2442,6 +2442,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Signature
+         * @description The business's invoice signature, if any, and whether the feature is switched on. Anyone who may view invoices
+         *     may read it: it prints on the documents they see.
+         */
+        get: operations["get_signature_api_v1_b__business_id__signature_get"];
+        /**
+         * Put Signature
+         * @description Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the
+         *     file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.
+         */
+        put: operations["put_signature_api_v1_b__business_id__signature_put"];
+        post?: never;
+        /**
+         * Delete Signature
+         * @description Removes the signature from documents finalized from now on (owner and admin). Documents already issued keep it.
+         */
+        delete: operations["delete_signature_api_v1_b__business_id__signature_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/stock": {
         parameters: {
             query?: never;
@@ -7633,6 +7663,33 @@ export interface components {
             pin?: string | null;
             /** State Code */
             state_code: string;
+        };
+        /** SignatureImageOut */
+        SignatureImageOut: {
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg";
+            /** Height */
+            height: number;
+            /** Image */
+            image: string;
+            /** Saved At */
+            saved_at: string;
+            /** Width */
+            width: number;
+        };
+        /** SignatureIn */
+        SignatureIn: {
+            /** Image */
+            image: string;
+        };
+        /** SignatureOut */
+        SignatureOut: {
+            /** Available */
+            available: boolean;
+            signature: components["schemas"]["SignatureImageOut"] | null;
         };
         /** SignedInOut */
         SignedInOut: {
@@ -13163,6 +13220,117 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RowsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_signature_api_v1_b__business_id__signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_signature_api_v1_b__business_id__signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignatureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+            /** @description the feature is switched off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_signature_api_v1_b__business_id__signature_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignatureOut"];
+                };
+            };
+            /** @description the feature is switched off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

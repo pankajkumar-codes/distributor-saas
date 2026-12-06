@@ -29,6 +29,16 @@ def test_the_paid_pdf_reader_ships_off():
     assert _refdata("imports", "imports.pdf.bedrock_enabled") == ["false"]  # D-077
 
 
+def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
+    """#601, D-138: off like the other new features until Pankaj has tried it; the demo turns it on with --signature."""
+    assert _refdata("invoice", "invoice.signature.enabled") == ["false"]
+    sh = (ROOT / "demo.sh").read_text()
+    block = re.search(r'if \[ "\$SIGNATURE" = 1 \]; then(.*?)\n    fi', sh, re.S)
+    assert sh.count("enable-signature.sql") == 1 and block and "enable-signature.sql" in block.group(1)
+    assert re.search(r"if \(\$Signature\) \{[^}]*enable-signature\.sql", (ROOT / "demo.ps1").read_text(), re.S)
+    assert "invoice.signature" not in INFRA and "invoice.signature" not in DEPLOY
+
+
 def test_the_ai_bill_reader_ships_off_and_nothing_deployed_configures_it():
     """#595, D-134: Pankaj switches it on after launch; the India profile id comes from the AWS console then."""
     assert _refdata("imports", "imports.purchase.ai_reader_enabled") == ["false"]

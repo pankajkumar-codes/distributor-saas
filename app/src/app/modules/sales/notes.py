@@ -35,7 +35,13 @@ from decimal import Decimal
 from sqlalchemy import bindparam, text
 from sqlalchemy.types import JSON
 
-from app.modules.business.interface import SeriesSetting, default_series_setting, fy_of, series_setting
+from app.modules.business.interface import (
+    SeriesSetting,
+    default_series_setting,
+    fy_of,
+    series_setting,
+    signature_for_print,
+)
 from app.modules.catalog.interface import record_credit_note_return, record_debit_note_out
 from app.modules.filing.interface import DocumentRef, target_return_instance
 from app.modules.refdata import value_on
@@ -392,6 +398,11 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
     total = taxable_total + cgst + sgst + igst
     print_ = {**(inv["print"] or {}), "original": {"number": inv["doc_number"], "date": inv["doc_date"].isoformat()},
               "reason": reasons[reason], "stock_treatment": stock}
+    # #601: a note carries the signature current when it is issued, not the one its invoice printed.
+    print_.pop("signature_id", None)
+    signature_id = signature_for_print(tx, today)
+    if signature_id is not None:
+        print_["signature_id"] = signature_id
     bill_to = print_.get("bill_to")
     draft_id, document_id, me = uuid7(), uuid7(), uow.principal.user_id
     tx.execute(

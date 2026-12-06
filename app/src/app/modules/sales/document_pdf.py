@@ -19,6 +19,7 @@ taxable value plus its stored tax amounts) and the tax summary by HSN and rate (
 up the stored line amounts, so it always equals the stored invoice totals.
 """
 
+import base64
 import re
 import uuid
 from urllib.parse import quote, urlencode
@@ -28,6 +29,7 @@ from decimal import Decimal
 import segno
 from sqlalchemy import text
 
+from app.modules.business.interface import signature_image
 from app.modules.identity.interface import member_role
 from app.modules.refdata import state_name
 from platform_common import audit, jobs, render
@@ -311,7 +313,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
         copies = ["Original for Recipient", "Duplicate for Supplier"]
     cancel = cancellation(tx, business_id, document_id)
     upi = upi_block(snap.get("upi"), doc["number"], doc["doc_total"]) if note is None and cancel is None else None
-    return {
+    out = {
         "template": "invoice-document",
         "practice": doc["is_practice"],
         "note": note,
@@ -341,6 +343,23 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
             "in_words": doc["amount_in_words"],
         },
     }
+    signature = _signature(tx, business_id, snap)
+    if signature is not None:  # #601: with none the key is left out, so the render input is exactly as before
+        out["signature"] = signature
+    return out
+
+
+def _signature(tx, business_id: uuid.UUID, snap: dict) -> dict | None:
+    """The signature picture the document was finalized with (#601), as the renderer takes it, or None. The snapshot
+    names the business's signature row; the row is insert-only, so the PDF always shows what was issued."""
+    signature_id = snap.get("signature_id")
+    if not signature_id:
+        return None
+    found = signature_image(tx, business_id, signature_id)
+    if found is None:  # cannot happen under the insert-only table; print the blank space rather than fail the PDF
+        return None
+    content_type, image = found
+    return {"type": content_type, "data": base64.b64encode(image).decode()}
 
 
 def upi_link(upi_id: str, name: str, amount: str, number: str) -> str:

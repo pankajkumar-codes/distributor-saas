@@ -139,6 +139,14 @@ fieldset.line { margin: 0.75rem 0; }
 /* Invoice numbering (#461): one group per document type. */
 .numbering-row { margin-top: 0.75rem; }
 .numbering-row > legend { font-weight: 600; padding: 0; }
+/* Invoice signature (#601): one layout for desktop and the Android app; the pad scales to the screen width. */
+.sig-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.sig-tab { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.sig-tab.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.sig-pad { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; height: auto; border: 1px dashed var(--control); border-radius: var(--r-md); background: linear-gradient(to top, transparent 22%, #c9c9c9 22%, #c9c9c9 calc(22% + 1px), transparent calc(22% + 1px)), #ffffff; touch-action: none; cursor: crosshair; }
+.sig-box { display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 14px; background: #ffffff; }
+.sig-box img { display: block; max-width: 100%; max-height: 120px; }
+.sig-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
 .check-line { display: block; }
 .totals { max-width: 24rem; }
 .totals .row { display: flex; justify-content: space-between; }
