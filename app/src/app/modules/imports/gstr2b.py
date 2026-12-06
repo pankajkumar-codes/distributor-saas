@@ -1,4 +1,4 @@
-"""GSTR-2B matching (#597, D-134): the GSTR-2B JSON a business downloads from the GST portal, compared with the purchase
+"""GSTR-2B matching (#597, D-135): the GSTR-2B JSON a business downloads from the GST portal, compared with the purchase
 bills it confirmed. Spec: docs/GSTR2B_MATCHING.md; GST CA expert answer: team/program-lead/ca-gstr2b-matching-ims-answer-v1.md.
 
 Off until refdata `purchases.gstr2b.enabled` is true: every route checks `enabled` first and answers 404 while it is off.
@@ -318,6 +318,12 @@ def _family(doc_type: str) -> str:
     return {"invoice": "bill", "credit": "credit", "debit": "debit"}[doc_type]
 
 
+def _families(doc_type: str) -> tuple[str, ...]:
+    """What a GSTR-2B document may match, in order: a debit note matches a recorded supplier debit note, or else a bill
+    the business confirmed as an ordinary purchase (spec section 5)."""
+    return ("debit", "bill") if doc_type == "debit" else (_family(doc_type),)
+
+
 def _differs(r: Record, b: Bill, tolerance: Decimal) -> tuple[str, ...]:
     out = [h for h in HEADS if abs(getattr(r, h) - getattr(b, h)) > tolerance]
     if (r.igst > 0) != (b.igst > 0) or ((r.cgst + r.sgst) > 0) != ((b.cgst + b.sgst) > 0):
@@ -338,30 +344,39 @@ def match(records: list[Record], bills: list[Bill], tolerance: Decimal, *, perio
     reported in an earlier month is not listed as missing. Missing bills are those dated from `earliest` to
     `period_end`."""
     index: dict[tuple, Bill] = {}
-    by_loose: dict[tuple, list[Bill]] = {}
     for b in bills:
         index.setdefault((b.supplier_gstin, b.fy, b.key, b.kind), b)
-    exact = {(r.supplier_gstin, r.fy, r.doc_key, _family(r.doc_type)) for r in records}
+    found: list[Bill | None] = []
+    used: set[uuid.UUID] = set()
+    for r in records:
+        bill = next((index[k] for f in _families(r.doc_type)
+                     if (k := (r.supplier_gstin, r.fy, r.doc_key, f)) in index), None)
+        found.append(bill)
+        if bill is not None:
+            used.add(bill.id)
+
+    def gone(b: Bill) -> bool:
+        return b.id in used or (b.supplier_gstin, b.fy, b.key, b.kind) in seen
+
+    by_loose: dict[tuple, list[Bill]] = {}
     for b in bills:
-        if (b.supplier_gstin, b.fy, b.key, b.kind) not in exact | seen:
+        if not gone(b):
             by_loose.setdefault((b.supplier_gstin, b.fy, loose(b.key), b.kind), []).append(b)
     results: list[Result] = []
     offered: set[uuid.UUID] = set()
-    for r in records:
-        fam = _family(r.doc_type)
-        bill = index.get((r.supplier_gstin, r.fy, r.doc_key, fam))
+    for r, bill in zip(records, found):
         result = _one(r, bill, tolerance)
-        if bill is None:
-            candidates = [b for b in by_loose.get((r.supplier_gstin, r.fy, loose(r.doc_key), fam), [])
+        if bill is None and r.itc_available:  # an ITC-not-available record offers no bill: it stays missing, at risk
+            candidates = [b for f in _families(r.doc_type)
+                          for b in by_loose.get((r.supplier_gstin, r.fy, loose(r.doc_key), f), [])
                           if b.id not in offered and not _differs(r, b, tolerance)]
             if candidates:
                 offered.add(candidates[0].id)
                 result = replace(result, status="possible", bill=candidates[0], ims="check_number")
-            if not r.itc_available:
-                result = replace(result, status="itc_not_available", ims="no_ims_itc")
+        elif bill is None:
+            result = replace(result, status="itc_not_available", ims="no_ims_itc")
         results.append(_override(result))
-    missing = [b for b in bills if earliest <= b.doc_date <= period_end and b.id not in offered
-               and (b.supplier_gstin, b.fy, b.key, b.kind) not in exact | seen]
+    missing = [b for b in bills if earliest <= b.doc_date <= period_end and b.id not in offered and not gone(b)]
     missing.sort(key=lambda b: (b.doc_date, b.supplier_gstin, b.key))
     risk = sum((x.at_risk for x in results), Decimal()) + sum((b.tax for b in missing if b.kind != "credit"), Decimal())
     return Match(results, missing, risk)
@@ -576,7 +591,7 @@ def _bills(uow: UnitOfWork) -> list[Bill]:
         "select n.kind, n.id, n.review_id, n.supplier_gstin, r.supplier_name, n.note_number, n.note_key, n.fy,"
         " n.note_date, r.reverse_charge, n.taxable_value, n.igst, n.cgst, n.sgst, n.cess"
         " from imports.purchase_notes n join imports.purchase_reviews r on r.id = n.review_id"
-        " and r.business_id = n.business_id where n.business_id = :b"), b).all()
+        " and r.business_id = n.business_id where n.business_id = :b and r.decision = 'confirmed'"), b).all()
     return [Bill(*row) for row in [*reviews, *notes]]
 
 
@@ -585,7 +600,7 @@ def _seen(uow: UnitOfWork, files: list[uuid.UUID]) -> set:
         return set()
     rows = uow.tx.execute(text("select distinct supplier_gstin, fy, doc_key, doc_type from imports.gstr2b_records"
                                " where business_id = :b and file_id = any(:f)"), {"b": _business(uow), "f": files}).all()
-    return {(g, fy, k, _family(t)) for g, fy, k, t in rows}
+    return {(g, fy, k, f) for g, fy, k, t in rows for f in _families(t)}
 
 
 def period_end(period: str) -> date:

@@ -207,3 +207,24 @@ def test_the_demo_sample_reads_for_the_demo_business():
     demo = Path(__file__).resolve().parents[6] / "demo" / "samples" / "gstr2b-sample.json"
     p = parse(demo.read_bytes(), "19DEMOA1234A1Z5", 1000)
     assert p.period == "2026-07" and len(p.records) == 7
+
+
+def test_an_itc_not_available_record_offers_no_possible_match_so_its_bill_stays_at_risk():
+    (rec,) = [r for r in read().records if r.doc_number == "SUP/0042"]
+    no_itc = gstr2b.replace(rec, itc_available=False, itc_reason="P")
+    b = bill("SUP-42", "2026-07-10", "1000", "90")
+    found = run([no_itc], [b])
+    assert [(x.status, x.ims, x.bill) for x in found.results] == [("itc_not_available", "no_ims_itc", None)]
+    assert found.missing == [b] and found.at_risk == D(180)
+
+
+def test_a_debit_note_matches_a_recorded_debit_note_or_else_a_bill():
+    (rec,) = [r for r in read().records if r.doc_number == "SUP-1"]
+    debit = gstr2b.replace(rec, section="cdnr", doc_type="debit")
+    as_bill = bill("SUP-1", "2026-07-03", "300", "27")
+    found = run([debit], [as_bill])
+    assert [(x.status, x.bill) for x in found.results] == [("matched", as_bill)] and found.missing == []
+    as_note = bill("SUP-1", "2026-07-03", "300", "27", kind="debit")
+    found = run([debit], [as_bill, as_note])
+    assert found.results[0].bill == as_note and found.missing == [as_bill]
+    assert run([], [as_bill], seen={(S1, "2026-27", "SUP-1", "bill")}).missing == []

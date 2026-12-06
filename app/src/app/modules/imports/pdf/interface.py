@@ -55,6 +55,7 @@ class ExtractedLine:
 class ExtractedInvoice:
     pages: tuple[int, ...]
     seller_gstin: str | None = None
+    seller_name: str | None = None  # the supplier as printed: only the purchase bill reader fills it (#595); never staged
     doc_type: str | None = None  # "Invoice", "Credit note" or "Debit note"
     doc_number: str | None = None
     doc_date: str | None = None  # DD-MM-YYYY

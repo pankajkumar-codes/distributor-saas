@@ -291,6 +291,18 @@
 - path: app/src/app/modules/imports/pdf/bedrock_reader.py
   value: "8000"
   reason: "most tokens asked of the model in one reply; a cost and size backstop, not a tax rule"
+- path: app/src/app/modules/imports/pdf/bedrock_reader.py
+  value: "120"
+  reason: "characters: longest supplier name kept from the model's reply, the same cap as the confirmed supplier_name column; not a tax rule"
+- path: app/src/app/modules/imports/bill_reader.py
+  value: "3750000"
+  reason: "bytes: believed (unverified until the docs are checked) Bedrock limit for one image; an input guard, not a tax rule (#595)"
+- path: app/src/app/modules/imports/bill_reader.py
+  value: "4500000"
+  reason: "bytes: believed (unverified until the docs are checked) Bedrock limit for one PDF; an input guard, not a tax rule (#595)"
+- path: app/src/app/modules/imports/bill_reader.py
+  value: "8000"
+  reason: "most tokens asked of the model in one reply; a cost and size backstop, not a tax rule (#595)"
 - path: app/src/app/modules/imports/pdf/ocr_reader.py
   value: "2400"
   reason: "pixels on the longer side of a rasterised page, whatever its paper size; an input bound, not a tax rule"

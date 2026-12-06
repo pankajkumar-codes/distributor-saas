@@ -10447,6 +10447,17 @@
             ],
             "title": "Supplier Gstin"
           },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
           "unclear": {
             "items": {
               "type": "string"

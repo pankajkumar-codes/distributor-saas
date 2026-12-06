@@ -154,3 +154,23 @@ def test_another_business_sees_nothing(on):
     assert get(pg, f"/api/v1/b/{other}/gstr2b", sub="bob").json() == {"periods": [], "files": []}
     assert post(pg, f"/api/v1/b/{other}/gstr2b/files/{f['id']}/complete", sub="bob").status_code == 404
     assert get(pg, f"/api/v1/b/{biz}/gstr2b/periods/2026-07", sub="bob").status_code == 404
+
+
+def test_retries_give_the_same_file_and_job_and_a_redelivered_read_changes_nothing(on):
+    pg, biz, queue = on
+    content = doc()
+    body = {"file_name": "gstr2b.json", "size_bytes": len(content)}
+    first = post(pg, f"/api/v1/b/{biz}/gstr2b/files", body, key="same-key")
+    again = post(pg, f"/api/v1/b/{biz}/gstr2b/files", body, key="same-key")
+    assert first.status_code == 201 and again.json()["file_id"] == first.json()["file_id"]
+    file_id = first.json()["file_id"]
+    up = first.json()["upload"]
+    assert pg.client.post(up["url"], data=up["fields"], files={"file": ("gstr2b.json", content, "application/json")}).status_code == 204
+    one = post(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}/complete").json()["job_id"]
+    two = post(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}/complete").json()["job_id"]
+    assert one == two
+    run_jobs(on)
+    assert get(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}").json()["status"] == "read"
+    assert post(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}/complete").json()["job_id"] == one  # read: unchanged
+    run_jobs(on)
+    assert scalar(pg.owner, "select count(*) from imports.gstr2b_records") == 7

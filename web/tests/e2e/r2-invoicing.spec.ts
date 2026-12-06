@@ -8,7 +8,10 @@ import { fitsOneScreen, noSeriousAxeFindings, signUp } from "./helpers";
 // FREE_FOR_NOW off, a code constant; the backend tests cover it) and the PDF file itself (the renderer Lambda does not run
 // locally; CI's `renderer` job tests the template).
 
-// A tiny JPEG: the server checks the file's first bytes, and no reader for pictures is switched on, so it gets a blank draft.
+// A tiny HEIC photo: the server checks the file's first bytes. No reader takes HEIC (not even the demo's practice AI
+// reader, #595), so it gets a blank draft to type in.
+const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypheic"), Buffer.from("e2e purchase photo ".repeat(8))]);
+// A tiny JPEG: in this run (DEMO_READERS=1) the practice AI reader fills it in with a made-up bill (#595).
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("e2e purchase photo ".repeat(8))]);
 
 async function createDistributor(page: Page) {
@@ -43,8 +46,8 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   // Upload a photo of a supplier invoice: it is kept and the business types it in.
   await page.goto(`/b/${businessId}/purchases`);
   await expect(page.getByRole("heading", { name: "Purchase invoices" })).toBeVisible();
-  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "supplier-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
-  const toCheck = page.getByRole("row", { name: /supplier-bill\.jpg/ }).getByRole("link", { name: /Invoice to type in/ });
+  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "supplier-bill.heic", mimeType: "image/heic", buffer: HEIC });
+  const toCheck = page.getByRole("row", { name: /supplier-bill\.heic/ }).getByRole("link", { name: /Invoice to type in/ });
   await expect(toCheck).toBeVisible({ timeout: 20_000 });
   await noSeriousAxeFindings(page);
   await toCheck.click();
@@ -149,5 +152,15 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await expect(page.getByText(/1 of 10/)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  await noSeriousAxeFindings(page);
+
+  // #595: a JPG photo is read by AI (here the demo's practice reader) and waits to be checked; nothing is saved yet.
+  await page.goto(`/b/${businessId}/purchases`);
+  await page.getByLabel("Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)").setInputFiles({ name: "ai-bill.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  const aiRow = page.getByRole("row", { name: /ai-bill\.jpg/ });
+  await expect(aiRow.getByText("Read by AI: check it")).toBeVisible({ timeout: 20_000 });
+  await aiRow.getByRole("link").click();
+  await expect(page.getByText(/Practice reading \(demo only\)/)).toBeVisible();
+  await expect(page.getByLabel("Supplier name (optional)")).toHaveValue("Practice Traders (demo)");
   await noSeriousAxeFindings(page);
 });

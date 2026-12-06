@@ -10,8 +10,9 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
-import { PURPOSE_NAME, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFile, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFile, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
+import { shrinkPhoto } from "./shrinkPhoto";
 import { Loading } from "../../kit/Loading";
 import { useGstr2bAvailable } from "../gstr2b/useGstr2b";
 
@@ -128,6 +129,23 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 e.target.value = "";
               }}
             />
+            {/* #595: opens the camera on a phone and in the Android app; on a computer it picks a picture. */}
+            <label className="btn btn-secondary" htmlFor={`${inputId}-camera`}>
+              Take a photo of the bill
+            </label>
+            <input
+              id={`${inputId}-camera`}
+              className="visually-hidden"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={send.isPending}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) send.mutate(await shrinkPhoto(file));
+              }}
+            />
             <p className="hint">{UPLOAD_TEXT[purpose].hint}</p>
             {send.isPending && <p aria-busy="true">Sending…</p>}
             {send.error && <Banner tone="error">{errorText(send.error)}</Banner>}
@@ -167,7 +185,15 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           {d.file_name}
                         </div>
                       </td>
-                      <td>{d.reader === "none" ? <span className="chip chip-warn">Couldn't read: type it in</span> : <span className="chip chip-ok">Read</span>}</td>
+                      <td>
+                        {d.reader === "none" ? (
+                          <span className="chip chip-warn">Couldn't read: type it in</span>
+                        ) : readByAi(d.reader) ? (
+                          <span className="chip chip-warn">Read by AI: check it</span>
+                        ) : (
+                          <span className="chip chip-ok">Read</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                   {notRead.map((f) => (

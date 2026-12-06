@@ -96,7 +96,7 @@ numbers, never in GST filing). To issue live numbers:
 
 ### Trying GSTR-2B matching
 
-GSTR-2B matching (#597, D-134) is **off in the product** until Pankaj turns it on after testing. To try it:
+GSTR-2B matching (#597, D-135) is **off in the product** until Pankaj turns it on after testing. To try it:
 
 ```bash
 ./demo.sh --gstr2b         # Windows: .\demo.ps1 -Gstr2b   (combine with --finalize if you like)

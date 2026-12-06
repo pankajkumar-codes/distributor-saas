@@ -1,4 +1,4 @@
-# GSTR-2B purchase matching (#597, D-134)
+# GSTR-2B purchase matching (#597, D-135)
 
 Product spec, v1, 2026-12-06. Owner: PO. The mock `docs/mocks/gstr2b-matching-mocks-v1.html` is the screen contract.
 Built behind a switch that is **off** until Pankaj turns it on after testing.
