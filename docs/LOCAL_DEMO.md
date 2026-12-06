@@ -71,6 +71,24 @@ Install Docker Desktop (Mac) or Docker Engine with the Compose plugin (Linux), s
 
 It does the same things and prints the same box.
 
+### Trying the client view for accountants
+
+The client view (one screen with every client business, its next return due and anything overdue; D-135,
+`docs/CA_WORKSPACE.md`) is **off in the product** until Pankaj turns it on. To try it:
+
+```bash
+./demo.sh --ca-workspace   # Windows: .\demo.ps1 -CaWorkspace
+```
+
+This turns the switch on in the demo's own database and adds two more made-up businesses (Mehta Textiles, monthly; Sen
+Handlooms, no filing frequency yet) and a made-up accountant invited as CA to all three:
+
+- Sign in as **ca@example.com** (password `Seven-Lamps-42!`): Your businesses > **Open client view**, or go to `/clients`.
+- Inside a business, **All clients** under its name in the sidebar (top bar on a phone) goes back.
+- The demo owner (`demo@example.com`) now owns three businesses, so it sees the same view titled **All businesses**.
+
+Both flags can be used together: `./demo.sh --finalize --ca-workspace`.
+
 ### Trying finalize and live numbering
 
 Finalizing an invoice (giving it a number) is **off in the product** until Pankaj approves it, so by default the Finalize
@@ -96,7 +114,7 @@ numbers, never in GST filing). To issue live numbers:
 
 ### Trying GSTR-2B matching
 
-GSTR-2B matching (#597, D-135) is **off in the product** until Pankaj turns it on after testing. To try it:
+GSTR-2B matching (#597, D-136) is **off in the product** until Pankaj turns it on after testing. To try it:
 
 ```bash
 ./demo.sh --gstr2b         # Windows: .\demo.ps1 -Gstr2b   (combine with --finalize if you like)

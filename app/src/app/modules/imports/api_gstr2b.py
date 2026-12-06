@@ -1,4 +1,4 @@
-"""GSTR-2B matching routes (#597, D-135) under /api/v1/b/{business_id}/gstr2b.
+"""GSTR-2B matching routes (#597, D-136) under /api/v1/b/{business_id}/gstr2b.
 
 Off until refdata `purchases.gstr2b.enabled` is true: while it is off every route here is a 404, checked before
 anything else. Same permissions as purchase bills: owner and admin upload (`uploads.create`), the CA also reads

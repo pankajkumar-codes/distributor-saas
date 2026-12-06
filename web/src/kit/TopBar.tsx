@@ -4,9 +4,11 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { signOut } from "../auth/session";
 import type { Membership } from "../auth/landing";
 import { canCreateDocuments, canViewDocuments, canViewUploads } from "../auth/roles";
+import { useFeatures } from "../auth/useFeatures";
 import { SUPPORT_ROLE } from "../auth/useMyBusinesses";
 import { FEATURES } from "../features";
 import { formatDateTimeIst } from "../format/dates";
+import { pageTitle, showClientView } from "../screens/clients/clients";
 import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
 import { NAV_GROUPS, PHONE_TABS, currentNav, type NavItem } from "./nav";
@@ -44,6 +46,10 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const returns = useReturnLinks(businessId ?? "", !!base);
   // #477: the practice label follows the business's own numbering, not a build flag.
   const numbering = usePracticeMode(base && FEATURES.invoicing ? businessId : undefined);
+  // The client view's way back (D-135): only while its switch is on, and not for a support session.
+  const roles = (businesses ?? []).map((b) => b.role);
+  const features = useFeatures();
+  const clientsLink = base && !support && features.client_workspace && showClientView(roles) ? `All ${pageTitle(roles) === "Clients" ? "clients" : "businesses"}` : null;
 
   const show = (item: NavItem) => {
     if (!mine) return false;
@@ -83,6 +89,11 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             <div>
               <strong>{title ?? mine.display_name}</strong>
               {(gstin ?? mine.gstin) && <span className="num">{gstin ?? mine.gstin}</span>}
+              {clientsLink && (
+                <Link className="clients-link" to="/clients">
+                  {clientsLink}
+                </Link>
+              )}
             </div>
           </div>
           <nav aria-label="Main">
@@ -115,6 +126,11 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         {base && mine ? (
           <>
             <strong className="bizname">{title ?? mine.display_name}</strong>
+            {clientsLink && (
+              <Link className="clients-link phone-only" to="/clients">
+                {clientsLink}
+              </Link>
+            )}
             <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />
             <span className="sp" />
             {FEATURES.invoicing && numbering.practice && (

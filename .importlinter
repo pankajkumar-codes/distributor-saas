@@ -109,6 +109,35 @@ forbidden_modules =
 ignore_imports =
     app.modules.*.tests.** -> app.api
 
+; The client view (D-135) composes modules through their interfaces only, like Home.
+[importlinter:contract:workspace-uses-interfaces]
+name = app.workspace imports modules only through their interface packages
+type = forbidden
+source_modules =
+    app.workspace
+forbidden_modules =
+    app.modules.identity
+    app.modules.business
+    app.modules.imports
+    app.modules.filing
+    app.modules.sales
+    app.modules.catalog
+    app.api
+    app.worker
+allow_indirect_imports = True
+ignore_imports =
+    app.workspace.** -> app.modules.*.interface
+
+[importlinter:contract:workspace-is-a-leaf]
+name = No module imports app.workspace
+type = forbidden
+source_modules =
+    app.modules
+forbidden_modules =
+    app.workspace
+ignore_imports =
+    app.modules.*.tests.** -> app.api
+
 [importlinter:contract:platform-common-standalone]
 name = platform_common imports nothing from the app or the migrator
 type = forbidden

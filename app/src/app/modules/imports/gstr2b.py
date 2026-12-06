@@ -1,4 +1,4 @@
-"""GSTR-2B matching (#597, D-135): the GSTR-2B JSON a business downloads from the GST portal, compared with the purchase
+"""GSTR-2B matching (#597, D-136): the GSTR-2B JSON a business downloads from the GST portal, compared with the purchase
 bills it confirmed. Spec: docs/GSTR2B_MATCHING.md; GST CA expert answer: team/program-lead/ca-gstr2b-matching-ims-answer-v1.md.
 
 Off until refdata `purchases.gstr2b.enabled` is true: every route checks `enabled` first and answers 404 while it is off.

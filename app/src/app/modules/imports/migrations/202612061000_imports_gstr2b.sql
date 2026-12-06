@@ -1,4 +1,4 @@
--- GSTR-2B matching (#597, D-135): a business uploads the GSTR-2B JSON it downloaded from the GST portal, and the
+-- GSTR-2B matching (#597, D-136): a business uploads the GSTR-2B JSON it downloaded from the GST portal, and the
 -- screen compares its supplier records with the purchase bills the business confirmed. Behind the refdata switch
 -- purchases.gstr2b.enabled (off by default). Forward-only and additive: new tables only.
 --

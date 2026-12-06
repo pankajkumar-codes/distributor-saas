@@ -1,4 +1,4 @@
-# GSTR-2B matching (#597, D-135). Product rows, provisional. The switch ships off: Pankaj turns it on after testing,
+# GSTR-2B matching (#597, D-136). Product rows, provisional. The switch ships off: Pankaj turns it on after testing,
 # with a later-dated row (values are never edited in place). The demo turns it on with ./demo.sh --gstr2b.
 
 - key: purchases.gstr2b.enabled
