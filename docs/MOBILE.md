@@ -42,17 +42,34 @@ checks fail if it is ever committed.
 
 ## Try it now (demo target)
 
-The `android` workflow on GitHub uploads `android-debug-apks` on each run (Actions, the run, Artifacts). It holds
-`app-demo-debug.apk`.
+The `android` workflow on GitHub uploads `android-demo-apk` on each run (Actions, the run, Artifacts). It holds
+`app-demo-debug.apk`, which shows as "<name> Demo" on the phone and has its own id (`<appId>.demo`), so it never
+replaces a real build. The production-target APK is built as a check but not uploaded: until the production API exists
+(D-131) it can only show "We couldn't reach the server" (#585).
 
-1. Start the demo as usual (`./demo.sh` in WSL).
-2. Install Android Studio on Windows and start an emulator from its Device Manager, or plug in a phone with USB
-   debugging on.
-3. In a Windows terminal: `adb reverse tcp:5173 tcp:5173`, then `adb install app-demo-debug.apk`.
-4. Open the app. It shows the demo's sign-in page; demo codes come from `./demo.sh codes` as usual.
+The demo app shows the demo running on your computer, so the phone needs a link to the computer. Only port 5173 is
+needed: the demo's nginx serves both the pages and `/api` there.
 
-`adb reverse` makes `localhost:5173` on the phone reach the computer, which is the only origin the demo API accepts for
-sign-in. Plain http is allowed in the demo build only.
+One-time setup on Windows: download Google's "SDK Platform-Tools for Windows", unzip it, and open a terminal in that
+folder (it holds `adb.exe`). On the phone: Settings, About phone, tap Build number seven times to turn on Developer
+options.
+
+Each time:
+
+1. Start the demo as usual (`./demo.sh` in WSL) and check `http://localhost:5173` opens in the Windows browser.
+2. Connect the phone, either way:
+   - **USB cable:** Developer options, turn on USB debugging, plug in, accept the prompt on the phone.
+     `adb devices` lists it.
+   - **Wi-Fi, no cable (Android 11+, phone and computer on the same Wi-Fi):** Developer options, Wireless debugging,
+     turn on, then "Pair device with pairing code". Run `adb pair <ip>:<pairing port>` and type the code, then
+     `adb connect <ip>:<port>` with the address shown on the Wireless debugging screen itself. `adb devices` lists it.
+3. `adb reverse tcp:5173 tcp:5173` (again after each reconnect or phone restart).
+4. `adb install app-demo-debug.apk` (or open the APK on the phone), then open "<name> Demo". It shows the demo's
+   sign-in page; demo codes come from `./demo.sh codes` as usual.
+
+If it shows Android's "Webpage not available" page, step 3 is missing or the demo is not running. `adb reverse` makes
+`localhost:5173` on the phone reach the computer, which is the only origin the demo API accepts for sign-in. Plain
+http is allowed in the demo build only.
 
 ## Build it yourself
 
