@@ -112,6 +112,25 @@ numbers, never in GST filing). To issue live numbers:
 > forgotten when the demo stops. The switches are not available in staging or production configuration, and stay off there
 > until Pankaj approves them (D-010, D-044, D-121). Without the flag the demo behaves as the product ships.
 
+### Trying GSTR-2B matching
+
+GSTR-2B matching (#597, D-136) is **off in the product** until Pankaj turns it on after testing. To try it:
+
+```bash
+./demo.sh --gstr2b         # Windows: .\demo.ps1 -Gstr2b   (combine with --finalize if you like)
+```
+
+1. **Purchase invoices > Goods I'll sell:** upload any bill PDF and confirm it as supplier `19DEMOS1111S1Z1`, number
+   `SUP-1`, dated 03-07-2026, one line of taxable 300, CGST 27, SGST 27. This is the bill the sample will match.
+2. **Purchase invoices > Match with GSTR-2B** (the button shows only while the switch is on): upload
+   `demo/samples/gstr2b-sample.json` (made-up data for July 2026).
+3. The month shows SUP-1 as Matched, and the other records as Only in GSTR-2B, reverse charge, ITC not available and so
+   on, each with what to do on the portal's IMS. Upload the same file again to see it refused; edit the sample's
+   `gendt` and upload it to see a month replaced.
+
+> **Demo only.** The switch is turned on in the demo's own database. In production it stays off until a later-dated
+> `purchases.gstr2b.enabled` refdata row turns it on.
+
 ### Windows with WSL (an alternative that is partly verified)
 
 **Status, so you know what to trust:** `.\demo.ps1` is the simplest way and needs none of the steps below, but it has

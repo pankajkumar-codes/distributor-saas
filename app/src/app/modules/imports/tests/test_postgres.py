@@ -196,7 +196,7 @@ def test_support_read_is_select_only_and_on_every_table(svc):
         ).all()
     assert sorted(rows) == [("bundle_choices", "SELECT"), ("bundle_files", "SELECT"), ("bundle_uploads", "SELECT"),
                            ("bundles", "SELECT"), ("document_lines", "SELECT"), ("documents", "SELECT"),
-                           ("import_rows", "SELECT"),
+                           ("gstr2b_files", "SELECT"), ("gstr2b_records", "SELECT"), ("import_rows", "SELECT"),
                            ("import_runs", "SELECT"), ("period_confirmations", "SELECT"),
                            ("purchase_draft_lines", "SELECT"), ("purchase_drafts", "SELECT"),
                            ("purchase_files", "SELECT"), ("purchase_notes", "SELECT"), ("purchase_review_lines", "SELECT"),

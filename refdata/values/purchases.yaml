@@ -1,0 +1,34 @@
+# GSTR-2B matching (#597, D-136). Product rows, provisional. The switch ships off: Pankaj turns it on after testing,
+# with a later-dated row (values are never edited in place). The demo turns it on with ./demo.sh --gstr2b.
+
+- key: purchases.gstr2b.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-04-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/597
+  source_title: "#597: GSTR-2B matching is built behind a switch that stays off until Pankaj tests it (Pankaj 2026-12-06)"
+  last_checked: 2026-12-06
+  status: provisional
+  note: "While false every /gstr2b route is a 404 and the screen and its link are hidden."
+
+- key: purchases.gstr2b.match_tolerance
+  value: "1.00"
+  type: decimal
+  kind: product
+  valid_from: 2026-04-01
+  source_url: team/program-lead/ca-gstr2b-matching-ims-answer-v1.md
+  source_title: "GST CA expert on #597: Rs 1 per tax head is fine as a label; no rule sets a tolerance, so none is cited"
+  last_checked: 2026-12-06
+  status: provisional
+  note: "Only labels a record Matched or Amounts differ. It never changes what may be claimed (the lower of bill and GSTR-2B per head)."
+
+- key: purchases.gstr2b.max_records
+  value: "20000"
+  type: integer
+  kind: product
+  valid_from: 2026-04-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/597
+  source_title: "#597: the most B2B records read from one GSTR-2B file; a larger file is refused, not cut short"
+  last_checked: 2026-12-06
+  status: provisional
