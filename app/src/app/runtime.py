@@ -45,3 +45,12 @@ def configure() -> None:
         set_queue(InlineQueue(jobs.handle_message))
         set_render_queue(FakeQueue())
         set_store(LocalObjectStore(Path(os.environ.get("LOCAL_OBJECTS_DIR", LOCAL_OBJECTS))))
+    profile = os.environ.get("BILL_READER_PROFILE")
+    if profile:  # #595, D-134: the AI bill reader's Bedrock model or India profile; nothing deployed sets it yet
+        if not on_lambda():
+            raise RuntimeError("BILL_READER_PROFILE is for Lambda only; unset it here")
+        from platform_common import aws
+
+        from app.modules.imports.bill_reader import BedrockBillReader, set_bill_reader
+
+        set_bill_reader(BedrockBillReader(aws.bedrock_client(), profile))

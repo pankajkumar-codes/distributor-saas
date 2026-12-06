@@ -108,7 +108,10 @@ A release to Google Play needs, in this order:
   downloads). The `android` workflow is the build of record.
 - The packed app has no Content-Security-Policy: on the web it comes from the Cloudflare Pages worker's headers, which
   the packed files skip. Follow-up: a CSP `<meta>` for the packed build.
-- No push notifications, camera capture or native share yet. Each is a Capacitor plugin when wanted (camera capture
-  fits the "read a photo of a bill" plan).
+- No push notifications or native share yet. Each is a Capacitor plugin when wanted.
+- Camera (#595): Purchase invoices has a "Take a photo of the bill" button, a plain `<input type="file" accept="image/*"
+  capture="environment">` that the Capacitor WebView hands to the phone's camera app, so no camera plugin or `CAMERA`
+  permission is added. **Not tried on a phone yet**: if the WebView offers only the file picker, the follow-up is the
+  `@capacitor/camera` plugin.
 - Icons and the splash screen are Capacitor's defaults until the logo is final.
 - iOS is not set up.

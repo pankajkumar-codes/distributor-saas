@@ -182,3 +182,7 @@ export function useAddPurchaseNote(businessId: string, reviewId: string) {
     },
   });
 }
+
+/** #595: a draft read by the AI bill reader, or by the local demo's practice stand-in for it. */
+export const readByAi = (reader: string) => reader.startsWith("ai_");
+export const PRACTICE_READER = "ai_practice_v1";

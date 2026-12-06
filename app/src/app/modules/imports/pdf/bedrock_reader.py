@@ -26,6 +26,8 @@ _AMOUNT = re.compile(r"^[0-9]{1,15}(\.[0-9]{1,4})?$")
 _DATE = re.compile(r"^[0-9]{2}-[0-9]{2}-[0-9]{4}$")
 _GSTIN = re.compile(r"^[0-9A-Z]{15}$")
 _TEXT = re.compile(r"^[ -~]{1,64}$")
+_NAME = re.compile(r"^[^\x00-\x1f\x7f-\x9f]{1,120}$")  # a supplier name or an item as printed: no control characters
+_MAX_DESCRIPTION = 100  # as for the text reader (D-108): cut at the last whole word
 _DOC_TYPES = {"Invoice", "Credit note", "Debit note"}
 
 _DOC_FIELDS = {
@@ -90,11 +92,24 @@ def _scalar(value: Any, pattern: re.Pattern) -> str | None:
     return value if isinstance(value, str) and pattern.match(value) else None
 
 
-def _validate(payload: Any, limits: Limits) -> ReadResult:
+def _validate(payload: Any, limits: Limits, names: bool = False) -> ReadResult:
+    """`names` (purchase bills, #595) also keeps the supplier's name and each line's item as printed; neither is ever
+    named in `unclear` when missing, because both are typed or checked on the review screen anyway."""
     raw = payload.get("invoices") if isinstance(payload, dict) else None
     if not isinstance(raw, list) or len(raw) > limits.max_documents:
         raise PdfRefused("pdf_paid_reader_failed")
-    return ReadResult(tuple(_invoice(item, limits) for item in raw))
+    return ReadResult(tuple(_invoice(item, limits, names) for item in raw))
+
+
+def _name(value: Any, most: int) -> str | None:
+    """Spaces folded; over `most` characters it is cut at the last whole word. Anything else that does not fit is blank."""
+    if not isinstance(value, str):
+        return None
+    folded = " ".join(value.split())
+    if len(folded) > most:
+        head = folded[:most + 1]
+        folded = head.rsplit(" ", 1)[0] if " " in head else folded[:most]
+    return folded if folded and _NAME.match(folded) else None
 
 
 def _page(value: Any, limits: Limits) -> int:
@@ -103,7 +118,7 @@ def _page(value: Any, limits: Limits) -> int:
     return value
 
 
-def _invoice(item: Any, limits: Limits) -> ExtractedInvoice:
+def _invoice(item: Any, limits: Limits, names: bool = False) -> ExtractedInvoice:
     if not isinstance(item, dict) or not isinstance(item.get("pages"), list) or not item["pages"]:
         raise PdfRefused("pdf_paid_reader_failed")
     pages = tuple(sorted({_page(p, limits) for p in item["pages"]}))
@@ -116,12 +131,12 @@ def _invoice(item: Any, limits: Limits) -> ExtractedInvoice:
     if not isinstance(lines, list) or len(lines) > _MAX_LINES_PER_INVOICE:
         raise PdfRefused("pdf_paid_reader_failed")
     return ExtractedInvoice(
-        pages=pages, doc_type=doc_type, lines=tuple(_line(x, pages, limits) for x in lines),
-        unclear=frozenset(unclear), **values,
+        pages=pages, doc_type=doc_type, lines=tuple(_line(x, pages, limits, names) for x in lines),
+        unclear=frozenset(unclear), seller_name=_name(item.get("seller_name"), 120) if names else None, **values,
     )
 
 
-def _line(item: Any, pages: tuple[int, ...], limits: Limits) -> ExtractedLine:
+def _line(item: Any, pages: tuple[int, ...], limits: Limits, names: bool = False) -> ExtractedLine:
     if not isinstance(item, dict):
         raise PdfRefused("pdf_paid_reader_failed")
     page = _page(item.get("page"), limits)
@@ -129,4 +144,5 @@ def _line(item: Any, pages: tuple[int, ...], limits: Limits) -> ExtractedLine:
         raise PdfRefused("pdf_paid_reader_failed")
     values = {name: _scalar(item.get(name), pat) for name, pat in _LINE_FIELDS.items()}
     unclear = {name for name, v in values.items() if v is None and name not in _OPTIONAL_LINE}
-    return ExtractedLine(page=page, unclear=frozenset(unclear), **values)
+    description = _name(item.get("description"), _MAX_DESCRIPTION) if names else None
+    return ExtractedLine(page=page, unclear=frozenset(unclear), description=description, **values)

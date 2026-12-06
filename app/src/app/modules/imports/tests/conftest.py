@@ -123,3 +123,13 @@ def _no_platform_readers():
     readers.clear_for_tests()
     yield
     readers.clear_for_tests()
+
+
+@pytest.fixture(autouse=True)
+def _no_bill_reader():
+    """#595: the AI bill reader is process-wide; a test that registers one (the demo readers do) must not leak it."""
+    from app.modules.imports import bill_reader
+
+    bill_reader.set_bill_reader(None)
+    yield
+    bill_reader.set_bill_reader(None)

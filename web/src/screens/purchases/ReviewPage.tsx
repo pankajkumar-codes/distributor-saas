@@ -5,6 +5,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import { canUpload, canViewUploads } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { PRACTICE_READER, readByAi } from "./usePurchases";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { NotFound } from "../../kit/NotFound";
@@ -84,7 +85,7 @@ export function startingState(d: Draft): { head: Head; lines: LineState[] } {
     unclear: l.unclear,
   }));
   return {
-    head: { gstin: d.supplier_gstin ?? "", supplierName: "", number: d.doc_number ?? "", date, total: d.invoice_total ?? "" },
+    head: { gstin: d.supplier_gstin ?? "", supplierName: d.supplier_name ?? "", number: d.doc_number ?? "", date, total: d.invoice_total ?? "" },
     lines: lines.length ? lines : [blankLine(date)],
   };
 }
@@ -181,6 +182,13 @@ export function ReviewPage() {
           }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
         />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
+        {draft.data && readByAi(draft.data.reader) && !draft.data.decision && (
+          <Banner>
+            {draft.data.reader === PRACTICE_READER
+              ? "Practice reading (demo only): these values are made up and do not come from your photo. In the live app, AI reads your bill here."
+              : "Read by AI from your photo or scan. AI can misread, so check every field against the paper before you confirm."}
+          </Banner>
+        )}
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}
         </span>

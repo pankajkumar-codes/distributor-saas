@@ -12,6 +12,7 @@ unverified (no refdata `imports.profile.<id>.verified` row), so runs say so.
 import os
 import re
 
+from app.modules.imports.bill_reader import PracticeBillReader, set_bill_reader
 from app.modules.imports.models import StagedRowStatus
 from app.modules.imports.parsing import FieldKind, FieldSpec, MappingProfile, SourceTable
 from app.modules.imports.parsing.profiles import header_key
@@ -89,4 +90,5 @@ def register_demo_readers() -> bool:
         reader = DemoReader(section)
         if all(r.id != reader.id for r in readers_for(section)):  # importing the app twice must not fail
             register(reader)
+    set_bill_reader(PracticeBillReader())  # #595: a labelled practice reading for purchase photos and scans
     return True
