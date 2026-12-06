@@ -455,3 +455,8 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-2 (Pankaj, blocks a Play Store release):** final product name and domain, which fix the Play Store id (`appId`, permanent after the first upload) and `webHost`.
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
+
+## Client view for accountants (2026-12-06, D-134, `docs/CA_WORKSPACE.md`)
+- **OQ-CAW-1 (Pankaj, after testing):** turn the client view on in production (a refdata row `workspace.clients.enabled` = true). Try it first with `./demo.sh --ca-workspace`.
+- **OQ-CAW-2 (PO, later):** pricing for an accountant who looks after many clients (today each business pays its own plan; the CA pays nothing). Not built.
+- **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).

@@ -2674,6 +2674,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Clients
+         * @description Async on purpose, with the work in the threadpool: it opens one unit of work after another itself, and a
+         *     sync route's own threadpool context would be the only one that sees the nesting flag (see platform_common.uow).
+         */
+        get: operations["my_clients_api_v1_me_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/invitations/{token}": {
         parameters: {
             query?: never;
@@ -3555,6 +3576,62 @@ export interface components {
         ClearSubmittedIn: {
             /** Reason */
             reason: string;
+        };
+        /** ClientOut */
+        ClientOut: {
+            /** Business Id */
+            business_id: string;
+            /** Days To Next Due */
+            days_to_next_due: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Filing Frequency */
+            filing_frequency: ("monthly" | "quarterly") | null;
+            /** Gstin */
+            gstin: string | null;
+            next_due: components["schemas"]["ClientReturnOut"] | null;
+            /** Overdue */
+            overdue: components["schemas"]["ClientReturnOut"][];
+            /** Overdue Count */
+            overdue_count: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "ca";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "overdue" | "due_soon" | "on_track" | "setup_needed";
+        };
+        /** ClientReturnOut */
+        ClientReturnOut: {
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "GSTR1" | "IFF" | "GSTR3B" | "PMT06";
+            /** Form Name */
+            form_name: string;
+            /** Instance Id */
+            instance_id: string | null;
+            /** Period Label */
+            period_label: string;
+        };
+        /** ClientsOut */
+        ClientsOut: {
+            /** Clients */
+            clients: components["schemas"]["ClientOut"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Truncated */
+            truncated: boolean;
         };
         /** CodeSent */
         CodeSent: {
@@ -4563,6 +4640,17 @@ export interface components {
             /** Version */
             version?: number | null;
         };
+        /**
+         * Features
+         * @description Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.
+         */
+        Features: {
+            /**
+             * Client Workspace
+             * @default false
+             */
+            client_workspace: boolean;
+        };
         /** FiledIn */
         FiledIn: {
             accept_changed?: components["schemas"]["AcceptChangedIn"] | null;
@@ -5362,6 +5450,12 @@ export interface components {
         MyBusinessesOut: {
             /** Businesses */
             businesses: components["schemas"]["MyBusiness"][];
+            /**
+             * @default {
+             *       "client_workspace": false
+             *     }
+             */
+            features: components["schemas"]["Features"];
             /**
              * Is Support
              * @default false
@@ -12953,6 +13047,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyBusinessesOut"];
+                };
+            };
+        };
+    };
+    my_clients_api_v1_me_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientsOut"];
                 };
             };
         };

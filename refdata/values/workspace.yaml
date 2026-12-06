@@ -1,0 +1,23 @@
+# The client view for accountants (docs/CA_WORKSPACE.md, issue #598, D-134). Built behind a switch that is off until the
+# owner has tested it; turn it on with a later row (value "true"), never by editing this one.
+
+- key: workspace.clients.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: team/docs/ca-workspace.md
+  source_title: "Owner 2026-12-06: build the CA multi-client workspace behind a feature flag he enables after testing (D-134)"
+  last_checked: 2026-12-06
+  status: provisional
+  note: "While false, GET /me/clients is a 404, /me/businesses says features.client_workspace false and the web hides the page. The demo turns it on only with ./demo.sh --ca-workspace."
+
+- key: workspace.clients.max
+  value: "200"
+  type: integer
+  kind: product
+  valid_from: 2017-07-01
+  source_url: team/docs/ca-workspace.md
+  source_title: "CEO 2026-12-06: the most businesses the client view checks in one request (one short read-only transaction each); an abuse and latency cap, not a tax rule"
+  last_checked: 2026-12-06
+  status: provisional
