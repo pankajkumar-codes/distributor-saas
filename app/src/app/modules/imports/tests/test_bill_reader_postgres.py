@@ -1,4 +1,4 @@
-"""The AI bill reader in the purchase flow (#595, D-133), on PostgreSQL as app_rw, with a fake reader: no AWS.
+"""The AI bill reader in the purchase flow (#595, D-134), on PostgreSQL as app_rw, with a fake reader: no AWS.
 Skipped unless PG_ADMIN_URL is set. Made-up photos only."""
 
 import uuid

@@ -2,7 +2,7 @@
 
 A business uploads a supplier's invoice, as a PDF or as a photo of a paper bill. A PDF with a text layer is read in the
 sandbox by the same reader as the own-invoice PDFs. A photo, or a scan, is read by the AI bill reader when it is switched
-on for this environment (#595, D-133, `bill_reader.py`); otherwise, or when that reading fails, it is stored and gets one
+on for this environment (#595, D-134, `bill_reader.py`); otherwise, or when that reading fails, it is stored and gets one
 blank draft the business types in. Whatever was read, or
 left blank, is shown to the business on a review screen. The business confirms with the values it checked, or discards.
 Nothing here reaches the catalog or stock: a confirmed purchase is the input to R2-M3.
@@ -328,7 +328,7 @@ def _read_pdf(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
 
 
 def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
-    """The AI bill reader (#595, D-133), only when refdata switches it on and this environment configured one. It never
+    """The AI bill reader (#595, D-134), only when refdata switches it on and this environment configured one. It never
     rejects the file: a refusal, a file it cannot take (HEIC) or a business over its monthly reads gives the blank draft,
     as before. What it read only fills in the review screen; the business checks and confirms (D-084)."""
     reader = get_bill_reader()

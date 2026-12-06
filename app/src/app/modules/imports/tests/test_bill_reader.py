@@ -1,4 +1,4 @@
-"""The AI bill reader (#595, D-133) against a fake Bedrock client only: no AWS call, no credentials."""
+"""The AI bill reader (#595, D-134) against a fake Bedrock client only: no AWS call, no credentials."""
 
 import json
 import logging

@@ -30,7 +30,7 @@ def test_the_paid_pdf_reader_ships_off():
 
 
 def test_the_ai_bill_reader_ships_off_and_nothing_deployed_configures_it():
-    """#595, D-133: Pankaj switches it on after launch; the India profile id comes from the AWS console then."""
+    """#595, D-134: Pankaj switches it on after launch; the India profile id comes from the AWS console then."""
     assert _refdata("imports", "imports.purchase.ai_reader_enabled") == ["false"]
     assert not re.search(r"\bBILL_READER_PROFILE\b", INFRA) and not re.search(r"\bBILL_READER_PROFILE\b", DEPLOY)
 

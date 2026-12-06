@@ -1,6 +1,6 @@
-"""AI reading of supplier bills that are pictures: phone photos and scanned PDFs (#595, D-133).
+"""AI reading of supplier bills that are pictures: phone photos and scanned PDFs (#595, D-134).
 
-Pankaj chose Claude on Amazon Bedrock through the India in-country inference profile (D-133). The reader is built
+Pankaj chose Claude on Amazon Bedrock through the India in-country inference profile (D-134). The reader is built
 and switched off: `purchases.process` asks it only when refdata `imports.purchase.ai_reader_enabled` is true and a
 reader was configured for this environment (`set_bill_reader`). No reader is configured anywhere today except the
 local demo's practice reader, which is labelled as practice on the review screen.

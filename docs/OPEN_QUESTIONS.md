@@ -455,7 +455,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-2 (Pankaj, blocks a Play Store release):** final product name and domain, which fix the Play Store id (`appId`, permanent after the first upload) and `webHost`.
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
-## AI reading of purchase photos and scans (2026-12-07, D-133, #595)
+## AI reading of purchase photos and scans (2026-12-07, D-134, #595)
 - **OQ-AI-1 (Pankaj): answered 2026-12-07.** Claude Haiku on Bedrock, India-only profile.
 - **OQ-AI-2 (Pankaj, at switch-on):** turn on `imports.purchase.ai_reader_enabled` after launch; approves the spend (about Rs 0.70 a bill plus about USD 8 to 10 a month for the endpoint).
 - **OQ-AI-3 (build, needs the live AWS account):** the India profile id from the Bedrock console (allowlist in `platform_common/regions.py`), its exact price, the Converse size limits, the `bedrock-runtime` endpoint and IAM in Terraform.
