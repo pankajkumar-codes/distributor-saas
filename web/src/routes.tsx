@@ -31,6 +31,9 @@ import { DocumentPage } from "./screens/invoices/DocumentPage";
 import { DocumentsPage } from "./screens/invoices/DocumentsPage";
 import { DraftsPage } from "./screens/invoices/DraftsPage";
 import { InvoicePage } from "./screens/invoices/InvoicePage";
+import { CustomerOwedPage } from "./screens/payments/CustomerOwedPage";
+import { PaymentSettingsPage } from "./screens/payments/PaymentSettingsPage";
+import { ReceivablesPage } from "./screens/payments/ReceivablesPage";
 import { ImportPage } from "./screens/products/ImportPage";
 import { ProductPage } from "./screens/products/ProductPage";
 import { ProductsPage } from "./screens/products/ProductsPage";
@@ -78,6 +81,9 @@ export const routes: RouteObject[] = [
         { path: "/b/:businessId/settings/plan", element: <PageTitle title="Invoicing plan"><RequireAuth><PlanPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents", element: <PageTitle title="Issued invoices"><RequireAuth><DocumentsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents/:documentId", element: <PageTitle title="Invoice"><RequireAuth><DocumentPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/receivables", element: <PageTitle title="Money owed"><RequireAuth><ReceivablesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/receivables/:customerId", element: <PageTitle title="Money owed"><RequireAuth><CustomerOwedPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/settings/payments", element: <PageTitle title="Payments"><RequireAuth><PaymentSettingsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents/:documentId/adjust", element: <PageTitle title="Adjust invoice"><RequireAuth><AdjustPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/drafts", element: <PageTitle title="Draft invoices"><RequireAuth><DraftsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/invoices/new", element: <PageTitle title="New invoice"><RequireAuth><InvoicePage /></RequireAuth></PageTitle> },

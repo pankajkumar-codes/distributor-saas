@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kartaa mocks: payments received, money owed, reminders, UPI QR (v1)</title>
+<!-- Mocks v1 for issue #599 (docs/PAYMENTS.md). The Ledger look of mocks v16/v18 with the teal action colour (#594, PR #596).
+     Made-up data only. Desktop and Android show the same screens (shared web UI); section G is the phone layout. -->
+<style>
+:root { --bg:#fff; --sunk:#fafafa; --panel:#f4f4f4; --line:rgba(17,17,17,.12); --control:#85888c; --ink:#111; --muted:#5b5b5b;
+  --accent:#0f5f57; --accent-h:#0b4a44; --accent-soft:#e8f3f1; --ok:#137333; --ok-soft:#e6f4ea; --warn:#8a4b00; --warn-soft:#fff3df;
+  --bad:#b3261e; --bad-soft:#fce8e6; --r-sm:4px; --r-md:6px; --r-lg:8px; }
+* { box-sizing: border-box; }
+body { margin:0; font: 14px/1.45 Geist, system-ui, sans-serif; color: var(--ink); background:#ececec; }
+.num { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 0; }
+.mock { max-width: 1120px; margin: 24px auto; background: var(--bg); border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.12); overflow: hidden; }
+.mock > .cap { background: #222; color: #fff; padding: 8px 16px; font-size: 13px; }
+.mock > .cap b { color: #9fe0d6; }
+.app { display: grid; grid-template-columns: 210px 1fr; min-height: 420px; }
+.side { border-right: 1px solid var(--line); padding: 12px; }
+.side .grp { font-size: 12px; color: var(--muted); padding: 10px 10px 2px; }
+.side a { display: block; padding: 5px 10px; border-radius: var(--r-md); color: #333; text-decoration: none; font-weight: 500; }
+.side a.cur { background: var(--panel); box-shadow: inset 2px 0 0 var(--accent); }
+.side a .new { font-size: 11px; color: var(--accent); margin-left: 4px; }
+.main { padding: 18px 24px 28px; }
+.eyebrow { color: var(--muted); font-size: 13px; margin: 0 0 4px; } .eyebrow a { color: var(--accent); }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--control); background: #fff; font-weight: 500; color: var(--ink); text-decoration: none; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-wa { background: #fff; border-color: var(--accent); color: var(--accent); }
+.btn-sm { min-height: 28px; padding: 0 10px; font-size: 13px; }
+a { color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+.panel { border: 1px solid var(--line); border-radius: var(--r-lg); margin-top: 12px; }
+.panel-h { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+.pad { padding: 12px 16px; }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.kv.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-weight: 600; font-size: 16px; }
+.muted, .sub2 { color: var(--muted); } .sub2 { font-size: 12px; }
+.chip { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: var(--r-sm); font-size: 12px; font-weight: 500; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.chip-ok { background: var(--ok-soft); color: var(--ok); } .chip-warn { background: var(--warn-soft); color: var(--warn); }
+.chip-bad { background: var(--bad-soft); color: var(--bad); } .chip-teal { background: var(--accent-soft); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.r { text-align: right; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.stat { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; }
+.stat .big { font-size: 22px; font-weight: 600; }
+.ages { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); margin-top: 12px; }
+.ages div { padding: 10px 12px; border-right: 1px solid var(--line); } .ages div:last-child { border-right: 0; }
+.ages .l { font-size: 12px; color: var(--muted); }
+.dialog { max-width: 460px; margin: 18px auto; border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgba(0,0,0,.18); background: #fff; }
+.dialog .hd { padding: 14px 16px; border-bottom: 1px solid var(--line); } .dialog .bd { padding: 14px 16px; } .dialog .ft { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+.field { margin-bottom: 12px; } .field label { display: block; font-weight: 500; margin-bottom: 4px; } .field .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.input { border: 1px solid var(--control); border-radius: var(--r-md); min-height: 36px; padding: 7px 10px; width: 100%; background: #fff; }
+textarea.input { min-height: 120px; font: inherit; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; } .seg span { border: 1px solid var(--control); border-radius: var(--r-md); padding: 4px 10px; font-size: 13px; } .seg span.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.banner { border-radius: var(--r-md); padding: 10px 12px; margin-top: 12px; background: var(--warn-soft); color: var(--warn); }
+.banner.info { background: var(--accent-soft); color: var(--accent); }
+.note { font-size: 13px; color: var(--muted); max-width: 1120px; margin: 0 auto; padding: 0 4px; }
+.pdf { max-width: 760px; margin: 18px auto; border: 1px solid #000; padding: 14px; font-size: 11px; background: #fff; }
+.pdf table td { border: 0; padding: 2px 4px; }
+.qr { width: 92px; height: 92px; }
+.phone { width: 360px; margin: 18px auto; border: 10px solid #222; border-radius: 28px; overflow: hidden; background: #fff; }
+.phone .bar { padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.phone .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); font-size: 11px; text-align: center; }
+.phone .tabs span { padding: 8px 0; } .phone .tabs .on { color: var(--accent); font-weight: 600; }
+.card { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; margin: 10px 12px; }
+</style>
+</head>
+<body>
+
+<p class="note" style="margin-top:24px"><b>Payments received, money owed, reminders and UPI QR, mocks v1</b> (issue #599, spec docs/PAYMENTS.md). Everything here appears only when the switch <span class="num">payments.enabled</span> is on. Made-up data.</p>
+
+<!-- A: invoice page -->
+<section class="mock">
+  <div class="cap"><b>A.</b> Issued invoice, with the new Payments panel under Totals (owner, admin, billing see the buttons; the CA sees the panel only)</div>
+  <div class="app">
+    <nav class="side">
+      <div class="grp">Sell</div><a>New invoice</a><a>Draft invoices</a><a class="cur">Issued invoices</a><a>Money owed <span class="new">new</span></a><a>Customers</a><a>Products</a>
+      <div class="grp">Settings</div><a>Settings</a>
+    </nav>
+    <div class="main">
+      <p class="eyebrow"><a>Sell / Issued invoices</a> / <span class="num">INV/26-12/000014</span></p>
+      <div class="between">
+        <h1>Invoice issued <span class="muted num">INV/26-12/000014</span></h1>
+        <div class="row"><a class="btn">Adjust invoice</a><a class="btn btn-primary">Download PDF</a></div>
+      </div>
+      <p class="sub2">Issued, locked · 02-Dec-2026</p>
+      <div class="grid2">
+        <div>
+          <section class="panel"><div class="panel-h"><h2>Parties</h2></div><div class="pad">
+            <div class="kv"><span>Buyer</span><span><b>Sharma General Store</b></span></div>
+            <div class="kv"><span>Due date</span><span class="num">17-Dec-2026</span></div>
+          </div></section>
+          <section class="panel"><div class="panel-h"><h2>Items</h2></div><div class="pad muted">(unchanged)</div></section>
+        </div>
+        <div>
+          <section class="panel"><div class="panel-h"><h2>Totals</h2></div><div class="pad">
+            <div class="kv"><span>Taxable value</span><span class="num">₹10,000.00</span></div>
+            <div class="kv"><span>CGST</span><span class="num">₹900.00</span></div><div class="kv"><span>SGST</span><span class="num">₹900.00</span></div>
+            <div class="kv total"><span>Total</span><span class="num">₹11,800.00</span></div>
+          </div></section>
+          <section class="panel">
+            <div class="panel-h"><h2>Payments</h2><span class="chip chip-warn">Part paid</span></div>
+            <div class="pad">
+              <div class="kv"><span>Invoice total</span><span class="num">₹11,800.00</span></div>
+              <div class="kv"><span>Credit notes</span><span class="num">−₹1,180.00</span></div>
+              <div class="kv"><span>Received</span><span class="num">−₹5,000.00</span></div>
+              <div class="kv total"><span>Balance due</span><span class="num">₹5,620.00</span></div>
+              <p class="sub2">Due 17-Dec-2026 · not yet due</p>
+              <table style="margin-top:6px">
+                <tr><td><span class="num">05-Dec-2026</span><div class="sub2">UPI · UTR 6123 4567 8901</div></td><td class="r num">₹5,000.00<div><a class="sub2">Remove</a></div></td></tr>
+                <tr><td class="muted"><s class="num">04-Dec-2026</s><div class="sub2">Cash · removed 04-Dec: "entered twice"</div></td><td class="r num muted"><s>₹2,000.00</s></td></tr>
+              </table>
+              <div class="row" style="margin-top:10px"><a class="btn btn-primary btn-sm">Record payment</a><a class="btn btn-wa btn-sm">Send reminder</a></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<p class="note">Rules: balance = total + debit notes − credit notes − payments not removed. A removed payment stays listed, struck through, with its reason. Paid shows <span class="chip chip-ok">Paid</span>; overdue shows <span class="chip chip-bad">Overdue 12 days</span>; a cancelled invoice shows no Payments panel buttons ("Cancelled: nothing is due").</p>
+
+<!-- B: record payment dialog -->
+<section class="mock">
+  <div class="cap"><b>B.</b> Record payment (opens over the invoice). Amount starts at the balance due; never more than it</div>
+  <div class="dialog">
+    <div class="hd"><h2>Record payment for <span class="num">INV/26-12/000014</span></h2><div class="sub2">Balance due <span class="num">₹5,620.00</span></div></div>
+    <div class="bd">
+      <div class="field"><label>Amount received (₹)</label><input class="input num" value="5620.00"><div class="hint">Up to ₹5,620.00, the balance due.</div></div>
+      <div class="field"><label>Date received</label><input class="input num" value="06-12-2026"><div class="hint">Not in the future, not before the invoice date.</div></div>
+      <div class="field"><label>How was it paid?</label><div class="seg"><span>Cash</span><span class="on">UPI</span><span>Bank transfer</span><span>Cheque</span><span>Card</span><span>Other</span></div></div>
+      <div class="field"><label>Reference <span class="muted">(optional)</span></label><input class="input" placeholder="UTR, cheque number"></div>
+      <div class="field"><label>Note <span class="muted">(optional)</span></label><input class="input"></div>
+    </div>
+    <div class="ft"><a class="btn">Cancel</a><a class="btn btn-primary">Save payment</a></div>
+  </div>
+  <div class="dialog">
+    <div class="hd"><h2>Remove this payment?</h2><div class="sub2"><span class="num">₹5,000.00</span> · UPI · 05-Dec-2026</div></div>
+    <div class="bd"><div class="field"><label>Why are you removing it?</label><input class="input" value="Entered against the wrong invoice"><div class="hint">It stays in the record, marked removed, and the balance goes back up.</div></div></div>
+    <div class="ft"><a class="btn">Keep it</a><a class="btn btn-primary">Remove payment</a></div>
+  </div>
+</section>
+
+<!-- C: money owed -->
+<section class="mock">
+  <div class="cap"><b>C.</b> Sell / Money owed (new sidebar item). Oldest overdue first</div>
+  <div class="app">
+    <nav class="side"><div class="grp">Sell</div><a>New invoice</a><a>Draft invoices</a><a>Issued invoices</a><a class="cur">Money owed</a><a>Customers</a><a>Products</a></nav>
+    <div class="main">
+      <p class="eyebrow">Sell</p>
+      <h1>Money owed</h1>
+      <p class="sub2">What your customers still owe on issued invoices, after credit notes, debit notes and payments you recorded. Today 06-Dec-2026.</p>
+      <div class="stats">
+        <div class="stat"><div class="sub2">Total owed</div><div class="big num">₹48,260.00</div><div class="sub2">9 invoices, 4 customers</div></div>
+        <div class="stat"><div class="sub2">Overdue</div><div class="big num" style="color:var(--bad)">₹21,540.00</div><div class="sub2">5 invoices</div></div>
+        <div class="stat"><div class="sub2">Not yet due</div><div class="big num">₹26,720.00</div><div class="sub2">4 invoices</div></div>
+      </div>
+      <div class="ages">
+        <div><div class="l">Not yet due</div><b class="num">₹26,720.00</b></div><div><div class="l">1-30 days late</div><b class="num">₹12,300.00</b></div>
+        <div><div class="l">31-60</div><b class="num">₹6,240.00</b></div><div><div class="l">61-90</div><b class="num">₹0.00</b></div><div><div class="l">Over 90</div><b class="num">₹3,000.00</b></div>
+      </div>
+      <section class="panel">
+        <table>
+          <thead><tr><th>Customer</th><th class="r">Open invoices</th><th class="r">Overdue</th><th class="r">Owed</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><a><b>Gupta Traders</b></a><div class="sub2 num">19AABCG1234K1Z5</div></td><td class="r num">3</td><td class="r"><span class="chip chip-bad">104 days</span><div class="num sub2">₹9,240.00</div></td><td class="r num"><b>₹15,540.00</b></td><td class="r"><a class="btn btn-wa btn-sm">Send reminder</a></td></tr>
+            <tr><td><a><b>Sharma General Store</b></a><div class="sub2 num">19AAKPS5678L1Z2</div></td><td class="r num">2</td><td class="r"><span class="chip chip-bad">12 days</span><div class="num sub2">₹12,300.00</div></td><td class="r num"><b>₹17,920.00</b></td><td class="r"><a class="btn btn-wa btn-sm">Send reminder</a></td></tr>
+            <tr><td><a><b>Cash sales</b></a><div class="sub2">no customer chosen</div></td><td class="r num">1</td><td class="r"><span class="chip">not due</span></td><td class="r num"><b>₹1,200.00</b></td><td></td></tr>
+            <tr><td><a><b>Roy Medicals</b></a> <span class="chip">practice</span></td><td class="r num">3</td><td class="r"><span class="chip">not due</span></td><td class="r num"><b>₹13,600.00</b></td><td class="r"><a class="btn btn-wa btn-sm">Send reminder</a></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <p class="sub2">Empty state: "Nobody owes you money right now. Invoices you issue show here until they are paid."</p>
+    </div>
+  </div>
+</section>
+
+<!-- D: customer's open invoices and the reminder dialog -->
+<section class="mock">
+  <div class="cap"><b>D.</b> A customer's open invoices (from Money owed), and Send reminder</div>
+  <div class="app">
+    <nav class="side"><div class="grp">Sell</div><a class="cur">Money owed</a></nav>
+    <div class="main">
+      <p class="eyebrow"><a>Sell / Money owed</a></p>
+      <div class="between"><h1>Gupta Traders <span class="muted">owes ₹15,540.00</span></h1><a class="btn btn-wa">Send reminder</a></div>
+      <section class="panel"><table>
+        <thead><tr><th>Invoice</th><th>Due</th><th class="r">Total</th><th class="r">Received</th><th class="r">Balance</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><a class="num">INV/26-08/000003</a><div class="sub2 num">dated 24-Aug-2026</div></td><td><span class="num">24-Aug-2026</span><div><span class="chip chip-bad">104 days late</span></div></td><td class="r num">₹3,000.00</td><td class="r num">₹0.00</td><td class="r num"><b>₹3,000.00</b></td><td class="r"><a class="btn btn-sm">Record payment</a></td></tr>
+          <tr><td><a class="num">INV/26-10/000021</a><div class="sub2 num">dated 20-Oct-2026</div></td><td><span class="num">04-Nov-2026</span><div><span class="chip chip-bad">32 days late</span></div></td><td class="r num">₹8,240.00</td><td class="r num">₹2,000.00</td><td class="r num"><b>₹6,240.00</b></td><td class="r"><a class="btn btn-sm">Record payment</a></td></tr>
+          <tr><td><a class="num">INV/26-12/000011</a><div class="sub2 num">dated 01-Dec-2026</div></td><td><span class="num">16-Dec-2026</span><div><span class="chip">not due</span></div></td><td class="r num">₹6,300.00</td><td class="r num">₹0.00</td><td class="r num"><b>₹6,300.00</b></td><td class="r"><a class="btn btn-sm">Record payment</a></td></tr>
+        </tbody>
+      </table></section>
+      <div class="dialog">
+        <div class="hd"><h2>Send a reminder on WhatsApp</h2><div class="sub2">Kartaa doesn't send anything. WhatsApp opens with this message; you press Send.</div></div>
+        <div class="bd">
+          <div class="field"><label>Message</label><textarea class="input">Namaste Gupta Traders, this is a friendly reminder from Demo Traders. 3 invoices for ₹15,540.00 are due:
+- INV/26-08/000003 dated 24-Aug-2026: ₹3,000.00 (104 days overdue)
+- INV/26-10/000021 dated 20-Oct-2026: ₹6,240.00 (32 days overdue)
+- INV/26-12/000011 dated 01-Dec-2026: ₹6,300.00 (due 16-Dec-2026)
+You can pay by UPI to demotraders@okhdfc. Thank you.</textarea><div class="hint">You can change the words before sending.</div></div>
+          <div class="field"><label>WhatsApp number <span class="muted">(optional)</span></label><input class="input num" placeholder="10-digit mobile number"><div class="hint">Not saved. Leave it empty to choose the contact in WhatsApp.</div></div>
+        </div>
+        <div class="ft"><a class="btn">Copy message</a><a class="btn btn-primary">Open WhatsApp</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- E: settings -->
+<section class="mock">
+  <div class="cap"><b>E.</b> Settings / Payments (owner and admin). The UPI ID goes on invoices issued from now on</div>
+  <div class="app">
+    <nav class="side"><div class="grp">Settings</div><a class="cur">Settings</a></nav>
+    <div class="main">
+      <p class="eyebrow"><a>Settings</a></p>
+      <h1>Payments</h1>
+      <section class="panel"><div class="panel-h"><h2>UPI QR code on your invoices</h2></div><div class="pad">
+        <div class="field"><label>Your UPI ID</label><input class="input num" value="demotraders@okhdfc"><div class="hint">Like name@bank. Leave empty for no QR code.</div></div>
+        <div class="field"><label>Name the buyer sees when paying</label><input class="input" value="Demo Traders"></div>
+        <div class="banner info">Invoices you issue from now on print a QR code for their total. Invoices already issued don't change.</div>
+        <div class="row" style="margin-top:12px"><a class="btn btn-primary">Save</a></div>
+      </div></section>
+    </div>
+  </div>
+</section>
+
+<!-- F: PDF -->
+<section class="mock">
+  <div class="cap"><b>F.</b> Invoice PDF, last page: the QR sits under "Amount payable". Not on credit or debit notes, or cancelled invoices</div>
+  <div class="pdf">
+    <table><tr>
+      <td style="width:58%"><b>Tax summary by HSN and rate</b><br><span class="muted">(unchanged)</span></td>
+      <td style="width:42%">
+        <table><tr><td>Taxable value</td><td class="r">10000.00</td></tr><tr><td>CGST</td><td class="r">900.00</td></tr><tr><td>SGST</td><td class="r">900.00</td></tr><tr><td><b>Total</b></td><td class="r"><b>11800.00</b></td></tr></table>
+        <div style="font-size:15px;font-weight:700;text-align:right;margin-top:4px">Amount payable ₹ 11800.00</div>
+        <table style="margin-top:6px"><tr>
+          <td style="width:96px"><svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges"><rect width="25" height="25" fill="#fff"/><path fill="#000" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM18 0h7v7h-7zM19 1v5h5v-5zM20 2h3v3h-3zM0 18h7v7h-7zM1 19v5h5v-5zM2 20h3v3h-3zM9 1h1v1h-1zM11 2h2v1h-2zM9 4h3v1h-3zM14 3h1v2h-1zM8 8h2v1h-2zM12 8h1v3h-1zM15 9h3v1h-3zM9 11h2v2h-2zM14 12h4v1h-4zM20 9h2v2h-2zM22 12h2v1h-2zM8 14h1v3h-1zM10 15h3v1h-3zM16 15h1v4h-1zM19 16h3v1h-3zM11 18h2v2h-2zM14 20h4v1h-4zM20 19h1v4h-1zM22 21h2v2h-2zM9 22h3v1h-3zM13 23h2v1h-2z"/></svg></td>
+          <td><b>Scan to pay ₹ 11800.00 by UPI</b><br>to demotraders@okhdfc (Demo Traders)<br><span class="muted">Reference: INV/26-12/000014</span></td>
+        </tr></table>
+      </td></tr></table>
+    <div style="margin-top:8px">Amount in words: Rupees Eleven Thousand Eight Hundred Only</div>
+  </div>
+  <p class="note" style="padding:0 16px 14px">The QR above is a placeholder drawing. The real one encodes <span class="num">upi://pay?pa=demotraders@okhdfc&amp;pn=Demo%20Traders&amp;am=11800.00&amp;cu=INR&amp;tn=INV/26-12/000014</span> as vector boxes.</p>
+</section>
+
+<!-- G: phone -->
+<section class="mock">
+  <div class="cap"><b>G.</b> Phone and Android app: Money owed as cards under the Invoices tab (same web screens, narrow layout)</div>
+  <div class="phone">
+    <div class="bar">Money owed</div>
+    <div class="card"><div class="sub2">Total owed</div><div class="num" style="font-size:20px;font-weight:600">₹48,260.00</div><div class="sub2">Overdue <span class="num" style="color:var(--bad)">₹21,540.00</span></div></div>
+    <div class="card"><div class="between"><b>Gupta Traders</b><b class="num">₹15,540.00</b></div><div class="between"><span class="sub2">3 invoices</span><span class="chip chip-bad">104 days</span></div><div class="row" style="margin-top:8px"><a class="btn btn-wa btn-sm">Send reminder</a></div></div>
+    <div class="card"><div class="between"><b>Sharma General Store</b><b class="num">₹17,920.00</b></div><div class="between"><span class="sub2">2 invoices</span><span class="chip chip-bad">12 days</span></div><div class="row" style="margin-top:8px"><a class="btn btn-wa btn-sm">Send reminder</a></div></div>
+    <div class="tabs"><span>Home</span><span>New</span><span class="on">Invoices</span><span>GST</span><span>More</span></div>
+  </div>
+</section>
+<p class="note" style="margin-bottom:30px">Issued invoices list (not drawn): a "Payment" column with the same chips. All figures come from the server.</p>
+</body>
+</html>

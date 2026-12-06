@@ -26,7 +26,7 @@ from platform_common.errors import AppError, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import drafts
+from . import drafts, payments
 from .compute import Computation, Issue
 
 # The numbering scopes refdata `sales.numbering_scope` may name (D-010). L4-2's first one: a series per GSTIN,
@@ -415,7 +415,7 @@ def _insert(
             "round_off": c.round_off,
             "total": c.doc_total,
             "words": c.amount_in_words,
-            "print": _print(d, profile),
+            "print": {**_print(d, profile), **payments.print_upi(uow)},  # #599: the UPI QR details, only when on
             "rounding": c.rounding_mode,
             "method": c.method_version,
             "me": uow.principal.user_id,

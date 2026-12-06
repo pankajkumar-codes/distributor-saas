@@ -18,6 +18,7 @@ from app.modules.imports.api import router as uploads_router
 from app.modules.imports.api_purchases import router as purchases_router
 from app.modules.imports.readers import register_readers
 from app.modules.sales.api import router as drafts_router
+from app.modules.sales.api_payments import router as payments_router
 from app.modules.identity.api import router as identity_router
 from app.modules.identity.api_auth import router as auth_router
 from app.modules.identity.api_me import router as me_router
@@ -140,6 +141,7 @@ app.include_router(products_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(stock_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(customers_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(drafts_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(payments_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(filing_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(worksheet_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(period_files_router, prefix=API_PREFIX, dependencies=THROTTLE)

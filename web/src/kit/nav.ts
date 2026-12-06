@@ -3,16 +3,17 @@
  * Settings. Icons are the mock's own stroke paths, as fixed strings (never user data).
  */
 export type NavKey =
-  | "home" | "invoice" | "drafts" | "issued" | "customers" | "products" | "stock" | "purchases"
+  | "home" | "invoice" | "drafts" | "issued" | "receivables" | "customers" | "products" | "stock" | "purchases"
   | "filing" | "gstr1" | "w3b" | "uploads" | "fileperiod" | "periodfiles" | "setup";
 
-export type NavItem = { key: NavKey; label: string; path: string; icon: string; invoicing?: boolean };
+export type NavItem = { key: NavKey; label: string; path: string; icon: string; invoicing?: boolean; payments?: boolean };
 
 const I = {
   home: '<path d="M4 11l8-6 8 6v9H4z"/>',
   invoice: '<path d="M12 5v14M5 12h14"/>',
   drafts: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 11h6M9 15h4"/>',
   issued: '<path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z"/><path d="M10 8h4M10 12h4"/>',
+  receivables: '<circle cx="12" cy="12" r="8"/><path d="M9 8h6M9 11h6M12 11c2.5 0 2.5 4-1 4l3 3"/>',
   customers: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/>',
   products: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/>',
   stock: '<path d="M4 20h16M6 20V10h4v10M14 20V5h4v15"/>',
@@ -35,6 +36,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { key: "invoice", label: "New invoice", path: "/invoices/new", icon: I.invoice, invoicing: true },
       { key: "drafts", label: "Draft invoices", path: "/drafts", icon: I.drafts, invoicing: true },
       { key: "issued", label: "Issued invoices", path: "/documents", icon: I.issued, invoicing: true },
+      { key: "receivables", label: "Money owed", path: "/receivables", icon: I.receivables, invoicing: true, payments: true },
       { key: "customers", label: "Customers", path: "/customers", icon: I.customers },
       { key: "products", label: "Products", path: "/products", icon: I.products },
       { key: "stock", label: "Stock", path: "/stock", icon: I.stock, invoicing: true },
@@ -61,7 +63,7 @@ const byKey = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((i) => [
 export const PHONE_TABS: (NavItem & { short: string; covers: NavKey[] })[] = [
   { ...byKey.home, short: "Home", covers: ["home"] },
   { ...byKey.invoice, short: "New", covers: ["invoice"] },
-  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "customers", "products", "stock", "purchases"] },
+  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "receivables", "customers", "products", "stock", "purchases"] },
   { ...byKey.gstr1, short: "GST", covers: ["filing", "gstr1", "w3b", "uploads", "fileperiod", "periodfiles"] },
   { ...byKey.setup, short: "More", covers: ["setup"] },
 ];
@@ -85,6 +87,8 @@ export function currentNav(sub: string, returns: ReturnLinks = {}): NavKey | nul
       return "drafts";
     case "documents":
       return "issued";
+    case "receivables":
+      return "receivables";
     case "customers":
       return "customers";
     case "products":

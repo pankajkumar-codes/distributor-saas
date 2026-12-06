@@ -276,3 +276,38 @@ def test_a_live_document_is_titled_as_such_and_has_no_practice_marks(note, title
     html = template.render_html(full_doc(practice=False, note=note, number="INV/26-11/000001"))
     assert f"<h1>{title}</h1>" in html and f"{label}: INV/26-11/000001" in html
     assert "PRACTICE" not in html and "practice" not in html.lower().replace(".practice {", "")
+
+
+QR = ["1" * 21] + ["1" + "0" * 19 + "1"] * 19 + ["1" * 21]  # a 21x21 square (shape only)
+
+
+def test_an_invoice_with_upi_details_prints_the_qr_as_boxes_and_scan_to_pay():
+    """#599 U-3: the QR is drawn from the 0/1 rows as boxes the template places; the words name the amount and UPI ID."""
+    upi = {"id": "shop@okhdfc", "name": "Test Traders", "amount": "134.23", "reference": "PR-0001", "qr": QR}
+    html = document_template.render_html(doc(upi=upi))
+    assert "Scan to pay ₹ 134.23 by UPI" in html and "to shop@okhdfc (Test Traders)" in html
+    assert "Reference: PR-0001" in html and 'viewBox="0 0 29 29"' in html
+    assert html.count("h1v1h-1z") == sum(r.count("1") for r in QR)
+    assert html.index("Amount payable") < html.index("Scan to pay")
+    assert "Scan to pay" not in document_template.render_html(doc())  # no details, no block
+
+
+def test_no_qr_on_a_note_or_a_cancelled_invoice():
+    upi = {"id": "shop@okhdfc", "name": "T", "amount": "1.00", "reference": "X", "qr": QR}
+    note = {"kind": "credit_note", "original_number": "PR-0001", "original_date": "2026-11-18", "reason": "Returned"}
+    assert "Scan to pay" not in document_template.render_html(doc(upi=upi, note=note))
+    cancelled = {"date": "2026-11-19", "reason": "Raised by mistake"}
+    assert "Scan to pay" not in document_template.render_html(doc(upi=upi, cancelled=cancelled))
+
+
+@pytest.mark.parametrize("qr", [QR[:-1], [r[:-1] for r in QR], QR[:-1] + ["1" * 20 + "x"], ["1" * 20] * 20,
+                                QR[:-1] + ['1" onload="x' + "0" * 9], None, "1" * 21])
+def test_a_malformed_qr_is_refused(qr):
+    with pytest.raises(ValueError):
+        document_template.render_html(doc(upi={"id": "a@b", "name": "", "amount": "1.00", "reference": "X", "qr": qr}))
+
+
+def test_upi_text_is_escaped():
+    upi = {"id": "<b>x</b>@okhdfc", "name": "<script>", "amount": "1.00", "reference": "R", "qr": QR}
+    html = document_template.render_html(doc(upi=upi))
+    assert "<script>" not in html and "&lt;script&gt;" in html

@@ -5,6 +5,7 @@
  .DESCRIPTION
   .\demo.ps1            start the demo (about 5 minutes the first time) and show sign-up codes here
   .\demo.ps1 -Finalize  start with finalize and live numbering available (an owner turns live on in Settings)
+  .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
   .\demo.ps1 check      quick health check: is each piece up, and does the page answer
@@ -21,7 +22,8 @@
 param(
     [Parameter(Position = 0)][string]$Command = "start",
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Rest,
-    [switch]$Finalize
+    [switch]$Finalize,
+    [switch]$Payments
 )
 
 Set-Location -Path $PSScriptRoot
@@ -86,6 +88,12 @@ switch ($Command.ToLower()) {
             Say "Finalize and live numbering are available in this demo only." Yellow
             Say "To issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering." Yellow
             Say "For live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing." Yellow
+        }
+        if ($Payments) {
+            Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching payments on failed." "Run '.\demo.ps1 stop' and start again without -Payments." }
+            Say "Payments are on in this demo only: Record payment on an issued invoice, Sell > Money owed, Send reminder," Yellow
+            Say "and Settings > Payments for the UPI QR on invoices issued after you save it." Yellow
         }
         Write-Host ""
         Say "==================================================================" Green

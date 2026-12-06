@@ -1,0 +1,13 @@
+# Payments received, money owed, WhatsApp reminders and the UPI QR on invoices (issue #599, docs/PAYMENTS.md, D-134).
+# Product rows, provisional until the PO confirms them.
+
+- key: payments.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-06
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/599
+  source_title: "Pankaj 2026-12-06: build the payments feature behind a feature flag he can enable after testing"
+  last_checked: 2026-12-06
+  status: provisional
+  note: "While false every payments route is a 404, GET /payments/settings says enabled false, finalize snapshots no UPI details and PDFs print no QR. The demo turns it on with ./demo.sh --payments (demo/enable-payments.sql). Turn on elsewhere with a later row once Pankaj approves."

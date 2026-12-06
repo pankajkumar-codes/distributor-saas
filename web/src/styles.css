@@ -813,3 +813,30 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .add-to-returns .changed-choice legend { font-weight: 500; margin-bottom: 2px; }
 .add-to-returns .row-links { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 600px) { .add-to-returns { flex-wrap: wrap; } .add-to-returns > .btn, .add-to-returns > .row-links { width: 100%; } }
+
+/* Payments received and money owed (#599, mocks payments-v1). Shown only while the server's payments switch is on. */
+.stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.stats3 .stat { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; color: var(--ink); min-width: 0; }
+.stats3 .big { font-size: 22px; font-weight: 600; }
+.stats3 .big.bad { color: var(--bad); }
+.ages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-lg); margin: 12px 0 0; }
+.ages > div { padding: 10px 12px; border-right: 1px solid var(--line); }
+.ages > div:last-child { border-right: 0; }
+.ages dd { margin: 2px 0 0; font-weight: 600; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-opt { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--control); border-radius: var(--r-md); padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.seg-opt input { margin: 0; accent-color: var(--accent); }
+.seg-opt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.seg-opt:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+fieldset.field { border: 0; padding: 0; margin: 0 0 10px; }
+fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
+.paylist { list-style: none; margin: 10px 0; padding: 0; border-top: 1px solid var(--line); }
+.paylist li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.paylist li.removed { color: var(--muted); }
+.reminder-text { width: 100%; min-height: 150px; font: inherit; border: 1px solid var(--control); border-radius: var(--r-md); padding: 8px 10px; resize: vertical; }
+.dlg-actions { justify-content: flex-end; margin-top: 14px; }
+@media (max-width: 720px) {
+  .stats3 { grid-template-columns: minmax(0, 1fr); }
+  .ages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ages > div { border-bottom: 1px solid var(--line); }
+}

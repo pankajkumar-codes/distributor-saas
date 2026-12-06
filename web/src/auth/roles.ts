@@ -28,3 +28,7 @@ export const canViewReturns = (role: string) => canPrepareReturns(role) || role 
 
 export const canLockReturns = (role: string) => RETURN_LOCKERS.has(role);
 export const canUnlockReturns = (role: string) => role === "owner"; // returns.unlock
+
+const PAYMENT_RECORDERS = new Set(["owner", "admin", "billing"]); // documents.mark_paid (#599)
+export const canMarkPaid = (role: string) => PAYMENT_RECORDERS.has(role);
+export const canEditSettings = (role: string) => role === "owner" || role === "admin"; // settings.edit

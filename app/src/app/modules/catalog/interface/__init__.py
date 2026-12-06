@@ -212,6 +212,20 @@ def customer_snapshot(tx: Session, customer_id: uuid.UUID) -> CustomerSnapshot:
                             row.delivery_same_as_billing, row.credit_days, row.status)
 
 
+def customer_names(tx: Session, customer_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:
+    """id -> (name, GSTIN) as they are now, for this business's customers among `customer_ids` (archived and
+    deleted ones included, since an old invoice may name them). Another business's ids are simply left out.
+    Sales' money owed lists (#599) read it."""
+    if not customer_ids:
+        return {}
+    rows = tx.execute(
+        text(f"select id, name, gstin from catalog.customers where id in :ids and {_MINE}").bindparams(
+            bindparam("ids", expanding=True)),
+        {"ids": list(customer_ids)},
+    ).all()
+    return {r.id: (r.name, r.gstin) for r in rows}
+
+
 def _mark(tx: Session, table: str, ids: list[uuid.UUID]) -> int:
     return len(tx.execute(
         # Rows are locked in id order first, so two finalizes listing the same products in

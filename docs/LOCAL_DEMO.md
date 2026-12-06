@@ -94,6 +94,27 @@ numbers, never in GST filing). To issue live numbers:
 > forgotten when the demo stops. The switches are not available in staging or production configuration, and stay off there
 > until Pankaj approves them (D-010, D-044, D-121). Without the flag the demo behaves as the product ships.
 
+### Trying payments received, money owed and reminders
+
+Payments are **off in the product** until Pankaj turns them on after testing (#599, D-134, `docs/PAYMENTS.md`). To try
+them, start the demo with the switch (combine it with `--finalize` so you can issue invoices to record payments against):
+
+```bash
+./demo.sh --finalize --payments       # Windows: .\demo.ps1 -Finalize -Payments
+```
+
+1. Issue an invoice, open it from **Issued invoices**: the **Payments** panel under Totals has **Record payment** and
+   **Send reminder**. A payment can be removed with a reason; it stays listed, struck through.
+2. **Sell > Money owed** lists every customer with a balance, most overdue first, with the age buckets. Click a customer for
+   their open invoices.
+3. **Send reminder** opens WhatsApp (wa.me) with the message typed in; Kartaa sends nothing and saves no number.
+4. **Settings > Payments and UPI QR** (owner, admin): save a UPI ID, then issue a new invoice; its PDF prints a QR for the
+   invoice total. Invoices issued before you saved it have no QR.
+
+> **Demo only**, like finalize: `demo/enable-payments.sql` sets `payments.enabled` in this throwaway database and nowhere
+> else. To turn it on for real, add a later `payments.enabled` row with value "true" to `refdata/values/payments.yaml`
+> once Pankaj approves.
+
 ### Windows with WSL (an alternative that is partly verified)
 
 **Status, so you know what to trust:** `.\demo.ps1` is the simplest way and needs none of the steps below, but it has
