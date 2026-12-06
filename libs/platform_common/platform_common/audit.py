@@ -115,6 +115,10 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines", "purpose", "reverse_charge"}),
     "imports.purchase_discarded": frozenset({"review_id", "draft_id"}),
     "imports.purchase_note_added": frozenset({"note_id", "review_id", "kind"}),  # #551: never the number or amounts
+    # GSTR-2B files (#597): ids, the period and a count only; never a GSTIN, number or amount.
+    "imports.gstr2b_file_received": frozenset({"file_id"}),
+    "imports.gstr2b_file_rejected": frozenset({"file_id", "reason"}),
+    "imports.gstr2b_file_read": frozenset({"file_id", "period", "records"}),
     # Accepting a warning on a return as shown (R1-M8): the check code and how many items; the note is the reason.
     "filing.accept_warning": frozenset({"check_code", "count"}),
     # A GSTR-1 file made from a return (R1-M8): which snapshot, its version and how many files. Never a figure.

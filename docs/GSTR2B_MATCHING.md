@@ -68,17 +68,19 @@ notes. An amendment matches on its revised number and is tagged "Amended" with t
 
 **Tolerance.** A tax head (taxable value, IGST, CGST, SGST, cess) matches when the two figures differ by at most
 `purchases.gstr2b.match_tolerance` (refdata, product rule, provisional at Rs 1.00, CEO 2026-12-06; not a statutory
-figure). A bill's figures are the sums of its confirmed lines.
+figure; GST CA expert, `team/program-lead/ca-gstr2b-matching-ims-answer-v1.md`: fine as a label, no rule sets one).
+What can be claimed is always the lower of bill and GSTR-2B per head. A bill's figures are the sums of its confirmed lines.
 
 **Results, per GSTR-2B record:**
 
 | Result | When | Suggested IMS action |
 |---|---|---|
-| Matched | key found, every head within tolerance, same date | Accept. No action also counts as accepted when GSTR-2B is made. |
+| Matched | key found, every head within tolerance, same date, same tax type | Accept. No action also counts as accepted when GSTR-2B is made. |
 | Date differs | key found, heads within tolerance, dates differ | Accept if it is the same bill; ask the supplier to correct the date. |
-| Amounts differ | key found, a head outside tolerance | GSTR-2B tax higher than the bill: Keep pending and ask the supplier to correct it. Lower: you can claim only the GSTR-2B figure; ask the supplier to amend. |
+| Amounts differ | key found, a head outside tolerance, or IGST on one side and CGST + SGST on the other (never matched) | GSTR-2B tax higher: Keep pending and ask the supplier to correct it; if accepted, only the bill's tax is claimed (lower 4(A)(5) or reverse the extra in 4(B)(2)). Lower: claim only the GSTR-2B figure now; the supplier can amend upwards and the rest is claimable until 30 November after the year. Tax type differs: Keep pending. |
 | Possible match | no key match; same supplier and FY, numbers equal after also dropping punctuation and leading zeros, heads within tolerance | Check the number. If it is the same bill, correct it in Kartaa or ask the supplier. Never matched automatically. |
-| Only in GSTR-2B | no bill in Kartaa | Find the bill and add it under Purchases. If you never bought this, Reject on IMS. |
+| Only in GSTR-2B | no bill in Kartaa | Keep pending (the safe choice) while you find the bill, then add it under Purchases. If you never bought this, Reject. Leaving it as No action claims its ITC. |
+| Credit note | matched / differs or only in GSTR-2B | Matched: Accept (it lowers ITC, as it should). Otherwise ask the supplier; reject only a wrong note, because rejecting puts the tax back on the supplier. Pending is not allowed for some notes. |
 | ITC not available | `itcavl = N` | Not in IMS. GSTR-2B shows no ITC for it, with the portal's reason (place of supply, or s.16(4) time bar). |
 | Reverse charge | `rev = Y` (shown as a tag on any of the above) | Not in IMS. Pay the tax in GSTR-3B 3.1(d) before claiming. |
 
@@ -88,6 +90,11 @@ action: ask the supplier to file it in GSTR-1, GSTR-1A or IFF; claim the credit 
 
 **ITC at risk** (the headline figure) = the bill tax of: bills not in GSTR-2B, records with ITC not available, and the
 part of a bill's tax above the GSTR-2B figure where amounts differ.
+
+The screen also warns that IMS actions lock when GSTR-3B is filed, that actions after the 14th need GSTR-2B to be
+recomputed, and, for an amendment, that the original must be acted on first when it is in another period. Partial
+reversal of credit notes is not in our FAQ copy and is not built. Composition sellers are not modelled in Kartaa yet
+(no setting), so the hints show for everyone; quarterly filers upload their quarter's GSTR-2B (GSTR-2BQ).
 
 Kartaa only suggests. The screen says "Check with your CA before rejecting" and never claims eligibility (CA answer
 §2: "the app never claims eligibility").
@@ -129,4 +136,5 @@ the old file; a bill matched in an earlier period's GSTR-2B is not listed as mis
 
 - **OQ-2B-1 (Pankaj):** one real GSTR-2B JSON download, masked, to confirm the field names (never committed).
 - **OQ-2B-2 (Pankaj):** the same month's Excel download, to add Excel upload.
-- **OQ-2B-3 (CA expert):** is Rs 1.00 per head a sensible tolerance to call amounts "matched"? It only changes a label.
+- **OQ-2B-3 (CA expert): answered 2026-12-06.** Rs 1.00 per head is fine as a label; never match IGST against CGST + SGST.
+- **OQ-2B-4 (Pankaj, later):** a composition-scheme setting, so the IMS hints can be hidden for composition sellers.

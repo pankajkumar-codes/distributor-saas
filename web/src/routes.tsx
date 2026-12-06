@@ -13,6 +13,7 @@ import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
 import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
+import { Gstr2bPage } from "./screens/gstr2b/Gstr2bPage";
 import { FilePeriodPage } from "./screens/periodfiles/FilePeriodPage";
 import { PeriodFilesPage } from "./screens/periodfiles/PeriodFilesPage";
 import { UploadsPage } from "./screens/uploads/UploadsPage";
@@ -83,6 +84,7 @@ export const routes: RouteObject[] = [
         { path: "/b/:businessId/invoices/new", element: <PageTitle title="New invoice"><RequireAuth><InvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/invoices/:draftId", element: <PageTitle title="Invoice"><RequireAuth><InvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchases", element: <PageTitle title="Purchase invoices"><RequireAuth><PurchasesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/gstr2b", element: <PageTitle title="Match with GSTR-2B"><RequireAuth><Gstr2bPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/file-period", element: <PageTitle title="File from your own invoices"><RequireAuth><FilePeriodPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/period-files", element: <PageTitle title="Monthly and quarterly files"><RequireAuth><PeriodFilesPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchase-invoices/:reviewId", element: <PageTitle title="Purchase invoice"><RequireAuth><PurchaseInvoicePage /></RequireAuth></PageTitle> },

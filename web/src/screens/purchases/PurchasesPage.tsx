@@ -13,6 +13,7 @@ import { formatRupees } from "../../format/money";
 import { PURPOSE_NAME, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFile, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { Loading } from "../../kit/Loading";
+import { useGstr2bAvailable } from "../gstr2b/useGstr2b";
 
 const PURPOSES: Purpose[] = ["resale", "business_use"];
 const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
@@ -40,6 +41,7 @@ export function PurchasesPage() {
   const at = params.get("section") === "business_use" ? 1 : 0;
   const goodsOpen = useOpenDrafts(businessId, "resale", allowed);
   const useOpen = useOpenDrafts(businessId, "business_use", allowed);
+  const gstr2b = useGstr2bAvailable(businessId, allowed); // #597: only while the switch is on
 
   if (businesses.isPending) {
     return (
@@ -72,6 +74,11 @@ export function PurchasesPage() {
       <TopBar title={business.display_name} gstin={business.gstin} />
       <main className="page page-wide">
         <PageHead crumbs={[{ label: "Sell" }, { label: "Purchase invoices" }]} title="Purchase invoices" sub="Upload a supplier invoice. We read it; you check it before it counts.">
+          {gstr2b && (
+            <Link className="btn btn-primary" to={`/b/${businessId}/gstr2b`}>
+              Match with GSTR-2B
+            </Link>
+          )}
           {canPrepareReturns(business.role) && (
             <Link className="btn btn-secondary" to={`/b/${businessId}/period-files`}>
               Monthly and quarterly files

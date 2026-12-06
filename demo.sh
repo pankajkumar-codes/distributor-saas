@@ -3,6 +3,7 @@
 # Mac and Linux twin of demo.ps1 (Windows); `make demo` calls this.
 #   ./demo.sh            start (about 5 minutes the first time) and show sign-up codes here
 #   ./demo.sh --finalize start with finalize and live numbering available (an owner turns live on in Settings)
+#   ./demo.sh --gstr2b   start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
 #   ./demo.sh check      quick health check: is each piece up, and does the page answer
@@ -48,9 +49,13 @@ wait_open() {
 }
 
 FINALIZE=0
-for arg in "$@"; do [ "$arg" = "--finalize" ] && FINALIZE=1; done
+GSTR2B=0
+for arg in "$@"; do
+  [ "$arg" = "--finalize" ] && FINALIZE=1
+  [ "$arg" = "--gstr2b" ] && GSTR2B=1
+done
 cmd="${1:-start}"
-[ "$cmd" = "--finalize" ] && cmd=start
+case "$cmd" in --finalize|--gstr2b) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -66,6 +71,11 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-finalize.sql >/dev/null \
         || die "Switching finalize on failed." "Run './demo.sh stop' and start again without --finalize, or send demo-logs.txt."
       printf '\nFinalize and live numbering are available in this demo only.\nTo issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering.\nFor live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing.\n'
+    fi
+    if [ "$GSTR2B" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-gstr2b.sql >/dev/null \
+        || die "Switching GSTR-2B matching on failed." "Run './demo.sh stop' and start again without --gstr2b, or send demo-logs.txt."
+      printf '\nGSTR-2B matching is on in this demo only.\nOpen Purchase invoices > Match with GSTR-2B and upload demo/samples/gstr2b-sample.json (made-up data).\nTo see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27.\n'
     fi
     cat <<MSG
 
