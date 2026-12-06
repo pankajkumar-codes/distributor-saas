@@ -1,8 +1,9 @@
 """Purchase invoices (R2-M2): upload, reading, and the business's review before anything is confirmed.
 
 A business uploads a supplier's invoice, as a PDF or as a photo of a paper bill. A PDF with a text layer is read in the
-sandbox by the same reader as the own-invoice PDFs; a photo, or a scan, is stored and gets one blank draft, because no
-reader for pictures is switched on (Bedrock is off, the OCR reader runs only locally and in CI). Whatever was read, or
+sandbox by the same reader as the own-invoice PDFs. A photo, or a scan, is read by the AI bill reader when it is switched
+on for this environment (#595, D-133, `bill_reader.py`); otherwise, or when that reading fails, it is stored and gets one
+blank draft the business types in. Whatever was read, or
 left blank, is shown to the business on a review screen. The business confirms with the values it checked, or discards.
 Nothing here reaches the catalog or stock: a confirmed purchase is the input to R2-M3.
 
@@ -31,6 +32,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
+from .bill_reader import get_bill_reader, media_of
 from .pdf import PdfRefused
 from .pdf.sandbox import read_sandboxed
 from .reading import MB, PDF_REJECTS, pdf_limits
@@ -123,6 +125,7 @@ class Draft:
     invoice_total: str | None
     unclear: list[str]
     lines: list[DraftLine]
+    supplier_name: str | None  # as read by the AI bill reader (#595), for the business to check; None from the others
     decision: str | None  # None until the business has confirmed or discarded it
     purpose: str = "resale"  # the section the file was uploaded under
 
@@ -295,11 +298,13 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> PurchaseFile:
     reader_id = "none"
     if f.kind == "pdf":
         invoices, reader_id = _read_pdf(uow, file_id, content, today)
+    if not invoices:  # a photo, a scan, or a PDF the text reader found no invoice in
+        invoices, reader_id = _read_picture(uow, file_id, content, today)
     _set(uow, file_id, status="read", checksum_sha256=sha)
     if not invoices:
         _insert_draft(uow, file_id, 1, "none", pages=[1], doc_type=None, values={}, unclear=list(DOC_FIELDS), lines=())
     for n, inv in enumerate(invoices, 1):
-        values = {name: getattr(inv, name) for name in DOC_FIELDS}
+        values = {name: getattr(inv, name) for name in DOC_FIELDS} | {"seller_name": inv.seller_name}
         _insert_draft(uow, file_id, n, reader_id, pages=list(inv.pages), doc_type=inv.doc_type, values=values,
                       unclear=sorted(inv.unclear & set(DOC_FIELDS)), lines=inv.lines)
     audit.record(uow, "imports.purchase_file_read", "purchase_file", file_id,
@@ -322,6 +327,41 @@ def _read_pdf(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
     return result.invoices, "pdf_text_v1"
 
 
+def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
+    """The AI bill reader (#595, D-133), only when refdata switches it on and this environment configured one. It never
+    rejects the file: a refusal, a file it cannot take (HEIC) or a business over its monthly reads gives the blank draft,
+    as before. What it read only fills in the review screen; the business checks and confirms (D-084)."""
+    reader = get_bill_reader()
+    if reader is None:
+        return (), "none"
+    # The refdata switch governs the paid reader. The demo's practice reader is free and registered only in a local
+    # debug run, so it needs no switch.
+    if not (getattr(reader, "practice", False) or value_on(uow.tx, "imports.purchase.ai_reader_enabled", today)):
+        return (), "none"
+    media = media_of(content)
+    outcome = None
+    if media is None:
+        outcome = "file_kind_not_read"
+    else:
+        start = today.replace(day=1)
+        used = uow.tx.execute(
+            text("select count(distinct d.file_id) from imports.purchase_drafts d where d.business_id = :b"
+                 " and d.reader_id like 'ai\\_%' and d.created_at >= :m"), {"b": _business(uow), "m": start}).scalar_one()
+        if used >= int(value_on(uow.tx, "imports.purchase.ai_reads_per_month", today)):
+            outcome = "monthly_reads_used"
+    if outcome is None:
+        try:
+            result = reader.read(content, media, pdf_limits(uow.tx, today))
+            if result.invoices:
+                return result.invoices, reader.id
+            outcome = "nothing_read"
+        except PdfRefused as refused:
+            outcome = refused.code  # a fixed code, never a value read
+    audit.record(uow, "imports.purchase_ai_read_skipped", "purchase_file", file_id,
+                 data={"file_id": str(file_id), "reader": reader.id, "outcome": outcome})
+    return (), "none"
+
+
 class _Settled(Exception):
     """The file was rejected inside `process`; the caller returns it as it stands."""
 
@@ -338,9 +378,10 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
     draft_id = uuid7()
     uow.tx.execute(
         text("insert into imports.purchase_drafts (id, business_id, file_id, ordinal, reader_id, pages, doc_type,"
-             " supplier_gstin, doc_number, doc_date, invoice_total, unclear)"
-             " values (:i, :b, :f, :o, :r, :pg, :dt, :g, :n, :d, :t, :u)"),
+             " supplier_gstin, doc_number, doc_date, invoice_total, unclear, supplier_name)"
+             " values (:i, :b, :f, :o, :r, :pg, :dt, :g, :n, :d, :t, :u, :sn)"),
         {"i": draft_id, "b": _business(uow), "f": file_id, "o": ordinal, "r": reader_id, "pg": pages, "dt": doc_type,
+         "sn": values.get("seller_name"),
          "g": values.get("seller_gstin"), "n": values.get("doc_number"), "d": values.get("doc_date"),
          "t": values.get("invoice_total"), "u": [_FIELD_NAME.get(x, x) for x in unclear]})
     for no, line in enumerate(lines, 1):
@@ -357,7 +398,7 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
 _DRAFT_COLUMNS = ("d.id, d.file_id, f.file_name, d.ordinal, d.reader_id, d.pages, d.doc_type, d.supplier_gstin,"
                   " d.doc_number, d.doc_date, d.invoice_total, d.unclear,"
                   " (select r.decision from imports.purchase_reviews r where r.draft_id = d.id and r.business_id = d.business_id)"
-                  " as decision, f.purpose")
+                  " as decision, f.purpose, d.supplier_name")
 
 
 def _draft(uow: UnitOfWork, row) -> Draft:

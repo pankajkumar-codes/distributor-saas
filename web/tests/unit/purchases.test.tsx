@@ -208,6 +208,33 @@ describe("purchase invoices", () => {
     expect(screen.queryByLabelText("Quantity, line 2")).toBeNull();
   });
 
+  it("a bill read by AI says to check every field and fills in the supplier's name (#595)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "ai_bedrock_v1", supplier_name: "Made-up Supplies" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByText(/Read by AI from your photo or scan\. AI can misread/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Supplier name (optional)")).toHaveValue("Made-up Supplies");
+    expect(screen.queryByText(/Practice reading/)).toBeNull();
+  });
+
+  it("the demo's practice reading says its values are made up (#595)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "ai_practice_v1" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByText(/Practice reading \(demo only\): these values are made up/)).toBeInTheDocument();
+  });
+
+  it("offers a camera button that sends the photo like any other bill (#595)", async () => {
+    server.reply(`${B}/purchase-files`, noFiles, noFiles);
+    server.reply(`${B}/purchase-drafts`, { status: 200, body: { drafts: [draft({ reader: "ai_bedrock_v1" })], has_more: false } }, noDrafts);
+    server.reply(`${B}/purchase-invoices`, noInvoices);
+    open("/b/b-1/purchases");
+    const camera = (await screen.findByLabelText("Take a photo of the bill")) as HTMLInputElement;
+    expect(camera.getAttribute("capture")).toBe("environment");
+    expect(camera.accept).toBe("image/*");
+    expect(await screen.findByText("Read by AI: check it")).toBeInTheDocument();
+  });
+
   it("a decided draft cannot be edited", async () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ decision: "confirmed" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });

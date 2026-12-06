@@ -1421,6 +1421,26 @@
   last_checked: 2026-11-17
   status: provisional
 
+- key: imports.purchase.ai_reader_enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-07
+  source_url: team/engineering/ai-bill-reader-595.md
+  source_title: "#595, D-133: the AI bill reader for purchase photos and scans (Claude on Bedrock, India-only profile) stays off until launch and Pankaj switches it on"
+  last_checked: 2026-12-07
+  status: provisional
+
+- key: imports.purchase.ai_reads_per_month
+  value: "300"
+  type: integer
+  kind: product
+  valid_from: 2026-12-07
+  source_url: team/engineering/ai-bill-reader-595.md
+  source_title: "#595, D-133: the most purchase files one business can have read by AI in a calendar month (a spend cap, about Rs 210 at about Rs 0.70 a bill; not a tax rule)"
+  last_checked: 2026-12-07
+  status: provisional
+
 - key: imports.purchase.max_lines
   value: "300"
   type: integer
