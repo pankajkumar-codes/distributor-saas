@@ -5,6 +5,7 @@ import { RequireAuth } from "./auth/AuthProvider";
 import { PageTitle } from "./kit/PageTitle";
 import { NotFound } from "./kit/NotFound";
 import { BusinessesPage } from "./screens/businesses/BusinessesPage";
+import { ClientsPage } from "./screens/clients/ClientsPage";
 import { FilingHomePage } from "./screens/filing/FilingHomePage";
 import { Portal3bGuidePage } from "./screens/filing/Portal3bGuidePage";
 import { PortalGuidePage } from "./screens/filing/PortalGuidePage";
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
   { path: "/reset", element: <PageTitle title="Reset your password"><ResetPage /></PageTitle> },
   { path: "/onboarding/business", element: <PageTitle title="Set up your business"><RequireAuth><BusinessPage /></RequireAuth></PageTitle> },
   { path: "/businesses", element: <PageTitle title="Your businesses"><RequireAuth><BusinessesPage /></RequireAuth></PageTitle> },
+  { path: "/clients", element: <PageTitle title="Clients"><RequireAuth><ClientsPage /></RequireAuth></PageTitle> }, // D-135, off until the switch is on
   { path: "/support", element: <PageTitle title="Support"><RequireAuth><SupportBusinessesPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/home", element: <PageTitle title="Home"><RequireAuth><HomePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing", element: <PageTitle title="Your GST filing"><RequireAuth><FilingHomePage /></RequireAuth></PageTitle> },

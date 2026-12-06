@@ -12,6 +12,7 @@ from sqlalchemy import text
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.business.interface import NewBusinessProfile
+from app.modules.refdata import value_on
 from platform_common.authprovider import AuthProvider
 from platform_common.auth import current_caller
 from platform_common.clock import Clock, get_clock
@@ -36,10 +37,17 @@ class MyBusiness(BaseModel):
     role: Literal["owner", "admin", "billing", "ca"]
 
 
+class Features(BaseModel):
+    """Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off."""
+
+    client_workspace: bool = False  # refdata workspace.clients.enabled: the client view (D-135)
+
+
 class MyBusinessesOut(BaseModel):
     businesses: list[MyBusiness]
     # Support staff hold no memberships (AC2-14): the SPA asks GET /support/grants instead.
     is_support: bool = False
+    features: Features = Features()
 
 
 class MeUser(BaseModel):
@@ -199,12 +207,13 @@ def totp_remove(
 
 
 @router.get("/me/businesses")
-def my_businesses(uow: MeUoW) -> MyBusinessesOut:
+def my_businesses(uow: MeUoW, clock: Annotated[Clock, Depends(get_clock)]) -> MyBusinessesOut:
     is_support = bool(
         uow.tx.execute(
             text("select is_support from identity.users where id = :me"), {"me": uow.principal.user_id}
         ).scalar()
     )
+    features = Features(client_workspace=value_on(uow.tx, "workspace.clients.enabled", clock.today()) is True)
     uow.become_read_only()
     return MyBusinessesOut(
         businesses=[
@@ -212,6 +221,7 @@ def my_businesses(uow: MeUoW) -> MyBusinessesOut:
             for m in list_my_businesses(uow.tx, uow.principal.user_id)
         ],
         is_support=is_support,
+        features=features,
     )
 
 

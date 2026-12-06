@@ -1906,6 +1906,191 @@
         "title": "ClearSubmittedIn",
         "type": "object"
       },
+      "ClientOut": {
+        "properties": {
+          "business_id": {
+            "title": "Business Id",
+            "type": "string"
+          },
+          "days_to_next_due": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Next Due"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "filing_frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "monthly",
+                  "quarterly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filing Frequency"
+          },
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientReturnOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/ClientReturnOut"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "overdue_count": {
+            "title": "Overdue Count",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "ca"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "overdue",
+              "due_soon",
+              "on_track",
+              "setup_needed",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_id",
+          "display_name",
+          "gstin",
+          "role",
+          "filing_frequency",
+          "status",
+          "overdue_count",
+          "overdue",
+          "next_due",
+          "days_to_next_due"
+        ],
+        "title": "ClientOut",
+        "type": "object"
+      },
+      "ClientReturnOut": {
+        "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "form": {
+            "enum": [
+              "GSTR1",
+              "IFF",
+              "GSTR3B",
+              "PMT06"
+            ],
+            "title": "Form",
+            "type": "string"
+          },
+          "form_name": {
+            "title": "Form Name",
+            "type": "string"
+          },
+          "instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instance_id",
+          "form",
+          "form_name",
+          "period_label",
+          "due_date"
+        ],
+        "title": "ClientReturnOut",
+        "type": "object"
+      },
+      "ClientsOut": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ClientOut"
+            },
+            "title": "Clients",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "today",
+          "clients",
+          "truncated"
+        ],
+        "title": "ClientsOut",
+        "type": "object"
+      },
       "CodeSent": {
         "properties": {
           "code_max_tries": {
@@ -4990,6 +5175,18 @@
         "title": "ExportStatusOut",
         "type": "object"
       },
+      "Features": {
+        "description": "Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.",
+        "properties": {
+          "client_workspace": {
+            "default": false,
+            "title": "Client Workspace",
+            "type": "boolean"
+          }
+        },
+        "title": "Features",
+        "type": "object"
+      },
       "FiledIn": {
         "additionalProperties": false,
         "properties": {
@@ -7359,6 +7556,12 @@
             },
             "title": "Businesses",
             "type": "array"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features",
+            "default": {
+              "client_workspace": false
+            }
           },
           "is_support": {
             "default": false,
@@ -23050,6 +23253,28 @@
         "summary": "My Businesses",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/me/clients": {
+      "get": {
+        "description": "Async on purpose, with the work in the threadpool: it opens one unit of work after another itself, and a\nsync route's own threadpool context would be the only one that sees the nesting flag (see platform_common.uow).",
+        "operationId": "my_clients_api_v1_me_clients_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Clients",
+        "tags": [
+          "workspace"
         ]
       }
     },
