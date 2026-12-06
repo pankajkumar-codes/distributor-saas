@@ -1988,7 +1988,8 @@
               "overdue",
               "due_soon",
               "on_track",
-              "setup_needed"
+              "setup_needed",
+              "unavailable"
             ],
             "title": "Status",
             "type": "string"

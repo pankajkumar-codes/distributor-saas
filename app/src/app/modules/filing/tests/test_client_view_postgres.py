@@ -181,3 +181,37 @@ def test_the_cap_cuts_the_list_and_says_so(world):
                        " values (:i, 'test', '{}', 0, 0, 1)"), {"i": uuid.uuid4()})  # fmt: skip
     body = get(pg).json()
     assert body["truncated"] is True and len(body["clients"]) == 2
+
+
+def test_the_role_is_checked_again_for_each_business(world, monkeypatch):
+    """A list that still says CA for a business where she is now Billing shows nothing of it."""
+    pg, b = world
+    switch(pg, True)
+    from app.modules.identity.interface import MembershipCard
+    from app.workspace import api as ws
+
+    real = ws.list_my_businesses
+    monkeypatch.setattr(ws, "list_my_businesses",
+                        lambda tx, u: [*real(tx, u), MembershipCard(b["billing"], "Das Pharma", None, "ca")])  # fmt: skip
+    r = get(pg)
+    assert str(b["billing"]) not in r.text and "Das Pharma" not in r.text
+
+
+def test_one_failing_business_is_named_unavailable_and_the_rest_still_show(world, monkeypatch):
+    pg, b = world
+    switch(pg, True)
+    from app.workspace import api as ws
+
+    real = ws._expected
+
+    def flaky(tx, gstin, today):
+        if tx.execute(text("select current_setting('app.tenant_id')")).scalar() == str(b["quarterly"]):
+            raise RuntimeError("a refdata gap")
+        return real(tx, gstin, today)
+
+    monkeypatch.setattr(ws, "_expected", flaky)
+    r = get(pg)
+    assert r.status_code == 200
+    by_id = {c["business_id"]: c for c in r.json()["clients"]}
+    assert by_id[str(b["quarterly"])]["status"] == "unavailable" and by_id[str(b["quarterly"])]["next_due"] is None
+    assert by_id[str(b["monthly"])]["status"] == "overdue"

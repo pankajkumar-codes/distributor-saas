@@ -32,6 +32,7 @@ export function matches(c: Client, q: string): boolean {
 export function statusChip(c: Client): { text: string; tone: "bad" | "warn" | "ok" | "" } {
   if (c.status === "overdue") return { text: "Overdue", tone: "bad" };
   if (c.status === "setup_needed") return { text: "Set up needed", tone: "" };
+  if (c.status === "unavailable") return { text: "Couldn't load", tone: "warn" };
   if (c.status === "due_soon") {
     const d = c.days_to_next_due ?? 0;
     return { text: d === 0 ? "Due today" : d === 1 ? "Due tomorrow" : `Due in ${d} days`, tone: "warn" };

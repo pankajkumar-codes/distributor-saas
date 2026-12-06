@@ -331,12 +331,12 @@ def member_read_uow(caller: Caller, business_id: uuid.UUID, request_id_: str) ->
     businesses one after another (the client view, D-134). The same check as `business_uow`: the resolver
     confirms the session and an active membership of this business, and only then are `app.tenant_id` and
     `app.role` set, so row-level security limits every read to this one business. A support grant is not a
-    membership and is refused here (`Deny("not_found")`). After the check the transaction turns read only
-    and runs as `app_ro`, so nothing under it can write. Use one of these per business, never nested:
-    each commits (the resolver's session touch) before the next opens."""
+    membership and is refused here (`Deny("not_found")`). The resolver's session touch (`last_activity_at`, as on
+    every /b route) is the one write; after the check the transaction turns read only and runs as `app_ro`, so
+    nothing under it can write. Use one of these per business, never nested: each commits before the next opens."""
     with unit_of_work(Principal(user_sub=caller.user_sub, request_id=request_id_)) as uow:
         principal = _bind_resolved(uow, caller, business_id)
-        if principal.support_grant_id is not None or principal.business_id != business_id:
+        if principal.support_grant_id is not None:  # _resolve already refuses another business
             raise Deny("not_found")
         uow.tx.execute(text("set transaction read only"))
         uow.become_read_only()

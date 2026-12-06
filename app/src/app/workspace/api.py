@@ -11,6 +11,7 @@ here creates or changes a row: returns that "Your GST filing" has not created ye
 frequency and the due-date rules, the same ones `ensure_instances` uses.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -31,11 +32,12 @@ from platform_common.permissions import Permission, has_permission
 from platform_common.uow import me_read_uow, member_read_uow
 
 router = APIRouter(tags=["workspace"])
+log = logging.getLogger("app.workspace")
 
 ENABLED = "workspace.clients.enabled"
 MAX = "workspace.clients.max"
 QUARTERS = 4  # this quarter and the three before it (spec rule 2)
-SOON_DAYS = 7  # "Due this week" (spec rule 5)
+SOON_DAYS = 7  # "Due this week": due today or within the next 7 days (spec rule 5)
 FORM_NAMES = {"GSTR1": "GSTR-1", "GSTR3B": "GSTR-3B", "IFF": "IFF", "PMT06": "PMT-06"}
 DONE = ("filed_locked", "skipped")  # rule 4; an IFF marked submitted counts too, an unlocked return does not
 
@@ -54,7 +56,8 @@ class ClientOut(BaseModel):
     gstin: str | None
     role: Literal["owner", "admin", "ca"]
     filing_frequency: Literal["monthly", "quarterly"] | None  # in force today
-    status: Literal["overdue", "due_soon", "on_track", "setup_needed"]
+    # unavailable: this one business could not be worked out (logged); the others still show
+    status: Literal["overdue", "due_soon", "on_track", "setup_needed", "unavailable"]
     overdue_count: int
     overdue: list[ClientReturnOut]  # oldest due date first
     next_due: ClientReturnOut | None  # the earliest not-done return due today or later
@@ -106,11 +109,11 @@ def _expected(tx, gstin: str, today: date) -> list[tuple[periods.ReturnInstance 
     return out
 
 
-def _client(tx, m: _Membership, today: date) -> ClientOut:
+def _client(tx, m: _Membership, role: str, today: date) -> ClientOut:
     profile = get_profile(tx)
     gstin = None if profile is None else profile.gstin
     current = None if gstin is None else filing_frequency_on(tx, gstin, today)
-    base = dict(business_id=str(m.business_id), display_name=m.display_name, gstin=gstin, role=m.role)
+    base = dict(business_id=str(m.business_id), display_name=m.display_name, gstin=gstin, role=role)
     if gstin is None or current is None:
         return ClientOut(**base, filing_frequency=None if current is None else current.frequency, status="setup_needed",
                          overdue_count=0, overdue=[], next_due=None, days_to_next_due=None)  # fmt: skip
@@ -131,7 +134,7 @@ def _client(tx, m: _Membership, today: date) -> ClientOut:
                      overdue=overdue, next_due=nxt, days_to_next_due=days)  # fmt: skip
 
 
-_ORDER = {"overdue": 0, "due_soon": 1, "on_track": 2, "setup_needed": 3}
+_ORDER = {"overdue": 0, "unavailable": 1, "due_soon": 2, "on_track": 3, "setup_needed": 4}
 
 
 def _sort_key(c: ClientOut):
@@ -148,11 +151,20 @@ def clients_view(caller: Caller, rid: str, today: date) -> ClientsOut:
     for m in mine[:cap]:
         try:
             with member_read_uow(caller, m.business_id, rid) as uow:
-                out.append(_client(uow.tx, m, today))
+                role = uow.principal.role  # from this business's own check, not the earlier /me read
+                if role not in ("owner", "admin", "ca") or not has_permission(role, Permission.RETURNS_VIEW):
+                    continue  # demoted (to Billing) since the list was read: nothing of it
+                out.append(_client(uow.tx, m, role, today))
         except Deny as e:
             if e.reason == "session_invalid":
                 raise
             continue  # left the business, or it closed, since the list was read: show nothing of it
+        except Exception:
+            # One business's data (a refdata gap, a frequency conflict) must not blank every client: name it, log it.
+            log.exception("client view: business could not be read", extra={"request_id": rid, "business_id": str(m.business_id)})
+            out.append(ClientOut(business_id=str(m.business_id), display_name=m.display_name, gstin=None, role=m.role,
+                                 filing_frequency=None, status="unavailable", overdue_count=0, overdue=[], next_due=None,
+                                 days_to_next_due=None))  # fmt: skip
     return ClientsOut(today=today, clients=sorted(out, key=_sort_key), truncated=len(mine) > cap)
 
 

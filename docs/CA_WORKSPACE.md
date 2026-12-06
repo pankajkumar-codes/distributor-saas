@@ -56,11 +56,15 @@ The page title is **Clients** when the person holds the CA role anywhere; otherw
 4. **Done** means filed and locked, skipped, or (an IFF only) marked submitted on the portal. An unlocked
    return counts as not done.
 5. **Overdue** = not done and the due date is before today (India time). **Due this week** = not done and due
-   within the next 7 days.
-6. **Read only.** The page never creates or changes anything, not even the return rows "Your GST filing"
+   today or within the next 7 days.
+6. **Read only.** The page never creates or changes any business data (the only write is the session's last-activity
+   time, as on every screen), not even the return rows "Your GST filing"
    creates on first visit; a return that has no row yet is worked out from the frequency and due-date rules.
    Opening a business uses its normal screens and the person's role there.
-7. **Limits.** At most `workspace.clients.max` businesses (refdata, 200). Past that the page says the list is
+7. **One client failing never blanks the page.** If one business cannot be worked out (for example a missing
+   due-date row), it shows the status **Couldn't load** (logged with the request ID) and the others show as usual.
+   The role is checked again for each business: someone moved to Billing since the list was read sees nothing of it.
+8. **Limits.** At most `workspace.clients.max` businesses (refdata, 200). Past that the page says the list is
    cut and to use search in "Your businesses".
 
 ## Tenant isolation (security)

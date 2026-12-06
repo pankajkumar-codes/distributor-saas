@@ -67,6 +67,16 @@ export function ClientsPage() {
       </main>
     );
   }
+  if (businesses.error) {
+    return (
+      <main className="page">
+        <Banner tone="error">
+          {errorText(businesses.error)}
+          <ErrorDetail error={businesses.error} />
+        </Banner>
+      </main>
+    );
+  }
   if (!features.client_workspace) return <NotFound />;
 
   const setTab = (value: ClientTab) =>

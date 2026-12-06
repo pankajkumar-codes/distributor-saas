@@ -3603,7 +3603,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "overdue" | "due_soon" | "on_track" | "setup_needed";
+            status: "overdue" | "due_soon" | "on_track" | "setup_needed" | "unavailable";
         };
         /** ClientReturnOut */
         ClientReturnOut: {
