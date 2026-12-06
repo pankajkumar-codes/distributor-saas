@@ -55,6 +55,13 @@ describe("the client view switch", () => {
     expect(server.paths()).not.toContain(CLIENTS);
   });
 
+  it("shows the business-list error, not a not-found page, when that list fails", async () => {
+    server.reply(ME, { status: 500 }, { status: 500 }, { status: 500 }, { status: 500 });
+    open("/clients");
+    expect(await screen.findByText(/Something went wrong on our side/, {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Go to your businesses" })).toBeNull();
+  }, 10000);
+
   it("hides the button on Your businesses while off", async () => {
     server.reply(ME, me(false));
     open("/businesses");
@@ -118,6 +125,7 @@ describe("client view rules", () => {
     const c = CLIENT_LIST[1];
     expect(statusChip({ ...c, days_to_next_due: 0 }).text).toBe("Due today");
     expect(statusChip({ ...c, days_to_next_due: 1 }).text).toBe("Due tomorrow");
+    expect(statusChip({ ...c, status: "unavailable" })).toEqual({ text: "Couldn't load", tone: "warn" });
     expect(inTab(CLIENT_LIST[0], "overdue")).toBe(true);
     expect(inTab(CLIENT_LIST[2], "week")).toBe(false);
     expect(inTab(CLIENT_LIST[3], "setup")).toBe(true);

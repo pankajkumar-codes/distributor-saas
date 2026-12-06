@@ -150,21 +150,24 @@ def clients_view(caller: Caller, rid: str, today: date) -> ClientsOut:
     out = []
     for m in mine[:cap]:
         try:
-            with member_read_uow(caller, m.business_id, rid) as uow:
+            with member_read_uow(caller, m.business_id, rid) as uow:  # errors of the check itself are never caught here
                 role = uow.principal.role  # from this business's own check, not the earlier /me read
                 if role not in ("owner", "admin", "ca") or not has_permission(role, Permission.RETURNS_VIEW):
                     continue  # demoted (to Billing) since the list was read: nothing of it
-                out.append(_client(uow.tx, m, role, today))
+                try:
+                    client = _client(uow.tx, m, role, today)
+                except Exception:
+                    # One business's data (a refdata gap, a frequency conflict) must not blank every client: name it.
+                    log.exception("client view: business could not be read",
+                                  extra={"request_id": rid, "business_id": str(m.business_id)})  # fmt: skip
+                    client = ClientOut(business_id=str(m.business_id), display_name=m.display_name, gstin=None, role=role,
+                                       filing_frequency=None, status="unavailable", overdue_count=0, overdue=[],
+                                       next_due=None, days_to_next_due=None)  # fmt: skip
+            out.append(client)  # only once the business's transaction has closed cleanly
         except Deny as e:
             if e.reason == "session_invalid":
                 raise
             continue  # left the business, or it closed, since the list was read: show nothing of it
-        except Exception:
-            # One business's data (a refdata gap, a frequency conflict) must not blank every client: name it, log it.
-            log.exception("client view: business could not be read", extra={"request_id": rid, "business_id": str(m.business_id)})
-            out.append(ClientOut(business_id=str(m.business_id), display_name=m.display_name, gstin=None, role=m.role,
-                                 filing_frequency=None, status="unavailable", overdue_count=0, overdue=[], next_due=None,
-                                 days_to_next_due=None))  # fmt: skip
     return ClientsOut(today=today, clients=sorted(out, key=_sort_key), truncated=len(mine) > cap)
 
 

@@ -215,3 +215,22 @@ def test_one_failing_business_is_named_unavailable_and_the_rest_still_show(world
     by_id = {c["business_id"]: c for c in r.json()["clients"]}
     assert by_id[str(b["quarterly"])]["status"] == "unavailable" and by_id[str(b["quarterly"])]["next_due"] is None
     assert by_id[str(b["monthly"])]["status"] == "overdue"
+
+
+def test_a_broken_tenant_check_is_never_hidden_as_unavailable(world, monkeypatch):
+    """Only the business's own data may fall back to "unavailable"; an error in the membership check is a 500."""
+    pg, _ = world
+    switch(pg, True)
+    from platform_common import uow as uow_mod
+
+    real = uow_mod._resolve
+    calls = {"n": 0}
+
+    def broken(uow, caller, business_id):
+        if business_id is not None:
+            calls["n"] += 1
+            raise RuntimeError("principal resolver returned a principal for another business or user")
+        return real(uow, caller, business_id)
+
+    monkeypatch.setattr(uow_mod, "_resolve", broken)
+    assert get(pg).status_code == 500 and calls["n"] == 1
