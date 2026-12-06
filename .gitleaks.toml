@@ -23,4 +23,8 @@ regexes = [
     # that takes a refdata row back to provisional, and the returns.yaml comment naming the extension-row pattern.
     '''^\+?\s*"update refdata\.values set status = 'provisional', confirmed_by = null, confirmed_on = null where key = 'due\.gstr1\.monthly\.day'"\s*$''',
     '''^\+?#   key:   due\.extension\.<form>\.p<yyyy>_<mm>              all states, e\.g\. due\.extension\.gstr3b\.p2026_10\s*$''',
+    # The two exact lines that switch GSTR-2B matching on (#597): the demo's SQL and the test's setup. They name the
+    # refdata row purchases.gstr2b.enabled, not a secret, and are in PR #603's history.
+    '''^\+?\s*update refdata\.values set value = 'true' where key = 'purchases\.gstr2b\.enabled';\s*$''',
+    '''^\+?\s*c\.execute\(text\("update refdata\.values set value = :v where key = 'purchases\.gstr2b\.enabled'"\),\s*$''',
 ]

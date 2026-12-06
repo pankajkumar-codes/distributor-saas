@@ -172,5 +172,7 @@ def test_retries_give_the_same_file_and_job_and_a_redelivered_read_changes_nothi
     run_jobs(on)
     assert get(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}").json()["status"] == "read"
     assert post(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}/complete").json()["job_id"] == one  # read: unchanged
-    run_jobs(on)
+    queue.send({"type": "job.run", "job_id": one})  # the queue delivers the same job again
+    assert run_jobs(on) == ["skipped"]  # a finished job is not run again
+    assert get(pg, f"/api/v1/b/{biz}/gstr2b/files/{file_id}").json()["status"] == "read"
     assert scalar(pg.owner, "select count(*) from imports.gstr2b_records") == 7
