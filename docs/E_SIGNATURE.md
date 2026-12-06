@@ -1,4 +1,4 @@
-# Invoice signature (#601, D-135)
+# Invoice signature (#601, D-138)
 
 Product spec for the optional e-signature on invoices, credit notes and debit notes. Requested by Pankaj on 2026-12-06:
 "ask the user for esignature which will be used in the invoices. But it shouldn't be mandatory and if signature is not

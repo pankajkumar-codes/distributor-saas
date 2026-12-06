@@ -1,4 +1,4 @@
-"""The invoice signature on documents (#601, D-135): finalize records the business's current signature in the print
+"""The invoice signature on documents (#601, D-138): finalize records the business's current signature in the print
 snapshot only while the switch is on; the PDF's render input carries that picture, and nothing at all when there is
 none, so an unsigned PDF is made from exactly the input it was before. A later change or removal never changes a
 document already issued; a note carries the signature current when it is issued. Made-up data and pictures. Skipped

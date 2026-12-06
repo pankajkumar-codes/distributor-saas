@@ -41,7 +41,7 @@ cancel date and reason, and a CANCELLED watermark, so the PDF can't pass for a v
 Every value is a string, goes through `_t` (escaped, nothing placed in an attribute or style),
 and the template does no arithmetic.
 
-The signature (#601, D-135) is the one thing that is not text: the business's signature picture, printed inside the
+The signature (#601, D-138) is the one thing that is not text: the business's signature picture, printed inside the
 signatory block's existing 12 mm space, so the block keeps its size. It is checked here (type, base64, size, and the
 file's first bytes matching its type) and never placed in the page: the page names it by the fixed SIGNATURE_URL, and
 the handler's fetcher hands out those bytes for that one name and still refuses every other URL. With no signature the

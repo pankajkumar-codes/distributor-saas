@@ -462,6 +462,6 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AI-4 (Pankaj):** a few real supplier bill photos to check reading quality before switch-on (never committed).
 - **OQ-AI-5 (product):** own sales invoice scans (R1-M6) still held as `pdf_unclear`; the same reader could fill them later.
 
-## Invoice signature (2026-12-06, #601, D-135)
+## Invoice signature (2026-12-06, #601, D-138)
 - **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)
 - **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo.

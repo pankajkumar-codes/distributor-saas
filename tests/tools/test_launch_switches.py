@@ -30,7 +30,7 @@ def test_the_paid_pdf_reader_ships_off():
 
 
 def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
-    """#601, D-135: off like the other new features until Pankaj has tried it; the demo turns it on with --signature."""
+    """#601, D-138: off like the other new features until Pankaj has tried it; the demo turns it on with --signature."""
     assert _refdata("invoice", "invoice.signature.enabled") == ["false"]
     sh = (ROOT / "demo.sh").read_text()
     block = re.search(r'if \[ "\$SIGNATURE" = 1 \]; then(.*?)\n    fi', sh, re.S)

@@ -96,7 +96,7 @@ numbers, never in GST filing). To issue live numbers:
 
 ### Trying the invoice signature
 
-The optional invoice signature (#601, D-135) is **off in the product** until Pankaj switches it on. To try it:
+The optional invoice signature (#601, D-138) is **off in the product** until Pankaj switches it on. To try it:
 
 ```bash
 ./demo.sh --finalize --signature      # Windows: .\demo.ps1 -Finalize -Signature

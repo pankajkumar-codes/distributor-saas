@@ -1,4 +1,4 @@
-"""The optional invoice signature (#601, D-135) in the invoice-document template and the renderer.
+"""The optional invoice signature (#601, D-138) in the invoice-document template and the renderer.
 
 Without a signature the page must be exactly what it was before #601, byte for byte: the golden hashes below were taken
 from main at 77adaf2 (before #601) over the fixtures in test_document_template.py. If a later change to the template or

@@ -79,7 +79,7 @@ function DrawPad({ onChange }: { onChange: (drawn: boolean) => void }) {
 }
 
 /**
- * Settings › Invoice signature (#601, D-135): an optional picture of the authorised signatory's signature, drawn or
+ * Settings › Invoice signature (#601, D-138): an optional picture of the authorised signatory's signature, drawn or
  * uploaded, that prints above "Authorised Signatory" on invoices, credit notes and debit notes issued from now on.
  * Owners and admins change it; every member sees it. Hidden (not found) while the feature is switched off.
  * Desktop and the Android app show the same page.

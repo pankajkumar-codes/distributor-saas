@@ -1,4 +1,4 @@
-"""The business's optional invoice signature (#601, D-135): a picture of the authorised signatory's signature that prints
+"""The business's optional invoice signature (#601, D-138): a picture of the authorised signatory's signature that prints
 above "Authorised Signatory" on the invoices, credit notes and debit notes the business issues.
 
 Behind the refdata switch `invoice.signature.enabled`, which ships off: while it is off the routes answer 404, finalize

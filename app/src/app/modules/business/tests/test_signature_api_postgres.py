@@ -1,4 +1,4 @@
-"""The invoice signature routes (#601, D-135) on PostgreSQL as app_rw: switched off by default, saved as insert-only
+"""The invoice signature routes (#601, D-138) on PostgreSQL as app_rw: switched off by default, saved as insert-only
 versions, checked from the picture's bytes, owner and admin only for changes, and another business's signature out of
 reach. Made-up pictures. Skipped unless PG_ADMIN_URL points at a disposable server."""
 

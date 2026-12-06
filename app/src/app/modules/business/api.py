@@ -295,7 +295,7 @@ def put_default_unit(marketplace: mkt.Marketplace, body: DefaultUnitIn, uow: Bus
     return {"marketplace": marketplace, "value": mkt.set_default_unit(uow, marketplace, body.value, clock.today())}
 
 
-# --- Invoice signature (#601, D-135) ------------------------------------------------------
+# --- Invoice signature (#601, D-138) ------------------------------------------------------
 
 class SignatureImageOut(BaseModel):
     content_type: Literal["image/png", "image/jpeg"]

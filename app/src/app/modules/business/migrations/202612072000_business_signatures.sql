@@ -1,4 +1,4 @@
--- The business's optional invoice signature (#601, D-135): a picture of the authorised signatory's signature that prints
+-- The business's optional invoice signature (#601, D-138): a picture of the authorised signatory's signature that prints
 -- in the "Authorised Signatory" block of the invoices, credit notes and debit notes it issues. Forward-only and additive:
 -- one new table.
 --
