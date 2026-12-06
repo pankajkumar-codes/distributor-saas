@@ -14,6 +14,7 @@ import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
 import { TopBar } from "../../kit/TopBar";
+import { STATUS_CHIP, usePaymentsOn } from "../payments/usePayments";
 
 type Page = components["schemas"]["DocumentsOut"];
 export const DOCUMENTS_PER_PAGE = 8; // mocks v16: a list fits one laptop screen and pages instead of scrolling
@@ -26,6 +27,7 @@ export function DocumentsPage() {
   const allowed = Boolean(business && canViewDocuments(business.role)); // documents.view: the CA reads too (#522)
   const mayCreate = Boolean(business && canCreateDocuments(business.role));
   const [page, setPage] = useState(0);
+  const paymentsOn = usePaymentsOn(businessId, allowed); // #599: the Payment column, only while payments are on
   const list = useQuery<Page, ApiError>({
     queryKey: ["b", businessId, "drafts", "documents", "page", page],
     enabled: allowed,
@@ -70,6 +72,7 @@ export function DocumentsPage() {
                     <th scope="col" className="r">
                       Total
                     </th>
+                    {paymentsOn && <th scope="col">Payment</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -91,6 +94,15 @@ export function DocumentsPage() {
                       <td data-label="Total" className="r num">
                         {d.kind === "credit_note" ? `−${formatRupees(d.doc_total)}` : formatRupees(d.doc_total)}
                       </td>
+                      {paymentsOn && (
+                        <td data-label="Payment">
+                          {d.payment_status && d.payment_status !== "cancelled" ? (
+                            <span className={`chip ${STATUS_CHIP[d.payment_status]?.tone ?? ""}`}>{STATUS_CHIP[d.payment_status]?.label ?? d.payment_status}</span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

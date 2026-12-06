@@ -12,6 +12,7 @@ import { pageTitle, showClientView } from "../screens/clients/clients";
 import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
 import { NAV_GROUPS, PHONE_TABS, currentNav, type NavItem } from "./nav";
+import { usePaymentsOn } from "../screens/payments/usePayments";
 import { usePracticeMode } from "./useNumbering";
 import { useReturnLinks } from "./useReturnLinks";
 
@@ -51,9 +52,13 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const features = useFeatures();
   const clientsLink = base && !support && features.client_workspace && showClientView(roles) ? `All ${pageTitle(roles) === "Clients" ? "clients" : "businesses"}` : null;
 
+  // #599: Money owed appears only once the server says payments are switched on for this business.
+  const paymentsOn = usePaymentsOn(base && FEATURES.invoicing ? businessId : undefined, !!mine && canViewDocuments(mine.role));
+
   const show = (item: NavItem) => {
     if (!mine) return false;
     if (item.invoicing && !FEATURES.invoicing) return false;
+    if (item.payments && !paymentsOn) return false;
     if (item.key === "uploads" && !canViewUploads(mine.role)) return false;
     if ((item.key === "invoice" || item.key === "drafts") && !canCreateDocuments(mine.role)) return false;
     if (item.key === "issued" && !canViewDocuments(mine.role)) return false; // documents.view: the CA reads them (#522)

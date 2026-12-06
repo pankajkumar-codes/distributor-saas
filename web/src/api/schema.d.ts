@@ -505,6 +505,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/documents/{document_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice Payments
+         * @description An issued invoice's money: its total, notes, payments received, balance due, status and days overdue. A credit
+         *     or debit note, another business's document or an unknown id is a 404.
+         */
+        get: operations["get_invoice_payments_api_v1_b__business_id__documents__document_id__payments_get"];
+        put?: never;
+        /**
+         * Record Payment
+         * @description Records money received against an issued invoice (owner, admin, billing). Never more than the balance due
+         *     (`more_than_due`), never on a cancelled invoice (`invoice_cancelled`), not dated in the future or before the
+         *     invoice. The invoice never changes. The same key and body record one payment.
+         */
+        post: operations["record_payment_api_v1_b__business_id__documents__document_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/documents/{document_id}/pdf": {
         parameters: {
             query?: never;
@@ -1160,6 +1187,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/payments/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payment Settings
+         * @description Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
+         *     the switch is off it answers `enabled: false` with the other fields null.
+         */
+        get: operations["get_payment_settings_api_v1_b__business_id__payments_settings_get"];
+        /**
+         * Put Payment Settings
+         * @description Saves the UPI ID and payee name (owner and admin). Invoices issued from now on carry them and print a QR;
+         *     invoices already issued never change. `version` must be the one read (stale_record otherwise).
+         */
+        put: operations["put_payment_settings_api_v1_b__business_id__payments_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payments/{payment_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Payment
+         * @description Removes a payment recorded by mistake, with a reason (owner, admin, billing). The payment stays in the record,
+         *     marked removed, and the balance goes back up. Removing twice is `already_removed`.
+         */
+        post: operations["remove_payment_api_v1_b__business_id__payments__payment_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/period-files": {
         parameters: {
             query?: never;
@@ -1783,6 +1857,47 @@ export interface paths {
          * @description Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.
          */
         post: operations["add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Receivables
+         * @description What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per
+         *     customer with a balance due. Read-only.
+         */
+        get: operations["get_receivables_api_v1_b__business_id__receivables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/receivables/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Open Invoices
+         * @description One customer's open invoices (`customer_id`), or those of cash sales with no customer (`cash=true`).
+         */
+        get: operations["get_open_invoices_api_v1_b__business_id__receivables_invoices_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3167,6 +3282,19 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** AgeBucketsOut */
+        AgeBucketsOut: {
+            /** D1 30 */
+            d1_30: string;
+            /** D31 60 */
+            d31_60: string;
+            /** D61 90 */
+            d61_90: string;
+            /** D90 Plus */
+            d90_plus: string;
+            /** Not Due */
+            not_due: string;
+        };
         /** AmountsOut */
         AmountsOut: {
             /** Cess */
@@ -4086,6 +4214,25 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["Warning"][];
         };
+        /** CustomerOwedOut */
+        CustomerOwedOut: {
+            /** Customer Id */
+            customer_id: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /** Name */
+            name: string | null;
+            /** Oldest Overdue Days */
+            oldest_overdue_days: number;
+            /** Open Invoices */
+            open_invoices: number;
+            /** Overdue */
+            overdue: string;
+            /** Owed */
+            owed: string;
+            /** Practice */
+            practice: boolean;
+        };
         /** CustomerPageOut */
         CustomerPageOut: {
             /** Has More */
@@ -4260,6 +4407,8 @@ export interface components {
             original?: components["schemas"]["DocumentOriginalOut"] | null;
             /** Original Document Id */
             original_document_id: string | null;
+            /** Payment Status */
+            payment_status?: string | null;
             pdf: components["schemas"]["DocumentPdfState"];
             /** Place Of Supply */
             place_of_supply: string | null;
@@ -4383,6 +4532,8 @@ export interface components {
             kind: string;
             /** Original Document Id */
             original_document_id: string | null;
+            /** Payment Status */
+            payment_status?: string | null;
             /** Pos State Code */
             pos_state_code: string;
             /** Reason Code */
@@ -5462,6 +5613,44 @@ export interface components {
             /** Role */
             role: string;
         };
+        /** InvoicePaymentsOut */
+        InvoicePaymentsOut: {
+            /** Balance */
+            balance: string;
+            /** Credited */
+            credited: string;
+            /** Debited */
+            debited: string;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /** Document Id */
+            document_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Is Practice */
+            is_practice: boolean;
+            /** Overdue Days */
+            overdue_days: number;
+            /** Payments */
+            payments: components["schemas"]["PaymentOut"][];
+            /** Received */
+            received: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unpaid" | "part_paid" | "paid" | "overpaid" | "cancelled";
+            /** Total */
+            total: string;
+        };
         /** InvoicingPlanOut */
         InvoicingPlanOut: {
             /** Free For Now */
@@ -5868,6 +6057,46 @@ export interface components {
             /** Series */
             series: components["schemas"]["SeriesOut"][];
         };
+        /** OpenInvoiceOut */
+        OpenInvoiceOut: {
+            /** Balance */
+            balance: string;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /** Document Id */
+            document_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Is Practice */
+            is_practice: boolean;
+            /** Overdue Days */
+            overdue_days: number;
+            /** Received */
+            received: string;
+            /** Total */
+            total: string;
+        };
+        /** OpenInvoicesOut */
+        OpenInvoicesOut: {
+            /** Customer Id */
+            customer_id: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /** Invoices */
+            invoices: components["schemas"]["OpenInvoiceOut"][];
+            /** Name */
+            name: string | null;
+            /** Owed */
+            owed: string;
+        };
         /** OperatorGstinIn */
         OperatorGstinIn: {
             /** Value */
@@ -5938,6 +6167,81 @@ export interface components {
              * @constant
              */
             status: "password_set";
+        };
+        /** PaymentIn */
+        PaymentIn: {
+            /** Amount */
+            amount: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque" | "card" | "other";
+            /** Note */
+            note?: string | null;
+            /** Received On */
+            received_on?: string | null;
+            /** Reference */
+            reference?: string | null;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /** Amount */
+            amount: string;
+            /** Id */
+            id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque" | "card" | "other";
+            /** Mode Label */
+            mode_label: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Reference */
+            reference: string | null;
+            /** Removed */
+            removed: boolean;
+            /** Removed At */
+            removed_at: string | null;
+            /** Removed Reason */
+            removed_reason: string | null;
+        };
+        /** PaymentRemoveIn */
+        PaymentRemoveIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** PaymentSettingsIn */
+        PaymentSettingsIn: {
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Upi Name */
+            upi_name?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** PaymentSettingsOut */
+        PaymentSettingsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Upi Name */
+            upi_name?: string | null;
+            /** Version */
+            version?: number | null;
         };
         /** PdfRef */
         PdfRef: {
@@ -6967,6 +7271,25 @@ export interface components {
             code: "not_open" | "blocks" | "debit_notes" | "reconciliation" | "period_gate";
             /** Message */
             message: string;
+        };
+        /** ReceivablesOut */
+        ReceivablesOut: {
+            buckets: components["schemas"]["AgeBucketsOut"];
+            /** Customers */
+            customers: components["schemas"]["CustomerOwedOut"][];
+            /** Open Invoices */
+            open_invoices: number;
+            /** Overdue */
+            overdue: string;
+            /** Overdue Invoices */
+            overdue_invoices: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Total */
+            total: string;
         };
         /** RecoveryBody */
         RecoveryBody: {
@@ -8917,6 +9240,76 @@ export interface operations {
             };
         };
     };
+    get_invoice_payments_api_v1_b__business_id__documents__document_id__payments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_payment_api_v1_b__business_id__documents__document_id__payments_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                document_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     document_pdf_request_api_v1_b__business_id__documents__document_id__pdf_post: {
         parameters: {
             query?: never;
@@ -10148,6 +10541,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrossCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payment_settings_api_v1_b__business_id__payments_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_payment_settings_api_v1_b__business_id__payments_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_payment_api_v1_b__business_id__payments__payment_id__remove_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                payment_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRemoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
                 };
             };
             /** @description Validation Error */
@@ -11614,6 +12111,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_receivables_api_v1_b__business_id__receivables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_open_invoices_api_v1_b__business_id__receivables_invoices_get: {
+        parameters: {
+            query?: {
+                customer_id?: string | null;
+                cash?: boolean;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvoicesOut"];
                 };
             };
             /** @description Validation Error */

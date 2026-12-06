@@ -85,6 +85,10 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "debit_note.issued": frozenset({"number", "practice", "original_id", "original_number", "reason", "return_period",
                                      "form"}),
     "document.pdf_requested": frozenset({"attempt"}),
+    # Payments received (#599): the invoice number, payment id, mode and date; no amounts, like finalize.
+    "payment.recorded": frozenset({"payment_id", "number", "mode", "received_on"}),
+    "payment.removed": frozenset({"payment_id", "number"}),  # reason required
+    "payments.settings_saved": frozenset({"upi_set"}),
     "document.pos_override": frozenset({"computed_pos", "chosen_pos"}),  # reason required (G16)
     # Stock ledger (R2-M3): the product code and the signed quantity only; no cost or price.
     "stock.received": frozenset({"code", "quantity"}),

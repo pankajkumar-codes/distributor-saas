@@ -390,6 +390,39 @@
         "title": "AdjustmentIn",
         "type": "object"
       },
+      "AgeBucketsOut": {
+        "properties": {
+          "d1_30": {
+            "title": "D1 30",
+            "type": "string"
+          },
+          "d31_60": {
+            "title": "D31 60",
+            "type": "string"
+          },
+          "d61_90": {
+            "title": "D61 90",
+            "type": "string"
+          },
+          "d90_plus": {
+            "title": "D90 Plus",
+            "type": "string"
+          },
+          "not_due": {
+            "title": "Not Due",
+            "type": "string"
+          }
+        },
+        "required": [
+          "not_due",
+          "d1_30",
+          "d31_60",
+          "d61_90",
+          "d90_plus"
+        ],
+        "title": "AgeBucketsOut",
+        "type": "object"
+      },
       "AmountsOut": {
         "properties": {
           "cess": {
@@ -3063,6 +3096,75 @@
         "title": "CustomerOut",
         "type": "object"
       },
+      "CustomerOwedOut": {
+        "properties": {
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "oldest_overdue_days": {
+            "title": "Oldest Overdue Days",
+            "type": "integer"
+          },
+          "open_invoices": {
+            "title": "Open Invoices",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "string"
+          },
+          "owed": {
+            "title": "Owed",
+            "type": "string"
+          },
+          "practice": {
+            "title": "Practice",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "gstin",
+          "open_invoices",
+          "owed",
+          "overdue",
+          "oldest_overdue_days",
+          "practice"
+        ],
+        "title": "CustomerOwedOut",
+        "type": "object"
+      },
       "CustomerPageOut": {
         "properties": {
           "has_more": {
@@ -3596,6 +3698,17 @@
             ],
             "title": "Original Document Id"
           },
+          "payment_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Status"
+          },
           "pdf": {
             "$ref": "#/components/schemas/DocumentPdfState"
           },
@@ -3998,6 +4111,17 @@
               }
             ],
             "title": "Original Document Id"
+          },
+          "payment_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Status"
           },
           "pos_state_code": {
             "title": "Pos State Code",
@@ -7193,6 +7317,91 @@
         "title": "InvitePreviewOut",
         "type": "object"
       },
+      "InvoicePaymentsOut": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "credited": {
+            "title": "Credited",
+            "type": "string"
+          },
+          "debited": {
+            "title": "Debited",
+            "type": "string"
+          },
+          "doc_date": {
+            "format": "date",
+            "title": "Doc Date",
+            "type": "string"
+          },
+          "doc_number": {
+            "title": "Doc Number",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "is_practice": {
+            "title": "Is Practice",
+            "type": "boolean"
+          },
+          "overdue_days": {
+            "title": "Overdue Days",
+            "type": "integer"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentOut"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "received": {
+            "title": "Received",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unpaid",
+              "part_paid",
+              "paid",
+              "overpaid",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "doc_number",
+          "doc_date",
+          "is_practice",
+          "total",
+          "credited",
+          "debited",
+          "received",
+          "balance",
+          "status",
+          "due_on",
+          "overdue_days",
+          "payments"
+        ],
+        "title": "InvoicePaymentsOut",
+        "type": "object"
+      },
       "InvoicingPlanOut": {
         "properties": {
           "free_for_now": {
@@ -8523,6 +8732,118 @@
         "title": "NumberingOut",
         "type": "object"
       },
+      "OpenInvoiceOut": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "doc_date": {
+            "format": "date",
+            "title": "Doc Date",
+            "type": "string"
+          },
+          "doc_number": {
+            "title": "Doc Number",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "is_practice": {
+            "title": "Is Practice",
+            "type": "boolean"
+          },
+          "overdue_days": {
+            "title": "Overdue Days",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "doc_number",
+          "doc_date",
+          "due_on",
+          "is_practice",
+          "total",
+          "received",
+          "balance",
+          "overdue_days"
+        ],
+        "title": "OpenInvoiceOut",
+        "type": "object"
+      },
+      "OpenInvoicesOut": {
+        "properties": {
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/OpenInvoiceOut"
+            },
+            "title": "Invoices",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owed": {
+            "title": "Owed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "gstin",
+          "owed",
+          "invoices"
+        ],
+        "title": "OpenInvoicesOut",
+        "type": "object"
+      },
       "OperatorGstinIn": {
         "additionalProperties": false,
         "properties": {
@@ -8712,6 +9033,272 @@
           }
         },
         "title": "PasswordSetOut",
+        "type": "object"
+      },
+      "PaymentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maxLength": 24,
+            "title": "Amount",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "cash",
+              "upi",
+              "bank_transfer",
+              "cheque",
+              "card",
+              "other"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "received_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "amount",
+          "mode"
+        ],
+        "title": "PaymentIn",
+        "type": "object"
+      },
+      "PaymentOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "cash",
+              "upi",
+              "bank_transfer",
+              "cheque",
+              "card",
+              "other"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "mode_label": {
+            "title": "Mode Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed Reason"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "received_on",
+          "mode",
+          "mode_label",
+          "reference",
+          "note",
+          "recorded_at",
+          "removed",
+          "removed_reason",
+          "removed_at"
+        ],
+        "title": "PaymentOut",
+        "type": "object"
+      },
+      "PaymentRemoveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "PaymentRemoveIn",
+        "type": "object"
+      },
+      "PaymentSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "upi_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "upi_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Name"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PaymentSettingsIn",
+        "type": "object"
+      },
+      "PaymentSettingsOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "upi_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "PaymentSettingsOut",
         "type": "object"
       },
       "PdfRef": {
@@ -11612,6 +12199,52 @@
           "message"
         ],
         "title": "ReasonOut",
+        "type": "object"
+      },
+      "ReceivablesOut": {
+        "properties": {
+          "buckets": {
+            "$ref": "#/components/schemas/AgeBucketsOut"
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOwedOut"
+            },
+            "title": "Customers",
+            "type": "array"
+          },
+          "open_invoices": {
+            "title": "Open Invoices",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "string"
+          },
+          "overdue_invoices": {
+            "title": "Overdue Invoices",
+            "type": "integer"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "total",
+          "overdue",
+          "open_invoices",
+          "overdue_invoices",
+          "buckets",
+          "customers"
+        ],
+        "title": "ReceivablesOut",
         "type": "object"
       },
       "RecoveryBody": {
@@ -15850,6 +16483,134 @@
         ]
       }
     },
+    "/api/v1/b/{business_id}/documents/{document_id}/payments": {
+      "get": {
+        "description": "An issued invoice's money: its total, notes, payments received, balance due, status and days overdue. A credit\nor debit note, another business's document or an unknown id is a 404.",
+        "operationId": "get_invoice_payments_api_v1_b__business_id__documents__document_id__payments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePaymentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Invoice Payments",
+        "tags": [
+          "payments"
+        ]
+      },
+      "post": {
+        "description": "Records money received against an issued invoice (owner, admin, billing). Never more than the balance due\n(`more_than_due`), never on a cancelled invoice (`invoice_cancelled`), not dated in the future or before the\ninvoice. The invoice never changes. The same key and body record one payment.",
+        "operationId": "record_payment_api_v1_b__business_id__documents__document_id__payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePaymentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Payment",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/api/v1/b/{business_id}/documents/{document_id}/pdf": {
       "post": {
         "description": "Queues the PDF of a finalized document, made from what was stored at finalize. While live\nnumbering is off every document is a practice one and the PDF says it is not a tax invoice.\nAsking again gives the same job unless the last attempt failed; poll GET .../pdf/{job_id}.",
@@ -17995,6 +18756,178 @@
         "summary": "Own Invoices Crosscheck",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/payments/settings": {
+      "get": {
+        "description": "Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while\nthe switch is off it answers `enabled: false` with the other fields null.",
+        "operationId": "get_payment_settings_api_v1_b__business_id__payments_settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Payment Settings",
+        "tags": [
+          "payments"
+        ]
+      },
+      "put": {
+        "description": "Saves the UPI ID and payee name (owner and admin). Invoices issued from now on carry them and print a QR;\ninvoices already issued never change. `version` must be the one read (stale_record otherwise).",
+        "operationId": "put_payment_settings_api_v1_b__business_id__payments_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Payment Settings",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/payments/{payment_id}/remove": {
+      "post": {
+        "description": "Removes a payment recorded by mistake, with a reason (owner, admin, billing). The payment stays in the record,\nmarked removed, and the balance goes back up. Removing twice is `already_removed`.",
+        "operationId": "remove_payment_api_v1_b__business_id__payments__payment_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentRemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePaymentsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Payment",
+        "tags": [
+          "payments"
         ]
       }
     },
@@ -20809,6 +21742,119 @@
         "summary": "Add Purchase Note",
         "tags": [
           "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/receivables": {
+      "get": {
+        "description": "What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per\ncustomer with a balance due. Read-only.",
+        "operationId": "get_receivables_api_v1_b__business_id__receivables_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivablesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Receivables",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/receivables/invoices": {
+      "get": {
+        "description": "One customer's open invoices (`customer_id`), or those of cash sales with no customer (`cash=true`).",
+        "operationId": "get_open_invoices_api_v1_b__business_id__receivables_invoices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customer_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cash",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cash",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenInvoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Open Invoices",
+        "tags": [
+          "payments"
         ]
       }
     },

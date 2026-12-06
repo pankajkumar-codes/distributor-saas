@@ -7,6 +7,12 @@
 
 Both are bundled by Vite from npm (and copied into the landing page by `landing/build.mjs`) and served from the app's own origin. Fraunces and Hanken Grotesk were removed with mocks v16 (D-105). The OFL allows bundling and redistribution with the application; the fonts are not sold on their own. Each package ships its own licence file in `node_modules`.
 
+# Python libraries with a note
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| `segno` | 1.6.6 | BSD-3-Clause | Makes the UPI QR matrix for invoice PDFs (#599); pure Python, no dependencies, runs in the API worker. |
+
 # Programs used by tests only (not shipped)
 
 | Program | Licence | Use |

@@ -7,6 +7,7 @@
   .\demo.ps1 -Finalize  start with finalize and live numbering available (an owner turns live on in Settings)
   .\demo.ps1 -CaWorkspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
   .\demo.ps1 -Gstr2b    start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
+  .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
   .\demo.ps1 check      quick health check: is each piece up, and does the page answer
@@ -25,7 +26,8 @@ param(
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Rest,
     [switch]$Finalize,
     [switch]$Gstr2b,
-    [switch]$CaWorkspace
+    [switch]$CaWorkspace,
+    [switch]$Payments
 )
 
 Set-Location -Path $PSScriptRoot
@@ -105,6 +107,12 @@ switch ($Command.ToLower()) {
             Say "GSTR-2B matching is on in this demo only." Yellow
             Say "Open Purchase invoices > Match with GSTR-2B and upload demo\samples\gstr2b-sample.json (made-up data)." Yellow
             Say "To see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27." Yellow
+        }
+        if ($Payments) {
+            Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching payments on failed." "Run '.\demo.ps1 stop' and start again without -Payments." }
+            Say "Payments are on in this demo only: Record payment on an issued invoice, Sell > Money owed, Send reminder," Yellow
+            Say "and Settings > Payments for the UPI QR on invoices issued after you save it." Yellow
         }
         Write-Host ""
         Say "==================================================================" Green

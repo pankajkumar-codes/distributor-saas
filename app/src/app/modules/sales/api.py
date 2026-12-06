@@ -27,7 +27,7 @@ from platform_common.paging import DEFAULT_LIMIT, MAX_LIMIT, PageParams, page_pa
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
-from . import cancel, document_pdf, drafts, finalize, notes, preview
+from . import cancel, document_pdf, drafts, finalize, notes, payments, preview
 from .compute import Computation
 
 router = APIRouter(tags=["sales"])
@@ -418,6 +418,9 @@ class DocumentOut(BaseModel):
     finalized_at: str
     # #456: set when the invoice is cancelled (raised_in_error, duplicate or did_not_happen); the row never changes
     cancel_reason: str | None = None
+    # #599: paid, part_paid, unpaid, overdue, overpaid or cancelled; null for a note, and always null while
+    # refdata payments.enabled is off. Filled on the Issued invoices list only.
+    payment_status: str | None = None
 
 
 def _document(doc: dict) -> dict:
@@ -605,12 +608,16 @@ class DocumentsOut(BaseModel):
 def list_documents(
     uow: BusinessUoW,
     page: Annotated[PageParams, Depends(page_params)],
+    clock: Annotated[Clock, Depends(get_clock)],
     q: Annotated[str | None, Query(max_length=100)] = None,
 ):
     """The business's finalized documents, newest first (practice ones included, each says `is_practice`). Read-only.
     `q` narrows them to a number or buyer name containing it, or a buyer GSTIN starting with it."""
     found, more = finalize.list_documents(uow, page.limit, page.offset, q)
-    return {"documents": [_document(d) for d in found], "has_more": more}
+    today = clock.today()
+    statuses = (payments.payment_statuses(uow.tx, uow.principal.business_id, [d["id"] for d in found], today)
+                if payments.enabled(uow.tx, today) else {})
+    return {"documents": [{**_document(d), "payment_status": statuses.get(d["id"])} for d in found], "has_more": more}
 
 
 @router.get("/b/{business_id}/documents/{document_id}", response_model=DocumentDetailOut, dependencies=VIEW)
