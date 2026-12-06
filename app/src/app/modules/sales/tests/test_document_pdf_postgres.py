@@ -346,3 +346,40 @@ def test_a_cancelled_invoice_pdf_says_cancelled_and_one_made_before_the_cancel_i
     assert body["cancelled"] == {"date": day.isoformat(), "reason": "Raised by mistake"}
     pages = rendered(body)
     assert len(pages) == 3 and all(f"CANCELLED on {day:%d-%b-%Y}: Raised by mistake" in p for p in pages)
+
+
+def test_a_signed_document_s_render_input_carries_its_signature_through_the_job(shop):  # #601, under app_rw and RLS
+    import base64
+    import struct
+    import zlib
+
+    pg, biz, _, jobs_q, _, store = shop
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    picture = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 120, 40, 8, 6, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(b"\x00" * (1 + 4 * 120) * 40)) + chunk(b"IEND", b""))
+
+    def flip(on):
+        with pg.owner.connect() as c:
+            c.execute(text("update refdata.values set value = :v where key = 'invoice.signature.enabled'"),
+                      {"v": "true" if on else "false"})
+            c.execute(text("insert into refdata.loads (id, git_sha, files, rows_inserted, rows_closed, rows_updated)"
+                           " values (:i, 'test', '{}', 0, 0, 1)"), {"i": uuid.uuid4()})
+
+    unsigned = _document(pg, biz)
+    flip(True)
+    try:
+        r = pg.client.put(f"/api/v1/b/{biz}/signature", headers=h(), json={"image": base64.b64encode(picture).decode()})
+        assert r.status_code == 200, r.text
+        signed = _document(pg, biz)
+        ids = {}
+        for doc in (unsigned, signed):
+            ids[doc["id"]] = _ask(pg, biz, doc).json()["job_id"]
+        jobs_q.drain(jobs.handle_message)
+        assert "signature" not in _input(store, biz, ids[unsigned["id"]])
+        assert _input(store, biz, ids[signed["id"]])["signature"] == {"type": "image/png",
+                                                                      "data": base64.b64encode(picture).decode()}
+    finally:
+        flip(False)

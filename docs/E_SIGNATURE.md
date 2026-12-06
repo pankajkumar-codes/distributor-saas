@@ -10,7 +10,7 @@ there it should be same as now."
   Mock: `team/design/esignature-601-mock.png` in the project files.
 - **Add a signature:** *Draw* (a signing pad for a mouse, a finger on Android or a stylus) or *Upload a picture* (PNG or
   JPG; a photo of a signature on white paper, cropped close). Save, or Clear and draw again.
-- **Saved:** the signature, the date saved, *Replace* and *Remove*. Owners and admins change it; every other member sees
+- **Saved:** the signature, the date saved, *Replace* and *Remove*. Owners and admins change it; billing and CA members see
   it read-only. Support staff do not see the page.
 - The page says that the signature prints on documents issued from now on and that documents already issued keep what
   they had. Desktop and the Android app show the same page (D-132).
@@ -53,7 +53,7 @@ Local demo: `./demo.sh --signature` (Windows: `.\demo.ps1 -Signature`), usually 
 
 | Route | Who | What |
 |---|---|---|
-| `GET /api/v1/b/{id}/signature` | any member | `{available, signature: {content_type, width, height, saved_at, image (data URL)} \| null}` |
+| `GET /api/v1/b/{id}/signature` | documents.view (owner, admin, billing, CA) | `{available, signature: {content_type, width, height, saved_at, image (data URL)} \| null}` |
 | `PUT /api/v1/b/{id}/signature` | owner, admin | body `{"image": "<base64 or data URL>"}`; saves a new version unless it is the same picture |
 | `DELETE /api/v1/b/{id}/signature` | owner, admin | removes it for later documents |
 

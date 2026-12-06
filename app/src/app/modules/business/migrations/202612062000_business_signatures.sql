@@ -1,4 +1,4 @@
--- The business's optional invoice signature (#601, D-134): a picture of the authorised signatory's signature that prints
+-- The business's optional invoice signature (#601, D-135): a picture of the authorised signatory's signature that prints
 -- in the "Authorised Signatory" block of the invoices, credit notes and debit notes it issues. Forward-only and additive:
 -- one new table.
 --
@@ -20,7 +20,7 @@ create table business.signatures (
     check ((image is null) = (content_type is null) and (image is null) = (width is null)
            and (image is null) = (height is null) and (image is null) = (sha256 is null))
 );
-create index signatures_latest on business.signatures (business_id, created_at desc, id desc);
+create index signatures_latest on business.signatures (business_id, id desc);
 
 alter table business.signatures enable row level security;
 alter table business.signatures force row level security;

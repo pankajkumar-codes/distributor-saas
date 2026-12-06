@@ -138,9 +138,10 @@ def _row(r) -> Signature | None:
 
 
 def current(tx: Session) -> Signature | None:
-    """The bound business's signature now, or None (never set, or removed)."""
+    """The bound business's signature now, or None (never set, or removed). Ids are uuid7, so the newest id is the
+    latest version."""
     r = tx.execute(text(f"select id, content_type, image, width, height, created_at from business.signatures"
-                        f" where {BOUND} order by created_at desc, id desc limit 1")).first()
+                        f" where {BOUND} order by id desc limit 1")).first()
     return _row(r)
 
 

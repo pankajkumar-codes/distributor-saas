@@ -129,7 +129,7 @@ export function SignaturePage() {
       </main>
     );
   }
-  if (!business || !member || !FEATURES.invoicing || signature.data?.available === false) return <NotFound />;
+  if (!business || !member || !FEATURES.invoicing || signature.data?.available === false || signature.error?.status === 404) return <NotFound />;
 
   const canEdit = EDITORS.has(business.role);
   const saved = signature.data?.signature ?? null;
