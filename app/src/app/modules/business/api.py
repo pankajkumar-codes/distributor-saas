@@ -327,10 +327,10 @@ def _signature_out(uow: BusinessUoW, today: date) -> SignatureOut:
         image=f"data:{s.content_type};base64,{data}"))
 
 
-@router.get("/signature")
+@router.get("/signature", dependencies=[Depends(require(Permission.DOCUMENTS_VIEW))])
 def get_signature(uow: BusinessUoW, clock: Today) -> SignatureOut:
-    """The business's invoice signature, if any, and whether the feature is switched on. Any member may read it: it
-    prints on the documents they see."""
+    """The business's invoice signature, if any, and whether the feature is switched on. Anyone who may view invoices
+    may read it: it prints on the documents they see."""
     uow.become_read_only()
     return _signature_out(uow, clock.today())
 

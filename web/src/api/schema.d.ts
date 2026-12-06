@@ -2238,8 +2238,8 @@ export interface paths {
         };
         /**
          * Get Signature
-         * @description The business's invoice signature, if any, and whether the feature is switched on. Any member may read it: it
-         *     prints on the documents they see.
+         * @description The business's invoice signature, if any, and whether the feature is switched on. Anyone who may view invoices
+         *     may read it: it prints on the documents they see.
          */
         get: operations["get_signature_api_v1_b__business_id__signature_get"];
         /**

@@ -21668,7 +21668,7 @@
         ]
       },
       "get": {
-        "description": "The business's invoice signature, if any, and whether the feature is switched on. Any member may read it: it\nprints on the documents they see.",
+        "description": "The business's invoice signature, if any, and whether the feature is switched on. Anyone who may view invoices\nmay read it: it prints on the documents they see.",
         "operationId": "get_signature_api_v1_b__business_id__signature_get",
         "parameters": [
           {
