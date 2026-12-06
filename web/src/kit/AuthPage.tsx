@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import { APP_NAME } from "../brand";
 import { KartaaMark } from "./KartaaMark";
+import { KartaaWordmark } from "./KartaaWordmark";
 
 /**
  * The frame of every signed-out page (mocks v16): the brand row, one white card on a light grey
@@ -12,7 +12,7 @@ export function AuthPage({ children, wide = false, busy }: { children: ReactNode
     <main className={wide ? "page page-auth page-auth-wide" : "page page-auth"} aria-busy={busy || undefined}>
       <div className="brand">
         <KartaaMark size={28} />
-        <b className="wordmark">{APP_NAME}</b>
+        <KartaaWordmark height={20} />
       </div>
       <div className="auth-card">{children}</div>
       <p className="auth-foot">Your data stays in India.</p>
