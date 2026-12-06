@@ -6,7 +6,7 @@
 :root {
   color-scheme: light;
   --bg: #ffffff; --surface: #ffffff; --sunk: #f5f6f8; --line: #e4e6eb; --ink: #111111; --muted: #5b616b;
-  --accent: #1a4be0; --accent-ink: #ffffff; --accent-soft: #edf2fe; --gst: #1a4be0; --gst-soft: #edf2fe; --warn: #8a4b00; --warn-soft: #fdf3e1;
+  --accent: #0f5f57; --accent-ink: #ffffff; --accent-soft: #e8f3f1; --gst: #0f5f57; --gst-soft: #e8f3f1; --warn: #8a4b00; --warn-soft: #fdf3e1;
   --display: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -27,10 +27,11 @@ p { margin: 0; }
 
 .lock { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
 .lock svg { display: block; flex: none; width: 28px; height: 28px; }
-.lock .w { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: -0.01em; line-height: 1; }
-.mk-bg { fill: var(--ink); }
-.mk-fg { fill: none; stroke: var(--accent-ink); stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-.mk-dot { fill: var(--accent-ink); }
+.lock svg.w { width: 81px; height: 19px; }
+.wm-kar { fill: var(--accent); }
+.wm-taa { fill: var(--ink); }
+.mk-bg { fill: var(--accent); }
+.mk-fg { fill: none; stroke: var(--accent-ink); stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .band { padding: 56px 24px; }
 .in2 { max-width: 1040px; margin: 0 auto; }
