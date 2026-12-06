@@ -1,7 +1,8 @@
 """The optional invoice signature (#601, D-138) in the invoice-document template and the renderer.
 
 Without a signature the page must be exactly what it was before #601, byte for byte: the golden hashes below were taken
-from main at 77adaf2 (before #601) over the fixtures in test_document_template.py. If a later change to the template or
+from main at 76a831b (before #601; retaken after #604 added the UPI QR style) over the fixtures in
+test_document_template.py. If a later change to the template or
 to those fixtures is meant to change the page, take the hashes again from that change's main and say so in its PR.
 
 With one, the picture prints inside the signatory block's existing 12 mm space, the page keeps its layout, the picture
@@ -23,16 +24,16 @@ from test_document_template import CANCELLED, NOTE, doc, full_doc
 INVOICE_COPIES = ["Original for Recipient", "Duplicate for Transporter", "Triplicate for Supplier"]
 NOTE_COPIES = ["Original for Recipient", "Duplicate for Supplier"]
 
-GOLDEN = {  # sha256 of the page sets joined by NUL, from main at 77adaf2 (before #601)
-    "practice_invoice": (lambda: full_doc(), "72e8214ae51da3546b5872d9cc233702af35b0abfe3f629e0b8e1fd309c7b3be"),
+GOLDEN = {  # sha256 of the page sets joined by NUL, from main at 76a831b (before #601, after #604 added the UPI QR style)
+    "practice_invoice": (lambda: full_doc(), "49506614266d7d059ed06cd35e604662ddb16f90f958a77e57af7615b3df86b8"),
     "live_invoice_copies": (lambda: full_doc(practice=False, copies=INVOICE_COPIES),
-                            "052d0fb68af3eb77ca79fcb1d0ed4f6f8361b9eb35b58bebfab5ab4061ee3347"),
+                            "0be50de77c3b69f6567e39ee3eb76cb1b42ebaee9edf1c2ee797f31da52a0ddc"),
     "credit_note": (lambda: full_doc(note=NOTE, copies=NOTE_COPIES),
-                    "b497f48cccfb866597ddf204a19818a237ca7fcd9dd618c4e7f5969acd0f5e3e"),
+                    "030b637379fc5829bf63e437df0365670ea10c4f0bdae4d39d07497b7d7a39cb"),
     "debit_note_live": (lambda: full_doc(practice=False, note={**NOTE, "kind": "debit_note"}),
-                        "d03065122ce96a525419c4a935b5a9d24eff05eee54b73ed438381cc72f48c45"),
-    "cancelled": (lambda: full_doc(cancelled=CANCELLED), "fbe0bc7d65c422b8029cdaeca16fd0ee2b4c1f097e577360536d111abb16589b"),
-    "minimal": (lambda: doc(), "c778f26d658a27ad04572c501907a97c9ac17dc2fdeb6133d96510351e683486"),
+                        "61310cf87f8f7455bbc4422ee01fa016e9364e76d5b191e13cbf2faf9e3bd4b0"),
+    "cancelled": (lambda: full_doc(cancelled=CANCELLED), "8c47f55a09270cf6f771027687c992c8446239eb8ef2aff534f9621a87c09873"),
+    "minimal": (lambda: doc(), "acc4724df21990f634c54d449595489c4e60297413cf7920867ce9ad3e915aac"),
 }
 
 

@@ -64,6 +64,8 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/upload-bundles/{{bundle_id}}/complete"): "upload",
     ("POST", f"{P}/purchase-files"): "upload",
     ("POST", f"{P}/purchase-files/{{file_id}}/complete"): "upload",
+    ("POST", f"{P}/gstr2b/files"): "upload",
+    ("POST", f"{P}/gstr2b/files/{{file_id}}/complete"): "upload",
     ("POST", f"{P}/product-imports"): "upload",
     ("POST", f"{P}/product-imports/{{import_id}}/complete"): "upload",
     # rebuild
@@ -97,6 +99,9 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/members/{{user_id}}/deactivate"): "write",
     ("POST", f"{P}/members/{{user_id}}/reactivate"): "write",
     ("PUT", f"{P}/numbering"): "write",
+    ("PUT", f"{P}/payments/settings"): "write",
+    ("POST", f"{P}/documents/{{document_id}}/payments"): "write",
+    ("POST", f"{P}/payments/{{payment_id}}/remove"): "write",
     ("POST", f"{P}/numbering/live"): "write",
     ("PUT", f"{P}/period-gate"): "write",
     ("PUT", f"{P}/signature"): "write",

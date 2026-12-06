@@ -4,7 +4,9 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
+import { canEditSettings, canViewDocuments } from "../../auth/roles";
 import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
+import { usePaymentsOn } from "../payments/usePayments";
 import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { addressOf } from "../../kit/AddressFields";
@@ -125,6 +127,7 @@ export function SettingsPage() {
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const member = Boolean(business && business.role !== SUPPORT_ROLE);
+  const paymentsSwitch = usePaymentsOn(businessId, Boolean(FEATURES.invoicing && business && canViewDocuments(business.role)));
   // #601: the Invoice signature link shows only while the feature is switched on (the server says so).
   const signature = useSignature(businessId, member && FEATURES.invoicing);
 
@@ -150,6 +153,7 @@ export function SettingsPage() {
   const fromInvoice = Boolean((state as { backTo?: unknown } | null)?.backTo) || hash === "#last-year-band";
   const part = !member ? null : hash === "#company" || fromInvoice ? "company" : hash === "#filing" ? "filing" : null;
 
+  const paymentsOn = paymentsSwitch; // #599: only while the server's payments switch is on
   const more = (
     <Panel id="set-more" title="Team, security and plan">
       <ul className="pad link-row">
@@ -181,6 +185,11 @@ export function SettingsPage() {
         {member && FEATURES.invoicing && (
           <li>
             <Link to={`${base}/numbering`}>Invoice numbering</Link>
+          </li>
+        )}
+        {member && FEATURES.invoicing && paymentsOn && canEditSettings(business.role) && (
+          <li>
+            <Link to={`${base}/payments`}>Payments and UPI QR</Link>
           </li>
         )}
         {member && FEATURES.invoicing && signature.data?.available && (

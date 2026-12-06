@@ -29,7 +29,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import finalize
+from . import finalize, payments
 
 REASONS = {
     "raised_in_error": "Raised by mistake",
@@ -109,6 +109,9 @@ def cancel(uow: UnitOfWork, document_id: uuid.UUID, body: dict, today: date) -> 
         what = "Credit note" if note.kind == "credit_note" else "Debit note"
         raise Conflict("has_credit_note", f"{what} {note.doc_number} already exists for this invoice, so it can't be"
                        " cancelled", fix="Make a credit note for what is left instead")
+    if payments.has_active_payments(tx, b, document_id):  # #599 P-5: money received is never hidden by a cancel
+        raise Conflict("has_payments", "Payments are recorded against this invoice, so it can't be cancelled",
+                       fix="Remove the payments first if they were recorded by mistake")
     row = tx.execute(
         text("select doc_number, is_practice, return_instance_id from sales.documents where id = :d and business_id = :b"),
         {"d": document_id, "b": b},

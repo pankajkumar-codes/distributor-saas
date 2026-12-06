@@ -3,6 +3,9 @@
 # Mac and Linux twin of demo.ps1 (Windows); `make demo` calls this.
 #   ./demo.sh            start (about 5 minutes the first time) and show sign-up codes here
 #   ./demo.sh --finalize start with finalize and live numbering available (an owner turns live on in Settings)
+#   ./demo.sh --ca-workspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
+#   ./demo.sh --gstr2b   start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
+#   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
@@ -49,13 +52,19 @@ wait_open() {
 }
 
 FINALIZE=0
+PAYMENTS=0
+GSTR2B=0
+CA_WORKSPACE=0
 SIGNATURE=0
 for arg in "$@"; do
   [ "$arg" = "--finalize" ] && FINALIZE=1
+  [ "$arg" = "--payments" ] && PAYMENTS=1
+  [ "$arg" = "--gstr2b" ] && GSTR2B=1
+  [ "$arg" = "--ca-workspace" ] && CA_WORKSPACE=1
   [ "$arg" = "--signature" ] && SIGNATURE=1
 done
 cmd="${1:-start}"
-case "$cmd" in --finalize|--signature) cmd=start ;; esac
+case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -71,6 +80,23 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-finalize.sql >/dev/null \
         || die "Switching finalize on failed." "Run './demo.sh stop' and start again without --finalize, or send demo-logs.txt."
       printf '\nFinalize and live numbering are available in this demo only.\nTo issue live numbers (INV/YY-MM/000001): Settings > Invoice numbering > Turn on live numbering.\nFor live invoices to GST-registered buyers, first answer the e-invoicing question in Settings > Company > Turnover and e-invoicing.\n'
+    fi
+    if [ "$CA_WORKSPACE" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-ca-workspace.sql >/dev/null \
+        || die "Switching the client view on failed." "Run './demo.sh stop' and start again without --ca-workspace, or send demo-logs.txt."
+      dc run --rm seed python demo/seed_ca.py http://api:8000 \
+        || die "Adding the demo accountant failed." "Run './demo.sh stop' and start again, or send demo-logs.txt."
+      printf '\nThe client view for accountants is on in this demo only.\nSign in as ca@example.com (password Seven-Lamps-42!) and open Your businesses > Open client view, or go to /clients.\n'
+    fi
+    if [ "$GSTR2B" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-gstr2b.sql >/dev/null \
+        || die "Switching GSTR-2B matching on failed." "Run './demo.sh stop' and start again without --gstr2b, or send demo-logs.txt."
+      printf '\nGSTR-2B matching is on in this demo only.\nOpen Purchase invoices > Match with GSTR-2B and upload demo/samples/gstr2b-sample.json (made-up data).\nTo see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27.\n'
+    fi
+    if [ "$PAYMENTS" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payments.sql >/dev/null \
+        || die "Switching payments on failed." "Run './demo.sh stop' and start again without --payments, or send demo-logs.txt."
+      printf '\nPayments are on in this demo only: Record payment on an issued invoice, Sell > Money owed, Send reminder,\nand Settings > Payments for the UPI QR on invoices issued after you save it.\n'
     fi
     if [ "$SIGNATURE" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-signature.sql >/dev/null \

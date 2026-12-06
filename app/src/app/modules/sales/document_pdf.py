@@ -22,9 +22,11 @@ up the stored line amounts, so it always equals the stored invoice totals.
 import base64
 import re
 import uuid
+from urllib.parse import quote, urlencode
 from datetime import date
 from decimal import Decimal
 
+import segno
 from sqlalchemy import text
 
 from app.modules.business.interface import signature_image
@@ -310,6 +312,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
                 "original_date": original.get("date"), "reason": snap.get("reason")}
         copies = ["Original for Recipient", "Duplicate for Supplier"]
     cancel = cancellation(tx, business_id, document_id)
+    upi = upi_block(snap.get("upi"), doc["number"], doc["doc_total"]) if note is None and cancel is None else None
     out = {
         "template": "invoice-document",
         "practice": doc["is_practice"],
@@ -331,6 +334,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
         "charges": [{"label": ", ".join(labels) or "Charges", "amount": _money(doc["charges_total"])}]
         if doc["charges_total"] else [],
         "invoice_discount": _money(doc["invoice_discount"]) if doc["invoice_discount"] else None,
+        **({"upi": upi} if upi else {}),
         "totals": {
             "taxable": _money(doc["taxable_total"]),
             "taxes": [{"component": c, "amount": _money(a)} for c, a in heads],
@@ -356,6 +360,24 @@ def _signature(tx, business_id: uuid.UUID, snap: dict) -> dict | None:
         return None
     content_type, image = found
     return {"type": content_type, "data": base64.b64encode(image).decode()}
+
+
+def upi_link(upi_id: str, name: str, amount: str, number: str) -> str:
+    """The UPI deep link a payment app reads (NPCI UPI linking spec): payee, name, amount, rupees, the invoice number."""
+    q = {"pa": upi_id, "pn": name, "am": amount, "cu": "INR", "tn": number}
+    return "upi://pay?" + urlencode(q, quote_via=quote, safe="@/")
+
+
+def upi_block(upi: dict | None, number: str, total) -> dict | None:
+    """The QR block on an invoice PDF (#599 U-3), from the UPI details finalize copied onto the invoice: the link as a
+    QR matrix of "0"/"1" rows the renderer draws as boxes. None when the invoice carries no UPI details."""
+    if not upi or not upi.get("id"):
+        return None
+    amount = _money(total)
+    link = upi_link(upi["id"], upi.get("name") or "", amount, number)
+    qr = segno.make(link, error="m", micro=False)
+    rows = ["".join("1" if cell else "0" for cell in row) for row in qr.matrix]
+    return {"id": upi["id"], "name": upi.get("name") or "", "amount": amount, "reference": number, "qr": rows}
 
 
 @jobs.handler(JOB)

@@ -462,6 +462,25 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AI-4 (Pankaj):** a few real supplier bill photos to check reading quality before switch-on (never committed).
 - **OQ-AI-5 (product):** own sales invoice scans (R1-M6) still held as `pdf_unclear`; the same reader could fill them later.
 
+## Client view for accountants (2026-12-06, D-135, `docs/CA_WORKSPACE.md`)
+- **OQ-CAW-1 (Pankaj, after testing):** turn the client view on in production (a refdata row `workspace.clients.enabled` = true). Try it first with `./demo.sh --ca-workspace`.
+- **OQ-CAW-2 (PO, later):** pricing for an accountant who looks after many clients (today each business pays its own plan; the CA pays nothing). Not built.
+- **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).
+
+## GSTR-2B matching (2026-12-06, #597, D-136, `docs/GSTR2B_MATCHING.md`)
+- **OQ-2B-1 (Pankaj):** one real GSTR-2B JSON download, masked, to confirm the field names the reader expects (never committed).
+- **OQ-2B-2 (Pankaj):** the same month's GSTR-2B Excel download, to add Excel upload.
+- **OQ-2B-3 (CA expert): answered 2026-12-06** (`team/program-lead/ca-gstr2b-matching-ims-answer-v1.md`). Rs 1.00 per head is fine as a label; never match IGST against CGST + SGST; IMS wording folded into the screen.
+- **OQ-2B-4 (Pankaj, later):** a composition-scheme setting, so the IMS hints can be hidden for composition sellers.
+- **Turning it on (Pankaj):** after testing in the demo (`./demo.sh --gstr2b`), a later-dated row of `purchases.gstr2b.enabled` with `"true"`.
+
+## Payments received and reminders (2026-12-06, #599, D-137, `docs/PAYMENTS.md`)
+- **OQ-PAY-1 (Pankaj):** turn `payments.enabled` on outside the demo once he has tested it (`./demo.sh --finalize --payments`).
+- **OQ-PAY-2 (Pankaj, paid):** automatic or scheduled WhatsApp reminders need the WhatsApp Business API through a provider (paid, an external service); not built.
+- **OQ-PAY-3 (PO, later):** advance or unallocated payments, one payment across several invoices, and saving a customer's WhatsApp number.
+- **OQ-PAY-4 (CA, later):** TDS deducted by the buyer (s.194Q / 194C) shown against an invoice's balance; not modelled.
+- **OQ-PAY-5 (Eng, later):** Money owed sums every issued invoice per request with no paging or cache; add a summary table or paging if a business passes a few thousand open invoices.
+
 ## Invoice signature (2026-12-06, #601, D-138)
 - **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)
 - **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo.

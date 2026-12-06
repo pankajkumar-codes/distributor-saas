@@ -36,12 +36,17 @@ cancel date and reason, and a CANCELLED watermark, so the PDF can't pass for a v
      "hsn_summary"?: [{"hsn", "rate", "taxable", "taxes": [{"component", "amount"}]}],
      "charges": [{"label", "amount"}], "invoice_discount"?,
      "totals": {"taxable", "taxes": [{"component", "amount"}], "round_off"?, "total", "in_words"},
+     "upi"?: {"id", "name", "amount", "reference", "qr": [str]},
      "signature"?: {"type": "image/png" | "image/jpeg", "data": base64 str}}
+
+An invoice whose UPI details were copied at finalize (#599, payments switched on) carries `upi`: under "Amount
+payable" the template draws its QR, `qr` being rows of "0" and "1" (a square, at most QR_MAX modules a side), as SVG
+boxes whose coordinates the template counts itself, so no input value reaches an attribute; then "Scan to pay".
 
 Every value is a string, goes through `_t` (escaped, nothing placed in an attribute or style),
 and the template does no arithmetic.
 
-The signature (#601, D-138) is the one thing that is not text: the business's signature picture, printed inside the
+The signature (#601, D-138) is the only picture from outside the template: the business's signature picture, printed inside the
 signatory block's existing 12 mm space, so the block keeps its size. It is checked here (type, base64, size, and the
 file's first bytes matching its type) and never placed in the page: the page names it by the fixed SIGNATURE_URL, and
 the handler's fetcher hands out those bytes for that one name and still refuses every other URL. With no signature the
@@ -123,6 +128,10 @@ h1 { font-size: 13pt; margin: 0 }
 td.n, th.n { text-align: right; white-space: nowrap }
 .payable { margin-top: 2mm; border-top: 1pt solid #000; padding-top: 1.5mm; font-size: 13pt; font-weight: bold;
   text-align: right }
+.upi { margin-top: 2mm; border-collapse: collapse; page-break-inside: avoid }
+.upi td { vertical-align: middle; padding: 0 1.5mm 0 0; font-size: 7.5pt }
+.upi .qrcell { width: 26mm }
+.qr { width: 26mm; height: 26mm }
 .words { margin: 2mm 0 }
 .sign { margin-top: 3mm; text-align: right }
 .sign .space { height: 12mm }
@@ -239,6 +248,31 @@ def _hsn_summary(rows: list) -> str:
     return "".join(out)
 
 
+QR_MAX = 177  # the largest QR code, version 40
+
+
+def _upi(value) -> str:
+    """The UPI QR block, or nothing. The QR is drawn from a validated square of "0"/"1" rows: each dark module is a
+    1x1 box at a position counted here, inside a white quiet zone of 4 modules."""
+    upi = _obj(value)
+    if upi is None:
+        return ""
+    rows = _list(upi.get("qr"), QR_MAX)
+    size = len(rows)
+    if size < 21 or any(not isinstance(r, str) or len(r) != size or r.strip("01") for r in rows):
+        raise ValueError("upi qr must be a square of 0/1 rows")
+    boxes = "".join(f"M{x + 4} {y + 4}h1v1h-1z" for y, r in enumerate(rows) for x, c in enumerate(r) if c == "1")
+    side = size + 8
+    svg = (f'<svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}" '
+           f'shape-rendering="crispEdges"><rect width="{side}" height="{side}" fill="#fff"/>'
+           f'<path fill="#000" d="{boxes}"/></svg>')
+    name = _t(upi.get("name"))
+    return (f'<table class="upi"><tr><td class="qrcell">{svg}</td><td>'
+            f'<b>Scan to pay ₹ {_t(upi.get("amount"), optional=False)} by UPI</b><br>'
+            f'to {_t(upi.get("id"), optional=False)}{f" ({name})" if name else ""}<br>'
+            f'Reference: {_t(upi.get("reference"), optional=False)}</td></tr></table>')
+
+
 def render_html(doc: dict) -> str:
     """The whole page for one render input. Raises ValueError on a malformed input."""
     if _obj(doc) is None or doc.get("v") != 1 or doc.get("template") != "invoice-document":
@@ -307,7 +341,8 @@ def render_html(doc: dict) -> str:
     out.append('<div class="end"><table><tr>'
                f'<td style="width: 58%">{summary}</td><td style="width: 4%"></td>'
                f'<td style="width: 38%">{totals_html}'
-               f'<div class="payable">{payable} ₹ {_t(totals.get("total"), optional=False)}</div></td>'
+               f'<div class="payable">{payable} ₹ {_t(totals.get("total"), optional=False)}</div>'
+               f'{"" if note is not None or cancelled else _upi(doc.get("upi"))}</td>'
                "</tr></table>")
     if totals.get("in_words"):
         out.append(f'<p class="words">Amount in words: {_t(totals.get("in_words"))}</p>')

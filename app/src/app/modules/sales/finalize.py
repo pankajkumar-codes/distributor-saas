@@ -33,7 +33,7 @@ from platform_common.errors import AppError, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import drafts
+from . import drafts, payments
 from .compute import Computation, Issue
 
 # The numbering scopes refdata `sales.numbering_scope` may name (D-010). L4-2's first one: a series per GSTIN,
@@ -232,7 +232,7 @@ def finalize(uow: UnitOfWork, draft_id: uuid.UUID, if_match: int | None, today: 
     mark_used(uow.tx, [ln.product.product_id for ln in c.lines], d["customer_id"])
     document_id = _insert(
         uow, d, c, profile, series_id=series_id, number=number, doc_date=doc_date, fy=fy, practice=practice,
-        assigned=assigned, signature_id=signature_for_print(uow.tx, today),
+        assigned=assigned, today=today, signature_id=signature_for_print(uow.tx, today),
     )
     uow.tx.execute(
         text("update sales.drafts set status = 'finalized' where id = :d and business_id = :b"),
@@ -372,6 +372,7 @@ def _insert(
     fy: str,
     practice: bool,
     assigned=None,
+    today: date,
     signature_id: str | None = None,
 ) -> uuid.UUID:
     tx, b = uow.tx, _business(uow)
@@ -423,7 +424,7 @@ def _insert(
             "round_off": c.round_off,
             "total": c.doc_total,
             "words": c.amount_in_words,
-            "print": _print(d, profile, signature_id),
+            "print": {**_print(d, profile, signature_id), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
             "rounding": c.rounding_mode,
             "method": c.method_version,
             "me": uow.principal.user_id,

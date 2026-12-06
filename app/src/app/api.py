@@ -8,6 +8,7 @@ from mangum import Mangum
 
 from app import runtime
 from app.home.api import router as home_router
+from app.workspace.api import router as workspace_router
 from app.modules.business.api import router as business_router
 from app.modules.business.api_lookup import router as gstin_lookup_router
 from app.modules.catalog.api_customers import router as customers_router
@@ -16,8 +17,10 @@ from app.modules.catalog.api_products import router as products_router
 from app.modules.catalog.api_stock import router as stock_router
 from app.modules.imports.api import router as uploads_router
 from app.modules.imports.api_purchases import router as purchases_router
+from app.modules.imports.api_gstr2b import router as gstr2b_router
 from app.modules.imports.readers import register_readers
 from app.modules.sales.api import router as drafts_router
+from app.modules.sales.api_payments import router as payments_router
 from app.modules.identity.api import router as identity_router
 from app.modules.identity.api_auth import router as auth_router
 from app.modules.identity.api_me import router as me_router
@@ -135,11 +138,13 @@ app.include_router(team_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(business_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(gstin_lookup_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(home_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(workspace_router, prefix=API_PREFIX, dependencies=THROTTLE)  # /me/clients (D-135), off by default
 app.include_router(product_imports_router, prefix=API_PREFIX, dependencies=THROTTLE)  # before products: /products/import-template
 app.include_router(products_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(stock_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(customers_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(drafts_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(payments_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(filing_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(worksheet_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(period_files_router, prefix=API_PREFIX, dependencies=THROTTLE)
@@ -147,6 +152,7 @@ app.include_router(period_gate_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(table13_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(uploads_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(purchases_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(gstr2b_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(refdata_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(jobs_router, prefix=API_PREFIX, dependencies=THROTTLE)  # platform routes (LLD-0 §3.7)
 if debug_env():

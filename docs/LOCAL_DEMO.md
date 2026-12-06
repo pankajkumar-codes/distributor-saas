@@ -71,6 +71,24 @@ Install Docker Desktop (Mac) or Docker Engine with the Compose plugin (Linux), s
 
 It does the same things and prints the same box.
 
+### Trying the client view for accountants
+
+The client view (one screen with every client business, its next return due and anything overdue; D-135,
+`docs/CA_WORKSPACE.md`) is **off in the product** until Pankaj turns it on. To try it:
+
+```bash
+./demo.sh --ca-workspace   # Windows: .\demo.ps1 -CaWorkspace
+```
+
+This turns the switch on in the demo's own database and adds two more made-up businesses (Mehta Textiles, monthly; Sen
+Handlooms, no filing frequency yet) and a made-up accountant invited as CA to all three:
+
+- Sign in as **ca@example.com** (password `Seven-Lamps-42!`): Your businesses > **Open client view**, or go to `/clients`.
+- Inside a business, **All clients** under its name in the sidebar (top bar on a phone) goes back.
+- The demo owner (`demo@example.com`) now owns three businesses, so it sees the same view titled **All businesses**.
+
+Both flags can be used together: `./demo.sh --finalize --ca-workspace`.
+
 ### Trying finalize and live numbering
 
 Finalizing an invoice (giving it a number) is **off in the product** until Pankaj approves it, so by default the Finalize
@@ -93,6 +111,46 @@ numbers, never in GST filing). To issue live numbers:
 > **Demo only.** Both switches are turned on in this demo's own throwaway database and nowhere else, and everything is
 > forgotten when the demo stops. The switches are not available in staging or production configuration, and stay off there
 > until Pankaj approves them (D-010, D-044, D-121). Without the flag the demo behaves as the product ships.
+
+### Trying GSTR-2B matching
+
+GSTR-2B matching (#597, D-136) is **off in the product** until Pankaj turns it on after testing. To try it:
+
+```bash
+./demo.sh --gstr2b         # Windows: .\demo.ps1 -Gstr2b   (combine with --finalize if you like)
+```
+
+1. **Purchase invoices > Goods I'll sell:** upload any bill PDF and confirm it as supplier `19DEMOS1111S1Z1`, number
+   `SUP-1`, dated 03-07-2026, one line of taxable 300, CGST 27, SGST 27. This is the bill the sample will match.
+2. **Purchase invoices > Match with GSTR-2B** (the button shows only while the switch is on): upload
+   `demo/samples/gstr2b-sample.json` (made-up data for July 2026).
+3. The month shows SUP-1 as Matched, and the other records as Only in GSTR-2B, reverse charge, ITC not available and so
+   on, each with what to do on the portal's IMS. Upload the same file again to see it refused; edit the sample's
+   `gendt` and upload it to see a month replaced.
+
+> **Demo only.** The switch is turned on in the demo's own database. In production it stays off until a later-dated
+> `purchases.gstr2b.enabled` refdata row turns it on.
+
+### Trying payments received, money owed and reminders
+
+Payments are **off in the product** until Pankaj turns them on after testing (#599, D-137, `docs/PAYMENTS.md`). To try
+them, start the demo with the switch (combine it with `--finalize` so you can issue invoices to record payments against):
+
+```bash
+./demo.sh --finalize --payments       # Windows: .\demo.ps1 -Finalize -Payments
+```
+
+1. Issue an invoice, open it from **Issued invoices**: the **Payments** panel under Totals has **Record payment** and
+   **Send reminder**. A payment can be removed with a reason; it stays listed, struck through.
+2. **Sell > Money owed** lists every customer with a balance, most overdue first, with the age buckets. Click a customer for
+   their open invoices.
+3. **Send reminder** opens WhatsApp (wa.me) with the message typed in; Kartaa sends nothing and saves no number.
+4. **Settings > Payments and UPI QR** (owner, admin): save a UPI ID, then issue a new invoice; its PDF prints a QR for the
+   invoice total. Invoices issued before you saved it have no QR.
+
+> **Demo only**, like finalize: `demo/enable-payments.sql` sets `payments.enabled` in this throwaway database and nowhere
+> else. To turn it on for real, add a later `payments.enabled` row with value "true" to `refdata/values/payments.yaml`
+> once Pankaj approves.
 
 ### Trying the invoice signature
 

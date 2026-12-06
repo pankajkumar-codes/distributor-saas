@@ -5,6 +5,7 @@ import { RequireAuth } from "./auth/AuthProvider";
 import { PageTitle } from "./kit/PageTitle";
 import { NotFound } from "./kit/NotFound";
 import { BusinessesPage } from "./screens/businesses/BusinessesPage";
+import { ClientsPage } from "./screens/clients/ClientsPage";
 import { FilingHomePage } from "./screens/filing/FilingHomePage";
 import { Portal3bGuidePage } from "./screens/filing/Portal3bGuidePage";
 import { PortalGuidePage } from "./screens/filing/PortalGuidePage";
@@ -13,6 +14,7 @@ import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
 import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
+import { Gstr2bPage } from "./screens/gstr2b/Gstr2bPage";
 import { FilePeriodPage } from "./screens/periodfiles/FilePeriodPage";
 import { PeriodFilesPage } from "./screens/periodfiles/PeriodFilesPage";
 import { UploadsPage } from "./screens/uploads/UploadsPage";
@@ -31,6 +33,9 @@ import { DocumentPage } from "./screens/invoices/DocumentPage";
 import { DocumentsPage } from "./screens/invoices/DocumentsPage";
 import { DraftsPage } from "./screens/invoices/DraftsPage";
 import { InvoicePage } from "./screens/invoices/InvoicePage";
+import { CustomerOwedPage } from "./screens/payments/CustomerOwedPage";
+import { PaymentSettingsPage } from "./screens/payments/PaymentSettingsPage";
+import { ReceivablesPage } from "./screens/payments/ReceivablesPage";
 import { ImportPage } from "./screens/products/ImportPage";
 import { ProductPage } from "./screens/products/ProductPage";
 import { ProductsPage } from "./screens/products/ProductsPage";
@@ -56,6 +61,7 @@ export const routes: RouteObject[] = [
   { path: "/reset", element: <PageTitle title="Reset your password"><ResetPage /></PageTitle> },
   { path: "/onboarding/business", element: <PageTitle title="Set up your business"><RequireAuth><BusinessPage /></RequireAuth></PageTitle> },
   { path: "/businesses", element: <PageTitle title="Your businesses"><RequireAuth><BusinessesPage /></RequireAuth></PageTitle> },
+  { path: "/clients", element: <PageTitle title="Clients"><RequireAuth><ClientsPage /></RequireAuth></PageTitle> }, // D-135, off until the switch is on
   { path: "/support", element: <PageTitle title="Support"><RequireAuth><SupportBusinessesPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/home", element: <PageTitle title="Home"><RequireAuth><HomePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing", element: <PageTitle title="Your GST filing"><RequireAuth><FilingHomePage /></RequireAuth></PageTitle> },
@@ -79,11 +85,15 @@ export const routes: RouteObject[] = [
         { path: "/b/:businessId/settings/plan", element: <PageTitle title="Invoicing plan"><RequireAuth><PlanPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents", element: <PageTitle title="Issued invoices"><RequireAuth><DocumentsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents/:documentId", element: <PageTitle title="Invoice"><RequireAuth><DocumentPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/receivables", element: <PageTitle title="Money owed"><RequireAuth><ReceivablesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/receivables/:customerId", element: <PageTitle title="Money owed"><RequireAuth><CustomerOwedPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/settings/payments", element: <PageTitle title="Payments"><RequireAuth><PaymentSettingsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents/:documentId/adjust", element: <PageTitle title="Adjust invoice"><RequireAuth><AdjustPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/drafts", element: <PageTitle title="Draft invoices"><RequireAuth><DraftsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/invoices/new", element: <PageTitle title="New invoice"><RequireAuth><InvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/invoices/:draftId", element: <PageTitle title="Invoice"><RequireAuth><InvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchases", element: <PageTitle title="Purchase invoices"><RequireAuth><PurchasesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/gstr2b", element: <PageTitle title="Match with GSTR-2B"><RequireAuth><Gstr2bPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/file-period", element: <PageTitle title="File from your own invoices"><RequireAuth><FilePeriodPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/period-files", element: <PageTitle title="Monthly and quarterly files"><RequireAuth><PeriodFilesPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchase-invoices/:reviewId", element: <PageTitle title="Purchase invoice"><RequireAuth><PurchaseInvoicePage /></RequireAuth></PageTitle> },

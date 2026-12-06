@@ -8,6 +8,7 @@ import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
+import { PaymentsPanel } from "../payments/PaymentsPanel";
 import { useCreditState } from "./useCredit";
 import { downloadDocumentPdf, useDocumentPdfRequest, type DocumentDetail } from "./useFinalize";
 
@@ -33,7 +34,12 @@ const Kv = ({ k, children, total }: { k: ReactNode; children: ReactNode; total?:
  * is worked out in the page. The button downloads the file (#422): a signed link lasts a minute, so the page never shows
  * one it read earlier; it reads a fresh one on each press, and offers it as a link only right after a download started.
  */
-export function FinalizedPanel({ businessId, doc, mayAdjust = true }: { businessId: string; doc: DocumentDetail; mayAdjust?: boolean }) {
+export function FinalizedPanel({ businessId, doc, mayAdjust = true, payments }: {
+  businessId: string;
+  doc: DocumentDetail;
+  mayAdjust?: boolean;
+  payments?: { business: string; mayRecord: boolean }; // #599: set only while payments are switched on
+}) {
   const queryClient = useQueryClient();
   const ask = useDocumentPdfRequest(businessId, doc.id, () => undefined); // the download reads the document itself
   const once = useSingleFlight();
@@ -257,6 +263,9 @@ export function FinalizedPanel({ businessId, doc, mayAdjust = true }: { business
               <p className="hint words">{doc.amount_in_words}</p>
             </div>
           </section>
+          {!isNote && payments && (
+            <PaymentsPanel businessId={businessId} documentId={doc.id} business={payments.business} buyer={doc.buyer?.name ?? doc.counterparty_name} mayRecord={payments.mayRecord} />
+          )}
           {!isNote && credit.data && credit.data.notes.length > 0 && (
             <section className="panel" aria-labelledby="notes">
               <div className="panel-h">

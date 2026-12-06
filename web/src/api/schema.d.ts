@@ -505,6 +505,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/documents/{document_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoice Payments
+         * @description An issued invoice's money: its total, notes, payments received, balance due, status and days overdue. A credit
+         *     or debit note, another business's document or an unknown id is a 404.
+         */
+        get: operations["get_invoice_payments_api_v1_b__business_id__documents__document_id__payments_get"];
+        put?: never;
+        /**
+         * Record Payment
+         * @description Records money received against an issued invoice (owner, admin, billing). Never more than the balance due
+         *     (`more_than_due`), never on a cancelled invoice (`invoice_cancelled`), not dated in the future or before the
+         *     invoice. The invoice never changes. The same key and body record one payment.
+         */
+        post: operations["record_payment_api_v1_b__business_id__documents__document_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/documents/{document_id}/pdf": {
         parameters: {
             query?: never;
@@ -708,6 +735,104 @@ export interface paths {
          *     `quarter_has_documents`, and nothing is written (the history row rolls back with the transaction).
          */
         post: operations["post_frequency_api_v1_b__business_id__filing_profile_frequency_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The periods uploaded (each with the file that is matched) and the latest uploads, rejected ones included.
+         *     A 404 while the switch is off, which is how the screens know to hide.
+         */
+        get: operations["overview_api_v1_b__business_id__gstr2b_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start File
+         * @description A GSTR-2B file and a presigned POST for exactly its key, type and declared size.
+         */
+        post: operations["start_file_api_v1_b__business_id__gstr2b_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_b__business_id__gstr2b_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files/{file_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete File
+         * @description The upload finished: check it is there, then queue the read. Calling it again returns the same job.
+         */
+        post: operations["complete_file_api_v1_b__business_id__gstr2b_files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/periods/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Period Report
+         * @description The period's matching, from its latest read file and the bills confirmed now. `period` is YYYY-MM.
+         */
+        get: operations["period_report_api_v1_b__business_id__gstr2b_periods__period__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1056,6 +1181,53 @@ export interface paths {
         get: operations["own_invoices_crosscheck_api_v1_b__business_id__own_invoices_crosscheck_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payments/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payment Settings
+         * @description Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
+         *     the switch is off it answers `enabled: false` with the other fields null.
+         */
+        get: operations["get_payment_settings_api_v1_b__business_id__payments_settings_get"];
+        /**
+         * Put Payment Settings
+         * @description Saves the UPI ID and payee name (owner and admin). Invoices issued from now on carry them and print a QR;
+         *     invoices already issued never change. `version` must be the one read (stale_record otherwise).
+         */
+        put: operations["put_payment_settings_api_v1_b__business_id__payments_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payments/{payment_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Payment
+         * @description Removes a payment recorded by mistake, with a reason (owner, admin, billing). The payment stays in the record,
+         *     marked removed, and the balance goes back up. Removing twice is `already_removed`.
+         */
+        post: operations["remove_payment_api_v1_b__business_id__payments__payment_id__remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1685,6 +1857,47 @@ export interface paths {
          * @description Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.
          */
         post: operations["add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Receivables
+         * @description What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per
+         *     customer with a balance due. Read-only.
+         */
+        get: operations["get_receivables_api_v1_b__business_id__receivables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/receivables/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Open Invoices
+         * @description One customer's open invoices (`customer_id`), or those of cash sales with no customer (`cash=true`).
+         */
+        get: operations["get_open_invoices_api_v1_b__business_id__receivables_invoices_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2704,6 +2917,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Clients
+         * @description Async on purpose, with the work in the threadpool: it opens one unit of work after another itself, and a
+         *     sync route's own threadpool context would be the only one that sees the nesting flag (see platform_common.uow).
+         */
+        get: operations["my_clients_api_v1_me_clients_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/invitations/{token}": {
         parameters: {
             query?: never;
@@ -3077,6 +3311,19 @@ export interface components {
             quantity: string;
             /** Reason */
             reason: string;
+        };
+        /** AgeBucketsOut */
+        AgeBucketsOut: {
+            /** D1 30 */
+            d1_30: string;
+            /** D31 60 */
+            d31_60: string;
+            /** D61 90 */
+            d61_90: string;
+            /** D90 Plus */
+            d90_plus: string;
+            /** Not Due */
+            not_due: string;
         };
         /** AmountsOut */
         AmountsOut: {
@@ -3586,6 +3833,62 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ClientOut */
+        ClientOut: {
+            /** Business Id */
+            business_id: string;
+            /** Days To Next Due */
+            days_to_next_due: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Filing Frequency */
+            filing_frequency: ("monthly" | "quarterly") | null;
+            /** Gstin */
+            gstin: string | null;
+            next_due: components["schemas"]["ClientReturnOut"] | null;
+            /** Overdue */
+            overdue: components["schemas"]["ClientReturnOut"][];
+            /** Overdue Count */
+            overdue_count: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "ca";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "overdue" | "due_soon" | "on_track" | "setup_needed" | "unavailable";
+        };
+        /** ClientReturnOut */
+        ClientReturnOut: {
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "GSTR1" | "IFF" | "GSTR3B" | "PMT06";
+            /** Form Name */
+            form_name: string;
+            /** Instance Id */
+            instance_id: string | null;
+            /** Period Label */
+            period_label: string;
+        };
+        /** ClientsOut */
+        ClientsOut: {
+            /** Clients */
+            clients: components["schemas"]["ClientOut"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** CodeSent */
         CodeSent: {
             /** Code Max Tries */
@@ -3941,6 +4244,25 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["Warning"][];
         };
+        /** CustomerOwedOut */
+        CustomerOwedOut: {
+            /** Customer Id */
+            customer_id: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /** Name */
+            name: string | null;
+            /** Oldest Overdue Days */
+            oldest_overdue_days: number;
+            /** Open Invoices */
+            open_invoices: number;
+            /** Overdue */
+            overdue: string;
+            /** Owed */
+            owed: string;
+            /** Practice */
+            practice: boolean;
+        };
         /** CustomerPageOut */
         CustomerPageOut: {
             /** Has More */
@@ -4115,6 +4437,8 @@ export interface components {
             original?: components["schemas"]["DocumentOriginalOut"] | null;
             /** Original Document Id */
             original_document_id: string | null;
+            /** Payment Status */
+            payment_status?: string | null;
             pdf: components["schemas"]["DocumentPdfState"];
             /** Place Of Supply */
             place_of_supply: string | null;
@@ -4238,6 +4562,8 @@ export interface components {
             kind: string;
             /** Original Document Id */
             original_document_id: string | null;
+            /** Payment Status */
+            payment_status?: string | null;
             /** Pos State Code */
             pos_state_code: string;
             /** Reason Code */
@@ -4593,6 +4919,17 @@ export interface components {
             /** Version */
             version?: number | null;
         };
+        /**
+         * Features
+         * @description Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.
+         */
+        Features: {
+            /**
+             * Client Workspace
+             * @default false
+             */
+            client_workspace: boolean;
+        };
         /** FiledIn */
         FiledIn: {
             accept_changed?: components["schemas"]["AcceptChangedIn"] | null;
@@ -4870,6 +5207,207 @@ export interface components {
             /** Trade Name */
             trade_name: string | null;
         };
+        /** Gstr2bAmountsOut */
+        Gstr2bAmountsOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Igst */
+            igst: string;
+            /** Sgst */
+            sgst: string;
+            /** Tax */
+            tax: string;
+            /** Taxable Value */
+            taxable_value: string;
+        };
+        /** Gstr2bBillOut */
+        Gstr2bBillOut: {
+            amounts: components["schemas"]["Gstr2bAmountsOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bill" | "credit" | "debit";
+            /** Number */
+            number: string;
+            /** Reverse Charge */
+            reverse_charge: boolean;
+            /** Review Id */
+            review_id: string;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name: string | null;
+        };
+        /** Gstr2bCountsOut */
+        Gstr2bCountsOut: {
+            /** Matched */
+            matched: number;
+            /** Missing */
+            missing: number;
+            /** Need A Look */
+            need_a_look: number;
+            /** Only In 2B */
+            only_in_2b: number;
+        };
+        /** Gstr2bFileOut */
+        Gstr2bFileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
+            /** Generated On */
+            generated_on: string | null;
+            /** Id */
+            id: string;
+            /** Other Counts */
+            other_counts: {
+                [key: string]: number;
+            };
+            /** Period */
+            period: string | null;
+            /** Record Count */
+            record_count: number | null;
+            /** Reject Message */
+            reject_message: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "received" | "read" | "rejected";
+        };
+        /** Gstr2bFileStartIn */
+        Gstr2bFileStartIn: {
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** Gstr2bFileStartOut */
+        Gstr2bFileStartOut: {
+            /** File Id */
+            file_id: string;
+            upload: components["schemas"]["Gstr2bPresignedPostOut"];
+        };
+        /** Gstr2bJobRef */
+        Gstr2bJobRef: {
+            /** Job Id */
+            job_id: string;
+        };
+        /** Gstr2bOverviewOut */
+        Gstr2bOverviewOut: {
+            /** Files */
+            files: components["schemas"]["Gstr2bFileOut"][];
+            /** Periods */
+            periods: components["schemas"]["Gstr2bPeriodOut"][];
+        };
+        /** Gstr2bPeriodOut */
+        Gstr2bPeriodOut: {
+            file: components["schemas"]["Gstr2bFileOut"];
+            /** Period */
+            period: string;
+            /** Replaced */
+            replaced: number;
+        };
+        /** Gstr2bPresignedPostOut */
+        Gstr2bPresignedPostOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Url */
+            url: string;
+        };
+        /** Gstr2bRecordOut */
+        Gstr2bRecordOut: {
+            amounts: components["schemas"]["Gstr2bAmountsOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "invoice" | "credit" | "debit";
+            /** Itc Available */
+            itc_available: boolean;
+            /** Itc Reason */
+            itc_reason: string | null;
+            /** Original Number */
+            original_number: string | null;
+            /** Position */
+            position: number;
+            /** Reverse Charge */
+            reverse_charge: boolean;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "b2b" | "b2ba" | "cdnr" | "cdnra";
+            /** Supplier Filed On */
+            supplier_filed_on: string | null;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name: string | null;
+            /** Supplier Period */
+            supplier_period: string | null;
+        };
+        /** Gstr2bReportOut */
+        Gstr2bReportOut: {
+            /** At Risk */
+            at_risk: string;
+            counts: components["schemas"]["Gstr2bCountsOut"];
+            file: components["schemas"]["Gstr2bFileOut"];
+            /** Missing */
+            missing: components["schemas"]["Gstr2bBillOut"][];
+            /** Period */
+            period: string;
+            /** Replaced */
+            replaced: components["schemas"]["Gstr2bFileOut"][];
+            /** Results */
+            results: components["schemas"]["Gstr2bResultOut"][];
+        };
+        /** Gstr2bResultOut */
+        Gstr2bResultOut: {
+            /** At Risk */
+            at_risk: string;
+            bill: components["schemas"]["Gstr2bBillOut"] | null;
+            /** Differs */
+            differs: string[];
+            /**
+             * Ims
+             * @enum {string}
+             */
+            ims: "accept" | "accept_if_same" | "accept_lower" | "pending_higher" | "pending_tax_type" | "pending_find_bill" | "check_number" | "accept_credit" | "ask_supplier_credit" | "no_ims_rcm" | "no_ims_itc";
+            record: components["schemas"]["Gstr2bRecordOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "matched" | "date_differs" | "amounts_differ" | "possible" | "only_in_2b" | "itc_not_available";
+        };
         /** HSNRowOut */
         HSNRowOut: {
             /** Cess */
@@ -5104,6 +5642,44 @@ export interface components {
             inviter_name: string | null;
             /** Role */
             role: string;
+        };
+        /** InvoicePaymentsOut */
+        InvoicePaymentsOut: {
+            /** Balance */
+            balance: string;
+            /** Credited */
+            credited: string;
+            /** Debited */
+            debited: string;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /** Document Id */
+            document_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Is Practice */
+            is_practice: boolean;
+            /** Overdue Days */
+            overdue_days: number;
+            /** Payments */
+            payments: components["schemas"]["PaymentOut"][];
+            /** Received */
+            received: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unpaid" | "part_paid" | "paid" | "overpaid" | "cancelled";
+            /** Total */
+            total: string;
         };
         /** InvoicingPlanOut */
         InvoicingPlanOut: {
@@ -5393,6 +5969,12 @@ export interface components {
             /** Businesses */
             businesses: components["schemas"]["MyBusiness"][];
             /**
+             * @default {
+             *       "client_workspace": false
+             *     }
+             */
+            features: components["schemas"]["Features"];
+            /**
              * Is Support
              * @default false
              */
@@ -5505,6 +6087,46 @@ export interface components {
             /** Series */
             series: components["schemas"]["SeriesOut"][];
         };
+        /** OpenInvoiceOut */
+        OpenInvoiceOut: {
+            /** Balance */
+            balance: string;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /** Document Id */
+            document_id: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Is Practice */
+            is_practice: boolean;
+            /** Overdue Days */
+            overdue_days: number;
+            /** Received */
+            received: string;
+            /** Total */
+            total: string;
+        };
+        /** OpenInvoicesOut */
+        OpenInvoicesOut: {
+            /** Customer Id */
+            customer_id: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /** Invoices */
+            invoices: components["schemas"]["OpenInvoiceOut"][];
+            /** Name */
+            name: string | null;
+            /** Owed */
+            owed: string;
+        };
         /** OperatorGstinIn */
         OperatorGstinIn: {
             /** Value */
@@ -5575,6 +6197,81 @@ export interface components {
              * @constant
              */
             status: "password_set";
+        };
+        /** PaymentIn */
+        PaymentIn: {
+            /** Amount */
+            amount: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque" | "card" | "other";
+            /** Note */
+            note?: string | null;
+            /** Received On */
+            received_on?: string | null;
+            /** Reference */
+            reference?: string | null;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /** Amount */
+            amount: string;
+            /** Id */
+            id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque" | "card" | "other";
+            /** Mode Label */
+            mode_label: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Reference */
+            reference: string | null;
+            /** Removed */
+            removed: boolean;
+            /** Removed At */
+            removed_at: string | null;
+            /** Removed Reason */
+            removed_reason: string | null;
+        };
+        /** PaymentRemoveIn */
+        PaymentRemoveIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** PaymentSettingsIn */
+        PaymentSettingsIn: {
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Upi Name */
+            upi_name?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** PaymentSettingsOut */
+        PaymentSettingsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Upi Name */
+            upi_name?: string | null;
+            /** Version */
+            version?: number | null;
         };
         /** PdfRef */
         PdfRef: {
@@ -6604,6 +7301,25 @@ export interface components {
             code: "not_open" | "blocks" | "debit_notes" | "reconciliation" | "period_gate";
             /** Message */
             message: string;
+        };
+        /** ReceivablesOut */
+        ReceivablesOut: {
+            buckets: components["schemas"]["AgeBucketsOut"];
+            /** Customers */
+            customers: components["schemas"]["CustomerOwedOut"][];
+            /** Open Invoices */
+            open_invoices: number;
+            /** Overdue */
+            overdue: string;
+            /** Overdue Invoices */
+            overdue_invoices: number;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Total */
+            total: string;
         };
         /** RecoveryBody */
         RecoveryBody: {
@@ -8581,6 +9297,76 @@ export interface operations {
             };
         };
     };
+    get_invoice_payments_api_v1_b__business_id__documents__document_id__payments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_payment_api_v1_b__business_id__documents__document_id__payments_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                document_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     document_pdf_request_api_v1_b__business_id__documents__document_id__pdf_post: {
         parameters: {
             query?: never;
@@ -9012,6 +9798,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FrequencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_b__business_id__gstr2b_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_file_api_v1_b__business_id__gstr2b_files_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Gstr2bFileStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bFileStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_b__business_id__gstr2b_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_file_api_v1_b__business_id__gstr2b_files__file_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bJobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    period_report_api_v1_b__business_id__gstr2b_periods__period__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bReportOut"];
                 };
             };
             /** @description Validation Error */
@@ -9648,6 +10598,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrossCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payment_settings_api_v1_b__business_id__payments_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_payment_settings_api_v1_b__business_id__payments_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_payment_api_v1_b__business_id__payments__payment_id__remove_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                payment_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRemoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePaymentsOut"];
                 };
             };
             /** @description Validation Error */
@@ -11114,6 +12168,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_receivables_api_v1_b__business_id__receivables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_open_invoices_api_v1_b__business_id__receivables_invoices_get: {
+        parameters: {
+            query?: {
+                customer_id?: string | null;
+                cash?: boolean;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvoicesOut"];
                 };
             };
             /** @description Validation Error */
@@ -13123,6 +14242,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyBusinessesOut"];
+                };
+            };
+        };
+    };
+    my_clients_api_v1_me_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientsOut"];
                 };
             };
         };

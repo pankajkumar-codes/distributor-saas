@@ -1,0 +1,207 @@
+{
+ "chksum": "masked",
+ "data": {
+  "gstin": "19AAPFU0939F1ZS",
+  "rtnprd": "072026",
+  "version": "1.0",
+  "gendt": "14-08-2026",
+  "docdata": {
+   "b2b": [
+    {
+     "ctin": "19DEMOS1111S1Z1",
+     "trdnm": "Sample Supplier One",
+     "supprd": "072026",
+     "supfildt": "11-08-2026",
+     "inv": [
+      {
+       "inum": "SUP-1",
+       "typ": "R",
+       "dt": "03-07-2026",
+       "val": 354,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 300,
+       "igst": 0,
+       "cgst": 27,
+       "sgst": 27,
+       "cess": 0
+      },
+      {
+       "inum": "SUP/0042",
+       "typ": "R",
+       "dt": "10-07-2026",
+       "val": 1180,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 1000,
+       "igst": 0,
+       "cgst": 90,
+       "sgst": 90,
+       "cess": 0
+      }
+     ]
+    },
+    {
+     "ctin": "19DEMOS1111S1Z1",
+     "trdnm": "Sample Supplier One",
+     "supprd": "072026",
+     "supfildt": "11-08-2026",
+     "inv": [
+      {
+       "inum": "SUP-9",
+       "typ": "R",
+       "dt": "12-07-2026",
+       "val": 590,
+       "pos": "19",
+       "rev": "Y",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 500,
+       "igst": 0,
+       "cgst": 45,
+       "sgst": 45,
+       "cess": 0
+      }
+     ]
+    },
+    {
+     "ctin": "07DEMOT2222T1Z2",
+     "trdnm": "Sample Supplier Two",
+     "supprd": "072026",
+     "supfildt": "10-08-2026",
+     "inv": [
+      {
+       "inum": "DL-77",
+       "typ": "R",
+       "dt": "15-07-2026",
+       "val": 2360,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 2000,
+       "igst": 360,
+       "cgst": 0,
+       "sgst": 0,
+       "cess": 0
+      },
+      {
+       "inum": "DL-78",
+       "typ": "R",
+       "dt": "16-07-2026",
+       "val": 118,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "N",
+       "rsn": "P",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 100,
+       "igst": 0,
+       "cgst": 9,
+       "sgst": 9,
+       "cess": 0
+      }
+     ]
+    }
+   ],
+   "cdnr": [
+    {
+     "ctin": "19DEMOS1111S1Z1",
+     "trdnm": "Sample Supplier One",
+     "supprd": "072026",
+     "supfildt": "11-08-2026",
+     "nt": [
+      {
+       "ntnum": "CN-1",
+       "typ": "C",
+       "suptyp": "R",
+       "dt": "20-07-2026",
+       "val": 118,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 100,
+       "igst": 0,
+       "cgst": 9,
+       "sgst": 9,
+       "cess": 0
+      }
+     ]
+    }
+   ],
+   "b2ba": [
+    {
+     "ctin": "19DEMOS1111S1Z1",
+     "trdnm": "Sample Supplier One",
+     "supprd": "072026",
+     "supfildt": "11-08-2026",
+     "inv": [
+      {
+       "inum": "SUP-5",
+       "typ": "R",
+       "dt": "05-06-2026",
+       "val": 472,
+       "pos": "19",
+       "rev": "N",
+       "itcavl": "Y",
+       "rsn": "",
+       "diffprcnt": 1,
+       "srctyp": "Upload",
+       "txval": 400,
+       "igst": 0,
+       "cgst": 36,
+       "sgst": 36,
+       "cess": 0,
+       "oinum": "SUP-05",
+       "oidt": "05-06-2026"
+      }
+     ]
+    }
+   ],
+   "impg": [
+    {
+     "refdt": "01-07-2026",
+     "portcode": "INMAA1",
+     "boenum": "1234567",
+     "boedt": "01-07-2026",
+     "txval": 1000,
+     "igst": 180,
+     "cess": 0
+    }
+   ],
+   "isd": [
+    {
+     "ctin": "19DEMOI3333I1Z3",
+     "trdnm": "Sample ISD",
+     "doclist": [
+      {
+       "doctyp": "ISD",
+       "docnum": "ISD-1",
+       "docdt": "05-07-2026",
+       "igst": 10,
+       "cgst": 0,
+       "sgst": 0,
+       "cess": 0
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
