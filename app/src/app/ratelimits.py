@@ -64,6 +64,8 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/upload-bundles/{{bundle_id}}/complete"): "upload",
     ("POST", f"{P}/purchase-files"): "upload",
     ("POST", f"{P}/purchase-files/{{file_id}}/complete"): "upload",
+    ("POST", f"{P}/gstr2b/files"): "upload",
+    ("POST", f"{P}/gstr2b/files/{{file_id}}/complete"): "upload",
     ("POST", f"{P}/product-imports"): "upload",
     ("POST", f"{P}/product-imports/{{import_id}}/complete"): "upload",
     # rebuild

@@ -741,6 +741,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/gstr2b": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The periods uploaded (each with the file that is matched) and the latest uploads, rejected ones included.
+         *     A 404 while the switch is off, which is how the screens know to hide.
+         */
+        get: operations["overview_api_v1_b__business_id__gstr2b_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start File
+         * @description A GSTR-2B file and a presigned POST for exactly its key, type and declared size.
+         */
+        post: operations["start_file_api_v1_b__business_id__gstr2b_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_b__business_id__gstr2b_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/files/{file_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete File
+         * @description The upload finished: check it is there, then queue the read. Calling it again returns the same job.
+         */
+        post: operations["complete_file_api_v1_b__business_id__gstr2b_files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/gstr2b/periods/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Period Report
+         * @description The period's matching, from its latest read file and the bills confirmed now. `period` is YYYY-MM.
+         */
+        get: operations["period_report_api_v1_b__business_id__gstr2b_periods__period__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/home": {
         parameters: {
             query?: never;
@@ -5078,6 +5176,207 @@ export interface components {
             status: string | null;
             /** Trade Name */
             trade_name: string | null;
+        };
+        /** Gstr2bAmountsOut */
+        Gstr2bAmountsOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Igst */
+            igst: string;
+            /** Sgst */
+            sgst: string;
+            /** Tax */
+            tax: string;
+            /** Taxable Value */
+            taxable_value: string;
+        };
+        /** Gstr2bBillOut */
+        Gstr2bBillOut: {
+            amounts: components["schemas"]["Gstr2bAmountsOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bill" | "credit" | "debit";
+            /** Number */
+            number: string;
+            /** Reverse Charge */
+            reverse_charge: boolean;
+            /** Review Id */
+            review_id: string;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name: string | null;
+        };
+        /** Gstr2bCountsOut */
+        Gstr2bCountsOut: {
+            /** Matched */
+            matched: number;
+            /** Missing */
+            missing: number;
+            /** Need A Look */
+            need_a_look: number;
+            /** Only In 2B */
+            only_in_2b: number;
+        };
+        /** Gstr2bFileOut */
+        Gstr2bFileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
+            /** Generated On */
+            generated_on: string | null;
+            /** Id */
+            id: string;
+            /** Other Counts */
+            other_counts: {
+                [key: string]: number;
+            };
+            /** Period */
+            period: string | null;
+            /** Record Count */
+            record_count: number | null;
+            /** Reject Message */
+            reject_message: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "received" | "read" | "rejected";
+        };
+        /** Gstr2bFileStartIn */
+        Gstr2bFileStartIn: {
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** Gstr2bFileStartOut */
+        Gstr2bFileStartOut: {
+            /** File Id */
+            file_id: string;
+            upload: components["schemas"]["Gstr2bPresignedPostOut"];
+        };
+        /** Gstr2bJobRef */
+        Gstr2bJobRef: {
+            /** Job Id */
+            job_id: string;
+        };
+        /** Gstr2bOverviewOut */
+        Gstr2bOverviewOut: {
+            /** Files */
+            files: components["schemas"]["Gstr2bFileOut"][];
+            /** Periods */
+            periods: components["schemas"]["Gstr2bPeriodOut"][];
+        };
+        /** Gstr2bPeriodOut */
+        Gstr2bPeriodOut: {
+            file: components["schemas"]["Gstr2bFileOut"];
+            /** Period */
+            period: string;
+            /** Replaced */
+            replaced: number;
+        };
+        /** Gstr2bPresignedPostOut */
+        Gstr2bPresignedPostOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Url */
+            url: string;
+        };
+        /** Gstr2bRecordOut */
+        Gstr2bRecordOut: {
+            amounts: components["schemas"]["Gstr2bAmountsOut"];
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "invoice" | "credit" | "debit";
+            /** Itc Available */
+            itc_available: boolean;
+            /** Itc Reason */
+            itc_reason: string | null;
+            /** Original Number */
+            original_number: string | null;
+            /** Position */
+            position: number;
+            /** Reverse Charge */
+            reverse_charge: boolean;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "b2b" | "b2ba" | "cdnr" | "cdnra";
+            /** Supplier Filed On */
+            supplier_filed_on: string | null;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name: string | null;
+            /** Supplier Period */
+            supplier_period: string | null;
+        };
+        /** Gstr2bReportOut */
+        Gstr2bReportOut: {
+            /** At Risk */
+            at_risk: string;
+            counts: components["schemas"]["Gstr2bCountsOut"];
+            file: components["schemas"]["Gstr2bFileOut"];
+            /** Missing */
+            missing: components["schemas"]["Gstr2bBillOut"][];
+            /** Period */
+            period: string;
+            /** Replaced */
+            replaced: components["schemas"]["Gstr2bFileOut"][];
+            /** Results */
+            results: components["schemas"]["Gstr2bResultOut"][];
+        };
+        /** Gstr2bResultOut */
+        Gstr2bResultOut: {
+            /** At Risk */
+            at_risk: string;
+            bill: components["schemas"]["Gstr2bBillOut"] | null;
+            /** Differs */
+            differs: string[];
+            /**
+             * Ims
+             * @enum {string}
+             */
+            ims: "accept" | "accept_if_same" | "accept_lower" | "pending_higher" | "pending_tax_type" | "pending_find_bill" | "check_number" | "accept_credit" | "ask_supplier_credit" | "no_ims_rcm" | "no_ims_itc";
+            record: components["schemas"]["Gstr2bRecordOut"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "matched" | "date_differs" | "amounts_differ" | "possible" | "only_in_2b" | "itc_not_available";
         };
         /** HSNRowOut */
         HSNRowOut: {
@@ -9442,6 +9741,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FrequencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_b__business_id__gstr2b_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_file_api_v1_b__business_id__gstr2b_files_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Gstr2bFileStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bFileStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_b__business_id__gstr2b_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_file_api_v1_b__business_id__gstr2b_files__file_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bJobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    period_report_api_v1_b__business_id__gstr2b_periods__period__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr2bReportOut"];
                 };
             };
             /** @description Validation Error */

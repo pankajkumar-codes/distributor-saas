@@ -6,6 +6,7 @@
   .\demo.ps1            start the demo (about 5 minutes the first time) and show sign-up codes here
   .\demo.ps1 -Finalize  start with finalize and live numbering available (an owner turns live on in Settings)
   .\demo.ps1 -CaWorkspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
+  .\demo.ps1 -Gstr2b    start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
   .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
@@ -24,7 +25,8 @@ param(
     [Parameter(Position = 0)][string]$Command = "start",
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Rest,
     [switch]$Finalize,
-    [switch]$CaWorkspace
+    [switch]$Gstr2b,
+    [switch]$CaWorkspace,
     [switch]$Payments
 )
 
@@ -98,6 +100,13 @@ switch ($Command.ToLower()) {
             if ($LASTEXITCODE -ne 0) { Stop-Here "Adding the demo accountant failed." "Run '.\demo.ps1 stop' and try again." }
             Say "The client view for accountants is on in this demo only." Yellow
             Say "Sign in as ca@example.com (password Seven-Lamps-42!) and open Your businesses > Open client view, or go to /clients." Yellow
+        }
+        if ($Gstr2b) {
+            Get-Content -Raw "demo\enable-gstr2b.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching GSTR-2B matching on failed." "Run '.\demo.ps1 stop' and start again without -Gstr2b." }
+            Say "GSTR-2B matching is on in this demo only." Yellow
+            Say "Open Purchase invoices > Match with GSTR-2B and upload demo\samples\gstr2b-sample.json (made-up data)." Yellow
+            Say "To see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27." Yellow
         }
         if ($Payments) {
             Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
