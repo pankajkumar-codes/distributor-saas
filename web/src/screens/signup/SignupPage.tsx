@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { withStart } from "../../auth/startIntent";
 import { CodeStep } from "./CodeStep";
 import { EmailStep } from "./EmailStep";
 
@@ -20,6 +21,7 @@ export function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const step2 = codeState(location.state);
+  const here = withStart("/signup", location.search); // #624: keeps ?start=marketplace through both steps
 
   if (!step2) {
     return (
@@ -29,7 +31,7 @@ export function SignupPage() {
         onSent={(sentTo, chosen) => {
           setEmail(sentTo);
           setPassword(chosen);
-          navigate("/signup", { state: { email: sentTo, sentAt: Date.now() } satisfies CodeState });
+          navigate(here, { state: { email: sentTo, sentAt: Date.now() } satisfies CodeState });
         }}
       />
     );
@@ -39,10 +41,10 @@ export function SignupPage() {
       email={step2.email}
       sentAt={step2.sentAt}
       password={password}
-      onResent={(sentAt) => navigate("/signup", { replace: true, state: { email: step2.email, sentAt } })}
+      onResent={(sentAt) => navigate(here, { replace: true, state: { email: step2.email, sentAt } })}
       onBack={() => {
         setEmail(step2.email);
-        navigate("/signup", { replace: true, state: null });
+        navigate(here, { replace: true, state: null });
       }}
       onPasswordChange={setPassword}
     />

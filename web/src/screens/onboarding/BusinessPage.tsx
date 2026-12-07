@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { api, call } from "../../api/client";
 import { useStateCodes } from "../../api/useStateCodes";
@@ -18,6 +18,7 @@ import { RadioGroup } from "../../kit/RadioGroup";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
 import { warningText } from "./warnings";
+import { startFrom } from "../../auth/startIntent";
 
 type NewBusiness = components["schemas"]["NewBusinessProfile"];
 type Created = components["schemas"]["NewBusinessOut"];
@@ -108,6 +109,7 @@ function LookupNote({ lookup, gstin }: { lookup: { isPending: boolean; isError: 
  */
 export function BusinessPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const states = useStateCodes();
   const keys = useRef({ business: crypto.randomUUID(), frequency: crypto.randomUUID() });
@@ -179,7 +181,11 @@ export function BusinessPage() {
     lookup.mutate(check.normalised);
   }, [kind, check.ok, check.normalised, gstinStateUnknown]);
 
-  const finish = (id: string, warnings: string[]) => navigate(`/b/${id}/home`, { replace: true, state: { warnings } });
+  // #624: a seller who came for the free marketplace summary goes straight to the upload. Setup warnings need Home.
+  const finish = (id: string, warnings: string[]) =>
+    startFrom(location.search) === "marketplace" && warnings.length === 0
+      ? navigate(`/b/${id}/uploads`, { replace: true })
+      : navigate(`/b/${id}/home`, { replace: true, state: { warnings } });
 
   const choose = useMutation<components["schemas"]["FrequencyOut"], ApiError, { id: string; frequency: Frequency; warnings: string[] }>({
     mutationFn: ({ id, frequency }) =>

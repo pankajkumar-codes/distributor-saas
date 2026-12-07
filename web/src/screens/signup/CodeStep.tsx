@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, call } from "../../api/client";
 import type { components } from "../../api/schema";
 import { errorText, type ApiError } from "../../api/errors";
 import { startSession } from "../../auth/session";
+import { withStart } from "../../auth/startIntent";
 import { AuthPage } from "../../kit/AuthPage";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -43,6 +44,7 @@ export function countdown(ms: number) {
 
 export function CodeStep({ email, sentAt, password, onResent, onBack, onPasswordChange }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const now = useNow();
   const [code, setCode] = useState("");
   const [incomplete, setIncomplete] = useState<string>();
@@ -54,7 +56,7 @@ export function CodeStep({ email, sentAt, password, onResent, onBack, onPassword
       call(() => api.POST("/api/v1/auth/signup/verify", { body: { email, code, password } }), { refresh: false }),
     onSuccess: (done) => {
       startSession(done.access_token, done.expires_in);
-      navigate("/onboarding/business", { replace: true }); // drops the entry holding the email
+      navigate(withStart("/onboarding/business", location.search), { replace: true }); // drops the entry holding the email
     },
   });
   const resend = useMutation<unknown, ApiError>({

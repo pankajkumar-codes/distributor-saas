@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -57,6 +57,19 @@ async function enterCode(code = "123456") {
 }
 
 describe("sign-up", () => {
+  it("carries the free-summary start from the landing page through both steps to setup, in the URL only (#624)", async () => {
+    window.history.replaceState(null, "", "/signup?start=marketplace");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<App />);
+    await stepOne();
+    expect(window.location.pathname + window.location.search).toBe("/signup?start=marketplace");
+    reply(VERIFY, VERIFIED);
+    reply(STATES, { status: 200, body: [] });
+    await enterCode();
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/onboarding/business?start=marketplace"));
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
   it("keeps the email out of the URL and storage, and lands on onboarding with the token in memory", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     render(<App />);
