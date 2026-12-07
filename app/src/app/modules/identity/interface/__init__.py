@@ -183,3 +183,18 @@ def team_started(tx: Session) -> bool:
              " or exists (select 1 from identity.invitations where status = 'pending' and expires_at > now()"
              "         and business_id = nullif(current_setting('app.tenant_id', true), '')::uuid)")
     ).scalar())
+
+
+def due_reminder_owners(tx: Session) -> list[tuple[uuid.UUID, uuid.UUID]]:
+    """(business_id, user_id) of every active owner of every active business, IDs only, for the daily due-date
+    reminder task (issue #616, D-143). The one read across businesses; the task does the rest in each business's own
+    unit of work."""
+    return [(r.business_id, r.user_id) for r in
+            tx.execute(text("select business_id, user_id from identity.auth_due_reminder_owners()"))]
+
+
+def own_email(tx: Session) -> str | None:
+    """The signed-in user's own email (users_self), or None."""
+    return tx.execute(
+        text("select email from identity.users where id = nullif(current_setting('app.user_id', true), '')::uuid")
+    ).scalar()

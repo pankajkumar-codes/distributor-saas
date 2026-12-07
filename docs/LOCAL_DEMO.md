@@ -152,6 +152,21 @@ them, start the demo with the switch (combine it with `--finalize` so you can is
 > else. To turn it on for real, add a later `payments.enabled` row with value "true" to `refdata/values/payments.yaml`
 > once Pankaj approves.
 
+### Trying the due-date reminder emails
+
+The due-date reminder emails (#616, D-143, `docs/DUE_REMINDERS.md`) are **off in the product** until Pankaj switches
+them on. With the demo running, in a second terminal:
+
+```bash
+./demo.sh reminders 2026-12-08        # Windows: .\demo.ps1 reminders 2026-12-08
+./demo.sh codes                       # the emails, printed in full
+```
+
+The date is optional (default: today) and stands in for "today", so you can see a return that is due in 3 days or
+fewer, or overdue by up to 7 days. The business needs a filing frequency first. Running it twice sends nothing new.
+
+> **Demo only**: `demo/enable-due-reminders.sql` turns the switch on in this throwaway database and nowhere else.
+
 ### Trying the invoice signature
 
 The optional invoice signature (#601, D-138) is **off in the product** until Pankaj switches it on. To try it:

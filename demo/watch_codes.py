@@ -13,7 +13,7 @@ from pathlib import Path
 path = Path(sys.argv[1] if len(sys.argv) > 1 else "build/mail/outbox.jsonl")
 hide = os.environ.get("HIDE_EMAIL", "")  # only this address's SIGN-UP code is hidden
 pos = path.stat().st_size if path.exists() else 0  # only mail that arrives from now on
-print("Watching for sign-up, password-reset and two-step codes and team invitation links. They will appear here.", flush=True)
+print("Watching for sign-up, password-reset and two-step codes, team invitation links and due-date reminders. They will appear here.", flush=True)
 while True:
     if path.exists() and path.stat().st_size > pos:
         with path.open("rb") as f:
@@ -34,6 +34,13 @@ while True:
                 print(f"\n  INVITATION for {m['to']} ({params.get('inviter_name', '')} invites them to {params.get('business_name', '')} "
                       f"as {params.get('role_label', '')}).\n  Open this link in a browser where you are signed out, "
                       f"or signed in as {m['to']}:\n\n      {params['link']}\n", flush=True)
+                continue
+            if m["template"] == "return_due":
+                # A due-date reminder (#616): printed whole, as the owner would read it.
+                from platform_common.mail_templates import render
+
+                subject, body = render("return_due", params)
+                print(f"\n  EMAIL to {m['to']}: {subject}\n\n" + "\n".join(f"      {ln}" for ln in body.splitlines()) + "\n", flush=True)
                 continue
             code = params.get("code")
             what = {"signup_code": "SIGN-UP CODE", "reset_code": "PASSWORD RESET CODE", "demo_totp_code": "TWO-STEP CODE"}.get(m["template"], m["template"])
