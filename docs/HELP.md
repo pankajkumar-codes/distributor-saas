@@ -21,7 +21,7 @@ All text is in `web/src/screens/help/helpContent.ts`. Rules for editing it:
 | Field | True when refdata is true | Help answers it decides |
 |---|---|---|
 | `client_workspace` | `workspace.clients.enabled` | All clients view |
-| `live_invoices` | `sales.finalize.enabled` | "How do I start making real invoices?" instead of "What is a practice invoice?" |
+| `live_invoices` | both `sales.finalize.enabled` and `sales.finalize.live` (live numbering can be turned on) | "How do I start making real invoices?" instead of "What is a practice invoice?" |
 | `payments` | `payments.enabled` | Record payment, Money owed, WhatsApp reminder, UPI QR |
 | `gstr2b` | `purchases.gstr2b.enabled` | Match with GSTR-2B |
 | `signature` | `invoice.signature.enabled` | Invoice signature |

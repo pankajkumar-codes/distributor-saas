@@ -42,7 +42,7 @@ class Features(BaseModel):
 
     client_workspace: bool = False  # refdata workspace.clients.enabled: the client view (D-135)
     # The rest only decide which Help answers show (#615): each module still refuses its own routes while off.
-    live_invoices: bool = False  # sales.finalize.enabled: real invoice numbers, not practice invoices
+    live_invoices: bool = False  # sales.finalize.enabled and sales.finalize.live: live numbering can be turned on
     payments: bool = False  # payments.enabled (D-137)
     gstr2b: bool = False  # purchases.gstr2b.enabled (D-136)
     signature: bool = False  # invoice.signature.enabled (D-138)
@@ -53,7 +53,7 @@ class Features(BaseModel):
 # Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
 FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
     "client_workspace": ("workspace.clients.enabled",),
-    "live_invoices": ("sales.finalize.enabled",),
+    "live_invoices": ("sales.finalize.enabled", "sales.finalize.live"),
     "payments": ("payments.enabled",),
     "gstr2b": ("purchases.gstr2b.enabled",),
     "signature": ("invoice.signature.enabled",),
