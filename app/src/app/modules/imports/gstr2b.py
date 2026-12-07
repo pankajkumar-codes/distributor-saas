@@ -5,7 +5,8 @@ Off until refdata `purchases.gstr2b.enabled` is true: every route checks `enable
 
 A file arrives like a purchase bill (a presigned POST, then `complete` queues a read job). The job reads the JSON with
 `parse`, a pure function that refuses anything it does not recognise rather than guessing (CLAUDE.md 10, 12): the field
-names follow GSTN's published GSTR-2B layout and are unverified until a real, masked download is read (OQ-2B-1). Files
+names follow GSTN's published GSTR-2B layout, checked against one real download for `b2b` and `cdnr` (#609, see the
+spec); `b2ba` and `cdnra` are still unverified (OQ-2B-1). Files
 and records are kept; records are insert-only. Matching (`match`) is pure too and runs when the screen asks, so a bill
 confirmed later is matched without rewriting anything. Kartaa only suggests an IMS action; it never acts on the portal.
 

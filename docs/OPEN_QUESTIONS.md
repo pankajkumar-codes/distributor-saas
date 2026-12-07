@@ -468,7 +468,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).
 
 ## GSTR-2B matching (2026-12-06, #597, D-136, `docs/GSTR2B_MATCHING.md`)
-- **OQ-2B-1 (Pankaj):** one real GSTR-2B JSON download, masked, to confirm the field names the reader expects (never committed).
+- **OQ-2B-1 (Pankaj): answered 2026-12-07 for `b2b` and `cdnr`** (#609). Pankaj's real October 2026 download was read locally and never committed: every record was read and the parsed totals equal the file's own `cpsumm`. The made-up fixture `portal-shape-102026.json` keeps that shape. Still open: `b2ba`/`cdnra` amendments (none in that file), and what `imsStatus` values other than `N` mean.
 - **OQ-2B-2 (Pankaj):** the same month's GSTR-2B Excel download, to add Excel upload.
 - **OQ-2B-3 (CA expert): answered 2026-12-06** (`team/program-lead/ca-gstr2b-matching-ims-answer-v1.md`). Rs 1.00 per head is fine as a label; never match IGST against CGST + SGST; IMS wording folded into the screen.
 - **OQ-2B-4 (Pankaj, later):** a composition-scheme setting, so the IMS hints can be hidden for composition sellers.
