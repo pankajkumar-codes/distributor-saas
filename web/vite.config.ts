@@ -15,6 +15,9 @@ const api = { "/api": process.env.API_URL ?? "http://localhost:8000" };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const landing = resolve(here, "..", "landing");
+// The support contact shown on the app's Help page (#615) is the landing page's own `support_contact`, so it changes in
+// one place. Read at build time; a build without landing/ next to web/ fails here rather than ship no contact.
+const supportContact: string = JSON.parse(readFileSync(join(landing, "site.config.json"), "utf8")).support_contact ?? "";
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 
 /**
@@ -64,6 +67,7 @@ function landingAtRoot(): Plugin {
 
 export default defineConfig({
   plugins: [react(), landingAtRoot()],
+  define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact) },
   // No data: URIs: the CDN's CSP (default-src 'self') would block an inlined font subset.
   // No source maps in production (#516): scripts/check-no-sourcemaps.mjs fails the build if any appear.
   build: { assetsInlineLimit: 0, sourcemap: false },

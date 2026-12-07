@@ -12,7 +12,7 @@ from sqlalchemy import text
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.business.interface import NewBusinessProfile
-from app.modules.refdata import value_on
+from app.modules.refdata import RefdataMissing, value_on
 from platform_common.authprovider import AuthProvider
 from platform_common.auth import current_caller
 from platform_common.clock import Clock, get_clock
@@ -41,6 +41,39 @@ class Features(BaseModel):
     """Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off."""
 
     client_workspace: bool = False  # refdata workspace.clients.enabled: the client view (D-135)
+    # The rest only decide which Help answers show (#615): each module still refuses its own routes while off.
+    live_invoices: bool = False  # sales.finalize.enabled: real invoice numbers, not practice invoices
+    payments: bool = False  # payments.enabled (D-137)
+    gstr2b: bool = False  # purchases.gstr2b.enabled (D-136)
+    signature: bool = False  # invoice.signature.enabled (D-138)
+    bill_reader: bool = False  # imports.purchase.ai_reader_enabled (D-134)
+    amazon_returns: bool = False  # every Amazon MTR profile's treatment_confirmed: Amazon rows can go into a return
+
+
+# Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
+FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
+    "client_workspace": ("workspace.clients.enabled",),
+    "live_invoices": ("sales.finalize.enabled",),
+    "payments": ("payments.enabled",),
+    "gstr2b": ("purchases.gstr2b.enabled",),
+    "signature": ("invoice.signature.enabled",),
+    "bill_reader": ("imports.purchase.ai_reader_enabled",),
+    "amazon_returns": (
+        "imports.profile.amazon_mtr_b2c_v1.treatment_confirmed",
+        "imports.profile.amazon_mtr_b2b_v1.treatment_confirmed",
+    ),
+}
+
+
+def _on(tx, key: str, today) -> bool:
+    try:
+        return value_on(tx, key, today) is True
+    except RefdataMissing:
+        return False
+
+
+def features_on(tx, today) -> Features:
+    return Features(**{name: all(_on(tx, k, today) for k in keys) for name, keys in FEATURE_SWITCHES.items()})
 
 
 class MyBusinessesOut(BaseModel):
@@ -213,7 +246,7 @@ def my_businesses(uow: MeUoW, clock: Annotated[Clock, Depends(get_clock)]) -> My
             text("select is_support from identity.users where id = :me"), {"me": uow.principal.user_id}
         ).scalar()
     )
-    features = Features(client_workspace=value_on(uow.tx, "workspace.clients.enabled", clock.today()) is True)
+    features = features_on(uow.tx, clock.today())
     uow.become_read_only()
     return MyBusinessesOut(
         businesses=[
