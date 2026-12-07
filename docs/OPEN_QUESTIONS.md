@@ -246,7 +246,7 @@ Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "
 4. **GitHub:** the `prod` environment with required reviewers, main only, its variables and the Cloudflare secret.
 5. **Approve the first production deploy** (paid resources, about USD 49 a month).
 6. **SES production access** for the domain, so invites reach any address.
-7. **Support contact** and the landing placeholders (`landing/site.config.json`).
+7. **Support contact** and the landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
 8. **Privacy policy and terms**, written or checked by a lawyer, before businesses upload GST data; and the breach-reporting obligations (CERT-In directions, DPDP Act) confirmed.
 9. **A human CA check** of the filing rules and the **portal test upload** of a Kartaa GSTR-1 file, before customers file from Kartaa's files (not needed to deploy).
 10. **Own GST registration:** the earlier rule was "before production"; decide whether it still comes before a free test launch.

@@ -5302,9 +5302,39 @@
       "Features": {
         "description": "Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.",
         "properties": {
+          "amazon_returns": {
+            "default": false,
+            "title": "Amazon Returns",
+            "type": "boolean"
+          },
+          "bill_reader": {
+            "default": false,
+            "title": "Bill Reader",
+            "type": "boolean"
+          },
           "client_workspace": {
             "default": false,
             "title": "Client Workspace",
+            "type": "boolean"
+          },
+          "gstr2b": {
+            "default": false,
+            "title": "Gstr2B",
+            "type": "boolean"
+          },
+          "live_invoices": {
+            "default": false,
+            "title": "Live Invoices",
+            "type": "boolean"
+          },
+          "payments": {
+            "default": false,
+            "title": "Payments",
+            "type": "boolean"
+          },
+          "signature": {
+            "default": false,
+            "title": "Signature",
             "type": "boolean"
           }
         },
@@ -8364,7 +8394,13 @@
           "features": {
             "$ref": "#/components/schemas/Features",
             "default": {
-              "client_workspace": false
+              "amazon_returns": false,
+              "bill_reader": false,
+              "client_workspace": false,
+              "gstr2b": false,
+              "live_invoices": false,
+              "payments": false,
+              "signature": false
             }
           },
           "is_support": {

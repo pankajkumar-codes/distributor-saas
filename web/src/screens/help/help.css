@@ -1,0 +1,20 @@
+/* Help (#615): the app's own panels and type; the same rules on a laptop, a phone and the Android app. */
+.help h1 { margin-bottom: 4px; }
+.help .ph-sub { max-width: 44rem; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 14px; }
+.help-toc a, .help-go { color: var(--accent); }
+.help-steps { margin: 0; padding-left: 36px; }
+.help-steps li { margin: 0 0 12px; padding-left: 4px; }
+.help-steps li::marker { color: var(--accent); font-weight: 600; }
+.help-steps li:last-child { margin-bottom: 0; }
+.help-steps p, .help-q p { margin: 2px 0 4px; max-width: 44rem; line-height: 1.5; }
+.help-go { display: inline-block; font-size: 14px; min-height: 24px; }
+.help-group + .help-group { margin-top: 14px; }
+.help-group h3 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 4px; }
+.help-q { border-bottom: 1px solid var(--line); padding: 2px 0 6px; }
+.help-q:last-child { border-bottom: 0; }
+.help-q > summary { cursor: pointer; padding: 8px 0 4px; font-weight: 500; min-height: 24px; color: var(--ink); }
+.help-q > summary:hover { color: var(--accent); }
+.help-q[open] > summary { color: var(--accent); }
+.help-unset { color: var(--warn); }
+.help-back { text-align: center; margin: 16px 0 0; }
