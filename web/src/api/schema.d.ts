@@ -4955,10 +4955,40 @@ export interface components {
          */
         Features: {
             /**
+             * Amazon Returns
+             * @default false
+             */
+            amazon_returns: boolean;
+            /**
+             * Bill Reader
+             * @default false
+             */
+            bill_reader: boolean;
+            /**
              * Client Workspace
              * @default false
              */
             client_workspace: boolean;
+            /**
+             * Gstr2B
+             * @default false
+             */
+            gstr2b: boolean;
+            /**
+             * Live Invoices
+             * @default false
+             */
+            live_invoices: boolean;
+            /**
+             * Payments
+             * @default false
+             */
+            payments: boolean;
+            /**
+             * Signature
+             * @default false
+             */
+            signature: boolean;
         };
         /** FiledIn */
         FiledIn: {
@@ -6027,7 +6057,13 @@ export interface components {
             businesses: components["schemas"]["MyBusiness"][];
             /**
              * @default {
-             *       "client_workspace": false
+             *       "amazon_returns": false,
+             *       "bill_reader": false,
+             *       "client_workspace": false,
+             *       "gstr2b": false,
+             *       "live_invoices": false,
+             *       "payments": false,
+             *       "signature": false
              *     }
              */
             features: components["schemas"]["Features"];
