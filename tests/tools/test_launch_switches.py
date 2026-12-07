@@ -40,7 +40,7 @@ def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
 
 
 def test_the_invoice_logo_ships_off_and_only_the_demo_flag_turns_it_on():
-    """#613, D-140: off like the other new features until Pankaj has tried it; the demo turns it on with --logo."""
+    """#613, D-142: off like the other new features until Pankaj has tried it; the demo turns it on with --logo."""
     assert _refdata("invoice", "invoice.logo.enabled") == ["false"]
     sh = (ROOT / "demo.sh").read_text()
     block = re.search(r'if \[ "\$LOGO" = 1 \]; then(.*?)\n    fi', sh, re.S)

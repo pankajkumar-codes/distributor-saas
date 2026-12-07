@@ -63,4 +63,4 @@ Errors (422): `signature_missing`, `signature_unreadable`, `signature_type`, `si
 
 - A digital signature (DSC) under the IT Act, or an e-sign service. See OQ-SIG-1.
 - A signature per user or per document, or a company seal (D-112 deferred list). The logo is its own feature
-  (`docs/INVOICE_LOGO.md`, D-140).
+  (`docs/INVOICE_LOGO.md`, D-142).

@@ -30,7 +30,7 @@ export function useLogo(businessId: string, enabled = true) {
 }
 
 /**
- * Settings › Invoice logo (#613, D-140): an optional logo that prints at the top left of invoices, credit notes and
+ * Settings › Invoice logo (#613, D-142): an optional logo that prints at the top left of invoices, credit notes and
  * debit notes issued from now on. Owners and admins change it; every member sees it. Hidden (not found) while the
  * feature is switched off. Desktop and the Android app show the same page.
  */

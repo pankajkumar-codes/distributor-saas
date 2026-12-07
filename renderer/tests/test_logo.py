@@ -1,4 +1,4 @@
-"""The optional invoice logo (#613, D-140) in the invoice-document template and the renderer.
+"""The optional invoice logo (#613, D-142) in the invoice-document template and the renderer.
 
 Without a logo the page is exactly what it was before: test_signature.py's golden hashes (taken before #601 and #613)
 still hold, and they are checked here once more with a null logo. With one, the picture prints at the left of the title

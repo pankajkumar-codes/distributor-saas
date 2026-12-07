@@ -1,4 +1,4 @@
-"""The invoice logo routes (#613, D-140) on PostgreSQL as app_rw: switched off by default, saved as insert-only
+"""The invoice logo routes (#613, D-142) on PostgreSQL as app_rw: switched off by default, saved as insert-only
 versions, checked from the picture's bytes, owner and admin only for changes, and another business's logo out of
 reach. Made-up pictures. Skipped unless PG_ADMIN_URL points at a disposable server."""
 

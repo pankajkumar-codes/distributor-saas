@@ -1,4 +1,4 @@
-# Invoice logo (#613, D-140)
+# Invoice logo (#613, D-142)
 
 Product spec for the optional business logo on invoices, credit notes and debit notes. Requested by Pankaj on 2026-12-07
 as one of the pre-launch market gaps: every competing billing app prints the seller's logo. Built like the invoice

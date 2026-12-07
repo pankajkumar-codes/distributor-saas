@@ -1,4 +1,4 @@
-"""The invoice logo on documents (#613, D-140): finalize records the business's current logo in the print snapshot
+"""The invoice logo on documents (#613, D-142): finalize records the business's current logo in the print snapshot
 only while the switch is on; the PDF's render input carries that picture, and nothing at all when there is none, so a
 PDF without a logo is made from exactly the input it was before. A later change or removal never changes a
 document already issued; a note carries the logo current when it is issued. Made-up data and pictures. Skipped

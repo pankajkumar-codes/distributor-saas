@@ -170,7 +170,7 @@ The optional invoice signature (#601, D-138) is **off in the product** until Pan
 
 ### Trying the invoice logo
 
-The optional invoice logo (#613, D-140) is **off in the product** until Pankaj switches it on. To try it:
+The optional invoice logo (#613, D-142) is **off in the product** until Pankaj switches it on. To try it:
 
 ```bash
 ./demo.sh --finalize --logo      # Windows: .\demo.ps1 -Finalize -Logo
