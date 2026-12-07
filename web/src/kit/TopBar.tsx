@@ -166,6 +166,13 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         ) : (
           <span className="sp" />
         )}
+        <Link className="help-link" to={base ? `${base}/help` : "/help"} aria-current={pathname.endsWith("/help") ? "page" : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01" />
+          </svg>
+          Help
+        </Link>
         <Button type="button" variant="link" onClick={out}>
           Sign out
         </Button>

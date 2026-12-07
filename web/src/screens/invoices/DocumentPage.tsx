@@ -40,6 +40,7 @@ export function DocumentPage() {
         {doc.data && (
           <FinalizedPanel
             businessId={businessId}
+            businessName={business.display_name}
             doc={doc.data}
             mayAdjust={canCreateDocuments(business.role)}
             payments={paymentsOn ? { business: business.display_name, mayRecord: canMarkPaid(business.role) } : undefined}

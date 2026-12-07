@@ -1,0 +1,95 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "../../src/App";
+import { resetSessionForTests } from "../../src/auth/session";
+import { fitLogo } from "../../src/screens/settings/logoImage";
+import { fakeApi } from "./fakeApi";
+
+// jsdom has no canvas or image decoding: the redrawn picture is stood in for. The real one runs in the browser and the
+// Android app.
+vi.mock("../../src/screens/settings/logoImage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/screens/settings/logoImage")>()),
+  logoFileToImage: async () => "data:image/png;base64,iVBORw0KGgo=",
+}));
+
+const REFRESH = "/api/v1/auth/refresh";
+const ME = "/api/v1/me/businesses";
+const LOGO = "/api/v1/b/b-1/logo";
+const me = (role: string) => ({ status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: "19ABCDE1234F1Z5", role }] } });
+const saved = {
+  content_type: "image/png", width: 600, height: 200, saved_at: "2026-12-07T20:00:00+05:30", image: "data:image/png;base64,iVBORw0KGgo=",
+};
+const lg = (available: boolean, logo: typeof saved | null = null) => ({ status: 200, body: { available, logo } });
+
+let server: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  resetSessionForTests();
+  server = fakeApi();
+  server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function open(role = "owner", path = "/b/b-1/settings/logo") {
+  server.reply(ME, me(role), me(role));
+  window.history.replaceState(null, "", path);
+  render(<App />);
+}
+
+describe("invoice logo", () => {
+  it("fits a picture inside 720 x 360 without stretching or enlarging it", () => {
+    expect(fitLogo(2000, 500)).toEqual({ width: 720, height: 180 });
+    expect(fitLogo(1000, 1000)).toEqual({ width: 360, height: 360 });
+    expect(fitLogo(200, 80)).toEqual({ width: 200, height: 80 });
+  });
+
+  it("is not found while the feature is switched off", async () => {
+    server.reply(LOGO, lg(false));
+    open();
+    expect(await screen.findByText(/The link may be wrong/)).toBeInTheDocument();
+  });
+
+  it("lets an owner upload and save a logo, then shows it with Replace and Remove", async () => {
+    server.reply(LOGO, lg(true));
+    open();
+    expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save logo" })).toBeDisabled(); // nothing chosen yet
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Logo picture (PNG or JPG)"), { target: { files: [file] } });
+    expect(await screen.findByAltText("The logo you chose")).toBeInTheDocument();
+    server.reply(`PUT ${LOGO}`, lg(true, saved));
+    fireEvent.click(screen.getByRole("button", { name: "Save logo" }));
+    expect(await screen.findByAltText("Your saved logo")).toBeInTheDocument();
+    const put = server.sent.find((s) => s.method === "PUT" && s.path === LOGO);
+    expect(put?.body).toEqual({ image: "data:image/png;base64,iVBORw0KGgo=" });
+    expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
+
+    server.reply(`DELETE ${LOGO}`, lg(true));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeInTheDocument();
+    expect(server.sent.some((s) => s.method === "DELETE" && s.path === LOGO)).toBe(true);
+  });
+
+  it("shows the saved logo read-only to a role that can't change it", async () => {
+    server.reply(LOGO, lg(true, saved));
+    open("billing");
+    expect(await screen.findByAltText("Your saved logo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.getByText("Only an owner or admin can change the logo.")).toBeInTheDocument();
+  });
+
+  it("puts an Invoice logo link in Settings only while the feature is on", async () => {
+    server.reply(LOGO, lg(true));
+    open("owner", "/b/b-1/settings");
+    expect(await screen.findByRole("link", { name: "Invoice logo" })).toHaveAttribute("href", "/b/b-1/settings/logo");
+  });
+
+  it("has no Invoice logo link in Settings while the feature is off", async () => {
+    server.reply(LOGO, lg(false));
+    open("owner", "/b/b-1/settings");
+    expect(await screen.findByRole("link", { name: "Invoice numbering" })).toBeInTheDocument();
+    await waitFor(() => expect(server.paths()).toContain(LOGO));
+    expect(screen.queryByRole("link", { name: "Invoice logo" })).toBeNull();
+  });
+});

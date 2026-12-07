@@ -29,6 +29,7 @@ from . import frequency as freq
 from . import profile as prof
 from . import marketplace_settings as mkt
 from . import series
+from . import logo as logo_mod
 from . import signature as sig
 from .fiscal import fy_of, previous_fy
 from .registration import STATE
@@ -350,6 +351,63 @@ def delete_signature(uow: BusinessUoW, clock: Today) -> SignatureOut:
     sig.require_enabled(uow.tx, clock.today())
     sig.remove(uow)
     return _signature_out(uow, clock.today())
+
+
+# --- Invoice logo (#613) ------------------------------------------------------------------
+
+class LogoImageOut(BaseModel):
+    content_type: Literal["image/png", "image/jpeg"]
+    width: int
+    height: int
+    saved_at: str  # ISO 8601 date-time
+    image: str  # a data: URL of the picture, for the preview (at most 200 KB)
+
+
+class LogoOut(BaseModel):
+    available: bool  # the platform switch invoice.logo.enabled is on; while off, Settings shows no logo page
+    logo: LogoImageOut | None  # null: none set, or removed
+
+
+class LogoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image: Annotated[str, Field(max_length=logo_mod.MAX_BASE64 + 64)]  # base64 PNG or JPEG (a data: URL is accepted too)
+
+
+def _logo_out(uow: BusinessUoW, today: date) -> LogoOut:
+    if not logo_mod.enabled(uow.tx, today):
+        return LogoOut(available=False, logo=None)
+    lg = logo_mod.current(uow.tx)
+    if lg is None:
+        return LogoOut(available=True, logo=None)
+    data = base64.b64encode(lg.image).decode()
+    return LogoOut(available=True, logo=LogoImageOut(
+        content_type=lg.content_type, width=lg.width, height=lg.height, saved_at=lg.created_at.isoformat(),
+        image=f"data:{lg.content_type};base64,{data}"))
+
+
+@router.get("/logo", dependencies=[Depends(require(Permission.DOCUMENTS_VIEW))])
+def get_logo(uow: BusinessUoW, clock: Today) -> LogoOut:
+    """The business's invoice logo, if any, and whether the feature is switched on. Anyone who may view invoices may
+    read it: it prints on the documents they see."""
+    uow.become_read_only()
+    return _logo_out(uow, clock.today())
+
+
+@router.put("/logo", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
+def put_logo(body: LogoIn, uow: BusinessUoW, clock: Today) -> LogoOut:
+    """Saves a logo (owner and admin): PNG or JPEG, at most 200 KB and 2000 x 2000 pixels, checked from the file's own
+    bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
+    logo_mod.require_enabled(uow.tx, clock.today())
+    logo_mod.save(uow, body.image)
+    return _logo_out(uow, clock.today())
+
+
+@router.delete("/logo", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
+def delete_logo(uow: BusinessUoW, clock: Today) -> LogoOut:
+    """Removes the logo from documents finalized from now on (owner and admin). Documents already issued keep it."""
+    logo_mod.require_enabled(uow.tx, clock.today())
+    logo_mod.remove(uow)
+    return _logo_out(uow, clock.today())
 
 
 # --- Invoice numbering (#461) ---------------------------------------------------------

@@ -233,7 +233,7 @@ Every row in `refdata/` is `provisional`. Before go-live:
   - **Line cap.** 1000 lines took 12 s locally. Drafts are capped at 200 lines (`drafts.MAX_LINES`), within the 60 s timeout.
   - **A failed render: done.** On the try that sends the message to the DLQ (the queue's `maxReceiveCount`, 5), the renderer writes `failed.json` (an error code only) where the PDF would be. The status route then reports `failed` / `render_failed`, and a PDF from a later DLQ redrive still wins. A last try killed by the Lambda timeout or out of memory writes nothing, so the status route also reports `render_failed` for a job with no PDF `render.GIVE_UP_AFTER` (5 × 360 s, 30 minutes) after it queued the render. Two limits (Staff, #102): the 30 minutes doesn't count time a message waits in the SQS backlog before its first try, so a long render backlog can show `render_failed` before the renderer got to it (a PDF that lands later still wins); and the deadline is anchored on the job's `updated_at` (when it finished, right after queuing the render) rather than a stored request time. Follow-up: record the request time with the render and anchor on it.
   - **Styling** is the Junior's (`renderer/renderer/template.py`).
-- **Renderer input (decided and built, D-042):** `render-input` is a storage area with a 1-day expiry, written by the worker and read once by the renderer. The logo should travel inside the input (a data URL is refused by the fetcher, so it needs the template to embed it from the input) rather than as a `branding/` read. Decide that with the logo feature.
+- **Renderer input (decided and built, D-042):** `render-input` is a storage area with a 1-day expiry, written by the worker and read once by the renderer. The logo travels inside the input and the fetcher hands it out under one fixed name, like the signature (decided with the logo feature, D-142, #613).
 - **Idle SQS polling.** Lambda polls a trigger queue even when it is empty, so the render queue adds SQS requests every month. With the jobs and mail queues it may pass SQS's 1 million free requests (about USD 0.40 per further million). Check on the first staging bill.
 - **Devanagari proof:** the self-test shows the glyphs are shaped and that only Noto fonts are embedded; an Indian-language reader should check a real invoice before launch.
 - **Other scripts** (for example Bengali for West Bengal sellers) each add one Noto family, about 0.2–0.5 MB per weight. That is a product decision.
@@ -246,7 +246,7 @@ Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "
 4. **GitHub:** the `prod` environment with required reviewers, main only, its variables and the Cloudflare secret.
 5. **Approve the first production deploy** (paid resources, about USD 49 a month).
 6. **SES production access** for the domain, so invites reach any address.
-7. **Support contact** and the landing placeholders (`landing/site.config.json`).
+7. **Support contact** and the landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
 8. **Privacy policy and terms**, written or checked by a lawyer, before businesses upload GST data; and the breach-reporting obligations (CERT-In directions, DPDP Act) confirmed.
 9. **A human CA check** of the filing rules and the **portal test upload** of a Kartaa GSTR-1 file, before customers file from Kartaa's files (not needed to deploy).
 10. **Own GST registration:** the earlier rule was "before production"; decide whether it still comes before a free test launch.
@@ -468,7 +468,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).
 
 ## GSTR-2B matching (2026-12-06, #597, D-136, `docs/GSTR2B_MATCHING.md`)
-- **OQ-2B-1 (Pankaj):** one real GSTR-2B JSON download, masked, to confirm the field names the reader expects (never committed).
+- **OQ-2B-1 (Pankaj): answered 2026-12-07 for `b2b` and `cdnr`** (#609). Pankaj's real October 2026 download was read locally and never committed: every record was read and the parsed totals equal the file's own `cpsumm`. The made-up fixture `portal-shape-102026.json` keeps that shape. Still open: `b2ba`/`cdnra` amendments (none in that file), and what `imsStatus` values other than `N` mean.
 - **OQ-2B-2 (Pankaj):** the same month's GSTR-2B Excel download, to add Excel upload.
 - **OQ-2B-3 (CA expert): answered 2026-12-06** (`team/program-lead/ca-gstr2b-matching-ims-answer-v1.md`). Rs 1.00 per head is fine as a label; never match IGST against CGST + SGST; IMS wording folded into the screen.
 - **OQ-2B-4 (Pankaj, later):** a composition-scheme setting, so the IMS hints can be hidden for composition sellers.
@@ -484,3 +484,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 ## Invoice signature (2026-12-06, #601, D-138)
 - **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)
 - **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo.
+
+## Invoice logo (2026-12-07, #613, D-142)
+- **OQ-LOGO-1 (Pankaj, when he switches it on):** turn `invoice.logo.enabled` on in production with a refdata row after trying it in the demo.
+- **OQ-LOGO-2 (PO, later):** show the logo on the draft preview too, so a seller sees it before finalizing. Left out to keep the preview template unchanged.

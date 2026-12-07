@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 # Every runtime dependency is pinned exactly (security audit item 20): scripts/ci_checks/python_pins.py checks it,
 # Dependabot proposes upgrades, and the pip-audit CI job checks the resolved set for known vulnerabilities.
 dependencies = [
-    "fastapi==0.165.0",
+    "fastapi==0.165.1",
     "mangum==0.22.0",
     "sqlalchemy==2.1.9",
     "psycopg[binary]==3.3.9",
