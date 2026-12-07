@@ -18,7 +18,7 @@ async function load(config) {
 
 // What Pages' asset server does for the paths the worker asks for: a folder path is its index.html, a known
 // file is itself, anything else is 404 (the build ships a 404.html, so there is no single-page fallback).
-const FILES = new Set(["/", "/_landing/", "/_landing/styles.css", "/_landing/fonts/geist.woff2", "/assets/index-AbC123.js", "/favicon.svg"]);
+const FILES = new Set(["/", "/_landing/", "/_landing/styles.css", "/_landing/fonts/geist.woff2", "/_landing/shots/home.png", "/assets/index-AbC123.js", "/favicon.svg"]);
 const asked = [];
 const env = {
   ASSETS: {
@@ -44,6 +44,7 @@ const cases = [
   ["/index.html", "", "/_landing/"],
   ["/styles.css", "", "/_landing/styles.css"],
   ["/fonts/geist.woff2", "", "/_landing/fonts/geist.woff2"],
+  ["/shots/home.png", "", "/_landing/shots/home.png"],
   ["/signin", "", "/"],
   ["/signup", "kartaa_in=1", "/"],
   ["/b/abc/invoices/1", "", "/"],
@@ -76,6 +77,7 @@ assert.equal(home.headers.get("Vary"), "Cookie");
 assert.equal(home.headers.get("Cache-Control"), "no-cache");
 assert.equal((await get("/assets/index-AbC123.js")).headers.get("Cache-Control"), "public, max-age=31536000, immutable");
 assert.equal((await get("/fonts/geist.woff2")).headers.get("Cache-Control"), "public, max-age=86400");
+assert.equal((await get("/shots/home.png")).headers.get("Cache-Control"), "public, max-age=86400");
 
 // A file that is not in this deploy (an old hashed script) is a 404, never the app's HTML.
 const gone = await get("/assets/index-Old999.js");
