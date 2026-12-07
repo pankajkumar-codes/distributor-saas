@@ -41,7 +41,7 @@ function assetPath(uri) {
 // new deploy shows at once and someone who just signed in gets the app at "/", not a cached landing page.
 function cacheControl(uri) {
   if (uri.startsWith("/assets/")) return "public, max-age=31536000, immutable";
-  if (uri.startsWith("/_landing/fonts/")) return "public, max-age=86400";
+  if (uri.startsWith("/_landing/fonts/") || uri.startsWith("/_landing/shots/")) return "public, max-age=86400";
   return "no-cache";
 }
 

@@ -14,10 +14,7 @@ MAX_BYTES, and its width and height read from the file's header within MAX_WIDTH
 type and size again before it prints it.
 """
 
-import base64
-import binascii
 import hashlib
-import struct
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -26,20 +23,28 @@ from sqlalchemy.orm import Session
 
 from app.modules.refdata import RefdataMissing, value_on
 from platform_common import audit
-from platform_common.errors import Deny, Invalid
+from platform_common.errors import Deny
 from platform_common.ids import uuid7
 
 from .frequency import BOUND
+from .picture import Rules, check
 
 SWITCH = "invoice.signature.enabled"
 MAX_BYTES = 100 * 1024
 MAX_WIDTH, MAX_HEIGHT = 1600, 800
 MIN_WIDTH, MIN_HEIGHT = 16, 8
 MAX_BASE64 = (MAX_BYTES + 2) // 3 * 4
-_PNG = b"\x89PNG\r\n\x1a\n"
-_JPEG = b"\xff\xd8\xff"
-# JPEG start-of-frame markers carry the picture's height and width; C4 (Huffman), C8 and CC (arithmetic) are not frames.
-_SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+RULES = Rules(
+    prefix="signature",
+    max_bytes=MAX_BYTES,
+    min_size=(MIN_WIDTH, MIN_HEIGHT),
+    max_size=(MAX_WIDTH, MAX_HEIGHT),
+    missing="Choose or draw a signature first.",
+    type="Use a PNG or JPG picture of your signature.",
+    too_large="The signature picture must be 100 KB or smaller.",
+    dimensions=(f"The signature picture must be between {MIN_WIDTH} x {MIN_HEIGHT} and {MAX_WIDTH} x {MAX_HEIGHT}"
+                " pixels. Crop it close around the signature."),
+)
 
 
 @dataclass(frozen=True)
@@ -66,69 +71,9 @@ def require_enabled(tx: Session, on: date) -> None:
         raise Deny("not_found")
 
 
-def _png_size(data: bytes) -> tuple[int, int] | None:
-    # The first chunk of a PNG is IHDR: length 13, then width and height as big-endian 32-bit numbers.
-    if len(data) < 33 or data[8:16] != b"\x00\x00\x00\x0dIHDR":
-        return None
-    return struct.unpack(">II", data[16:24])
-
-
-def _jpeg_size(data: bytes) -> tuple[int, int] | None:
-    i = 2
-    while i + 4 <= len(data):
-        if data[i] != 0xFF:
-            return None
-        marker = data[i + 1]
-        if marker == 0xFF:  # fill byte
-            i += 1
-            continue
-        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:  # markers with no length
-            i += 2
-            continue
-        (length,) = struct.unpack(">H", data[i + 2 : i + 4])
-        if length < 2:
-            return None
-        if marker in _SOF:
-            if i + 9 > len(data):
-                return None
-            height, width = struct.unpack(">HH", data[i + 5 : i + 9])
-            return width, height
-        if marker in (0xD9, 0xDA):  # end of image, or the scan began before any frame header
-            return None
-        i += 2 + length
-    return None
-
-
 def check_image(raw: str) -> tuple[str, bytes, int, int]:
     """(content type, bytes, width, height) for a base64 picture, or Invalid. Only what the bytes say counts."""
-    if not isinstance(raw, str) or not raw:
-        raise Invalid("signature_missing", "Choose or draw a signature first.", field="image")
-    if raw.startswith("data:"):
-        raw = raw.partition(",")[2]
-    if len(raw) > MAX_BASE64:
-        raise Invalid("signature_too_large", "The signature picture must be 100 KB or smaller.", field="image")
-    try:
-        data = base64.b64decode(raw, validate=True)
-    except (binascii.Error, ValueError):
-        raise Invalid("signature_unreadable", "That file isn't a picture we can read.", field="image") from None
-    if not data:
-        raise Invalid("signature_missing", "Choose or draw a signature first.", field="image")
-    if len(data) > MAX_BYTES:
-        raise Invalid("signature_too_large", "The signature picture must be 100 KB or smaller.", field="image")
-    if data.startswith(_PNG):
-        content_type, size = "image/png", _png_size(data)
-    elif data.startswith(_JPEG):
-        content_type, size = "image/jpeg", _jpeg_size(data)
-    else:
-        raise Invalid("signature_type", "Use a PNG or JPG picture of your signature.", field="image")
-    if size is None:
-        raise Invalid("signature_unreadable", "That file isn't a picture we can read.", field="image")
-    width, height = size
-    if not (MIN_WIDTH <= width <= MAX_WIDTH and MIN_HEIGHT <= height <= MAX_HEIGHT):
-        raise Invalid("signature_dimensions",
-                      f"The signature picture must be between {MIN_WIDTH} x {MIN_HEIGHT} and {MAX_WIDTH} x {MAX_HEIGHT}"
-                      " pixels. Crop it close around the signature.", field="image")
-    return content_type, data, width, height
+    return check(raw, RULES)
 
 
 def _row(r) -> Signature | None:

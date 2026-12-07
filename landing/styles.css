@@ -1,5 +1,5 @@
 /* Kartaa landing page in the Ledger style of mocks v16: the app's own tokens (web/src/styles.css), Geist type,
-   white surfaces, one blue accent and small radii, so the page and the app look like one product. No third-party fonts or scripts. */
+   white surfaces, one teal accent and small radii, so the page and the app look like one product. No third-party fonts or scripts. */
 @font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/geist-latin-wght-normal.woff2) format("woff2-variations"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Geist Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2-variations"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
@@ -67,16 +67,11 @@ p { margin: 0; }
 .aud { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 22px; padding: 0; list-style: none; }
 .aud li { font-size: 13px; font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; color: var(--muted); }
 
-.peek { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
-.peek .hd { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; }
-.inv { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.inv .r { display: grid; grid-template-columns: minmax(0, 1fr) 40px 100px; gap: 12px; padding: 9px 12px; font-size: 13px; border-top: 1px solid var(--line); }
-.inv .r:first-child { border-top: 0; background: var(--sunk); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.inv .r span:nth-child(n + 2) { text-align: right; }
-.inv .tot { background: var(--accent-soft); font-weight: 700; }
-.peek .per { margin-top: 12px; border-radius: 8px; background: var(--gst-soft); color: var(--gst); padding: 12px 14px; font-size: 13px; display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
-.peek .per .tag { background: var(--surface); color: var(--gst); border-color: transparent; }
-.peek .sample { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08); }
+.shot figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.shot figcaption b { color: var(--ink); font-weight: 600; }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
 
 .alt { background: var(--sunk); border-block: 1px solid var(--line); }
 .grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
@@ -143,7 +138,7 @@ footer .legal a { display: inline; }
   .hero { padding-block: 36px 40px; }
   .hero .in2 { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .hero .cta .btn { flex: 1 1 100%; }
-  .grid4, .plans, .steps { grid-template-columns: minmax(0, 1fr); }
+  .grid4, .plans, .steps, .shots { grid-template-columns: minmax(0, 1fr); }
   .closer .box { padding: 24px; } .closer .acts { width: 100%; } .closer .acts .btn { flex: 1 1 100%; }
   footer { padding-inline: 16px; }
   footer .in2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } footer .in2 > div:first-child { grid-column: 1 / -1; }
@@ -154,4 +149,3 @@ footer .legal a { display: inline; }
 .sprite { position: absolute; }
 .lead-gap { margin-top: 16px; }
 .foot-note { margin-top: 10px; max-width: 26em; }
-.inv .r span:first-child { font-family: var(--body); }

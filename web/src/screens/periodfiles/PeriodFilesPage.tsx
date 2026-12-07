@@ -132,7 +132,7 @@ export function PeriodFilesPage() {
             </>
           }
           title="Monthly and quarterly files"
-          lead="An Excel workbook and a purchase register for a month or a quarter, for you or your CA. They are working files, not a return."
+          lead="An Excel workbook (sales and purchase registers, one row per invoice, and every line) and a purchase register file for a month or a quarter, for you or your CA. They are working files, not a return."
           actions={
             <Link className="btn btn-secondary" to={`/b/${businessId}/file-period`}>
               File from your own invoices

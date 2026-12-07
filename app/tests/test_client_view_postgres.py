@@ -76,7 +76,7 @@ def test_off_by_default_is_a_404_and_the_feature_flag_says_false(world):
     r = get(pg)
     assert r.status_code == 404, r.text
     me = pg.client.get("/api/v1/me/businesses", headers=as_user("carol")).json()
-    assert me["features"] == {"client_workspace": False}
+    assert me["features"]["client_workspace"] is False
 
 
 def test_signed_out_is_401_whatever_the_switch(world):
@@ -88,7 +88,7 @@ def test_signed_out_is_401_whatever_the_switch(world):
 def test_the_accountant_sees_only_her_ca_businesses_with_due_returns(world):
     pg, b = world
     switch(pg, True)
-    assert pg.client.get("/api/v1/me/businesses", headers=as_user("carol")).json()["features"] == {"client_workspace": True}
+    assert pg.client.get("/api/v1/me/businesses", headers=as_user("carol")).json()["features"]["client_workspace"] is True
     r = get(pg)
     assert r.status_code == 200, r.text
     body = r.json()

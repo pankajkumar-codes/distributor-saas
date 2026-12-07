@@ -29,8 +29,15 @@ From the portal pack (`team/gst-portal-expert/corpus/`):
 **JSON layout (not in the pack).** The field names Kartaa reads (`data.gstin`, `data.rtnprd`, `data.gendt`,
 `data.docdata.b2b[].ctin/trdnm/inv[].inum/dt/val/pos/rev/itcavl/rsn/txval/igst/cgst/sgst/cess`, `cdnr[].nt[].ntnum/typ`,
 `b2ba`/`cdnra` with `oinum`/`ontnum`) follow GSTN's published GSTR-2B JSON layout. The pack has no JSON schema
-(portal expert gap list), so this is **unverified until a real, masked portal download is read** (OQ-2B-1). The reader
-refuses anything it does not recognise rather than guessing (CLAUDE.md 10, 12).
+(portal expert gap list). **Checked on 2026-12-07 against a real portal download** (October 2026, `b2b` and `cdnr`
+only; #609, OQ-2B-1): every invoice and note was read, dates are `dd-mm-yyyy`, amounts arrive as a mix of JSON integers
+and decimals, and the parsed per-section totals equal the file's own `cpsumm` and `itcsumm` figures to the paisa. That
+file also carries `irn`, `irngendate`, `srctyp` and `imsStatus` on both invoices and notes, `suptyp` on notes only,
+`typ` on invoices (`R`), a top-level `chksum`, and the `itcsumm` and `cpsumm` blocks; the reader ignores all of these
+(`typ` on a note is not ignored: that is where credit or debit comes from). The made-up fixture
+`tests/fixtures/gstr2b/portal-shape-102026.json` keeps that exact shape. `b2ba` and `cdnra` are still unverified (the
+file had no amendments), and `imsStatus` is not kept, because only `N` was seen. The reader refuses anything it does not
+recognise rather than guessing (CLAUDE.md 10, 12).
 
 ## 3. Scope
 
@@ -134,7 +141,7 @@ the old file; a bill matched in an earlier period's GSTR-2B is not listed as mis
 
 ## 10. Open questions
 
-- **OQ-2B-1 (Pankaj):** one real GSTR-2B JSON download, masked, to confirm the field names (never committed).
+- **OQ-2B-1 (Pankaj): answered 2026-12-07 for `b2b` and `cdnr`** (#609), from a real October 2026 download read locally and never committed. Still open: `b2ba`/`cdnra`, and `imsStatus` values other than `N`.
 - **OQ-2B-2 (Pankaj):** the same month's Excel download, to add Excel upload.
 - **OQ-2B-3 (CA expert): answered 2026-12-06.** Rs 1.00 per head is fine as a label; never match IGST against CGST + SGST.
 - **OQ-2B-4 (Pankaj, later):** a composition-scheme setting, so the IMS hints can be hidden for composition sellers.

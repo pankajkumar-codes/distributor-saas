@@ -22,6 +22,7 @@ from app.modules.business.interface import (
     SeriesSetting,
     fy_of,
     get_profile,
+    logo_for_print,
     series_setting,
     signature_for_print,
 )
@@ -233,6 +234,7 @@ def finalize(uow: UnitOfWork, draft_id: uuid.UUID, if_match: int | None, today: 
     document_id = _insert(
         uow, d, c, profile, series_id=series_id, number=number, doc_date=doc_date, fy=fy, practice=practice,
         assigned=assigned, today=today, signature_id=signature_for_print(uow.tx, today),
+        logo_id=logo_for_print(uow.tx, today),
     )
     uow.tx.execute(
         text("update sales.drafts set status = 'finalized' where id = :d and business_id = :b"),
@@ -374,6 +376,7 @@ def _insert(
     assigned=None,
     today: date,
     signature_id: str | None = None,
+    logo_id: str | None = None,
 ) -> uuid.UUID:
     tx, b = uow.tx, _business(uow)
     document_id = uuid7()
@@ -424,7 +427,7 @@ def _insert(
             "round_off": c.round_off,
             "total": c.doc_total,
             "words": c.amount_in_words,
-            "print": {**_print(d, profile, signature_id), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
+            "print": {**_print(d, profile, signature_id, logo_id), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
             "rounding": c.rounding_mode,
             "method": c.method_version,
             "me": uow.principal.user_id,
@@ -496,11 +499,12 @@ def _insert(
     return document_id
 
 
-def _print(d: dict, profile: Profile, signature_id: str | None = None) -> dict:
+def _print(d: dict, profile: Profile, signature_id: str | None = None, logo_id: str | None = None) -> dict:
     """What the PDF shows besides the money (L4-9), as it is at finalize: later edits to
     the profile or the customer never change it. No amounts. Branding waits for LLD-1's
     branding table and is empty until then. `signature_id` (#601) names the business's signature picture at finalize,
-    while the switch is on; with none the key is left out, so the snapshot is exactly as before."""
+    while the switch is on; with none the key is left out, so the snapshot is exactly as before. `logo_id` (#613) is
+    the same for the business's logo."""
     snap = {
         "seller": {
             "legal_name": profile.legal_name,
@@ -523,4 +527,6 @@ def _print(d: dict, profile: Profile, signature_id: str | None = None) -> dict:
     }
     if signature_id is not None:
         snap["signature_id"] = signature_id
+    if logo_id is not None:
+        snap["logo_id"] = logo_id
     return snap

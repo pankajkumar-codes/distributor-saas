@@ -3,6 +3,7 @@ shape sales produces for a finalized document, and the GSTR-1 section builder.""
 
 from ..build import CaFlag, ReturnBuild, build_return
 from ..client_status import ClientStatus, DueReturn, client_status
+from ..reminders import run as run_due_reminders
 from ..checks import Finding, run_checks
 from ..periods import (
     DocumentRef,
@@ -28,6 +29,7 @@ __all__ = [
     "ClientStatus",
     "DueReturn",
     "client_status",
+    "run_due_reminders",
     "FREE_INVOICES",
     "GST_NOTE",
     "INVOICING",

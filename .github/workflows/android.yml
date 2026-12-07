@@ -6,10 +6,10 @@ name: android
 
 on:
   pull_request:
-    paths: ["web/**", "mobile/**", ".github/workflows/android.yml"]
+    paths: ["web/**", "mobile/**", "landing/site.config.json", ".github/workflows/android.yml"]
   push:
     branches: [main]
-    paths: ["web/**", "mobile/**", ".github/workflows/android.yml"]
+    paths: ["web/**", "mobile/**", "landing/site.config.json", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:

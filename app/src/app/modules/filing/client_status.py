@@ -61,6 +61,19 @@ def _expected(tx: Session, gstin: str, today: date) -> list[tuple[periods.Return
     return out
 
 
+def pending_periods(tx: Session, gstin: str, today: date) -> list[tuple[DueReturn, date, date]]:
+    """(return, period start, period end) for every return of the last QUARTERS quarters whose period has started and
+    that is not filed, skipped or (an IFF) marked submitted (spec rules 2 to 4). The due-date reminder emails read this
+    too (#616)."""
+    expected = _expected(tx, gstin, today)
+    submitted = periods.submitted_on(tx, [r.id for r, *_ in expected if r is not None and r.form == "IFF"])
+    return [
+        (DueReturn(None if row is None else str(row.id), form, FORM_NAMES[form], label, due), start, end)
+        for row, form, label, start, end, due in expected
+        if not (row is not None and (row.status in DONE or row.id in submitted))
+    ]
+
+
 def client_status(tx: Session, today: date) -> ClientStatus:
     """The bound business's next return due, its overdue returns and one status (spec rules 2 to 5)."""
     profile = get_profile(tx)
@@ -68,13 +81,7 @@ def client_status(tx: Session, today: date) -> ClientStatus:
     current = None if gstin is None else filing_frequency_on(tx, gstin, today)
     if gstin is None or current is None:
         return ClientStatus(gstin, None if current is None else current.frequency, "setup_needed", (), None, None)
-    expected = _expected(tx, gstin, today)
-    submitted = periods.submitted_on(tx, [r.id for r, *_ in expected if r is not None and r.form == "IFF"])
-    pending = [
-        DueReturn(None if row is None else str(row.id), form, FORM_NAMES[form], label, due)
-        for row, form, label, _start, _end, due in expected
-        if not (row is not None and (row.status in DONE or row.id in submitted))
-    ]
+    pending = [r for r, _start, _end in pending_periods(tx, gstin, today)]
     overdue = sorted((p for p in pending if p.due_date is not None and p.due_date < today), key=lambda p: p.due_date)
     upcoming = sorted((p for p in pending if p.due_date is not None and p.due_date >= today), key=lambda p: p.due_date)
     nxt = upcoming[0] if upcoming else None

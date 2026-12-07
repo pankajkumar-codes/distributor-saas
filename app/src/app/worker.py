@@ -1,7 +1,7 @@
 """The worker Lambda (TD-3, LLD-0 §3.7): the jobs queue, and the outbox sweep.
 
 `handler` takes either an SQS batch, whose `job.run` messages it hands to
-platform_common.jobs, or the 1-minute EventBridge event that sweeps the outbox. A
+platform_common.jobs, or an EventBridge event: the 1-minute outbox sweep, or the daily due-date reminders (#616). A
 message that should be retried is reported in the partial batch response, so only that
 message comes back; SQS moves it to the DLQ after five receives.
 
@@ -11,9 +11,14 @@ every module, so the worker sees the same handlers as the API.
 
 import json
 import logging
+import uuid
 
 import app.api  # noqa: F401 (registers modules, their job handlers, the resolver and the runtime)
+from app.modules.filing import interface as filing
+from app.modules.identity.api_team import app_origin
+from app.modules.identity.providers import mailer
 from platform_common import jobs, outbox
+from platform_common.clock import get_clock
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -47,4 +52,6 @@ def handler(event, context):
         return sqs_handler(event, context)
     if event.get("task") == "sweep_outbox":
         return {"resent": outbox.sweep()}
+    if event.get("task") == "due_reminders":  # daily, 09:00 IST (issue #616); off until its refdata switch is on
+        return filing.run_due_reminders(mailer(), get_clock().today(), app_origin(), f"due-reminders-{uuid.uuid4()}")
     raise ValueError(f"unknown worker event {sorted(event)!r}")
