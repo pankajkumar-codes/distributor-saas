@@ -964,6 +964,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Logo
+         * @description The business's invoice logo, if any, and whether the feature is switched on. Anyone who may view invoices may
+         *     read it: it prints on the documents they see.
+         */
+        get: operations["get_logo_api_v1_b__business_id__logo_get"];
+        /**
+         * Put Logo
+         * @description Saves a logo (owner and admin): PNG or JPEG, at most 200 KB and 2000 x 2000 pixels, checked from the file's own
+         *     bytes. It prints on documents finalized from now on; documents already issued keep what they had.
+         */
+        put: operations["put_logo_api_v1_b__business_id__logo_put"];
+        post?: never;
+        /**
+         * Delete Logo
+         * @description Removes the logo from documents finalized from now on (owner and admin). Documents already issued keep it.
+         */
+        delete: operations["delete_logo_api_v1_b__business_id__logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/marketplace-coverage": {
         parameters: {
             query?: never;
@@ -5814,6 +5844,33 @@ export interface components {
             /** Unit Price */
             unit_price: string;
         };
+        /** LogoImageOut */
+        LogoImageOut: {
+            /**
+             * Content Type
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg";
+            /** Height */
+            height: number;
+            /** Image */
+            image: string;
+            /** Saved At */
+            saved_at: string;
+            /** Width */
+            width: number;
+        };
+        /** LogoIn */
+        LogoIn: {
+            /** Image */
+            image: string;
+        };
+        /** LogoOut */
+        LogoOut: {
+            /** Available */
+            available: boolean;
+            logo: components["schemas"]["LogoImageOut"] | null;
+        };
         /** LookupAddress */
         LookupAddress: {
             /** City */
@@ -10227,6 +10284,117 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_logo_api_v1_b__business_id__logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_logo_api_v1_b__business_id__logo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+            /** @description the feature is switched off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_logo_api_v1_b__business_id__logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoOut"];
+                };
+            };
+            /** @description the feature is switched off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
