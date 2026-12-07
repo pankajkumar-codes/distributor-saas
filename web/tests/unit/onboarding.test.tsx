@@ -43,8 +43,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function open() {
-  window.history.replaceState(null, "", "/onboarding/business");
+async function open(path = "/onboarding/business") {
+  window.history.replaceState(null, "", path);
   render(<App />);
   await screen.findByRole("heading", { name: "Your business and GST" });
   await screen.findAllByRole("option", { name: "Maharashtra (27)" });
@@ -225,6 +225,27 @@ describe("saving the business", () => {
     expect(frequency.headers.get("Idempotency-Key")).not.toBe(business.headers.get("Idempotency-Key"));
     expect(screen.getByText(/14th character of a GSTIN is usually Z/)).toBeInTheDocument();
     expect(screen.getByText(/can't show the dates for changing your filing frequency/)).toBeInTheDocument();
+  });
+
+  it("opens Upload your reports for a seller who came for the free marketplace summary (#624)", async () => {
+    await open("/onboarding/business?start=marketplace");
+    server.reply(CREATE, created([]));
+    server.reply(FREQUENCY, chosen([]));
+    server.reply(ME, me);
+    fillGstinBusiness();
+    submitAll();
+    await waitFor(() => expect(window.location.pathname).toBe("/b/b-1/uploads"));
+  });
+
+  it("still goes Home when setup has warnings to show, even for the free summary (#624)", async () => {
+    await open("/onboarding/business?start=marketplace");
+    server.reply(CREATE, created(["gstin_not_z"]));
+    server.reply(FREQUENCY, chosen());
+    server.reply(ME, me);
+    fillGstinBusiness();
+    submitAll();
+    expect(await screen.findByRole("heading", { name: HOME })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/b/b-1/home");
   });
 
   it("saves last year's band, when given, for the year before this one, with no If-Match", async () => {
