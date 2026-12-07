@@ -136,3 +136,15 @@
   last_checked: 2026-12-06
   status: provisional
   note: "While false, GET/PUT/DELETE /b/{id}/signature answer 404, Settings shows no Invoice signature page, and finalize records no signature, so every PDF is exactly as before. The local demo turns it on with ./demo.sh --signature (demo/enable-signature.sql). A document finalized while it was on keeps its signature on its PDF if it is later turned off: an issued document never changes."
+
+# The optional invoice logo (#613, D-140). Off until Pankaj has tried it and switches it on with a later row.
+- key: invoice.logo.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/613
+  source_title: "#613, D-140: a business may upload a logo that prints at the top of the invoices, credit notes and debit notes it issues; built behind a switch that ships off, like the other new features"
+  last_checked: 2026-12-07
+  status: provisional
+  note: "While false, PUT/DELETE /b/{id}/logo answer 404, GET answers available false, Settings shows no Invoice logo page, and finalize records no logo, so every PDF is exactly as before. The local demo turns it on with ./demo.sh --logo (demo/enable-logo.sql). A document finalized while it was on keeps its logo on its PDF if it is later turned off: an issued document never changes."

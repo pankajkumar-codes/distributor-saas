@@ -29,7 +29,7 @@ from decimal import Decimal
 import segno
 from sqlalchemy import text
 
-from app.modules.business.interface import signature_image
+from app.modules.business.interface import logo_image, signature_image
 from app.modules.identity.interface import member_role
 from app.modules.refdata import state_name
 from platform_common import audit, jobs, render
@@ -346,7 +346,22 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
     signature = _signature(tx, business_id, snap)
     if signature is not None:  # #601: with none the key is left out, so the render input is exactly as before
         out["signature"] = signature
+    logo = _logo(tx, business_id, snap)
+    if logo is not None:  # #613: likewise, with none the key is left out
+        out["logo"] = logo
     return out
+
+
+def _logo(tx, business_id: uuid.UUID, snap: dict) -> dict | None:
+    """The logo the document was finalized with (#613), as the renderer takes it, or None. Like `_signature`."""
+    logo_id = snap.get("logo_id")
+    if not logo_id:
+        return None
+    found = logo_image(tx, business_id, logo_id)
+    if found is None:  # cannot happen under the insert-only table; print no logo rather than fail the PDF
+        return None
+    content_type, image = found
+    return {"type": content_type, "data": base64.b64encode(image).decode()}
 
 
 def _signature(tx, business_id: uuid.UUID, snap: dict) -> dict | None:

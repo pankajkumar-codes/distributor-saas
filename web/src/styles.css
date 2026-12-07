@@ -147,6 +147,9 @@ fieldset.line { margin: 0.75rem 0; }
 .sig-box { display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 14px; background: #ffffff; }
 .sig-box img { display: block; max-width: 100%; max-height: 120px; }
 .sig-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+/* Invoice logo (#613): the preview on a checkered backing so a transparent background shows as one. */
+.logo-box { display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; background: repeating-conic-gradient(#f1f1f1 0 25%, #ffffff 0 50%) 0 0 / 16px 16px; }
+.logo-box img { display: block; max-width: 100%; max-height: 120px; }
 .check-line { display: block; }
 .totals { max-width: 24rem; }
 .totals .row { display: flex; justify-content: space-between; }
