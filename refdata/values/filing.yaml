@@ -47,3 +47,16 @@
   source_title: "R2-M6: the most rows of each kind (sales lines, purchase lines, practice documents) in one monthly or quarterly file (abuse cap, not a tax rule)"
   last_checked: 2026-11-18
   status: provisional
+
+# Due-date reminder emails (issue #616, D-143, docs/DUE_REMINDERS.md). Built behind a switch that is off until Pankaj
+# has tested it and SES production access exists; turn it on with a later row (value "true"), never by editing this one.
+- key: filing.due_reminders.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/616
+  source_title: "Pankaj 2026-12-07: approved the pre-launch fix list, batch 2 item 5 (due-date reminder emails)"
+  last_checked: 2026-12-07
+  status: provisional
+  note: "While false the daily worker task due_reminders reads nothing and sends nothing. The EventBridge schedule due-reminders also ships disabled; enable it in the same change as the true row. The demo turns it on with ./demo.sh --due-reminders."

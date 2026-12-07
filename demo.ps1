@@ -10,6 +10,7 @@
   .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 -Signature  start with the optional invoice signature on (Settings > Invoice signature); combine with -Finalize
   .\demo.ps1 -Logo     start with the optional invoice logo on (Settings > Invoice logo); combine with -Finalize
+  .\demo.ps1 reminders [YYYY-MM-DD]  turn the due-date reminder emails on and send them now, as if today were that date (#616)
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
   .\demo.ps1 check      quick health check: is each piece up, and does the page answer
@@ -153,6 +154,14 @@ switch ($Command.ToLower()) {
         Dc --profile emulator up -d --build emulator
         if ($LASTEXITCODE -ne 0) { Say "Docker could not build or start the emulator (it needs about 30 GB of Docker disk and 14 GB of memory)." Red; exit 1 }
         Say "The AWS emulator is starting on https://127.0.0.1:9297 (this computer only). Next steps: docs/AWS_EMULATOR.md" Green
+    }
+    "reminders" {
+        Test-Docker
+        Get-Content demo\enable-due-reminders.sql -Raw | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-Here "Switching the due-date reminders on failed." "Is the demo running? Start it with .\demo.ps1 first." }
+        Dc exec -T api python demo/run_due_reminders.py @Rest
+        if ($LASTEXITCODE -ne 0) { Stop-Here "Sending the due-date reminders failed." "Run '.\demo.ps1 logs' and send demo-logs.txt." }
+        Say "The reminder emails (if any return is due in 3 days or fewer, or overdue by up to 7 days) are printed by: .\demo.ps1 codes" Green
     }
     "codes" { Test-Docker; Dc logs -f --no-log-prefix --tail 50 codes }  # the codes already printed, then new ones
     "check" {

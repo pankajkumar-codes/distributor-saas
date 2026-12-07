@@ -8,6 +8,7 @@
 #   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
 #   ./demo.sh --logo     start with the optional invoice logo on (Settings > Invoice logo); combine with --finalize
+#   ./demo.sh reminders [YYYY-MM-DD]  turn the due-date reminder emails on and send them now, as if today were that date (#616)
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
 #   ./demo.sh check      quick health check: is each piece up, and does the page answer
@@ -129,6 +130,14 @@ case "$cmd" in
 
 MSG
     dc logs -f --no-log-prefix --tail 0 codes
+    ;;
+  reminders)
+    check_docker
+    dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-due-reminders.sql >/dev/null \
+      || die "Switching the due-date reminders on failed." "Is the demo running? Start it with ./demo.sh first."
+    dc exec -T api python demo/run_due_reminders.py ${2:+"$2"} \
+      || die "Sending the due-date reminders failed." "Run './demo.sh logs' and send demo-logs.txt."
+    echo "The reminder emails (if any return is due in 3 days or fewer, or overdue by up to 7 days) are printed by: ./demo.sh codes"
     ;;
   stop) check_docker; dc --profile emulator down -v --remove-orphans && echo "The demo is stopped and its data is gone." ;;
   codes) check_docker; dc logs -f --no-log-prefix --tail 50 codes ;;   # the codes already printed, then new ones
