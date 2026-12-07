@@ -72,6 +72,12 @@ PRACTICE_HEADERS = ("Kind", "Number", "Date", "Buyer GSTIN", "Taxable value", "I
 REVIEW_AT = len(PURCHASE_COLUMNS)  # review_id follows the view's own columns in each purchase row
 HEADER_ROW = len("ab")  # a note on row 1, the headers on row 2
 TAXES = ("taxable_value", "igst", "cgst", "sgst", "cess")
+# Invoice-wise registers (#620): one row per document, summed from the line rows above, then a totals row.
+SALES_REGISTER_HEADERS = ("Number", "Date", "Kind", "Buyer name", "Buyer GSTIN", "Place of supply", "Taxable value", "IGST",
+                          "CGST", "SGST/UTGST", "Cess", "Document value", "Source")
+PURCHASE_REGISTER_HEADERS = ("Supplier name", "Supplier GSTIN", "Invoice number", "Date", "Taxable value", "IGST", "CGST",
+                             "SGST/UTGST", "Cess", "Invoice total", "Section", "Reverse charge")
+DOC_KINDS = {"invoice": "Invoice", "credit_note": "Credit note", "debit_note": "Debit note"}
 
 
 @dataclass(frozen=True)
@@ -183,8 +189,73 @@ def due_text(tx, gstin: str | None, start: date, end: date) -> str:
     return periods.due_summary(tx, gstin, start, end) or NO_DUE_DATES
 
 
+def buyer_names(tx, business: uuid.UUID, period: Period) -> dict:
+    """source_id -> the buyer's name as the document holds it (#620). Read apart from the rows, so names are not part of
+    the data fingerprint: period confirmations and files already made stay as they were."""
+    got = tx.execute(
+        text("select distinct source_id, counterparty_name from filing.v_supply_lines where business_id = :b"
+             " and doc_date between :s and :e and counterparty_name is not null"),
+        {"b": business, "s": period.start, "e": period.end}).all()
+    return {r.source_id: r.counterparty_name for r in got}
+
+
+def sales_register(sales, names: dict) -> list[tuple]:
+    """One row per sales document, in the order the lines come (date, number), with the tax heads summed over its lines.
+    The document value is the document's own (each line carries it), never a sum."""
+    at = {c: i for i, c in enumerate(SALES_COLUMNS + ("source_id",))}
+    docs: dict = {}
+    for r in sales:
+        key = (r[at["source_kind"]], r[at["source_id"]])
+        d = docs.get(key)
+        if d is None:
+            d = docs[key] = {"row": r, **{t: ZERO for t in TAXES}}
+        for t in TAXES:
+            d[t] += r[at[t]] or ZERO
+    out = []
+    for (_kind, source_id), d in docs.items():
+        r = d["row"]
+        out.append((r[at["doc_number"]], _cell(r[at["doc_date"]]), DOC_KINDS.get(r[at["doc_kind"]], r[at["doc_kind"]]),
+                    names.get(source_id), r[at["counterparty_gstin"]], r[at["pos_state_code"]],
+                    *(d[t] for t in TAXES), r[at["doc_value"]], r[at["source_kind"]]))
+    return out
+
+
+def purchase_register(purchases) -> list[tuple]:
+    """One row per confirmed purchase invoice (its review), with the tax heads summed over its lines."""
+    at = {c: i for i, c in enumerate(PURCHASE_COLUMNS)}
+    docs: dict = {}
+    for r in purchases:
+        d = docs.get(r[REVIEW_AT])
+        if d is None:
+            d = docs[r[REVIEW_AT]] = {"row": r, **{t: ZERO for t in TAXES}}
+        for t in TAXES:
+            d[t] += r[at[t]] or ZERO
+    return [(d["row"][at["supplier_name"]], d["row"][at["supplier_gstin"]], d["row"][at["doc_number"]],
+             _cell(d["row"][at["doc_date"]]), *(d[t] for t in TAXES), d["row"][at["invoice_total"]],
+             _cell(d["row"][at["purpose"]], "purpose"), _cell(d["row"][at["reverse_charge"]]))
+            for d in docs.values()]
+
+
+def _register_sheet(wb, name: str, note: str, headers: tuple, rows: list[tuple], first_amount: int, bold,
+                    totals: list[tuple[str, list[tuple]]]) -> None:
+    """The register, then one bold totals row per group (sales: per kind, so a credit note is never added to invoices)."""
+    ws = wb.create_sheet(name)
+    _append(ws, [note])
+    _append(ws, list(headers))
+    for c in ws[HEADER_ROW]:
+        c.font = bold
+    for row in rows:
+        _append(ws, list(row))
+    for label, group in totals:
+        sums = [sum((r[i] or ZERO for r in group), ZERO) for i in range(first_amount, first_amount + len(TAXES))]
+        row: list = [label, f"{len(group)} document(s)"]
+        _append(ws, row + [None] * (first_amount - len(row)) + sums)
+        for c in ws[ws.max_row]:
+            c.font = bold
+
+
 def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_dates: str = NO_DUE_DATES,
-                   notes=()) -> bytes:
+                   notes=(), names: dict | None = None) -> bytes:
     wb = openpyxl.Workbook()
     wb.properties.creator = "Kartaa"
     wb.properties.created = wb.properties.modified = datetime(period.end.year, period.end.month, period.end.day)  # not the clock
@@ -225,6 +296,16 @@ def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_d
     for r in rows:
         _append(s, list(r))
     s["A1"].font = bold
+    register = sales_register(sales, names or {})
+    kind_at = SALES_REGISTER_HEADERS.index("Kind")
+    _register_sheet(wb, "Sales register", "One row per live invoice, credit note and debit note. Credit notes are shown, not"
+                    " netted. Taxes are summed from the document's lines on the Sales sheet.", SALES_REGISTER_HEADERS,
+                    register, SALES_REGISTER_HEADERS.index("Taxable value"), bold,
+                    [(f"Total: {label.lower()}s", [r for r in register if r[kind_at] == label]) for label in DOC_KINDS.values()])
+    bought = purchase_register(purchases)
+    _register_sheet(wb, "Purchase register", "One row per confirmed purchase invoice. Taxes are summed from its lines on the"
+                    " Purchases sheet.", PURCHASE_REGISTER_HEADERS, bought, PURCHASE_REGISTER_HEADERS.index("Taxable value"),
+                    bold, [("Total", bought)])
     sheets = [
         ("Sales", SALES_HEADERS, sales, SALES_COLUMNS, "Live invoices and credit notes only. Credit notes are shown, not netted."),
         ("Purchases", PURCHASE_HEADERS, purchases, PURCHASE_COLUMNS, "Confirmed purchase invoices. File, pages and line show where each came from."),
@@ -330,7 +411,9 @@ def generate(uow: UnitOfWork, kind: str, start: date, today: date) -> PeriodExpo
     if found is not None:
         return found
     export_id = uuid7()
-    files = {"workbook": (XLSX, build_workbook(gstin, period, sales, purchases, practice, due_text(tx, gstin, period.start, period.end), notes)),
+    names = buyer_names(tx, business, period)
+    files = {"workbook": (XLSX, build_workbook(gstin, period, sales, purchases, practice, due_text(tx, gstin, period.start, period.end), notes,
+                                               names)),
              "purchase_register": (JSON, build_register(gstin, period, purchases, notes))}
     store = get_store()
     tx.execute(

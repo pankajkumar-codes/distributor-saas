@@ -64,6 +64,15 @@ _TEMPLATES: dict[str, tuple[str, str, dict[str, str]]] = {
         "If you weren't expecting this, you can ignore this email.",
         {"business_name": "their business"},
     ),
+    # Due-date reminders (issue #616, D-143), to each owner of the business. "when": "due in 3 days", "due today",
+    # "overdue"; "due_line": "is due on 11-12-2026" or "was due on ... and is not marked filed in Kartaa yet".
+    "return_due": (
+        "$form_name for $period_label is $when",
+        "$business_name: $form_name for $period_label $due_line.\n\nSee what is ready and get your files in Kartaa:"
+        " $link\n\nFiled it outside Kartaa already? Mark it filed in Kartaa and the reminders stop for that return."
+        "\n\nYou get this email because you own $business_name in Kartaa.",
+        {},
+    ),
 }
 
 TEMPLATES = frozenset(_TEMPLATES)

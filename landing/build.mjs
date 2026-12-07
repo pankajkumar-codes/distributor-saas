@@ -1,7 +1,7 @@
 // Builds the landing page into landing/dist: index.html from the template and site.config.json, the stylesheet,
-// the favicon and the two self-hosted fonts. No dependencies; the fonts come from web/node_modules (npm ci in web/).
+// the favicon, the product screenshots and the two self-hosted fonts. No dependencies; the fonts come from web/node_modules (npm ci in web/).
 // Usage: node landing/build.mjs   (add --check to also fail on anything third-party in the output)
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,8 @@ mkdirSync(join(out, "fonts"), { recursive: true });
 writeFileSync(join(out, "index.html"), html);
 copyFileSync(join(here, "styles.css"), join(out, "styles.css"));
 copyFileSync(join(here, "favicon.svg"), join(out, "favicon.svg"));
+// Screenshots of the product with made-up data (landing/shots/), served at /shots/ on every host.
+cpSync(join(here, "shots"), join(out, "shots"), { recursive: true });
 const fonts = join(here, "..", "web", "node_modules", "@fontsource-variable");
 for (const [pkg, file] of [["geist", "geist-latin-wght-normal.woff2"], ["geist-mono", "geist-mono-latin-wght-normal.woff2"]]) {
   const src = join(fonts, pkg, "files", file);
@@ -55,6 +57,10 @@ if (process.argv.includes("--check")) {
   if (/https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(all)) problems.push("an absolute http(s) URL (third-party fonts, scripts or links)");
   if (/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i.test(html)) problems.push("inline style or event-handler code (the production Content-Security-Policy blocks it)");
   if (/\{\{/.test(html)) problems.push("an unfilled placeholder");
+  for (const m of html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"[^>]*>/gi)) {
+    if (!existsSync(join(out, m[1]))) problems.push(`a picture that is not in the build (${m[1]})`);
+    if (!/\balt="[^"]+"/.test(m[0])) problems.push(`a picture with no description (${m[1]})`);
+  }
   // Heading levels must not skip (axe "heading-order"), and the skip link says what the app's says.
   const levels = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
   if (levels[0] !== 1 || levels.slice(1).some((l, i) => l - levels[i] > 1)) problems.push("heading levels that skip (e.g. h2 followed by h4)");

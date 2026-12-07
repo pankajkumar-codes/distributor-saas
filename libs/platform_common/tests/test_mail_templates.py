@@ -13,6 +13,9 @@ PARAMS = {
     "demo_totp_code": {"code": "042424"},
     "invitation": {"business_name": "Vashi Essentials", "inviter_name": "Asha", "role_label": "Billing",
                    "link": "https://app.example.in/invite/t0ken"},
+    "return_due": {"business_name": "Vashi Essentials", "form_name": "GSTR-1", "period_label": "Nov 2026",
+                   "when": "due in 3 days", "due_line": "is due on 11-12-2026",
+                   "link": "https://app.example.in/b/x/filing"},
 }
 
 

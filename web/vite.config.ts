@@ -15,13 +15,16 @@ const api = { "/api": process.env.API_URL ?? "http://localhost:8000" };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const landing = resolve(here, "..", "landing");
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+// The support contact shown on the app's Help page (#615) is the landing page's own `support_contact`, so it changes in
+// one place. Read at build time; a build without landing/ next to web/ fails here rather than ship no contact.
+const supportContact: string = JSON.parse(readFileSync(join(landing, "site.config.json"), "utf8")).support_contact ?? "";
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png" };
 
 /**
  * Local development and preview only: show the Kartaa landing page (landing/, a separate static site) at "/" for a
  * visitor with no session, so http://localhost:5173/ opens it. Its Sign in and Sign up buttons go to /signin and /signup
  * in the app. A person who is signed in carries the `kartaa_in` hint cookie (set by the app, see auth/session.ts) and
- * gets the app at "/", which sends them to their home. The page's own stylesheet and fonts are served from the same
+ * gets the app at "/", which sends them to their home. The page's own stylesheet, fonts and screenshots are served from the same
  * build. Production hosting of the landing page is separate and not set up here. The demo's nginx does the same job.
  */
 function landingAtRoot(): Plugin {
@@ -42,7 +45,7 @@ function landingAtRoot(): Plugin {
       if (/(^|;\s*)kartaa_in=1(;|$)/.test(req.headers.cookie ?? "")) return next();
       file = "index.html";
     } else if (path === "/styles.css") file = "styles.css";
-    else if (/^\/fonts\/[\w.-]+\.woff2$/.test(path)) file = path.slice(1);
+    else if (/^\/fonts\/[\w.-]+\.woff2$/.test(path) || /^\/shots\/[\w.-]+\.png$/.test(path)) file = path.slice(1);
     if (!file || !existsSync(join(dist, file))) return next();
     res.setHeader("Content-Type", TYPES[file.slice(file.lastIndexOf("."))] ?? "application/octet-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -64,6 +67,7 @@ function landingAtRoot(): Plugin {
 
 export default defineConfig({
   plugins: [react(), landingAtRoot()],
+  define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact) },
   // No data: URIs: the CDN's CSP (default-src 'self') would block an inlined font subset.
   // No source maps in production (#516): scripts/check-no-sourcemaps.mjs fails the build if any appear.
   build: { assetsInlineLimit: 0, sourcemap: false },

@@ -147,6 +147,9 @@ fieldset.line { margin: 0.75rem 0; }
 .sig-box { display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 14px; background: #ffffff; }
 .sig-box img { display: block; max-width: 100%; max-height: 120px; }
 .sig-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+/* Invoice logo (#613): the preview on a checkered backing so a transparent background shows as one. */
+.logo-box { display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; background: repeating-conic-gradient(#f1f1f1 0 25%, #ffffff 0 50%) 0 0 / 16px 16px; }
+.logo-box img { display: block; max-width: 100%; max-height: 120px; }
 .check-line { display: block; }
 .totals { max-width: 24rem; }
 .totals .row { display: flex; justify-content: space-between; }
@@ -390,7 +393,7 @@ table.products td select { max-width: 100%; }
 .top .sp { flex: 1; }
 .top .bizname { display: none; font-weight: 600; font-size: 15px; margin-right: auto; }
 .top-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; margin-right: auto; }
-.top > .btn-link { min-height: 36px; }
+.top > .btn-link { min-height: 36px; white-space: nowrap; }
 .practice { font-size: 12px; color: var(--warn); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .practice::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d98a00; }
 .search { position: relative; flex: 1; max-width: 460px; height: 36px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-md); padding: 0 12px; color: var(--muted); background: var(--sunk); }
@@ -524,6 +527,11 @@ ul.link-row { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 
 .panel .card { border: 0; padding: 0; margin: 0; }
 .top-new svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 @media (max-width: 760px) { .top .top-new { display: none; } }
+/* The Help link on every screen (#615). */
+.top .help-link { font-size: 14px; color: var(--ink); white-space: nowrap; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.top .help-link:hover { color: var(--accent); text-decoration: underline; }
+.top .help-link svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+.auth-foot a { color: var(--muted); }
 
 /* Signed-out pages (mocks v16): a white card on a light grey page, the brand above, the India line below. */
 .page-auth { max-width: 26.5rem; padding: 48px 16px 32px; }

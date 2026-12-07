@@ -4,7 +4,7 @@
 //                          (the app sets the plain `kartaa_in=1` hint cookie while a session is live;
 //                          web/src/auth/session.ts). The hint only picks a static page; no authorization
 //                          depends on it, and the app checks the real session itself.
-//   /styles.css, /fonts/*  the landing page's own files, kept under _landing/ in the bucket
+//   /styles.css, /fonts/*, /shots/*  the landing page's own files, kept under _landing/ in the bucket
 //   /signin, /signup, /b/...  any path whose last segment has no dot is an app route: index.html
 //   anything else          the file of that name (hashed /assets/*, favicon.svg)
 //
@@ -16,7 +16,7 @@ function handler(event) {
   if (uri === '/' || uri === '/index.html') {
     var hint = request.cookies && request.cookies['kartaa_in'];
     request.uri = hint && hint.value === '1' ? '/index.html' : '/_landing/index.html';
-  } else if (uri === '/styles.css' || uri.indexOf('/fonts/') === 0) {
+  } else if (uri === '/styles.css' || uri.indexOf('/fonts/') === 0 || uri.indexOf('/shots/') === 0) {
     request.uri = '/_landing' + uri;
   } else if (uri.split('/').pop().indexOf('.') === -1) {
     request.uri = '/index.html';

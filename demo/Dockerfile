@@ -19,12 +19,13 @@ WORKDIR /srv/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY web ./
+# The Kartaa landing page (landing/, a separate static site), shown at "/" for visitors without a session (demo/nginx.conf).
+# Its build takes the two fonts from /srv/web/node_modules, so it sits next to web/ the way it does in the repository.
+# Copied before the app's build: the app's Help page reads its support contact from landing/site.config.json (#615).
+COPY landing /srv/landing
 # Only this build knows it is the demo: sign-up screens say the code is in the terminal.
 ENV VITE_DEMO=1
 RUN npx vite build
-# The Kartaa landing page (landing/, a separate static site), shown at "/" for visitors without a session (demo/nginx.conf).
-# Its build takes the two fonts from /srv/web/node_modules, so it sits next to web/ the way it does in the repository.
-COPY landing /srv/landing
 # Plain build, no --check: the landing's own rules (no absolute http(s) URLs) are enforced in CI, and must not stop the
 # demo image when a privacy or terms link becomes a real https address.
 RUN node /srv/landing/build.mjs
