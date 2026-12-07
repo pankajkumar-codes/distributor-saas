@@ -1,0 +1,239 @@
+{
+ "data": {
+  "itcsumm": {
+   "itcavl": {
+    "othersup": {
+     "sgst": 0,
+     "cgst": 0,
+     "cdnr": {
+      "sgst": 0,
+      "txval": 50,
+      "cgst": 0,
+      "cess": 0,
+      "igst": 9
+     },
+     "cess": 0,
+     "igst": 9
+    },
+    "nonrevsup": {
+     "sgst": 1233.07,
+     "b2b": {
+      "sgst": 1233.07,
+      "txval": 14341.15,
+      "cgst": 1233.07,
+      "cess": 0,
+      "igst": 115.27
+     },
+     "cgst": 1233.07,
+     "cess": 0,
+     "igst": 115.27
+    }
+   }
+  },
+  "rtnprd": "102026",
+  "docdata": {
+   "b2b": [
+    {
+     "inv": [
+      {
+       "val": 11800.6,
+       "sgst": 900.05,
+       "rev": "N",
+       "itcavl": "Y",
+       "txval": 10000.5,
+       "typ": "R",
+       "cgst": 900.05,
+       "inum": "DS/2026/0101",
+       "rsn": "",
+       "cess": 0,
+       "igst": 0,
+       "dt": "02-10-2026",
+       "imsStatus": "N",
+       "pos": "19"
+      }
+     ],
+     "trdnm": "DEMO SUPPLIES ONE",
+     "supfildt": "11-11-2026",
+     "supprd": "102026",
+     "ctin": "19DEMOS1111S1Z1"
+    },
+    {
+     "inv": [
+      {
+       "val": 2950,
+       "sgst": 225,
+       "rev": "N",
+       "itcavl": "Y",
+       "txval": 2500,
+       "typ": "R",
+       "cgst": 225,
+       "inum": "DS/2026/0102",
+       "rsn": "",
+       "cess": 0,
+       "igst": 0,
+       "dt": "10-10-2026",
+       "imsStatus": "N",
+       "pos": "19"
+      },
+      {
+       "val": 1416.29,
+       "sgst": 108.02,
+       "rev": "N",
+       "itcavl": "Y",
+       "txval": 1200.25,
+       "typ": "R",
+       "cgst": 108.02,
+       "inum": "DS/2026/0117",
+       "rsn": "",
+       "cess": 0,
+       "igst": 0,
+       "dt": "12-10-2026",
+       "imsStatus": "N",
+       "pos": "19"
+      }
+     ],
+     "trdnm": "DEMO SUPPLIES ONE BRANCH",
+     "supfildt": "11-11-2026",
+     "supprd": "102026",
+     "ctin": "19DEMOB4444B1Z4"
+    },
+    {
+     "inv": [
+      {
+       "val": 755.67,
+       "sgst": 0,
+       "rev": "N",
+       "itcavl": "Y",
+       "txval": 640.4,
+       "typ": "R",
+       "cgst": 0,
+       "inum": "INV-7781",
+       "rsn": "",
+       "cess": 0,
+       "igst": 115.27,
+       "dt": "08-10-2026",
+       "imsStatus": "N",
+       "pos": "19",
+       "irn": "e6dad7ef7aed847939ade7d2f03386ab8359d81e9328c47e429e5213f6430cc2",
+       "irngendate": "08-10-2026",
+       "srctyp": "E-Invoice"
+      }
+     ],
+     "trdnm": "DEMO TRADERS DELHI",
+     "supfildt": "10-11-2026",
+     "supprd": "102026",
+     "ctin": "07DEMOT2222T1Z2"
+    }
+   ],
+   "cdnr": [
+    {
+     "trdnm": "DEMO ONLINE SERVICES",
+     "supfildt": "11-11-2026",
+     "supprd": "102026",
+     "nt": [
+      {
+       "val": 35.4,
+       "sgst": 0,
+       "itcavl": "Y",
+       "rev": "N",
+       "ntnum": "CN-2026-0042",
+       "irn": "a06dd5ca8945100d34f40b23bc151e6f000ceb76d3df55a137dc3dcf6f6cfb07",
+       "txval": 30,
+       "typ": "C",
+       "irngendate": "02-11-2026",
+       "cgst": 0,
+       "rsn": "",
+       "cess": 0,
+       "igst": 5.4,
+       "dt": "31-10-2026",
+       "imsStatus": "N",
+       "pos": "19",
+       "srctyp": "E-Invoice",
+       "suptyp": "R"
+      },
+      {
+       "val": 23.6,
+       "sgst": 0,
+       "itcavl": "Y",
+       "rev": "N",
+       "ntnum": "CN-2026-0043",
+       "irn": "58b4eb4541f3ca3d545fb49824ccd8300d3285e7e304b32a598908717341ff13",
+       "txval": 20,
+       "typ": "C",
+       "irngendate": "02-11-2026",
+       "cgst": 0,
+       "rsn": "",
+       "cess": 0,
+       "igst": 3.6,
+       "dt": "31-10-2026",
+       "imsStatus": "N",
+       "pos": "19",
+       "srctyp": "E-Invoice",
+       "suptyp": "R"
+      }
+     ],
+     "ctin": "29DEMOO5555O1Z5"
+    }
+   ]
+  },
+  "gendt": "14-11-2026",
+  "gstin": "19AAPFU0939F1ZS",
+  "version": "1.0",
+  "cpsumm": {
+   "b2b": [
+    {
+     "sgst": 900.05,
+     "ttldocs": 1,
+     "trdnm": "DEMO SUPPLIES ONE",
+     "supprd": "102026",
+     "supfildt": "11-11-2026",
+     "txval": 10000.5,
+     "ctin": "19DEMOS1111S1Z1",
+     "cgst": 900.05,
+     "cess": 0,
+     "igst": 0
+    },
+    {
+     "sgst": 333.02,
+     "ttldocs": 2,
+     "trdnm": "DEMO SUPPLIES ONE BRANCH",
+     "supprd": "102026",
+     "supfildt": "11-11-2026",
+     "txval": 3700.25,
+     "ctin": "19DEMOB4444B1Z4",
+     "cgst": 333.02,
+     "cess": 0,
+     "igst": 0
+    },
+    {
+     "sgst": 0,
+     "ttldocs": 1,
+     "trdnm": "DEMO TRADERS DELHI",
+     "supprd": "102026",
+     "supfildt": "10-11-2026",
+     "txval": 640.4,
+     "ctin": "07DEMOT2222T1Z2",
+     "cgst": 0,
+     "cess": 0,
+     "igst": 115.27
+    }
+   ],
+   "cdnr": [
+    {
+     "sgst": 0,
+     "ttldocs": 2,
+     "trdnm": "DEMO ONLINE SERVICES",
+     "supprd": "102026",
+     "supfildt": "11-11-2026",
+     "txval": 50,
+     "ctin": "29DEMOO5555O1Z5",
+     "cgst": 0,
+     "cess": 0,
+     "igst": 9,
+     "nttyp": "C"
+    }
+   ]
+  }
+ },
+ "chksum": "da53422a4618735f8ae72abdb21c16d340849b1a510ef20768b131171f8f7122"
+}

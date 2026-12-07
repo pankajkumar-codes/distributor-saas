@@ -13,6 +13,7 @@ from app.modules.imports.gstr2b import Bill, Refused, match, parse
 
 OWN = "19AAPFU0939F1ZS"
 SAMPLE = Path(__file__).parent / "fixtures" / "gstr2b" / "sample-072026.json"
+PORTAL_SHAPE = Path(__file__).parent / "fixtures" / "gstr2b" / "portal-shape-102026.json"
 S1, S2 = "19DEMOS1111S1Z1", "07DEMOT2222T1Z2"
 D = Decimal
 
@@ -56,6 +57,24 @@ def test_the_sample_reads_into_records_with_decimal_amounts():
     assert p.records[2].reverse_charge and not p.records[4].itc_available and p.records[4].itc_reason == "P"
     assert p.other_counts == {"impg": 1, "isd": 1}
     assert p.records[0].supplier_period == "2026-07" and p.records[0].supplier_filed_on == date(2026, 8, 11)
+
+
+def test_a_portal_shaped_file_reads_and_its_totals_equal_its_own_summary():
+    """The shape of a real October 2026 download (#609, OQ-2B-1), with made-up GSTINs, names, numbers and figures:
+    irn, irngendate, srctyp, imsStatus, suptyp, chksum, itcsumm and cpsumm are present and ignored."""
+    doc = json.loads(PORTAL_SHAPE.read_text())
+    p = read(doc)
+    assert p.period == "2026-10" and p.generated_on == date(2026, 11, 14)
+    assert [(r.section, r.doc_type) for r in p.records] == [("b2b", "invoice")] * 4 + [("cdnr", "credit")] * 2
+    assert p.other_counts == {}
+    assert p.records[0].doc_date == date(2026, 10, 2) and p.records[0].supplier_filed_on == date(2026, 11, 11)
+    for section, field_name in (("b2b", "inv"), ("cdnr", "nt")):
+        records = [r for r in p.records if r.section == section]
+        summary = doc["data"]["cpsumm"][section]
+        assert len(records) == sum(s["ttldocs"] for s in summary)
+        for head, name in (("taxable_value", "txval"), ("igst", "igst"), ("cgst", "cgst"), ("sgst", "sgst")):
+            assert sum(getattr(r, head) for r in records) == sum(D(str(s[name])) for s in summary)
+        assert len(records) == sum(len(s[field_name]) for s in doc["data"]["docdata"][section])
 
 
 def test_a_file_without_the_data_wrapper_is_read_too():
