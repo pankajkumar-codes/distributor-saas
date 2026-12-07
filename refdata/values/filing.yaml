@@ -59,4 +59,4 @@
   source_title: "Pankaj 2026-12-07: approved the pre-launch fix list, batch 2 item 5 (due-date reminder emails)"
   last_checked: 2026-12-07
   status: provisional
-  note: "While false the daily worker task due_reminders reads nothing and sends nothing. The EventBridge schedule due-reminders also ships disabled. The demo turns it on with ./demo.sh --due-reminders."
+  note: "While false the daily worker task due_reminders reads nothing and sends nothing. The EventBridge schedule due-reminders also ships disabled; enable it in the same change as the true row. The demo turns it on with ./demo.sh --due-reminders."

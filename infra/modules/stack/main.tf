@@ -475,9 +475,9 @@ locals {
     sweep-outbox = { expression = "rate(1 minute)", target = "worker", task = "sweep_outbox", enabled = true }
     purge        = { expression = "rate(1 hour)", target = "retention", task = "purge_operational", enabled = false }
     retention    = { expression = "cron(0 21 * * ? *)", target = "retention", task = "retention", enabled = false } # 02:30 IST
-    # Due-date reminder emails (#616, D-143): on, because the task itself does nothing while refdata
-    # filing.due_reminders.enabled is false (one short database read a day).
-    due-reminders = { expression = "cron(30 3 * * ? *)", target = "worker", task = "due_reminders", enabled = true } # 09:00 IST
+    # Due-date reminder emails (#616, D-143): off, like purge and retention. Switch it on in the same
+    # change as a later refdata row filing.due_reminders.enabled = "true", once Pankaj approves.
+    due-reminders = { expression = "cron(30 3 * * ? *)", target = "worker", task = "due_reminders", enabled = false } # 09:00 IST
   }
 }
 

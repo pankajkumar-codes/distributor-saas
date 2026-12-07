@@ -29,7 +29,8 @@ The email (template `return_due`) names the business, the return, the period and
 
 - Refdata `filing.due_reminders.enabled`, shipped `"false"`. While false the task reads nothing and sends nothing.
   Turn it on with a later-dated row once Pankaj approves.
-- The schedule ships enabled, because the task itself is off until the switch is on (one short read a day).
+- The EventBridge schedule `due-reminders` also ships disabled, like `purge` and `retention`. Turning the feature on is one
+  change: a later refdata row with value "true" and `enabled = true` on the schedule in `infra/modules/stack/main.tf`.
 - Mail goes the way every Kartaa email goes: the worker queues it, the mailer Lambda sends it through SES. No new
   provider. Real sending needs SES production access (Pankaj's pre-deploy list).
 
