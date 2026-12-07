@@ -9,6 +9,8 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { PaymentsPanel } from "../payments/PaymentsPanel";
+import { usePaymentSettings } from "../payments/usePayments";
+import { ShareDialog } from "./ShareDialog";
 import { useCreditState } from "./useCredit";
 import { downloadDocumentPdf, useDocumentPdfRequest, type DocumentDetail } from "./useFinalize";
 
@@ -33,9 +35,12 @@ const Kv = ({ k, children, total }: { k: ReactNode; children: ReactNode; total?:
  * one, and says so here and on the PDF. Every figure is the server's string and the PDF state is the server's; nothing
  * is worked out in the page. The button downloads the file (#422): a signed link lasts a minute, so the page never shows
  * one it read earlier; it reads a fresh one on each press, and offers it as a link only right after a download started.
+ * Send to customer (#614) downloads the same way and opens WhatsApp or the mail app; it is not offered on practice or
+ * cancelled documents, which are not for customers.
  */
-export function FinalizedPanel({ businessId, doc, mayAdjust = true, payments }: {
+export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust = true, payments }: {
   businessId: string;
+  businessName?: string;
   doc: DocumentDetail;
   mayAdjust?: boolean;
   payments?: { business: string; mayRecord: boolean }; // #599: set only while payments are switched on
@@ -45,6 +50,7 @@ export function FinalizedPanel({ businessId, doc, mayAdjust = true, payments }: 
   const once = useSingleFlight();
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState<string | null>(null); // the link the last press downloaded from
+  const [sharing, setSharing] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -58,6 +64,8 @@ export function FinalizedPanel({ businessId, doc, mayAdjust = true, payments }: 
   const credit = useCreditState(businessId, doc.id, !isNote); // an invoice lists the notes made against it (#456)
   const what = isDebit ? "debit note" : isNote ? "credit note" : "invoice";
   const cancelled = doc.cancel_reason != null;
+  const mayShare = !doc.is_practice && !cancelled;
+  const upiId = usePaymentSettings(businessId, Boolean(payments) && mayShare && !isNote).data?.upi_id; // #599: only while payments are on
   const working = busy || ask.isPending;
   const download = () =>
     once((done) => {
@@ -91,11 +99,24 @@ export function FinalizedPanel({ businessId, doc, mayAdjust = true, payments }: 
               Adjust invoice
             </Link>
           )}
+          {mayShare && (
+            <Button type="button" variant="secondary" disabled={working} onClick={() => setSharing(true)}>
+              Send to customer
+            </Button>
+          )}
           <Button type="button" variant="primary" busy={working} onClick={download}>
             {doc.is_practice ? "Download practice PDF" : "Download PDF"}
           </Button>
         </div>
       </div>
+      {sharing && (
+        <ShareDialog
+          doc={{ kind: doc.kind, doc_number: doc.doc_number, doc_date: doc.doc_date, doc_total: doc.doc_total, buyer: doc.buyer?.name ?? doc.counterparty_name, business: businessName }}
+          upiId={upiId}
+          onDownload={download}
+          onClose={() => setSharing(false)}
+        />
+      )}
       {ask.error && <Banner tone="error">{errorText(ask.error)}</Banner>}
       {s === "failed" && <Banner tone="error">We couldn't make the PDF. Try again. Your {what} is saved.</Banner>}
       {working && (s === "queued" || s === "rendering") && (
