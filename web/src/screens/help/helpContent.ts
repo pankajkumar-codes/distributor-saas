@@ -1,0 +1,249 @@
+import type { Features } from "../../auth/useFeatures";
+
+/**
+ * Everything the Help page says (#615), as plain data so it reads and reviews like a document. Written for a shop owner
+ * who is not an accountant: short steps, the screens' own labels, and only what the app does today. No tax advice
+ * beyond the app's own rules. An answer with `show` appears only while that server switch is on (`features` of
+ * GET /me/businesses); a switch the page can't read counts as off. A `to` path is inside the business (/b/{id}...)
+ * and becomes a link only when the page knows the business.
+ */
+export type HelpLink = { label: string; to: string };
+export type HelpStep = { title: string; text: string; link?: HelpLink };
+export type HelpAnswer = { id: string; q: string; a: string[]; link?: HelpLink; show?: (f: Features) => boolean };
+export type HelpGroup = { title: string; answers: HelpAnswer[] };
+
+export const HELP_INTRO =
+  "Kartaa prepares your GST return files and walks you through each step. You file on the GST portal yourself, with your own login.";
+
+export const FILING_STEPS: HelpStep[] = [
+  {
+    title: "Add your sales",
+    text: "Make your invoices in Kartaa, or upload the ones you made elsewhere on Upload your reports: an Excel sheet of your invoices, the invoice PDFs, or both. Add your marketplace reports there too.",
+    link: { label: "Upload your reports", to: "/uploads" },
+  },
+  {
+    title: "Decide any held rows",
+    text: "If we can't use a row as the file states it, we hold it and tell you why. Decide each one, then add the file to your returns. Your file itself is never changed.",
+  },
+  {
+    title: "Open your return",
+    text: "Your GST filing lists each return with its due date. Open the GSTR-1 for the month, or the quarter if you file quarterly.",
+    link: { label: "Your GST filing", to: "/filing" },
+  },
+  {
+    title: "Fix the checks",
+    text: "The Checks and totals tab lists anything to look at. Some things must be fixed in your uploads or invoices. Others you can accept with a short reason, which is kept with the return.",
+  },
+  {
+    title: "Confirm documents issued",
+    text: "If the return shows a Documents issued tab (Table 13), check its rows and confirm them.",
+  },
+  {
+    title: "Make the file",
+    text: "On the File and lock tab, make the file for the GST portal and download it. Keep it somewhere you can find it.",
+  },
+  {
+    title: "Upload it on the GST portal",
+    text: "Press Open the upload guide and follow it. Sign in at gst.gov.in with your own login, upload the file, wait for the portal to read it, and compare its counts and totals with Kartaa's. Then file with your DSC or EVC. Uploading does not file the return: only you can file it.",
+  },
+  {
+    title: "Mark it as filed",
+    text: "Come back to the return, enter the date you filed and the ARN the portal gave you, and press Mark as filed and lock. New invoices dated in that period are then refused.",
+  },
+  {
+    title: "Do your GSTR-3B",
+    text: "Open the GSTR-3B worksheet. It shows figures from your GSTR-1 and your purchase bills, and boxes you type in yourself. Enter them in GSTR-3B on the portal, pay any tax due there, and file it. We never work out interest or late fee.",
+  },
+];
+
+export const HELP_GROUPS: HelpGroup[] = [
+  {
+    title: "Filing",
+    answers: [
+      {
+        id: "do-you-file",
+        q: "Does Kartaa file my return for me?",
+        a: ["No. Kartaa makes the file and shows you how to upload it. You upload it and file the return on the GST portal yourself."],
+      },
+      {
+        id: "portal-password",
+        q: "Will Kartaa ask for my GST portal password?",
+        a: ["Never. You sign in to gst.gov.in yourself. If anyone asks for your portal password in Kartaa's name, don't share it."],
+      },
+      {
+        id: "due-dates",
+        q: "When is my return due?",
+        a: [
+          "Your GST filing shows the due date of each return, worked out from how often you file and the state of your GSTIN.",
+          "The government sometimes extends a date. When a date is close, check the GST portal as well.",
+        ],
+        link: { label: "Your GST filing", to: "/filing" },
+      },
+      {
+        id: "frequency",
+        q: "How do I change how often I file (monthly or quarterly)?",
+        a: ["Go to Settings and change Filing frequency. Your due dates follow it."],
+        link: { label: "Settings", to: "/settings" },
+      },
+      {
+        id: "ca-check",
+        q: "What does \"Needs a CA check\" or \"Rules waiting for a CA to confirm\" mean?",
+        a: [
+          "A few rules Kartaa uses have not yet been confirmed by a chartered accountant. The return shows which ones it used.",
+          "Your choices and notes are kept so an accountant can review them. If you are unsure, ask your accountant before you file.",
+        ],
+      },
+      {
+        id: "after-filing",
+        q: "I filed and then found a mistake. What now?",
+        a: [
+          "A filed return is locked. The owner can unlock it with a reason, for example when the portal asks you to file again. Your earlier file and ARN are kept.",
+          "How to correct a return already filed on the portal is set by the portal's rules. Ask your accountant.",
+        ],
+      },
+    ],
+  },
+  {
+    title: "Uploads",
+    answers: [
+      {
+        id: "which-reports",
+        q: "Which reports can I upload?",
+        a: [
+          "Your own sales invoices: an Excel sheet, the invoice PDFs, or both.",
+          "Flipkart: the Sales Report workbook for the month (Excel). Meesho: the monthly GST report (the zip from the Supplier Panel, or the Excel files in it). Amazon: the monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).",
+          "You can also send one zip with several reports. We sort them and read them only after you check the list.",
+        ],
+        link: { label: "Upload your reports", to: "/uploads" },
+      },
+      {
+        id: "amazon",
+        q: "Why can't my Amazon report go into my return?",
+        a: [
+          "Amazon reports can be uploaded and checked, but they can't be added to a return yet. How Amazon sales go into GSTR-1 is still being confirmed.",
+          "Until then, your Amazon sales are not in the file Kartaa makes. They have to reach the portal another way, so ask your accountant how to report them.",
+        ],
+        show: (f) => !f.amazon_returns,
+      },
+      {
+        id: "held-rows",
+        q: "What is a held row?",
+        a: [
+          "A row we could not use as the file states it, for example one with the HSN code missing. Open it from Upload your reports and decide: fix what is asked, or leave the row out with a note.",
+          "Leaving a row out can't be undone. To bring it back, discard the file and upload it again.",
+        ],
+      },
+      {
+        id: "marketplace-settings",
+        q: "Why does my return ask for Flipkart's GSTIN or a unit for marketplace sales?",
+        a: [
+          "Flipkart's report doesn't include Flipkart's GSTIN for your state, and marketplace reports don't say the unit of what you sold. The return needs both, so Kartaa asks you once instead of guessing. The return links to the place to enter them.",
+        ],
+      },
+      {
+        id: "who-uploads",
+        q: "Who can upload files?",
+        a: ["Only an owner or admin can upload files and decide held rows. Add people in Settings under Your team."],
+      },
+    ],
+  },
+  {
+    title: "Invoices",
+    answers: [
+      {
+        id: "practice",
+        q: "What is a practice invoice?",
+        a: [
+          "Live numbering is off for now, so every invoice is a practice one. Practice invoices get a PR- number, are not for your customers, and never go into GST filing.",
+        ],
+        show: (f) => !f.live_invoices,
+      },
+      {
+        id: "live-numbering",
+        q: "How do I start making real invoices?",
+        a: ["Turn on live numbering in Settings under Invoice numbering. Until you do, invoices are practice ones with a PR- number that never go into GST filing."],
+        link: { label: "Invoice numbering", to: "/settings/numbering" },
+        show: (f) => f.live_invoices,
+      },
+      {
+        id: "change-invoice",
+        q: "Can I change an invoice after it is made?",
+        a: ["No. An issued invoice is locked. Open it and choose Adjust invoice to make a credit note or a debit note, or to cancel it."],
+      },
+      {
+        id: "payments",
+        q: "How do I record a payment or remind a customer?",
+        a: [
+          "Open the invoice and press Record payment. Money owed lists who owes you and for how long.",
+          "Send a reminder on WhatsApp opens WhatsApp with a message ready. Kartaa sends nothing itself: you press Send.",
+          "Add your UPI ID in Settings under Payments and UPI QR to print a QR code on invoices you issue from then on.",
+        ],
+        link: { label: "Money owed", to: "/receivables" },
+        show: (f) => f.payments,
+      },
+      {
+        id: "signature",
+        q: "Can I add my signature to invoices?",
+        a: [
+          "Yes. In Settings, open Invoice signature and draw it or upload a picture. It prints in the Authorised Signatory box of invoices you issue after that. Invoices already issued don't change.",
+          "It is a picture of your signature, not a digital signature.",
+        ],
+        link: { label: "Invoice signature", to: "/settings/signature" },
+        show: (f) => f.signature,
+      },
+    ],
+  },
+  {
+    title: "Purchases",
+    answers: [
+      {
+        id: "bill-photo",
+        q: "Can Kartaa read a photo of a purchase bill?",
+        a: [
+          "Yes. On Purchase invoices, press Take a photo of the bill. AI reads it and fills in the form, marked \"Read by AI: check it\".",
+          "Check every line against the bill before you confirm. Nothing is saved until you do.",
+        ],
+        link: { label: "Purchase invoices", to: "/purchases" },
+        show: (f) => f.bill_reader,
+      },
+      {
+        id: "gstr2b",
+        q: "How do I check my purchase bills against GSTR-2B?",
+        a: [
+          "On Purchase invoices, press Match with GSTR-2B and upload the GSTR-2B JSON file you download from the GST portal. You see which of your bills your suppliers reported, and a suggested action for the portal's IMS.",
+          "Kartaa changes nothing on the portal. You take the action there yourself.",
+        ],
+        link: { label: "Purchase invoices", to: "/purchases" },
+        show: (f) => f.gstr2b,
+      },
+    ],
+  },
+  {
+    title: "Your account",
+    answers: [
+      {
+        id: "accountant-clients",
+        q: "I look after several businesses. Can I see them all at once?",
+        a: ["Yes. Press All clients (or All businesses), under the business name, to see each business's next return and anything overdue on one screen. It only shows; nothing is changed there."],
+        show: (f) => f.client_workspace,
+      },
+      {
+        id: "support-access",
+        q: "Can Kartaa's support team see my business?",
+        a: ["Only if the owner turns on Support access in Settings. Support can then only look, not change anything. Access ends by itself, and each time is in your audit log."],
+      },
+      {
+        id: "data-location",
+        q: "Where is my data kept?",
+        a: ["In India."],
+      },
+    ],
+  },
+];
+
+/** The groups and answers to show with these switches; a group left with no answers is dropped. */
+export function visibleGroups(features: Features, groups: HelpGroup[] = HELP_GROUPS): HelpGroup[] {
+  return groups
+    .map((g) => ({ ...g, answers: g.answers.filter((a) => !a.show || a.show(features)) }))
+    .filter((g) => g.answers.length > 0);
+}

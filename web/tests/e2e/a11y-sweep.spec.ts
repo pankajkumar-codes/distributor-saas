@@ -84,6 +84,8 @@ test("every screen passes axe with data in it", async ({ page }, info) => {
     ["Support access", `${b}/settings/support`],
     ["Marketplaces", `${b}/onboarding/marketplaces`],
     ["Your businesses", `/businesses`],
+    ["Help", `${b}/help`],
+    ["Help, signed-out frame", `/help`],
   ];
   const serious: string[] = [];
   const lesser: string[] = [];
