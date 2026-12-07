@@ -168,6 +168,23 @@ The optional invoice signature (#601, D-138) is **off in the product** until Pan
 
 > **Demo only**, like `--finalize`: the switch is turned on in this demo's throwaway database and nowhere else.
 
+### Trying the invoice logo
+
+The optional invoice logo (#613, D-142) is **off in the product** until Pankaj switches it on. To try it:
+
+```bash
+./demo.sh --finalize --logo      # Windows: .\demo.ps1 -Finalize -Logo
+```
+
+1. **Settings > Invoice logo:** choose a PNG or JPG of your logo, then **Save logo**.
+2. Finalize an invoice and download its PDF: the logo is at the top left, beside the title.
+3. **Remove** it and finalize another: that PDF has no logo and looks exactly as before. The first invoice still shows its
+   logo, because an issued document never changes.
+
+You can combine it with `--signature` to see both.
+
+> **Demo only**, like `--finalize`: the switch is turned on in this demo's throwaway database and nowhere else.
+
 ### Windows with WSL (an alternative that is partly verified)
 
 **Status, so you know what to trust:** `.\demo.ps1` is the simplest way and needs none of the steps below, but it has

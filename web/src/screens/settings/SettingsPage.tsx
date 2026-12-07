@@ -20,6 +20,7 @@ import { CompanyPage, EDITORS } from "./CompanyPage";
 import { FilingPage, FREQUENCY_LABEL } from "./FilingPage";
 import { PlatformsSection } from "./PlatformsSection";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { useLogo } from "./LogoPage";
 import { useSignature } from "./SignaturePage";
 import { SUPPORT_VIEWERS } from "./SupportPage";
 
@@ -130,6 +131,8 @@ export function SettingsPage() {
   const paymentsSwitch = usePaymentsOn(businessId, Boolean(FEATURES.invoicing && business && canViewDocuments(business.role)));
   // #601: the Invoice signature link shows only while the feature is switched on (the server says so).
   const signature = useSignature(businessId, member && FEATURES.invoicing);
+  // #613: likewise the Invoice logo link.
+  const logo = useLogo(businessId, member && FEATURES.invoicing);
 
   if (businesses.isPending) {
     return (
@@ -195,6 +198,11 @@ export function SettingsPage() {
         {member && FEATURES.invoicing && signature.data?.available && (
           <li>
             <Link to={`${base}/signature`}>Invoice signature</Link>
+          </li>
+        )}
+        {member && FEATURES.invoicing && logo.data?.available && (
+          <li>
+            <Link to={`${base}/logo`}>Invoice logo</Link>
           </li>
         )}
       </ul>

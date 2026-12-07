@@ -37,7 +37,8 @@ cancel date and reason, and a CANCELLED watermark, so the PDF can't pass for a v
      "charges": [{"label", "amount"}], "invoice_discount"?,
      "totals": {"taxable", "taxes": [{"component", "amount"}], "round_off"?, "total", "in_words"},
      "upi"?: {"id", "name", "amount", "reference", "qr": [str]},
-     "signature"?: {"type": "image/png" | "image/jpeg", "data": base64 str}}
+     "signature"?: {"type": "image/png" | "image/jpeg", "data": base64 str},
+     "logo"?: {"type": "image/png" | "image/jpeg", "data": base64 str}}
 
 An invoice whose UPI details were copied at finalize (#599, payments switched on) carries `upi`: under "Amount
 payable" the template draws its QR, `qr` being rows of "0" and "1" (a square, at most QR_MAX modules a side), as SVG
@@ -51,6 +52,10 @@ signatory block's existing 12 mm space, so the block keeps its size. It is check
 file's first bytes matching its type) and never placed in the page: the page names it by the fixed SIGNATURE_URL, and
 the handler's fetcher hands out those bytes for that one name and still refuses every other URL. With no signature the
 page is exactly what it was before #601, byte for byte (renderer/tests/test_signature.py).
+
+The logo (#613) is handled the same way under its own fixed LOGO_URL: checked here, printed at the left of the title row
+at most 18 mm tall and 50 mm wide, and with no logo the page is exactly what it was before, byte for byte
+(renderer/tests/test_logo.py).
 """
 
 import base64
@@ -149,30 +154,56 @@ SIGNATURE_STYLE = """
 """
 
 
-def signature_image(doc: dict) -> tuple[str, bytes] | None:
-    """(content type, bytes) of the input's signature picture, or None when it has none. Raises ValueError on a
+# #613: the logo, the same way under its own fixed name. Its cell and style are added only when the page has one.
+LOGO_URL = "kartaa-logo:image"
+LOGO_MAX_BYTES = 200 * 1024  # business.logo.MAX_BYTES
+LOGO_STYLE = """
+.top td.logo { width: 1%; padding-right: 3mm; vertical-align: middle }
+.top td.logo img { display: block; max-height: 18mm; max-width: 50mm; width: auto; height: auto }
+"""
+
+
+_LOGO_CELL = f'<td class="logo"><img src="{LOGO_URL}" alt="Logo"></td>'
+
+
+def _picture(doc: dict, key: str, max_bytes: int) -> tuple[str, bytes] | None:
+    """(content type, bytes) of the input's picture under `key`, or None when it has none. Raises ValueError on a
     malformed one: an unknown type, bad base64, too large, or bytes that are not the type they claim."""
-    if not isinstance(doc, dict) or doc.get("signature") is None:
+    if not isinstance(doc, dict) or doc.get(key) is None:
         return None
-    sig = _obj(doc.get("signature"))
-    kind, data = sig.get("type"), sig.get("data")
+    pic = _obj(doc.get(key))
+    kind, data = pic.get("type"), pic.get("data")
     if kind not in SIGNATURE_TYPES or not isinstance(data, str):
-        raise ValueError("signature must be a PNG or JPEG in base64")
-    if len(data) > (SIGNATURE_MAX_BYTES + 2) // 3 * 4:
-        raise ValueError("signature too large")
+        raise ValueError(f"{key} must be a PNG or JPEG in base64")
+    if len(data) > (max_bytes + 2) // 3 * 4:
+        raise ValueError(f"{key} too large")
     try:
         image = base64.b64decode(data, validate=True)
     except (binascii.Error, ValueError):
-        raise ValueError("signature is not base64") from None
-    if not image or len(image) > SIGNATURE_MAX_BYTES or not image.startswith(SIGNATURE_TYPES[kind]):
-        raise ValueError("signature bytes do not match its type")
+        raise ValueError(f"{key} is not base64") from None
+    if not image or len(image) > max_bytes or not image.startswith(SIGNATURE_TYPES[kind]):
+        raise ValueError(f"{key} bytes do not match its type")
     return kind, image
 
 
+def signature_image(doc: dict) -> tuple[str, bytes] | None:
+    """The input's signature picture (#601), checked, or None."""
+    return _picture(doc, "signature", SIGNATURE_MAX_BYTES)
+
+
+def logo_image(doc: dict) -> tuple[str, bytes] | None:
+    """The input's logo (#613), checked, or None."""
+    return _picture(doc, "logo", LOGO_MAX_BYTES)
+
+
 def resources(doc: dict) -> dict[str, tuple[bytes, str]]:
-    """What the fetcher may hand out for this input: the signature picture under SIGNATURE_URL, else nothing."""
-    found = signature_image(doc)
-    return {} if found is None else {SIGNATURE_URL: (found[1], found[0])}
+    """What the fetcher may hand out for this input: the signature picture under SIGNATURE_URL and the logo under
+    LOGO_URL, each only when the input has one."""
+    out = {}
+    for url, found in ((SIGNATURE_URL, signature_image(doc)), (LOGO_URL, logo_image(doc))):
+        if found is not None:
+            out[url] = (found[1], found[0])
+    return out
 
 
 def _note(doc: dict) -> dict | None:
@@ -288,6 +319,7 @@ def render_html(doc: dict) -> str:
     debit = note is not None and note.get("kind") == "debit_note"
     cancelled = _cancelled(doc, note)
     signed = signature_image(doc) is not None
+    logo = logo_image(doc) is not None
     if note is None:
         title, notice, payable = PRACTICE_TITLE, PRACTICE_NOTICE, "Amount payable"
     elif debit:
@@ -310,10 +342,10 @@ def render_html(doc: dict) -> str:
         details_right.append(f"Reason: {_t(note.get('reason'), optional=False)}")
     out = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',
-        f"<style>{STYLE}{LINE_STYLE}{SIGNATURE_STYLE if signed else ''}</style><body>",
+        f"<style>{STYLE}{LINE_STYLE}{SIGNATURE_STYLE if signed else ''}{LOGO_STYLE if logo else ''}</style><body>",
         '<div class="wm">PRACTICE</div>' if practice else "",
         '<div class="wm2">CANCELLED</div>' if cancelled else "",
-        f'<table class="top"><tr><td><h1>{title}</h1></td>'
+        f'<table class="top"><tr>{_LOGO_CELL if logo else ""}<td><h1>{title}</h1></td>'
         f'<td class="copy">{_t(_copy_label(doc))}</td></tr></table>',
         cancelled,
         f'<div class="practice">{notice}</div>' if practice else "",

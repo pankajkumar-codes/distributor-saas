@@ -39,6 +39,7 @@ from app.modules.business.interface import (
     SeriesSetting,
     default_series_setting,
     fy_of,
+    logo_for_print,
     series_setting,
     signature_for_print,
 )
@@ -403,6 +404,11 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
     signature_id = signature_for_print(tx, today)
     if signature_id is not None:
         print_["signature_id"] = signature_id
+    # #613: the same for the logo.
+    print_.pop("logo_id", None)
+    logo_id = logo_for_print(tx, today)
+    if logo_id is not None:
+        print_["logo_id"] = logo_id
     bill_to = print_.get("bill_to")
     draft_id, document_id, me = uuid7(), uuid7(), uow.principal.user_id
     tx.execute(

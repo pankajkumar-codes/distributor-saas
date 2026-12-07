@@ -7,6 +7,7 @@
 #   ./demo.sh --gstr2b   start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
 #   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
+#   ./demo.sh --logo     start with the optional invoice logo on (Settings > Invoice logo); combine with --finalize
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
 #   ./demo.sh check      quick health check: is each piece up, and does the page answer
@@ -56,15 +57,17 @@ PAYMENTS=0
 GSTR2B=0
 CA_WORKSPACE=0
 SIGNATURE=0
+LOGO=0
 for arg in "$@"; do
   [ "$arg" = "--finalize" ] && FINALIZE=1
   [ "$arg" = "--payments" ] && PAYMENTS=1
   [ "$arg" = "--gstr2b" ] && GSTR2B=1
   [ "$arg" = "--ca-workspace" ] && CA_WORKSPACE=1
   [ "$arg" = "--signature" ] && SIGNATURE=1
+  [ "$arg" = "--logo" ] && LOGO=1
 done
 cmd="${1:-start}"
-case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature) cmd=start ;; esac
+case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature|--logo) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -102,6 +105,11 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-signature.sql >/dev/null \
         || die "Switching the invoice signature on failed." "Run './demo.sh stop' and start again without --signature, or send demo-logs.txt."
       printf '\nThe invoice signature is on in this demo only: Settings > Invoice signature. It prints on documents finalized after you save it.\n'
+    fi
+    if [ "$LOGO" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-logo.sql >/dev/null \
+        || die "Switching the invoice logo on failed." "Run './demo.sh stop' and start again without --logo, or send demo-logs.txt."
+      printf '\nThe invoice logo is on in this demo only: Settings > Invoice logo. It prints on documents finalized after you save it.\n'
     fi
     cat <<MSG
 
