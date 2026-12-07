@@ -19,6 +19,7 @@ from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, seed_member
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 GSTIN = "19AAPFU0939F1ZS"
+D = Decimal
 
 
 @pytest.fixture()
@@ -119,7 +120,8 @@ def test_supplier_notes_get_their_own_sheet_and_register_list_and_change_the_fil
     out = make(pg, biz).json()
     assert out["created"] is True and out["id"] != first["id"]  # a new note makes new files
     book = openpyxl.load_workbook(io.BytesIO(bytes_of(pg, biz, out["id"], "workbook")))
-    assert book.sheetnames == ["Summary", "Sales", "Purchases", "Supplier notes", "Practice (not filed)"]
+    assert book.sheetnames == ["Summary", "Sales register", "Purchase register", "Sales", "Purchases", "Supplier notes",
+                               "Practice (not filed)"]
     (row,) = sheet(book, "Supplier notes")[2:]
     assert row[:7] == ["Credit note", "29ABCDE1234F1Z5", None, "SCN-1", "07-11-2026", "SUP-OCT", "05-10-2026"]
     summary = {r[0]: r[1] for r in sheet(book, "Summary") if r and r[0]}
@@ -139,7 +141,7 @@ def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(sh
     assert out["due_dates"] == "Check on the GST portal"
     assert {f["name"] for f in out["files"]} == {"workbook", "purchase_register"}
     book = openpyxl.load_workbook(io.BytesIO(bytes_of(pg, biz, out["id"], "workbook")))
-    assert book.sheetnames == ["Summary", "Sales", "Purchases", "Practice (not filed)"]
+    assert book.sheetnames == ["Summary", "Sales register", "Purchase register", "Sales", "Purchases", "Practice (not filed)"]
     sales = sheet(book, "Sales")[2:]
     assert sorted(r[2] for r in sales) == ["CN-1", "INV-1"]  # the practice document and October are not here
     assert {r[2]: r[4] for r in sales} == {"CN-1": "credit_note", "INV-1": "invoice"}  # a credit note is shown, not netted
@@ -158,6 +160,33 @@ def test_a_month_gives_a_workbook_and_a_purchase_register_from_the_right_rows(sh
     assert (inv["section"], inv["reverse_charge"], inv["received_on"]) == ("resale", False, None)
     assert inv["lines"][0]["taxable_value"] == "200.00" and inv["lines"][0]["read_from"] == {"page": 2, "line": 1}
     assert out["gstr1_returns"] == [] or all(x["form"] in ("GSTR1", "IFF") for x in out["gstr1_returns"])
+
+
+def test_the_registers_have_one_row_per_document_and_totals_per_kind(shop):  # #620
+    pg, biz = shop
+    month_data(pg, biz)
+    purchase(pg, biz, "SUP-2", date(2026, 11, 20), taxable="300.00")
+    out = make(pg, biz).json()
+    book = openpyxl.load_workbook(io.BytesIO(bytes_of(pg, biz, out["id"], "workbook")))
+    rows = sheet(book, "Sales register")
+    assert rows[1] == ["Number", "Date", "Kind", "Buyer name", "Buyer GSTIN", "Place of supply", "Taxable value", "IGST",
+                       "CGST", "SGST/UTGST", "Cess", "Document value", "Source"]
+    docs = {r[0]: r for r in rows[2:] if r[0] and not r[0].startswith("Total")}
+    assert set(docs) == {"INV-1", "CN-1"}  # no practice document, no other month
+    assert docs["INV-1"][1:3] == ["03-11-2026", "Invoice"]
+    assert [D(str(v)) for v in docs["INV-1"][6:11]] == [D("100"), D("0"), D("9"), D("9"), D("0")]
+    assert docs["CN-1"][2] == "Credit note"
+    totals = {r[0]: r for r in rows if r[0] and r[0].startswith("Total")}
+    assert totals["Total: invoices"][1] == "1 document(s)" and D(str(totals["Total: invoices"][6])) == D("100")
+    assert D(str(totals["Total: credit notes"][6])) == D("50")  # shown apart, never added to invoices
+    assert totals["Total: debit notes"][1] == "0 document(s)"
+    bought = sheet(book, "Purchase register")
+    assert bought[1][:4] == ["Supplier name", "Supplier GSTIN", "Invoice number", "Date"]
+    lines = [r for r in bought[2:] if r[0] != "Total"]
+    assert [(r[2], r[3], D(str(r[4])), r[10], r[11]) for r in lines] == [
+        ("SUP-1", "05-11-2026", D("200"), "Goods I'll sell", "No"), ("SUP-2", "20-11-2026", D("300"), "Goods I'll sell", "No")]
+    (total,) = [r for r in bought if r[0] == "Total"]
+    assert total[1] == "2 document(s)" and D(str(total[4])) == D("500") and D(str(total[6])) == D("36")  # each seeded bill has CGST 18
 
 
 def test_the_stored_hash_is_the_files_hash_and_the_links_serve_them(shop):
