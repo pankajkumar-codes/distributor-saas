@@ -32,8 +32,9 @@ From the portal pack (`team/gst-portal-expert/corpus/`):
 (portal expert gap list). **Checked on 2026-12-07 against a real portal download** (October 2026, `b2b` and `cdnr`
 only; #609, OQ-2B-1): every invoice and note was read, dates are `dd-mm-yyyy`, amounts arrive as a mix of JSON integers
 and decimals, and the parsed per-section totals equal the file's own `cpsumm` and `itcsumm` figures to the paisa. That
-file also carries `irn`, `irngendate`, `srctyp`, `imsStatus`, `suptyp`, `typ` on invoices, a top-level `chksum`, and the
-`itcsumm` and `cpsumm` blocks; the reader ignores them. The made-up fixture
+file also carries `irn`, `irngendate`, `srctyp` and `imsStatus` on both invoices and notes, `suptyp` on notes only,
+`typ` on invoices (`R`), a top-level `chksum`, and the `itcsumm` and `cpsumm` blocks; the reader ignores all of these
+(`typ` on a note is not ignored: that is where credit or debit comes from). The made-up fixture
 `tests/fixtures/gstr2b/portal-shape-102026.json` keeps that exact shape. `b2ba` and `cdnra` are still unverified (the
 file had no amendments), and `imsStatus` is not kept, because only `N` was seen. The reader refuses anything it does not
 recognise rather than guessing (CLAUDE.md 10, 12).

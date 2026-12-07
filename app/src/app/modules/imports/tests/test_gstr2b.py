@@ -72,7 +72,8 @@ def test_a_portal_shaped_file_reads_and_its_totals_equal_its_own_summary():
         records = [r for r in p.records if r.section == section]
         summary = doc["data"]["cpsumm"][section]
         assert len(records) == sum(s["ttldocs"] for s in summary)
-        for head, name in (("taxable_value", "txval"), ("igst", "igst"), ("cgst", "cgst"), ("sgst", "sgst")):
+        for head, name in (("taxable_value", "txval"), ("igst", "igst"), ("cgst", "cgst"), ("sgst", "sgst"),
+                           ("cess", "cess")):
             assert sum(getattr(r, head) for r in records) == sum(D(str(s[name])) for s in summary)
         assert len(records) == sum(len(s[field_name]) for s in doc["data"]["docdata"][section])
 
