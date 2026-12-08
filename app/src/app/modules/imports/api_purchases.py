@@ -418,3 +418,16 @@ class PurchaseCodeCheckOut(BaseModel):
 def check_item_code(code: Annotated[str, Query(max_length=40)], uow: BusinessUoW):
     """For the review screen: is this product code free? The confirm still refuses a taken code."""
     return PurchaseCodeCheckOut(code=code.strip(), available=not code_in_use(uow.tx, code))
+
+
+class PurchaseDuplicateCheckOut(BaseModel):
+    duplicate: bool
+
+
+@router.get("/b/{business_id}/purchase-duplicate-check", response_model=PurchaseDuplicateCheckOut, dependencies=VIEW)
+def check_duplicate(supplier_gstin: Annotated[str, Query(max_length=40)], doc_number: Annotated[str, Query(max_length=40)],
+                    doc_date: date, uow: BusinessUoW):
+    """For the review screen (#645): is this supplier invoice already confirmed here? Asked once the GSTIN, number and
+    date are typed, so nobody types every line of a bill the confirm would refuse. The confirm still refuses."""
+    return PurchaseDuplicateCheckOut(duplicate=purchases.already_confirmed(uow, supplier_gstin=supplier_gstin,
+                                                                           doc_number=doc_number, doc_date=doc_date))
