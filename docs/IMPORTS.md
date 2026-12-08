@@ -553,8 +553,9 @@ The M7 omission text on the return still says marketplace reports are left out u
 
 ### Flipkart's GSTIN setting (slice F1)
 
-Flipkart's report has no e-commerce operator GSTIN, so the seller enters "Flipkart's GSTIN for your state" once, in
-Settings, Marketplaces you sell on (`PUT /marketplace-settings/flipkart-gstin`, owner or admin; `GET /marketplace-settings`
+Flipkart's and Amazon's reports have no e-commerce operator GSTIN, so the seller enters "Flipkart's GSTIN for your
+state" and "Amazon's GSTIN for your state" once each (#626), in Settings, Marketplaces you sell on
+(`PUT /marketplace-settings/flipkart-gstin` and `/amazon-gstin`, owner or admin; `GET /marketplace-settings`
 for anyone who can open settings). The server checks the format, the check character and the state code (refused when
 wrong). A GSTIN of another state than the seller's, or one whose 14th character is not "C", is a warning and still saves.
 It lives in `business.marketplace_settings`, insert-only, one new row per change, audited as
