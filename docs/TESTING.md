@@ -139,7 +139,7 @@ login is off.
 > verified in SES (`mail_domain`); until then the mailer sends nothing, and each
 > message ends in the mail DLQ with an alarm.
 
-Needs an AWS account in Mumbai, the AWS CLI v2 signed in to it, and Terraform 1.10 or
+Needs an AWS account in Mumbai, the AWS CLI v2 signed in to it, and Terraform 1.17 or
 newer. Staging costs about USD 49 a month while it exists (tech plan §7): mostly the
 database and three private network endpoints (SQS, Parameter Store, Cognito) at about
 USD 9.5 each. Run `terraform destroy` when you finish testing, to save credits.

@@ -31,11 +31,15 @@ sign-in cookie works (D-096). One host serves both the landing page and the app 
 Steps marked **Pankaj** need his accounts. Do them in order.
 
 1. **Pankaj: AWS setup, one command.** On a machine with the AWS CLI signed in as `pankaj-admin` (Mumbai) and
-   Terraform 1.10.x:
+   Terraform 1.17.x:
    ```sh
+   aws login --region ap-south-1            # sign in as pankaj-admin in the browser
+   eval "$(aws configure export-credentials --format env)"   # Terraform cannot read `aws login` itself
    terraform -chdir=infra/bootstrap init
    terraform -chdir=infra/bootstrap apply
    ```
+   The exported credentials last about an hour; run the `eval` line again if Terraform says "No valid credential
+   sources found".
    It creates the Terraform state bucket, GitHub as a sign-in provider, the role `distsaas-github-deploy`, which
    only this repository's `prod` environment can use (no stored AWS keys), and the Route 53 hosted zone for
    `kartaa.co.in`. Note the outputs `state_bucket`, `deploy_role_arn` and the four `name_servers`. Cost: about
