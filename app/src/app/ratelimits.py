@@ -151,6 +151,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/me/totp/confirm"): "write",
     ("DELETE", "/api/v1/me/totp"): "write",
     ("POST", "/api/v1/me/totp-nudge/dismiss"): "write",
+    ("PUT", "/api/v1/me/due-reminders"): "write",
 }
 
 OWN = "has its own limits per email and IP address (refdata auth.*), counted before anyone is signed in"
