@@ -114,7 +114,7 @@ numbers, never in GST filing). To issue live numbers:
 
 ### Trying marketplace payout files
 
-Reading Meesho payment files (#647, D-150) is **off in the product**. `./demo.sh --payouts` (Windows
+Reading Meesho payment files and Flipkart settled-transaction reports (#647, D-150; #650, D-151) is **off in the product**. `./demo.sh --payouts` (Windows
 `.\demo.ps1 -Payouts`) turns it on in the demo only. There is no screen yet: part 2 adds the Payouts page. Until then
 the routes under `/api/v1/b/{id}/payouts` answer (see `docs/PAYOUTS.md`).
 

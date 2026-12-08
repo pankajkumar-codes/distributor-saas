@@ -118,6 +118,7 @@ class Line:
     parts: dict[str, str]  # every part by Meesho's letter, as a 2-place string, so each total traces back
     reasons: dict[str, str]
     hold: str | None  # why the line is in no total, or None
+    order_id: str | None = None  # Flipkart's Order ID; Meesho's sub-order number already names its order
 
 
 @dataclass

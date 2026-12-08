@@ -1,5 +1,5 @@
 """Marketplace payout files (#647, docs/PAYOUTS.md): the payments report a marketplace gives a seller, kept line by line
-beside the GST data. Meesho's "Payments to date" is the first report read (`payouts_meesho`).
+beside the GST data. Meesho's "Payments to date" (`payouts_meesho`) and Flipkart's "Settled transactions" (`payouts_flipkart`) are read.
 
 Off until refdata `payouts.enabled` is true: every route checks `enabled` first and answers 404 while it is off.
 
@@ -29,18 +29,26 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import payouts_meesho, purchases
+from . import payouts_flipkart, payouts_meesho, purchases
 from .reading import MB
+
+# Each marketplace Kartaa can read payout files from, and its reader.
+READERS = {payouts_meesho.MARKETPLACE: payouts_meesho, payouts_flipkart.MARKETPLACE: payouts_flipkart}
 
 MAX_FILE_NAME = purchases.MAX_FILE_NAME
 FLAG = "payouts.enabled"
 REJECT_MESSAGES = {
-    "file_type": "Upload the zip or Excel file you downloaded from Meesho's Payments page.",
-    "bad_zip": "This zip should hold one Excel file, as Meesho gives it. Download it again and upload it as it is.",
+    "file_type": "Upload the zip or Excel file you downloaded from the marketplace's payments page.",
+    "bad_zip": "This zip should hold one Excel file, as the marketplace gives it. Download it again and upload it as"
+               " it is.",
     "not_meesho_payments": "This isn't a Meesho payments file. On Meesho, open Payments, download Payments to date and"
                            " upload that file.",
-    "layout_changed": "This Meesho payments file isn't in the layout we know. It may have changed. Contact support, so"
+    "not_flipkart_settlement": "This isn't a Flipkart settlement file. On Flipkart Seller Hub, open Payments, download"
+                               " the settled transactions report and upload that file.",
+    "layout_changed": "This payments file isn't in the layout we know. It may have changed. Contact support, so"
                       " we can check it before reading it.",
+    "wrong_marketplace_meesho": "This is a Meesho payments file. Upload it again and choose Meesho.",
+    "wrong_marketplace_flipkart": "This is a Flipkart settlement file. Upload it again and choose Flipkart.",
     "too_many_lines": "This file has more lines than we can read at once. Download a shorter date range.",
     "already_uploaded": "You have already uploaded this exact file.",
     "upload_changed": "The file in storage isn't the one you chose. Upload it again.",
@@ -50,12 +58,12 @@ REJECT_MESSAGES = {
 HOLD_MESSAGES = {
     "bad_amount": "An amount on this line isn't a number.",
     "bad_date": "A date on this line isn't a date.",
-    "no_sub_order": "This line has no sub-order number we recognise.",
-    "no_transaction": "This line has no Transaction ID.",
+    "no_sub_order": "This line has no sub-order or order item number we recognise.",
+    "no_transaction": "This line has no Transaction ID or NEFT ID.",
     "no_payment_date": "This line has no payment date.",
-    "no_settlement": "This line has no Final Settlement Amount.",
-    "parts_dont_add_up": "The Final Settlement Amount isn't the sum of its parts on this line.",
-    "same_line_twice": "This sub-order appears twice in the same payment in this file.",
+    "no_settlement": "This line has no settlement amount.",
+    "parts_dont_add_up": "The settlement amount isn't the sum of its parts on this line.",
+    "same_line_twice": "This order line appears twice in the same payment in this file.",
 }
 HEADS = ("final_settlement", "sale_amount", "return_amount", "fees", "tcs", "tds", "compensation", "claims", "recovery")
 
@@ -96,7 +104,7 @@ _COLUMNS = ("id, file_name, size_bytes, marketplace, report, status, reject_reas
 _LINE_COLUMNS = ("l.id, l.file_id, l.row_number, l.marketplace, l.sub_order, l.transaction_id, l.payment_date,"
                  " l.order_date, l.dispatch_date, l.status, l.price_type, l.order_source, l.sku, l.catalog_id,"
                  " l.gst_percent, l.quantity, l.final_settlement, l.sale_amount, l.return_amount, l.fees, l.tcs, l.tds,"
-                 " l.compensation, l.claims, l.recovery, l.parts, l.reasons, l.hold")
+                 " l.compensation, l.claims, l.recovery, l.parts, l.reasons, l.hold, l.order_id")
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -118,8 +126,9 @@ def list_files(uow: UnitOfWork, limit: int) -> list[PayoutFile]:
 
 
 def start(uow: UnitOfWork, marketplace: str, file_name: str, size_bytes: int, today: date) -> PayoutFile:
-    if marketplace != payouts_meesho.MARKETPLACE:
-        raise Invalid("marketplace_not_supported", "Only Meesho payment files can be read so far", field="marketplace")
+    if marketplace not in READERS:
+        raise Invalid("marketplace_not_supported", "Only Meesho and Flipkart payment files can be read so far",
+                      field="marketplace")
     name = (file_name or "").strip()
     if not name or len(name) > MAX_FILE_NAME or not name.isprintable():
         raise Invalid("file_name_invalid", "Give the file's name", field="file_name")
@@ -133,7 +142,7 @@ def start(uow: UnitOfWork, marketplace: str, file_name: str, size_bytes: int, to
         text("insert into imports.payout_files (id, business_id, s3_key, file_name, size_bytes, marketplace, report,"
              " created_by) values (:i, :b, :k, :n, :z, :m, :r, :me)"),
         {"i": file_id, "b": _business(uow), "k": storage.key_for(_business(uow), "uploads", file_id), "n": name,
-         "z": size_bytes, "m": marketplace, "r": payouts_meesho.REPORT, "me": uow.principal.user_id})
+         "z": size_bytes, "m": marketplace, "r": READERS[marketplace].REPORT, "me": uow.principal.user_id})
     return get_file(uow, file_id)
 
 
@@ -166,6 +175,20 @@ def reject(uow: UnitOfWork, file_id: uuid.UUID, reason: str) -> None:
                  data={"file_id": str(file_id), "reason": reason})
 
 
+def _other_marketplace(content: bytes, f: PayoutFile, limits: dict) -> str | None:
+    """`wrong_marketplace_<name>` when a refused file is another marketplace's report that reads cleanly: the seller
+    picked the wrong marketplace. The file is still refused; they upload it again under the right one."""
+    for name, reader in READERS.items():
+        if name == f.marketplace:
+            continue
+        try:
+            reader.parse(content, f.file_name, **limits)
+        except payouts_meesho.Refused:
+            continue
+        return f"wrong_marketplace_{name}"
+    return None
+
+
 def process(uow: UnitOfWork, file_id: uuid.UUID, today: date) -> PayoutFile:
     """The read job's body, in the job's transaction: a crash leaves the file received and the retry starts again."""
     f = get_file(uow, file_id, lock=True)
@@ -180,13 +203,13 @@ def process(uow: UnitOfWork, file_id: uuid.UUID, today: date) -> PayoutFile:
                            " and status = 'read' and id <> :f"), {"b": _business(uow), "s": sha, "f": file_id}).first():
         reject(uow, file_id, "already_uploaded")
         return get_file(uow, file_id)
+    limits = {"max_lines": int(value_on(uow.tx, "payouts.max_lines", today)),
+              "max_entries": int(value_on(uow.tx, "imports.zip.max_entries", today)),
+              "max_inflate_bytes": int(value_on(uow.tx, "imports.zip.max_inflate_bytes", today))}
     try:
-        parsed = payouts_meesho.parse(
-            content, f.file_name, max_lines=int(value_on(uow.tx, "payouts.max_lines", today)),
-            max_entries=int(value_on(uow.tx, "imports.zip.max_entries", today)),
-            max_inflate_bytes=int(value_on(uow.tx, "imports.zip.max_inflate_bytes", today)))
-    except payouts_meesho.Refused as refused:
-        reject(uow, file_id, refused.code)
+        parsed = READERS[f.marketplace].parse(content, f.file_name, **limits)
+    except payouts_meesho.Refused as refused:  # the one Refused both readers raise
+        reject(uow, file_id, _other_marketplace(content, f, limits) or refused.code)
         return get_file(uow, file_id)
     held = sum(1 for ln in parsed.lines if ln.hold)
     _set(uow, file_id, status="read", checksum_sha256=sha, period_from=parsed.period_from, period_to=parsed.period_to,
@@ -196,11 +219,11 @@ def process(uow: UnitOfWork, file_id: uuid.UUID, today: date) -> PayoutFile:
             text("insert into imports.payout_lines (id, business_id, file_id, row_number, marketplace, sub_order,"
                  " transaction_id, payment_date, order_date, dispatch_date, status, price_type, order_source, sku,"
                  " catalog_id, gst_percent, quantity, final_settlement, sale_amount, return_amount, fees, tcs, tds,"
-                 " compensation, claims, recovery, parts, reasons, hold) values (:id, :b, :f, :row, :m, :sub_order,"
+                 " compensation, claims, recovery, parts, reasons, hold, order_id) values (:id, :b, :f, :row, :m, :sub_order,"
                  " :transaction_id, :payment_date, :order_date, :dispatch_date, :status, :price_type, :order_source,"
                  " :sku, :catalog_id, :gst_percent, :quantity, :final_settlement, :sale_amount, :return_amount, :fees,"
                  " :tcs, :tds, :compensation, :claims, :recovery, cast(:parts as jsonb), cast(:reasons as jsonb),"
-                 " :hold)"),
+                 " :hold, :order_id)"),
             [{**{k: v for k, v in ln.__dict__.items() if k != "row"}, "row": ln.row, "id": uuid7(),
               "b": _business(uow), "f": file_id, "m": f.marketplace, "parts": json.dumps(ln.parts),
               "reasons": json.dumps(ln.reasons)} for ln in parsed.lines])
@@ -242,6 +265,7 @@ class PayoutLine:
     parts: dict
     reasons: dict
     hold: str | None
+    order_id: str | None  # Flipkart's Order ID; None for Meesho
 
     @property
     def hold_message(self) -> str | None:
@@ -253,7 +277,7 @@ class Month:
     month: str  # YYYY-MM, by payment date
     marketplace: str
     totals: dict[str, Decimal]
-    transactions: int  # distinct Transaction IDs: Meesho's payments into the bank
+    transactions: int  # distinct Transaction IDs (Meesho) or NEFT IDs (Flipkart): the payments into the bank
     lines: list[PayoutLine]  # the lines counted, newest payment first
     replaced: int  # lines in earlier files that a later file's line for the same sub-order and transaction replaced
     held: list[PayoutLine]  # lines paid this month that are in no total, from any file
@@ -282,7 +306,7 @@ def months(uow: UnitOfWork) -> list[tuple[str, str, int]]:
 
 def month(uow: UnitOfWork, marketplace: str, month_text: str) -> Month:
     first, after = _bounds(month_text)
-    if marketplace != payouts_meesho.MARKETPLACE:
+    if marketplace not in READERS:
         raise Deny("not_found")
     args = {"b": _business(uow), "m": marketplace, "s": first, "e": after}
     ranked = uow.tx.execute(text(

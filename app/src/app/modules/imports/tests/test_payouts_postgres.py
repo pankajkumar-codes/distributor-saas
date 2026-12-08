@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.modules.imports import payouts_meesho as m
 
 from .conftest import PG_ADMIN_URL, new_business, scalar
+from . import test_payouts_flipkart as fk
 from .test_payouts_meesho import line, workbook, zipped
 from .test_uploads_postgres import get, post, run_jobs, shop  # noqa: F401  (shop is a fixture)
 
@@ -35,10 +36,10 @@ def on(shop):  # noqa: F811
         switch(shop[0], False)
 
 
-def upload(shop_, content: bytes, name="meesho_PREVIOUS_PAYMENT.zip", sub="alice"):
+def upload(shop_, content: bytes, name="meesho_PREVIOUS_PAYMENT.zip", sub="alice", marketplace="meesho"):
     pg, biz, _ = shop_
     started = post(pg, f"/api/v1/b/{biz}/payouts/files",
-                   {"marketplace": "meesho", "file_name": name, "size_bytes": len(content)}, sub=sub,
+                   {"marketplace": marketplace, "file_name": name, "size_bytes": len(content)}, sub=sub,
                    key=uuid.uuid4().hex)
     assert started.status_code == 201, started.text
     up = started.json()["upload"]
@@ -133,7 +134,7 @@ def test_refused_files(on):
     assert r.status_code == 422
     for month in ("2026-13", "26-08", "x"):
         assert get(pg, f"/api/v1/b/{biz}/payouts/meesho/months/{month}").status_code == 404
-    assert get(pg, f"/api/v1/b/{biz}/payouts/flipkart/months/2026-08").status_code == 404
+    assert get(pg, f"/api/v1/b/{biz}/payouts/amazon/months/2026-08").status_code == 404
 
 
 def test_roles(on):
@@ -175,3 +176,32 @@ def test_retries_give_the_same_file_and_job_and_a_redelivered_read_changes_nothi
     queue.send({"type": "job.run", "job_id": one})  # the queue delivers the same job again
     assert run_jobs(on) == ["skipped"]
     assert scalar(pg.owner, "select count(*) from imports.payout_lines") == 2
+
+
+def test_a_flipkart_file_is_read_beside_meesho_and_each_month_is_its_own(on):
+    pg, biz, _ = on
+    upload(on, zipped(workbook(AUGUST)))
+    rows = [fk.line(), fk.line(item="300000000000000002", neft="NEFT-B", paid="2026-08-20", sale=0.0, refund=-500.0),
+            fk.line(item="300000000000000003", neft="NEFT-B", paid="2026-08-20", final=1.0)]
+    f = upload(on, fk.workbook(rows, ads_rows=[["NEFT-A", "2026-08-05", -100.0]]), name="settled.xlsx",
+               marketplace="flipkart")
+    assert (f["status"], f["marketplace"], f["report"]) == ("read", "flipkart", "settled_transactions")
+    assert (f["line_count"], f["held_count"], f["other_counts"]) == (3, 1, {"Ads": 1})
+    overview = get(pg, f"/api/v1/b/{biz}/payouts").json()
+    assert overview["months"] == [{"month": "2026-08", "marketplace": "flipkart", "lines": 2},
+                                  {"month": "2026-08", "marketplace": "meesho", "lines": 2}]
+    mo = get(pg, f"/api/v1/b/{biz}/payouts/flipkart/months/2026-08").json()
+    assert mo["totals"] == {"final_settlement": "-146.68", "sale_amount": "500.00", "return_amount": "-500.00",
+                            "fees": "-141.60", "tcs": "-4.24", "tds": "-0.84", "compensation": "0.00",
+                            "claims": "0.00", "recovery": "0.00"}
+    assert (mo["transactions"], len(mo["lines"]), mo["held"][0]["hold"]) == (2, 2, "parts_dont_add_up")
+    assert {ln["order_id"] for ln in mo["lines"]} == {"OD100000000000000001"}
+    assert "Flipkart has settled" in mo["estimate_note"]
+    # Meesho's month is untouched by the Flipkart file.
+    assert get(pg, f"/api/v1/b/{biz}/payouts/meesho/months/2026-08").json()["totals"]["final_settlement"] == "-345.08"
+    # A Flipkart file uploaded as Meesho is refused, and a marketplace not read yet is turned away.
+    wrong = upload(on, fk.workbook([fk.line()]), name="settled.xlsx")
+    assert wrong["reject_reason"] == "wrong_marketplace_flipkart"
+    assert "choose Flipkart" in wrong["reject_message"]
+    body = {"marketplace": "amazon", "file_name": "a.zip", "size_bytes": 10}
+    assert post(pg, f"/api/v1/b/{biz}/payouts/files", body, key=uuid.uuid4().hex).status_code == 422

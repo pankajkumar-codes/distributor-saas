@@ -6542,9 +6542,9 @@ export interface components {
             line_count: number | null;
             /**
              * Marketplace
-             * @constant
+             * @enum {string}
              */
-            marketplace: "meesho";
+            marketplace: "meesho" | "flipkart";
             /** Other Counts */
             other_counts: {
                 [key: string]: number;
@@ -6559,9 +6559,9 @@ export interface components {
             reject_reason: string | null;
             /**
              * Report
-             * @constant
+             * @enum {string}
              */
-            report: "payments_to_date";
+            report: "payments_to_date" | "settled_transactions";
             /**
              * Status
              * @enum {string}
@@ -6574,9 +6574,9 @@ export interface components {
             file_name: string;
             /**
              * Marketplace
-             * @constant
+             * @enum {string}
              */
-            marketplace: "meesho";
+            marketplace: "meesho" | "flipkart";
             /** Size Bytes */
             size_bytes: number;
         };
@@ -6617,6 +6617,8 @@ export interface components {
             id: string;
             /** Order Date */
             order_date: string | null;
+            /** Order Id */
+            order_id: string | null;
             /** Order Source */
             order_source: string | null;
             /** Parts */
@@ -6664,9 +6666,9 @@ export interface components {
             lines: components["schemas"]["PayoutLineOut"][];
             /**
              * Marketplace
-             * @constant
+             * @enum {string}
              */
-            marketplace: "meesho";
+            marketplace: "meesho" | "flipkart";
             /** Month */
             month: string;
             /** Replaced */
@@ -6681,9 +6683,9 @@ export interface components {
             lines: number;
             /**
              * Marketplace
-             * @constant
+             * @enum {string}
              */
-            marketplace: "meesho";
+            marketplace: "meesho" | "flipkart";
             /** Month */
             month: string;
         };

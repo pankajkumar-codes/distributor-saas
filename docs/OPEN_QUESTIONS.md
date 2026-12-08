@@ -495,4 +495,5 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-PO-2 (Pankaj, when there is one):** a Meesho payments file whose Ads Cost, Referral Payments or Compensation and Recovery sheet has data. Those sheets were empty in all seven files, so they are counted but not read.
 - **OQ-PO-3 (CA expert):** the GST TCS rate to show as "expected" against sales (the real files charge 0.50% of taxable value while the formula label says 1%), with its notification and start date; and the income-tax TDS (194-O) rate, if any is to be shown.
 - **OQ-PO-4 (PO, part 2):** how long to wait before an order with no payment is flagged (spec default 15 days), and the claim window per marketplace from each marketplace's own help page.
+- **OQ-PO-5 (Pankaj, when there is one):** a Flipkart settled-transactions file where the non-order sheets (Ads, storage, services, fines, TCS_Recovery, TDS, GST_Details) carry charges worth reading for money. In the five real files only Ads (one row) and GST_Details had rows, so they are counted but not read (#650, D-151).
 

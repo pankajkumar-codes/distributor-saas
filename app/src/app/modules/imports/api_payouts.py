@@ -29,7 +29,7 @@ CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
 VIEW = [Depends(require(Permission.UPLOADS_VIEW))]
 RECENT_FILES = 20  # uploads listed under the upload box, newest first
 Today = Annotated[Clock, Depends(get_clock)]
-Marketplace = Literal["meesho"]
+Marketplace = Literal["meesho", "flipkart"]
 
 
 def _m(x: Decimal | None) -> str | None:
@@ -63,7 +63,7 @@ class PayoutFileOut(BaseModel):
     id: str
     file_name: str
     marketplace: Marketplace
-    report: Literal["payments_to_date"]
+    report: Literal["payments_to_date", "settled_transactions"]
     status: Literal["pending", "received", "read", "rejected"]
     reject_reason: str | None
     reject_message: str | None
@@ -123,16 +123,17 @@ class PayoutLineOut(BaseModel):
     compensation: str | None
     claims: str | None
     recovery: str | None
-    parts: dict[str, str]  # each part of the Final Settlement Amount by Meesho's column letter
+    parts: dict[str, str]  # each part of the settlement amount by the marketplace's column letter
     reasons: dict[str, str]
     hold: str | None
     hold_message: str | None
+    order_id: str | None  # Flipkart's Order ID; None for Meesho
 
 
 class PayoutMonthOut(BaseModel):
     month: str
     marketplace: Marketplace
-    estimate_note: str  # Meesho's own caveat: amounts can change once logistics costs are set
+    estimate_note: str  # what the marketplace says about these amounts, and that payouts are not sales
     totals: PayoutTotalsOut
     transactions: int
     replaced: int
@@ -140,8 +141,11 @@ class PayoutMonthOut(BaseModel):
     held: list[PayoutLineOut]
 
 
-ESTIMATE_NOTE = ("Meesho says these amounts are estimates that can change once logistics costs are set. Payouts are"
-                 " not sales: nothing here changes your GST returns.")
+NOT_SALES = "Payouts are not sales: nothing here changes your GST returns."
+ESTIMATE_NOTES = {
+    "meesho": f"Meesho says these amounts are estimates that can change once logistics costs are set. {NOT_SALES}",
+    "flipkart": f"These are payments Flipkart has settled, as its report shows them. {NOT_SALES}",
+}
 
 
 def _file_out(f: payouts.PayoutFile) -> PayoutFileOut:
@@ -160,7 +164,7 @@ def _line_out(ln: payouts.PayoutLine) -> PayoutLineOut:
         gst_percent=None if ln.gst_percent is None else format(ln.gst_percent.normalize(), "f"),
         quantity=None if ln.quantity is None else format(ln.quantity.normalize(), "f"),
         **{h: _m(getattr(ln, h)) for h in payouts.HEADS}, parts=dict(ln.parts or {}), reasons=dict(ln.reasons or {}),
-        hold=ln.hold, hold_message=ln.hold_message)
+        hold=ln.hold, hold_message=ln.hold_message, order_id=ln.order_id)
 
 
 @router.get("/b/{business_id}/payouts", response_model=PayoutOverviewOut, dependencies=VIEW)
@@ -223,7 +227,7 @@ def month_summary(marketplace: str, month: str, uow: BusinessUoW, clock: Today):
     payouts.require_enabled(uow, clock.today())
     uow.become_read_only()
     m = payouts.month(uow, marketplace, month)
-    return PayoutMonthOut(month=m.month, marketplace=m.marketplace, estimate_note=ESTIMATE_NOTE,
+    return PayoutMonthOut(month=m.month, marketplace=m.marketplace, estimate_note=ESTIMATE_NOTES[m.marketplace],
                           totals=PayoutTotalsOut(**{h: _m(v) for h, v in m.totals.items()}),
                           transactions=m.transactions, replaced=m.replaced, lines=[_line_out(x) for x in m.lines],
                           held=[_line_out(x) for x in m.held])

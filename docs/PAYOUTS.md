@@ -1,8 +1,8 @@
 # Marketplace payouts (feature flag `payouts.enabled`)
 
 Status: part 1 of the marketplace payout and TCS check, built behind a switch that is **off by default** (D-150,
-#647). Pankaj turns it on after testing. This part reads Meesho's "Payments to date" file and keeps every line; it has
-no screen yet. The checks (unpaid orders, return claims, TCS against sales) and the Payouts page come in later parts.
+#647; Flipkart D-151, #650). Pankaj turns it on after testing. Kartaa reads Meesho's "Payments to date" file and
+Flipkart's "Settled transactions" report and keeps every line; there is no screen yet. The checks (unpaid orders, return claims, TCS against sales) and the Payouts page come in later parts.
 
 Source: PM research 2026-12-06, feature #5; spec "Spec: marketplace payout and TCS check" (Claude Doc, 2026-12-07,
 linked from #647); Pankaj sent seven real months of Meesho payment files on 2026-12-08.
@@ -58,6 +58,31 @@ Checked on seven real files (June to 9 December 2026), shapes and totals only; n
 - Meesho's Disclaimer sheet says the amounts are estimates that can change once logistics costs are set; the month
   answer carries that note (`estimate_note`).
 
+## Flipkart "Settled transactions": the layout read (#650)
+
+Checked on the five real files Pankaj sent (July to November 2026; two months had no orders). `payouts_flipkart.py`.
+
+- **File:** the `.xlsx` from Seller Hub's Payments page (a zip holding exactly one is also taken). 16 sheets, in order:
+  Report Help, Summary of report, Orders, then 13 sheets of charges not tied to an order (MP Fee Rebate,
+  Non_Order_SPF, Storage_Recall, Value Added Services, Support Services Services, Fines, Google Ads Services,
+  Review Accelerator Services, Insight Subscription Services, Ads, TCS_Recovery, TDS, GST_Details).
+- **Orders:** row 1 group headings, row 2 the 76 column names; lines start on row 3. Both rows must match exactly.
+- **Bank Settlement Value** (D) is SUM(J:R) by Flipkart's own heading: Sale Amount, Total Offer Amount, My share,
+  Customer Add-ons, Marketplace Fee, Taxes, Offer Adjustments, Protection Fund, Refund. Taxes (O) is kept as its three
+  parts, TCS (AK), TDS (AL) and GST on MP Fees (AM), and must equal their sum. On all 52 real lines both held.
+- **Named heads:** J sale_amount, R return_amount (Refund), AK tcs, AL tds, Q compensation (Protection Fund). Every
+  other part (offers, add-ons, marketplace fee, GST on it, offer adjustments) is in `fees`, as Flipkart signs it.
+- **Key:** Order item ID + NEFT ID. The Order ID is kept too (`order_id`). Flipkart writes `ZERO_PAYMENT_ADVICE` as
+  the NEFT ID of a settlement that moved no money; it is a line like any other.
+- **Skipped, not held:** rows with only Flipkart's leftover formula cells in the Buyer Sale Details columns.
+- **"NA"** in the order details is read as no value. Item Return Status goes in `status`; Return Type in `reasons`.
+- **Not read for money:** the 13 other sheets. In the real files only Ads (one row) and GST_Details had rows. Their
+  data rows are counted in `other_counts`; they are charges such as ads and storage that are not on an order line.
+- **Not kept:** Product Sub Category, Additional Information, invoice ids, shipping weights. The report has no buyer
+  names or addresses.
+- A file uploaded under the wrong marketplace is refused as `wrong_marketplace_meesho` or `wrong_marketplace_flipkart`
+  when it reads cleanly as the other one, so the message says which to choose.
+
 ## Holds
 
 A held line is stored, shown in the month's `held` list with its reason, and in no total.
@@ -66,11 +91,11 @@ A held line is stored, shown in the month's `held` list with its reason, and in 
 |---|---|
 | `bad_amount` | an amount is not a number |
 | `bad_date` | a date is not `YYYY-MM-DD` (with or without a time) |
-| `no_sub_order` | no sub-order number in Meesho's shape (`digits_digits`) |
-| `no_transaction` | no Transaction ID |
+| `no_sub_order` | no sub-order number in Meesho's shape (`digits_digits`); for Flipkart, no all-digit Order item ID or an Order ID not shaped `OD` + digits |
+| `no_transaction` | no Transaction ID (Meesho) or NEFT ID (Flipkart) |
 | `no_payment_date` | no payment date |
 | `no_settlement` | no Final Settlement Amount |
-| `parts_dont_add_up` | Final Settlement Amount is not the sum of its 18 parts |
+| `parts_dont_add_up` | Final Settlement Amount is not the sum of its 18 parts (Meesho); Bank Settlement Value is not SUM(J:R), or Taxes is not TCS + TDS + GST on MP Fees (Flipkart) |
 | `same_line_twice` | the same sub-order and transaction twice in one file |
 
 ## Records and idempotency (CLAUDE.md 10)
@@ -89,7 +114,7 @@ A held line is stored, shown in the month's `held` list with its reason, and in 
 | Route | Who | What |
 |---|---|---|
 | `GET /payouts` | owner, admin, CA | months with lines, and the latest uploads |
-| `POST /payouts/files` | owner, admin | start an upload (`marketplace: "meesho"`, file name, size); a presigned POST |
+| `POST /payouts/files` | owner, admin | start an upload (`marketplace: "meesho"` or `"flipkart"`, file name, size); a presigned POST |
 | `POST /payouts/files/{id}/complete` | owner, admin | check the file arrived, queue the read |
 | `GET /payouts/files/{id}` | owner, admin, CA | the upload and its status, counts or reason |
 | `GET /payouts/{marketplace}/months/{YYYY-MM}` | owner, admin, CA | totals, every line counted (newest payment first), held lines |
@@ -99,5 +124,5 @@ The month is by payment date. Money is a 2-place decimal string.
 ## Next parts (spec slices)
 
 - P2: the checks C1, C3, C5, C6 for Meesho and the Payouts page, from a mock first.
-- P3: Flipkart's settled transactions report (Pankaj sent five files on 2026-12-08).
+- P3: Flipkart's settled transactions report: **built** (#650), the checks for Flipkart still to come with P2's.
 - P4: Amazon, P5: the remaining checks and the Excel download.

@@ -9482,7 +9482,10 @@
             "title": "Line Count"
           },
           "marketplace": {
-            "const": "meesho",
+            "enum": [
+              "meesho",
+              "flipkart"
+            ],
             "title": "Marketplace",
             "type": "string"
           },
@@ -9540,7 +9543,10 @@
             "title": "Reject Reason"
           },
           "report": {
-            "const": "payments_to_date",
+            "enum": [
+              "payments_to_date",
+              "settled_transactions"
+            ],
             "title": "Report",
             "type": "string"
           },
@@ -9582,7 +9588,10 @@
             "type": "string"
           },
           "marketplace": {
-            "const": "meesho",
+            "enum": [
+              "meesho",
+              "flipkart"
+            ],
             "title": "Marketplace",
             "type": "string"
           },
@@ -9750,6 +9759,17 @@
               }
             ],
             "title": "Order Date"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
           },
           "order_source": {
             "anyOf": [
@@ -9942,7 +9962,8 @@
           "parts",
           "reasons",
           "hold",
-          "hold_message"
+          "hold_message",
+          "order_id"
         ],
         "title": "PayoutLineOut",
         "type": "object"
@@ -9968,7 +9989,10 @@
             "type": "array"
           },
           "marketplace": {
-            "const": "meesho",
+            "enum": [
+              "meesho",
+              "flipkart"
+            ],
             "title": "Marketplace",
             "type": "string"
           },
@@ -10008,7 +10032,10 @@
             "type": "integer"
           },
           "marketplace": {
-            "const": "meesho",
+            "enum": [
+              "meesho",
+              "flipkart"
+            ],
             "title": "Marketplace",
             "type": "string"
           },
