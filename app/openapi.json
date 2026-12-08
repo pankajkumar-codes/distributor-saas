@@ -11440,6 +11440,19 @@
         "title": "PurchaseDraftsOut",
         "type": "object"
       },
+      "PurchaseDuplicateCheckOut": {
+        "properties": {
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "duplicate"
+        ],
+        "title": "PurchaseDuplicateCheckOut",
+        "type": "object"
+      },
       "PurchaseFileOut": {
         "properties": {
           "created_at": {
@@ -21633,6 +21646,79 @@
           }
         },
         "summary": "Discard Draft",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-duplicate-check": {
+      "get": {
+        "description": "For the review screen (#645): is this supplier invoice already confirmed here? Asked once the GSTIN, number and\ndate are typed, so nobody types every line of a bill the confirm would refuse. The confirm still refuses.",
+        "operationId": "check_duplicate_api_v1_b__business_id__purchase_duplicate_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier_gstin",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Supplier Gstin",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "doc_number",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Doc Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "doc_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Doc Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseDuplicateCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Duplicate",
         "tags": [
           "purchases"
         ]

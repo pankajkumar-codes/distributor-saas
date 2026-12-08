@@ -244,6 +244,118 @@ describe("purchase invoices", () => {
   });
 });
 
+describe("an invoice that is already confirmed (#645)", () => {
+  const DUP = `${B}/purchase-duplicate-check`;
+  const openDraft = async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft() });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    await screen.findByLabelText("Supplier GSTIN");
+  };
+
+  it("says so as soon as the supplier, number and date are typed, before any line", async () => {
+    await openDraft();
+    server.reply(DUP, { status: 200, body: { duplicate: true } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    expect(await screen.findByText(/You've already confirmed this invoice from this supplier\./)).toBeInTheDocument();
+    const asked = server.sent.find((s) => s.path === DUP)!;
+    expect(Object.fromEntries(new URL(asked.url).searchParams)).toEqual({ supplier_gstin: "19ABCDE1234F1ZX", doc_number: "SUP-1", doc_date: "2026-07-03" });
+    expect(screen.getByLabelText("Invoice number")).toHaveAttribute("aria-invalid", "true");
+    // changing the number clears it until the field is left again, and a new number is not a duplicate
+    fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "SUP-2" } });
+    expect(screen.queryByText(/already confirmed this invoice/)).toBeNull();
+    server.reply(DUP, { status: 200, body: { duplicate: false } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    await vi.waitFor(() => expect(server.sent.filter((s) => s.path === DUP)).toHaveLength(2));
+    expect(new URL(server.sent.filter((s) => s.path === DUP)[1].url).searchParams.get("doc_number")).toBe("SUP-2");
+    expect(screen.queryByText(/already confirmed this invoice/)).toBeNull();
+  });
+
+  it("does not ask until all three are filled in", async () => {
+    await openDraft();
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "" } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    fireEvent.blur(screen.getByLabelText("Supplier GSTIN"));
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(server.paths()).not.toContain(DUP);
+  });
+});
+
+describe("leaving the review screen before the bill is confirmed (#644)", () => {
+  const listReplies = () => {
+    server.reply(`${B}/purchase-files`, { status: 200, body: { files: [], has_more: false } });
+    server.reply(`${B}/purchase-drafts`, { status: 200, body: { drafts: [], has_more: false } }, { status: 200, body: { drafts: [], has_more: false } });
+    server.reply(`${B}/purchase-invoices`, { status: 200, body: { invoices: [], has_more: false } });
+  };
+  const openDraft = async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft() });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    await screen.findByLabelText("Supplier GSTIN");
+  };
+  const unload = () => {
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  const goToList = () => fireEvent.click(screen.getAllByRole("link", { name: "Purchase invoices" })[0]); // the sidebar or the breadcrumb
+
+  it("leaves at once when nothing was changed", async () => {
+    await openDraft();
+    expect(unload()).toBe(false);
+    listReplies();
+    goToList();
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before leaving with unsaved edits: Stay keeps what was typed, Leave anyway goes", async () => {
+    await openDraft();
+    fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "SUP-2" } });
+    expect(unload()).toBe(true); // a reload or a closed tab gets the browser's own question
+    goToList();
+    const ask = await screen.findByRole("dialog", { name: "Leave without confirming?" });
+    expect(within(ask).getByText(/What you typed on this bill isn't saved/)).toBeInTheDocument();
+    fireEvent.click(within(ask).getByRole("button", { name: "Stay on this page" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Invoice number")).toHaveValue("SUP-2");
+    listReplies();
+    goToList();
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Leave anyway" }));
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
+  });
+
+  it("asks while a confirm is being sent, and goes on by itself once it is saved", async () => {
+    await openDraft();
+    let release = () => {};
+    const held = new Promise<void>((ok) => (release = ok));
+    server.reply(`POST ${B}/purchase-drafts/d-1/confirm`, {
+      status: 201, wait: held,
+      body: { review_id: "r-1", draft_id: "d-1", supplier_gstin: "19ABCDE1234F1ZX", supplier_name: null, doc_number: "SUP-1", doc_date: "2026-07-03", invoice_total: "236.00", line_count: 1, created_at: "2026-11-18T10:00:00Z", received: [{ line_no: 1, product_id: "p-1", created_product: true, price_needed: true }], warnings: [] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and add to my products" }));
+    await screen.findByRole("button", { name: "Confirm and add to my products", busy: true });
+    expect(unload()).toBe(true);
+    goToList();
+    expect(within(await screen.findByRole("dialog")).getByText(/We're still sending this bill/)).toBeInTheDocument();
+    listReplies();
+    release();
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(unload()).toBe(false);
+  });
+
+  it("Set this invoice aside leaves without asking", async () => {
+    await openDraft();
+    fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "SUP-2" } });
+    server.reply(`POST ${B}/purchase-drafts/d-1/discard`, { status: 200, body: draft({ decision: "discarded" }) });
+    listReplies();
+    fireEvent.click(screen.getByRole("button", { name: "Set this invoice aside" }));
+    expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("review helpers", () => {
   it("reads the reader's date format and leaves anything else blank", () => {
     expect(isoDate("03-07-2026")).toBe("2026-07-03");

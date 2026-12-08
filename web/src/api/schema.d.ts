@@ -1802,6 +1802,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/purchase-duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Duplicate
+         * @description For the review screen (#645): is this supplier invoice already confirmed here? Asked once the GSTIN, number and
+         *     date are typed, so nobody types every line of a bill the confirm would refuse. The confirm still refuses.
+         */
+        get: operations["check_duplicate_api_v1_b__business_id__purchase_duplicate_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/purchase-files": {
         parameters: {
             query?: never;
@@ -7064,6 +7085,11 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** PurchaseDuplicateCheckOut */
+        PurchaseDuplicateCheckOut: {
+            /** Duplicate */
+            duplicate: boolean;
+        };
         /** PurchaseFileOut */
         PurchaseFileOut: {
             /**
@@ -12194,6 +12220,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_duplicate_api_v1_b__business_id__purchase_duplicate_check_get: {
+        parameters: {
+            query: {
+                supplier_gstin: string;
+                doc_number: string;
+                doc_date: string;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDuplicateCheckOut"];
                 };
             };
             /** @description Validation Error */

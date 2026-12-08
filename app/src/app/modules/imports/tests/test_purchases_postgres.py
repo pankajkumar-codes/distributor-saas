@@ -6,7 +6,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, new_business, scalar
+from .conftest import PG_ADMIN_URL, as_user, new_business, scalar
 from .fixtures.pdf import invoice_page, pdf
 from .test_uploads_postgres import get, post, run_jobs
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture)
@@ -201,6 +201,32 @@ def test_a_draft_is_decided_once_and_an_invoice_is_confirmed_once(shop):  # noqa
     dup = post(pg, f"/api/v1/b/{biz}/purchase-drafts/{d2['id']}/confirm", confirm_body(d2, doc_number=" sup-1 "))
     assert (dup.status_code, dup.json()["error"]["code"]) == (409, "purchase_already_confirmed")
     assert scalar(pg.owner, "select count(*) from imports.purchase_reviews") == 1
+
+
+def test_the_review_screen_can_ask_early_whether_an_invoice_is_already_confirmed(shop):  # noqa: F811  (#645)
+    pg, biz, _ = shop
+    _, (d,) = read(shop, "bill.pdf", invoice())
+    base = f"/api/v1/b/{biz}/purchase-duplicate-check"
+
+    def dup(number="SUP-1", date="2026-07-03", gstin_=SUPPLIER, sub="alice", business=biz):
+        r = pg.client.get(f"/api/v1/b/{business}/purchase-duplicate-check", headers=as_user(sub),
+                          params={"supplier_gstin": gstin_, "doc_number": number, "doc_date": date})
+        return r.json()["duplicate"] if r.status_code == 200 else r.status_code
+
+    assert dup() is False  # nothing confirmed yet
+    assert post(pg, f"/api/v1/b/{biz}/purchase-drafts/{d['id']}/confirm", confirm_body(d)).status_code == 201
+    assert dup() is True
+    assert dup(" sup-1 ") is True  # spaces and case folded, as the confirm does
+    assert dup(gstin_=SUPPLIER.lower()) is True
+    assert dup("SUP-9") is False
+    assert dup(date="2027-05-01") is False  # another financial year
+    assert dup(gstin_=gstin("29ABCDE1234F1Z")) is False  # another supplier
+    assert dup(gstin_="NOT-A-GSTIN") is False and dup("  ") is False  # the confirm reports those itself
+    assert dup(sub="cathy") is True  # a read: any member who can see the bills may ask
+    assert pg.client.get(base, headers=as_user("alice"), params={"supplier_gstin": SUPPLIER, "doc_number": "SUP-1"}).status_code == 422
+    other = new_business(pg, "bob")
+    assert dup(sub="bob", business=other) is False  # another business's invoices are not seen
+    assert dup(sub="bob") == 404  # nor can bob ask about alice's business
 
 
 def test_discarding_keeps_the_draft_and_blocks_nothing_else(shop):  # noqa: F811
