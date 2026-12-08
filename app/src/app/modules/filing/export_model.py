@@ -43,6 +43,7 @@ class Invoice:
     value: Decimal
     pos: str
     items: tuple[Item, ...]
+    operator_gstin: str | None = None  # a marketplace's sale: the operator's GSTIN, written as `etin` (#626)
 
 
 @dataclass(frozen=True)
@@ -142,7 +143,8 @@ def _invoices(rows) -> tuple[Invoice, ...]:
     for r in rows:
         by.setdefault((r.invoice_date, r.invoice_number), []).append(r)
     return tuple(
-        Invoice(number, day, _same(g, "invoice_value", number), _same(g, "pos_state_code", number), _items(g))
+        Invoice(number, day, _same(g, "invoice_value", number), _same(g, "pos_state_code", number), _items(g),
+                _same(g, "operator_gstin", number))
         for (day, number), g in sorted(by.items())
     )
 

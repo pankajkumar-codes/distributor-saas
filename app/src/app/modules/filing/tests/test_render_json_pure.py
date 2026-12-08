@@ -264,3 +264,14 @@ def test_a_line_replaced_by_another_changes_the_file(monkeypatch):
     base = render()
     changed = [replace(LINES[0], taxable_value=LINES[0].taxable_value + 1)] + list(LINES[1:])
     assert render(changed) != base
+
+
+def test_a_marketplace_b2b_invoice_carries_the_operators_gstin_as_etin_and_an_own_one_does_not():  # #626 A8, M-2
+    own = [ln for ln in LINES if ln.supply_class == "B2B" and ln.doc_kind == "invoice"]
+    first = own[0].doc_number
+    marked = [replace(ln, source_kind="marketplace_row", marketplace="amazon", operator_gstin="19AABCA1234A1CZ")
+              if ln.doc_number == first else ln for ln in own]
+    invoices = [i for p in doc(lines=marked)["b2b"] for i in p["inv"]]
+    assert {i["inum"]: i.get("etin") for i in invoices}[first] == "19AABCA1234A1CZ"
+    assert all("etin" not in i for i in invoices if i["inum"] != first)
+    assert all("etin" not in i for p in doc()["b2b"] for i in p["inv"])  # the golden file is unchanged

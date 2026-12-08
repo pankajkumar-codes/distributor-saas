@@ -1,7 +1,7 @@
 """Per-business marketplace settings (D-127, issue #544): what a marketplace's report does not say and the seller enters
-once. Insert-only versions; the latest row of a (marketplace, setting) is the value. First setting: Flipkart's GSTIN for
-the seller's state, the e-commerce operator GSTIN of Table 7 type E (`etin`). Never guessed or hardcoded: until the seller
-enters it, GST filing blocks the marketplace sales (check C-21).
+once. Insert-only versions; the latest row of a (marketplace, setting) is the value. First setting: Flipkart's and Amazon's
+GSTIN for the seller's state, the e-commerce operator GSTIN (`etin`) of Table 7 type E and of a marketplace's B2B invoices
+(D-127, #626 A7). Never guessed or hardcoded: until the seller enters it, GST filing blocks the marketplace sales (check C-21).
 
 The GSTIN is checked for format and checksum and its state code against the state list. A state other than the business's
 own, or a 14th character other than C (a TCS registration, from memory), is a warning the seller sees, not a refusal.
@@ -24,7 +24,10 @@ from .gstin import check_gstin, message
 from .profile import get_profile
 
 Marketplace = Literal["amazon", "flipkart", "meesho"]
-OPERATOR_GSTIN_MARKETPLACES = ("flipkart",)  # Meesho's and Amazon's files carry the operator GSTIN themselves
+# Neither Flipkart's sales report nor Amazon's MTR has an operator GSTIN column (78 MTR headers checked, #626 A7); only
+# Meesho's file carries it.
+OPERATOR_GSTIN_MARKETPLACES = ("flipkart", "amazon")
+NAMES = {"flipkart": "Flipkart", "amazon": "Amazon"}
 
 
 @dataclass(frozen=True)
@@ -44,27 +47,33 @@ def operator_gstin(tx: Session, marketplace: str) -> str | None:
     return _latest(tx, marketplace, "operator_gstin")
 
 
-def _warnings(value: str, own_state: str) -> tuple[str, ...]:
+def _warnings(tx: Session, marketplace: str, value: str, profile) -> tuple[str, ...]:
     out = []
-    if value[:2] != own_state:
+    if profile is not None and value[:2] != profile.state_code:
         out.append("operator_state_differs")
     if value[13] != "C":
         out.append("operator_not_tcs")
+    if profile is not None and value == (profile.gstin or "").upper():
+        out.append("operator_is_own")  # A7: never the seller's own GSTIN
+    if any(value == _latest(tx, other, "operator_gstin") for other in OPERATOR_GSTIN_MARKETPLACES if other != marketplace):
+        out.append("operator_same_as_other")  # A7: Amazon's and Flipkart's are different registrations
     return tuple(out)
 
 
 WARNING_TEXT = {
-    "operator_state_differs": "This GSTIN does not start with your state's code. Flipkart collects tax under a registration"
-                              " in your state, so check it.",
+    "operator_state_differs": "This GSTIN does not start with your state's code. The marketplace collects tax under a"
+                              " registration in your state, so check it.",
     "operator_not_tcs": "The 14th character of a tax collector's GSTIN is usually C, and this one is not. Check it against"
                         " the GST portal.",
+    "operator_is_own": "This is your own GSTIN. Enter the marketplace's GSTIN for your state, not yours.",
+    "operator_same_as_other": "This is the same GSTIN you entered for another marketplace. Each marketplace has its own,"
+                              " so check it.",
 }
 
 
 def current(tx: Session, marketplace: str) -> OperatorGstin:
     value = operator_gstin(tx, marketplace)
-    profile = get_profile(tx)
-    return OperatorGstin(value, _warnings(value, profile.state_code) if value and profile else ())
+    return OperatorGstin(value, _warnings(tx, marketplace, value, get_profile(tx)) if value else ())
 
 
 def set_operator_gstin(uow, marketplace: str, raw: str, today: date) -> OperatorGstin:
@@ -87,7 +96,7 @@ def set_operator_gstin(uow, marketplace: str, raw: str, today: date) -> Operator
             {"i": uuid7(), "b": p.business_id, "m": marketplace, "v": check.normalised, "u": p.user_id})
         audit.record(uow, "business.marketplace_operator_gstin_set", "business", p.business_id,
                      data={"marketplace": marketplace})
-    return OperatorGstin(check.normalised, _warnings(check.normalised, profile.state_code) if profile else ())
+    return OperatorGstin(check.normalised, _warnings(tx, marketplace, check.normalised, profile))
 
 
 def default_unit(tx: Session, marketplace: str) -> str | None:

@@ -254,7 +254,7 @@ class OperatorGstinIn(BaseModel):
 
 
 class OperatorGstinOut(BaseModel):
-    marketplace: Literal["flipkart"]
+    marketplace: Literal["flipkart", "amazon"]
     value: str | None  # null until the seller enters it
     warnings: list[str]  # plain sentences; a warning never blocks saving
 
@@ -266,6 +266,7 @@ class DefaultUnitIn(BaseModel):
 
 class MarketplaceSettingsOut(BaseModel):
     flipkart_gstin: OperatorGstinOut
+    amazon_gstin: OperatorGstinOut
     default_units: dict[str, str | None]  # amazon, flipkart, meesho -> the portal unit (UQC) chosen, null until chosen
 
 
@@ -278,6 +279,7 @@ def get_marketplace_settings(uow: BusinessUoW) -> MarketplaceSettingsOut:
     uow.become_read_only()
     return MarketplaceSettingsOut(
         flipkart_gstin=_operator_out("flipkart", mkt.current(uow.tx, "flipkart")),
+        amazon_gstin=_operator_out("amazon", mkt.current(uow.tx, "amazon")),
         default_units={m: mkt.default_unit(uow.tx, m) for m in ("amazon", "flipkart", "meesho")})
 
 
@@ -287,6 +289,14 @@ def put_flipkart_gstin(body: OperatorGstinIn, uow: BusinessUoW, clock: Today) ->
     admin). Checked for format, checksum and a real state code; a state other than the business's own, or a 14th
     character other than C, comes back as a warning. Saved as a new version only when it changes."""
     return _operator_out("flipkart", mkt.set_operator_gstin(uow, "flipkart", body.value, clock.today()))
+
+
+@router.put("/marketplace-settings/amazon-gstin", dependencies=EDIT)
+def put_amazon_gstin(body: OperatorGstinIn, uow: BusinessUoW, clock: Today) -> OperatorGstinOut:
+    """Amazon's GSTIN for the seller's state (#626, A7): Amazon's tax reports do not carry it, and GSTR-1 needs it for
+    Table 7 type E and for B2B sales through Amazon (owner and admin). Same checks as Flipkart's; also a warning when it is
+    the seller's own GSTIN or the one entered for Flipkart. Saved as a new version only when it changes."""
+    return _operator_out("amazon", mkt.set_operator_gstin(uow, "amazon", body.value, clock.today()))
 
 
 @router.put("/marketplace-settings/default-unit/{marketplace}", dependencies=EDIT)

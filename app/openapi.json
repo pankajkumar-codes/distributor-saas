@@ -7901,6 +7901,9 @@
       },
       "MarketplaceSettingsOut": {
         "properties": {
+          "amazon_gstin": {
+            "$ref": "#/components/schemas/OperatorGstinOut"
+          },
           "default_units": {
             "additionalProperties": {
               "anyOf": [
@@ -7921,6 +7924,7 @@
         },
         "required": [
           "flipkart_gstin",
+          "amazon_gstin",
           "default_units"
         ],
         "title": "MarketplaceSettingsOut",
@@ -8974,7 +8978,10 @@
       "OperatorGstinOut": {
         "properties": {
           "marketplace": {
-            "const": "flipkart",
+            "enum": [
+              "flipkart",
+              "amazon"
+            ],
             "title": "Marketplace",
             "type": "string"
           },
@@ -18528,6 +18535,59 @@
           }
         },
         "summary": "Get Marketplace Settings",
+        "tags": [
+          "business"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/marketplace-settings/amazon-gstin": {
+      "put": {
+        "description": "Amazon's GSTIN for the seller's state (#626, A7): Amazon's tax reports do not carry it, and GSTR-1 needs it for\nTable 7 type E and for B2B sales through Amazon (owner and admin). Same checks as Flipkart's; also a warning when it is\nthe seller's own GSTIN or the one entered for Flipkart. Saved as a new version only when it changes.",
+        "operationId": "put_amazon_gstin_api_v1_b__business_id__marketplace_settings_amazon_gstin_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorGstinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorGstinOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Amazon Gstin",
         "tags": [
           "business"
         ]

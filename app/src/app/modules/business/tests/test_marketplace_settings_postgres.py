@@ -99,3 +99,30 @@ def test_a_default_unit_is_chosen_from_the_portal_list_once_per_marketplace(biz)
     assert "business.marketplace_default_unit_set" in actions(pg, bid)
     add_member(pg, bid, "bill", "billing")
     assert put_unit(pg, bid, "meesho", "PCS", sub="bill").status_code in (403, 404)
+
+
+def put_amazon(pg, bid, value, sub="alice"):
+    return pg.client.put(url(bid, "/marketplace-settings/amazon-gstin"), headers=as_user(sub), json={"value": value})
+
+
+def test_amazons_gstin_is_its_own_setting_with_the_same_checks_and_who_may_save_it(biz):  # noqa: F811  # #626 A7
+    pg, bid = biz
+    assert get(pg, bid).json()["amazon_gstin"] == {"marketplace": "amazon", "value": None, "warnings": []}
+    value = gstin(mid="AABCA1234A")
+    r = put_amazon(pg, bid, value)
+    assert r.status_code == 200 and r.json() == {"marketplace": "amazon", "value": value, "warnings": []}, r.text
+    assert get(pg, bid).json()["amazon_gstin"]["value"] == value and get(pg, bid).json()["flipkart_gstin"]["value"] is None
+    assert put_amazon(pg, bid, value[:-1] + ("0" if value[-1] != "0" else "1")).status_code == 422
+    same = put(pg, bid, value)  # the same GSTIN for Flipkart: saved, with a warning (A7)
+    assert same.status_code == 200 and any("another marketplace" in w for w in same.json()["warnings"])
+    add_member(pg, bid, "bill", "billing")
+    assert put_amazon(pg, bid, value, sub="bill").status_code == 404
+    r = create(pg.client, sub="bob")
+    assert get(pg, r.json()["business_id"], sub="bob").json()["amazon_gstin"]["value"] is None
+    assert put_amazon(pg, bid, value, sub="bob").status_code == 404
+
+
+def test_meesho_needs_no_operator_gstin_setting(biz):  # noqa: F811
+    pg, bid = biz
+    r = pg.client.put(url(bid, "/marketplace-settings/meesho-gstin"), headers=as_user("alice"), json={"value": gstin()})
+    assert r.status_code in (404, 405)

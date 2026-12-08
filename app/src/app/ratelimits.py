@@ -82,6 +82,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/b"): "write",
     ("PUT", f"{P}/channels"): "write",
     ("PUT", f"{P}/marketplace-settings/flipkart-gstin"): "write",
+    ("PUT", f"{P}/marketplace-settings/amazon-gstin"): "write",
     ("PUT", f"{P}/marketplace-settings/default-unit/{{marketplace}}"): "write",
     ("POST", f"{P}/customers"): "write",
     ("PATCH", f"{P}/customers/{{customer_id}}"): "write",

@@ -1031,6 +1031,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/marketplace-settings/amazon-gstin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Amazon Gstin
+         * @description Amazon's GSTIN for the seller's state (#626, A7): Amazon's tax reports do not carry it, and GSTR-1 needs it for
+         *     Table 7 type E and for B2B sales through Amazon (owner and admin). Same checks as Flipkart's; also a warning when it is
+         *     the seller's own GSTIN or the one entered for Flipkart. Saved as a new version only when it changes.
+         */
+        put: operations["put_amazon_gstin_api_v1_b__business_id__marketplace_settings_amazon_gstin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/marketplace-settings/default-unit/{marketplace}": {
         parameters: {
             query?: never;
@@ -5886,6 +5908,7 @@ export interface components {
         };
         /** MarketplaceSettingsOut */
         MarketplaceSettingsOut: {
+            amazon_gstin: components["schemas"]["OperatorGstinOut"];
             /** Default Units */
             default_units: {
                 [key: string]: string | null;
@@ -6229,9 +6252,9 @@ export interface components {
         OperatorGstinOut: {
             /**
              * Marketplace
-             * @constant
+             * @enum {string}
              */
-            marketplace: "flipkart";
+            marketplace: "flipkart" | "amazon";
             /** Value */
             value: string | null;
             /** Warnings */
@@ -10459,6 +10482,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketplaceSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_amazon_gstin_api_v1_b__business_id__marketplace_settings_amazon_gstin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorGstinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorGstinOut"];
                 };
             };
             /** @description Validation Error */

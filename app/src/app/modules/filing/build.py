@@ -19,7 +19,11 @@ from dataclasses import dataclass, replace
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.modules.business.interface import marketplace_default_unit, marketplace_operator_gstin
+from app.modules.business.interface import (
+    OPERATOR_GSTIN_MARKETPLACES,
+    marketplace_default_unit,
+    marketplace_operator_gstin,
+)
 from app.modules.refdata import uqc_codes
 
 from .gstr1 import Amounts, Gstr1Sections, SupplyLine, build_sections
@@ -197,13 +201,14 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
         {"g": instance.gstin, "ids": ids},
     ).all()
     lines = [SupplyLine(**r._mapping) for r in rows]
-    # A Flipkart report does not carry the e-commerce operator's GSTIN; the seller enters it once (D-127). It is applied
-    # here, not stored on the confirmed document, so entering or correcting it needs no new upload.
-    if any(ln.marketplace == "flipkart" and not ln.operator_gstin for ln in lines):
-        entered = marketplace_operator_gstin(tx, "flipkart")
-        if entered:
-            lines = [replace(ln, operator_gstin=entered) if ln.marketplace == "flipkart" and not ln.operator_gstin else ln
-                     for ln in lines]
+    # Flipkart's and Amazon's reports do not carry the e-commerce operator's GSTIN; the seller enters it once (D-127,
+    # #626). It is applied here, not stored on the confirmed document, so entering or correcting it needs no new upload.
+    for market in OPERATOR_GSTIN_MARKETPLACES:
+        if any(ln.marketplace == market and not ln.operator_gstin for ln in lines):
+            entered = marketplace_operator_gstin(tx, market)
+            if entered:
+                lines = [replace(ln, operator_gstin=entered) if ln.marketplace == market and not ln.operator_gstin
+                         else ln for ln in lines]
     # Neither marketplace's file has a unit. A line whose SKU is the code of an active catalog product takes that product's
     # unit (F2b); otherwise the seller's default for that marketplace (D-127, F2) fills it. Both happen at build time, like
     # the GSTIN above, and a unit the line has already is never replaced.

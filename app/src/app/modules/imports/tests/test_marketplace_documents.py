@@ -130,3 +130,65 @@ def test_the_supply_class_of_a_marketplace_sale_is_b2cs_unless_it_is_a_large_int
 
     (d,), _ = m.flipkart_documents([row(2, flipkart())], fy_of, STATES)
     assert supply_class(d.kind, d.buyer_gstin, d.inter_state, d.total, Decimal("250000"), None) == "B2CS"
+
+
+# --- Amazon (#626, answers A1 to A8) ---------------------------------------------------------------------------------
+
+def amazon(**kw):
+    base = {"seller_gstin": SELLER, "txn_type": "Shipment", "invoice_number": "IN-1", "invoice_date": "2026-07-04T10:00:00",
+            "hsn": "61091000", "quantity": "1", "ship_to_state": "Karnataka", "taxable_value": "100.00",
+            "total_tax": "18.00", "igst_rate": "18", "igst_tax": "18.00", "cgst_tax": "0", "sgst_tax": "0",
+            "utgst_tax": "0", "cess_tax": "0", "credit_note_no": None, "credit_note_date": None}
+    return {**base, **kw}
+
+
+def refund(**kw):
+    return amazon(**{"txn_type": "Refund", "taxable_value": "-100.00", "total_tax": "-18.00", "igst_tax": "-18.00",
+                     "credit_note_no": "CN-1", "credit_note_date": "2026-08-02T00:00:00", **kw})
+
+
+def test_amazon_shipment_is_an_invoice_by_its_number_and_date_and_has_no_operator_gstin_from_the_file():  # A2, A7
+    d, ln = one(m.amazon_documents([row(2, amazon())], fy_of, STATES)[0])
+    assert (d.kind, d.number, d.date, d.pos, d.inter_state) == ("invoice", "IN-1", date(2026, 7, 4), "29", True)
+    assert d.operator_gstin is None and d.buyer_gstin is None  # Amazon's GSTIN is the seller's setting, applied at build
+    assert (ln.taxable_value, ln.igst, ln.rate) == (Decimal("100.00"), Decimal("18.00"), Decimal("18"))
+
+
+def test_amazon_refund_is_a_credit_note_in_its_own_month_linked_to_the_sale():  # A2, s.34(2)
+    d, ln = one(m.amazon_documents([row(3, refund())], fy_of, STATES)[0])
+    assert (d.kind, d.number, d.date) == ("credit_note", "CN-1", date(2026, 8, 2))
+    assert (d.original_number, d.original_date) == ("IN-1", date(2026, 7, 4))
+    assert (ln.taxable_value, ln.igst) == (Decimal("100.00"), Decimal("18.00"))  # absolute values
+
+
+def test_amazon_refund_with_no_credit_note_date_never_takes_the_invoice_date():  # A2
+    docs, problems = m.amazon_documents([row(3, refund(credit_note_date=None))], fy_of, STATES)
+    assert docs == [] and problems == [("row_unusable", [3])]
+
+
+def test_amazon_value_is_tax_exclusive_gross_and_shipping_is_never_added_but_its_tax_is_counted():  # A3
+    v = amazon(taxable_value="145.00", total_tax="26.10", shipping_basis="40.00", shipping_igst="7.20",
+               gift_wrap_basis="5.00", gift_wrap_igst="0.90", shipping_amount="47.20")
+    _, ln = one(m.amazon_documents([row(2, v)], fy_of, STATES)[0])
+    assert (ln.taxable_value, ln.igst) == (Decimal("145.00"), Decimal("26.10"))
+
+
+def test_amazon_inside_the_state_utgst_goes_with_sgst_and_a_b2b_row_keeps_the_buyer():  # A6
+    v = amazon(ship_to_state="West Bengal", igst_rate="0", igst_tax="0", cgst_rate="9", sgst_rate="9", cgst_tax="9.00",
+               sgst_tax="0", utgst_tax="9.00", buyer_gstin="19AAAAB0000B1Z5")
+    d, ln = one(m.amazon_documents([row(2, v)], fy_of, STATES)[0])
+    assert (ln.cgst, ln.sgst, ln.igst, ln.rate) == (Decimal("9.00"), Decimal("9.00"), Decimal("0"), Decimal("18"))
+    assert d.buyer_gstin == "19AAAAB0000B1Z5" and d.inter_state is False
+
+
+def test_amazon_two_units_on_one_invoice_are_one_document_and_wrong_signs_are_problems():
+    docs, problems = m.amazon_documents([row(2, amazon()), row(3, amazon()), row(4, amazon(taxable_value="-1.00"))],
+                                        fy_of, STATES)
+    assert len(docs) == 1 and len(docs[0].lines) == 2 and problems == [("sign_unexpected", [4])]
+    _, problems = m.amazon_documents([row(5, refund(taxable_value="100.00"))], fy_of, STATES)
+    assert problems == [("sign_unexpected", [5])]
+
+
+def test_amazon_taxes_that_do_not_add_up_are_never_mapped():  # A3 (the reader holds such a row first)
+    docs, problems = m.amazon_documents([row(2, amazon(total_tax="20.00"))], fy_of, STATES)
+    assert docs == [] and problems == [("row_unusable", [2])]
