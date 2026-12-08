@@ -47,6 +47,7 @@ import { AuditPage } from "./screens/settings/AuditPage";
 import { NumberingPage } from "./screens/settings/NumberingPage";
 import { SignaturePage } from "./screens/settings/SignaturePage";
 import { LogoPage } from "./screens/settings/LogoPage";
+import { RemindersPage } from "./screens/settings/RemindersPage";
 import { SecurityPage } from "./screens/settings/SecurityPage";
 import { MarketplacesPage } from "./screens/settings/MarketplacesPage";
 import { SupportPage } from "./screens/settings/SupportPage";
@@ -115,6 +116,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/audit", element: <PageTitle title="Audit log"><RequireAuth><AuditPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/team", element: <PageTitle title="Your team"><RequireAuth><TeamPage /></RequireAuth></PageTitle> },
   { path: "/invite/:token", element: <PageTitle title="Accept your invitation"><AcceptInvitePage /></PageTitle> },
+  { path: "/b/:businessId/settings/reminders", element: <PageTitle title="Email reminders"><RequireAuth><RemindersPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
   { path: "/account/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
   { path: "/support/totp-recovery", element: <PageTitle title="Recover two-step sign-in"><RequireAuth><TotpRecoveryPage /></RequireAuth></PageTitle> },

@@ -23,7 +23,19 @@ sends nothing more. A return more than 7 days late never starts a reminder, so s
 a backlog. Owners only: admins, billing users and accountants get nothing.
 
 The email (template `return_due`) names the business, the return, the period and the due date, links to
-`/b/<business>/filing`, and says that marking a return filed outside Kartaa stops its reminders.
+`/b/<business>/filing`, says that marking a return filed outside Kartaa stops its reminders, and links to the owner's
+own on/off setting.
+
+## Turning them off (issue #622)
+
+Each owner can turn the emails off, and back on, for themselves: Settings > Email reminders
+(`/b/<business>/settings/reminders`, `PUT /api/v1/me/due-reminders` with `{"on": false}`). One setting per person,
+for every business they own; other owners keep theirs. It is stored as `identity.users.due_reminders_off` (additive
+migration 202612090900, default false, so everyone starts with reminders on), and `GET /me` returns it as
+`user.due_reminders`. The task skips an owner who turned it off before claiming anything, so turning it back on later
+still sends a reminder they have not had yet. Each change is a user-level audit row (`auth.due_reminders_off` /
+`auth.due_reminders_on`); saying the same thing twice writes nothing. The Settings link and page show only while
+`filing.due_reminders.enabled` is on (`features.due_reminders` in `GET /me/businesses`), and only to owners.
 
 ## Switches
 
@@ -51,7 +63,6 @@ The demo business must have a filing frequency (Settings > Company > GST filing)
 
 ## Not built
 
-- A per-owner "stop these emails" setting. Today the only way to stop them is to mark the return filed or skipped.
 - Reminders by WhatsApp or SMS (would need a paid provider and Pankaj's approval).
 - A reminder for a return with no due date (quarterly GSTR-3B for state 97).
 - If the mail queue refuses a message after the database commit, that one email is lost (the same as every other
