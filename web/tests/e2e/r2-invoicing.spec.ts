@@ -70,7 +70,13 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await page.getByLabel("Tax category, line 1").selectOption("taxable");
   await page.getByLabel("GST rate applies from, line 1").fill("2025-09-22");
   await noSeriousAxeFindings(page);
+  // #642: wait for the server's answer to the confirm before leaving the page. Going to the stock page straight after
+  // the click let the navigation cancel the confirm request before it was sent (seen on phone-360 in CI), so the stock
+  // page loaded with nothing on it and never would.
+  const confirmed = page.waitForResponse((r) => /\/purchase-drafts\/[0-9a-f-]{36}\/confirm$/.test(r.url()) && r.request().method() === "POST");
   await page.getByRole("button", { name: "Confirm and add to my products" }).click();
+  expect((await confirmed).status()).toBe(201);
+  await expect(page.getByText("Confirmed. 1 line added to your products and stock")).toBeVisible();
 
   // The stock is there and the product still needs a selling price per 1 qty.
   await page.goto(`/b/${businessId}/stock`);
