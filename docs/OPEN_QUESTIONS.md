@@ -247,7 +247,7 @@ Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "
 4. **GitHub:** the `prod` environment with required reviewers, main only, and its three variables (no secrets).
 5. **Approve the first production deploy** (paid resources, about USD 49 a month).
 6. **SES production access** for the domain, so invites reach any address.
-7. **Support contact** (proposed `support@kartaa.co.in`, not yet confirmed; it needs a mailbox provider and its MX records) and the landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
+7. **Support contact: decided** `support@kartaa.co.in` (Pankaj, 2026-12-08, #634); it still needs a mailbox (for example Zoho Mail's free plan) and its MX records (`docs/RUNBOOK.md`, First deploy step 10). The other landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
 8. **Privacy policy and terms**, written or checked by a lawyer, before businesses upload GST data; and the breach-reporting obligations (CERT-In directions, DPDP Act) confirmed.
 9. **A human CA check** of the filing rules and the **portal test upload** of a Kartaa GSTR-1 file, before customers file from Kartaa's files (not needed to deploy).
 10. **Own GST registration:** the earlier rule was "before production"; decide whether it still comes before a free test launch.

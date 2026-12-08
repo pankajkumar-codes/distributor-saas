@@ -62,13 +62,17 @@ Steps marked **Pankaj** need his accounts. Do them in order.
 9. **Pankaj: SES production access.** SES (Mumbai) > Account dashboard > Request production access, for
    `kartaa.co.in`, transactional mail (sign-in codes, invites, reminders). Until AWS approves it, SES only delivers
    to addresses verified in SES. The domain's DKIM, SPF and DMARC records are already in place from step 6.
-
-Receiving mail (for example a support mailbox) is not set up: Route 53 has no MX record for `kartaa.co.in` itself.
-When a mail provider is chosen, add its MX and SPF records to `infra/modules/domain` (and widen the SPF line).
+10. **Pankaj: support mailbox.** The landing page and the app's Help page show `support@kartaa.co.in` (#634), but
+    nothing receives mail for `kartaa.co.in` yet: Route 53 has no MX record for it, so mail to that address bounces.
+    Create the mailbox with a mail provider, for example Zoho Mail's free plan (check its current limits; it
+    hosts one custom domain such as `kartaa.co.in`), and send the records it asks for (its verification TXT, MX and SPF lines) to the
+    team: they go into `infra/modules/domain` through a normal PR and the next deploy, not by hand in Route 53, so every
+    record of the domain stays in one reviewed place. The provider's SPF line is a separate record on `kartaa.co.in` and does not
+    change SES's on `mail.kartaa.co.in`.
 
 ## Routine deploy
 
-Merge to `main`, then Actions > deploy > Run workflow (`prod`). Approve the three jobs. The migrator runs inside
+Merge to `main`, then Actions > deploy > Run workflow (`prod`). Approve the two jobs. The migrator runs inside
 the apply, before the API and worker change; a migration error fails the apply and changes nothing else. The web
 job deploys only after the apply succeeded.
 
@@ -124,7 +128,7 @@ Logs: CloudWatch > Log groups > `/aws/lambda/distsaas-prod-<function>`.
 
 ## Incidents
 
-Owner for the test launch: Pankaj. Support contact: still to be chosen (on the landing page once set).
+Owner for the test launch: Pankaj. Support contact: `support@kartaa.co.in` (on the landing page and the Help page; needs the mailbox in "First deploy" step 10).
 
 1. **Acknowledge** the alarm or report; note the time.
 2. **Stop the harm:** roll back the web files or revert the backend change. If data is exposed or tampered with,
