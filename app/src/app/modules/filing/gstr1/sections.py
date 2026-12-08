@@ -144,10 +144,8 @@ def reconciliation_gap(build: Gstr1Sections, *, iff_builds: Iterable[Gstr1Sectio
 
 def _route(ln: SupplyLine) -> str:
     section = ROUTE.get((ln.doc_kind, ln.supply_class))
-    if ln.source_kind == "marketplace_row" and section != "b2cs":
-        # Only a marketplace's sales to consumers (and returns netted into them) are built, as Table 7 type E (D-127).
-        # A marketplace row that would be a B2B, B2CL or note row is not guessed at.
-        raise BadSupplyLine(f"{ln.source_ref}: a marketplace {ln.doc_kind} that is {ln.supply_class} is not built yet")
+    # A marketplace's B2B and B2C large invoices and their notes are built like the seller's own, carrying the operator's
+    # GSTIN where the table has one (M-2 "fill", #626 A6/A8); its sales to consumers are Table 7 type E (D-127).
     if section is None:
         raise BadSupplyLine(f"{ln.source_ref}: a {ln.doc_kind} can't be {ln.supply_class}")
     if section in ("b2b", "cdnr") and not ln.counterparty_gstin:
@@ -197,13 +195,14 @@ def _b2b(lines):
     for d, rate, amounts, refs in _per_document_rate(lines):
         yield B2BRow(
             d.counterparty_gstin, d.counterparty_name, d.doc_number, d.doc_date, d.doc_value,
-            d.pos_state_code, rate, amounts, refs,
+            d.pos_state_code, rate, amounts, refs, d.operator_gstin, bool(d.marketplace),
         )  # fmt: skip
 
 
 def _b2cl(lines):
     for d, rate, amounts, refs in _per_document_rate(lines):
-        yield B2CLRow(d.doc_number, d.doc_date, d.doc_value, d.pos_state_code, rate, amounts, refs)
+        yield B2CLRow(d.doc_number, d.doc_date, d.doc_value, d.pos_state_code, rate, amounts, refs, d.operator_gstin,
+                      bool(d.marketplace))
 
 
 def _note_type(ln: SupplyLine) -> str:

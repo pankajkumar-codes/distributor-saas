@@ -38,6 +38,7 @@ export function MarketplacesPage() {
         <p className="lead">This sets which returns and deadlines we show you. You can change it any time in Business setup.</p>
         <PlatformsSection businessId={businessId} canEdit={EDITORS.has(business.role)} />
         <MarketplaceGstinSection businessId={businessId} canEdit={EDITORS.has(business.role)} />
+        <MarketplaceGstinSection businessId={businessId} canEdit={EDITORS.has(business.role)} market="amazon" />
         <MarketplaceUnitsSection businessId={businessId} canEdit={EDITORS.has(business.role)} />
       </main>
     </>

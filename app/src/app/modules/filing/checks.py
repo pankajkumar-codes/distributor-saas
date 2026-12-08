@@ -133,16 +133,27 @@ def c10_hsn_digits(tx: Session, b: ReturnBuild) -> list[Finding]:
                                 f"{digits[(ln.doc_date.year, ln.doc_date.month)]} digits.", ca=band)
 
 
+_C21_FIX = ("The marketplace's report does not give it. Enter Amazon's or Flipkart's GSTIN for your state in Settings,"
+            " Marketplaces you sell on.")
+
+
 def c21_marketplace_operator(tx: Session, b: ReturnBuild) -> list[Finding]:
-    """A marketplace's supplies are Table 7 type E and the portal needs the e-commerce operator's GSTIN (`etin`). A Meesho
-    file gives it; Flipkart's does not, so a Flipkart row is blocked from the file until that GSTIN is sourced (D-127,
-    open question). Nothing is guessed."""
-    return [
+    """A marketplace's supplies carry the e-commerce operator's GSTIN (`etin`): Table 7 type E, and a marketplace's B2B
+    and B2C large invoices too (M-2 "fill", #626). A Meesho file gives it; Flipkart's and Amazon's do not, so their rows
+    are blocked from the file until the seller enters it (D-127, A7). Nothing is guessed."""
+    small = [
         Finding("C-21", "block", f"The marketplace sales for place of supply {r.pos_state_code} at {r.rate}% have no "
-                "e-commerce operator GSTIN, which the portal needs for Table 7 type E. The marketplace's report does not "
-                "give it. Enter Flipkart's GSTIN for your state in Settings, Marketplaces you sell on.", r.source_refs, _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
+                f"e-commerce operator GSTIN, which the portal needs for Table 7 type E. {_C21_FIX}", r.source_refs,
+                _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
         for r in b.sections.b2cs if r.marketplace and not r.operator_gstin
     ]
+    invoices = [
+        Finding("C-21", "block", f"The marketplace invoice {r.invoice_number} has no e-commerce operator GSTIN, which the"
+                f" portal needs for a sale made through a marketplace. {_C21_FIX}", r.source_refs,
+                _fp("C-21", r.invoice_number, str(r.rate), *r.source_refs), True)
+        for r in (*b.sections.b2b, *b.sections.b2cl) if r.marketplace and not r.operator_gstin
+    ]
+    return small + invoices
 
 
 def c12_negative_b2cs(tx: Session, b: ReturnBuild) -> list[Finding]:

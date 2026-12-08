@@ -1601,3 +1601,63 @@
   source_title: "CA marketplace confirm answers, M-5 set-aside default: a row held for this reason is set aside when the file is confirmed and counts as decided for the confirm gate (D-127, issue #544); pending a human CA"
   last_checked: 2026-11-28
   status: provisional
+
+- key: imports.confirm.amazon_month_differs.label
+  value: "Amazon lists one month in each report, but the dates on these rows fall in more than one month. Each row goes in the return for its own date. Check that you uploaded the right month's report."
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: a warning shown when confirming an Amazon report (never blocks)"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.confirm.amazon_promo.label
+  value: "Some invoices carry a promotional discount, and the return uses the value after the discount, as the invoice shows. If Amazon paid you for that discount, ask your CA whether the full price should count instead."
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: a warning shown when confirming an Amazon report (never blocks)"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.confirm.amazon_b2b_einvoice.label
+  value: "These are B2B invoices. If your turnover means you must e-invoice, check that Amazon generated an IRN for each one."
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: a warning shown when confirming an Amazon report (never blocks)"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.confirm.amazon_b2b_refund_itc.label
+  value: "Some B2B refunds lower your tax only if the buyer reverses the input tax credit they took (s.34(2), from 1 October 2025)."
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: a warning shown when confirming an Amazon report (never blocks)"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2c_v1.open_ca_items
+  value: "A-4"
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: Amazon items A1 to A8 answered from the documents; only A-4 (who funds a promo) stays for a human CA, as a note"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2b_v1.open_ca_items
+  value: "A-4"
+  type: text
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "#626: Amazon items A1 to A8 answered from the documents; only A-4 (who funds a promo) stays for a human CA, as a note"
+  last_checked: 2026-12-08
+  status: provisional

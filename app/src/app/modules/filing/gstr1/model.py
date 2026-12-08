@@ -90,6 +90,8 @@ class B2BRow:  # Table 4A: one row per invoice x rate
     rate: Decimal
     amounts: Amounts
     source_refs: tuple[str, ...]
+    operator_gstin: str | None = None  # a marketplace's B2B sale carries the operator's GSTIN (M-2 "fill", #626)
+    marketplace: bool = False  # the row's lines came from a marketplace report; then `operator_gstin` is needed
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,8 @@ class B2CLRow:  # Table 5: one row per invoice x rate
     rate: Decimal
     amounts: Amounts
     source_refs: tuple[str, ...]
+    operator_gstin: str | None = None  # a marketplace's sale carries the operator's GSTIN (#626)
+    marketplace: bool = False
 
 
 @dataclass(frozen=True)

@@ -10,28 +10,46 @@ import { Field } from "../../kit/Field";
 
 type SettingsOut = components["schemas"]["MarketplaceSettingsOut"];
 type GstinOut = components["schemas"]["OperatorGstinOut"];
+type Market = "flipkart" | "amazon";
+
+const TEXT: Record<Market, { name: string; report: string; hint: string }> = {
+  flipkart: {
+    name: "Flipkart",
+    report: "Flipkart's sales report does not include it",
+    hint: "On the GST portal: Services, Returns, Returns Dashboard, pick the month, GSTR-2A, Part C, TCS Credits. It shows once Flipkart has filed its GSTR-8 for that month. Flipkart's own GSTR return report (sheet “Section 3 in GSTR-8”, column “GSTIN of Flipkart.Com”) also has it.",
+  },
+  amazon: {
+    name: "Amazon",
+    report: "Amazon's tax reports do not include it",
+    hint: "On the GST portal: Services, Returns, Returns Dashboard, pick the month, GSTR-2A, Part C, TCS Credits. Or in Amazon's GSTR-1 report from Seller Central, column “E-Commerce GSTIN”. It starts with your state code. If you have more than one GST registration, enter it for each one.",
+  },
+};
 
 /**
- * Flipkart's GSTIN for the seller's state (D-127, F1). Flipkart's sales report does not carry it, and the GST return
- * needs it for sales through an e-commerce operator, so the check C-21 stays blocking until it is entered here.
- * The format, check character and state are checked by the server; a different state or a GSTIN that does not end
- * the way a TCS one does is only a warning.
+ * A marketplace's GSTIN for the seller's state (D-127 for Flipkart, #626 for Amazon). Neither marketplace's report carries
+ * it, and the GST return needs it for sales made through an e-commerce operator, so the check C-21 stays blocking until it
+ * is entered here. The format, check character and state are checked by the server; a different state, a GSTIN that does
+ * not end the way a TCS one does, the seller's own GSTIN or the other marketplace's are only warnings.
  */
-export function MarketplaceGstinSection({ businessId, canEdit }: { businessId: string; canEdit: boolean }) {
+export function MarketplaceGstinSection({ businessId, canEdit, market = "flipkart" }: { businessId: string; canEdit: boolean; market?: Market }) {
   const queryClient = useQueryClient();
   const key = ["b", businessId, "marketplace-settings"];
+  const field = market === "amazon" ? "amazon_gstin" : "flipkart_gstin";
+  const text = TEXT[market];
   const saved = useQuery<SettingsOut, ApiError>({
     queryKey: key,
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/marketplace-settings", { params: { path: { business_id: businessId } } })),
   });
   const [typed, setTyped] = useState<string | null>(null);
-  const current = saved.data?.flipkart_gstin.value ?? "";
+  const current = saved.data?.[field].value ?? "";
   const shown = typed ?? current;
   const save = useMutation<GstinOut, ApiError, string>({
     mutationFn: (value) =>
-      call(() => api.PUT("/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin", { params: { path: { business_id: businessId } }, body: { value } })),
+      market === "amazon"
+        ? call(() => api.PUT("/api/v1/b/{business_id}/marketplace-settings/amazon-gstin", { params: { path: { business_id: businessId } }, body: { value } }))
+        : call(() => api.PUT("/api/v1/b/{business_id}/marketplace-settings/flipkart-gstin", { params: { path: { business_id: businessId } }, body: { value } })),
     onSuccess: (out) => {
-      queryClient.setQueryData<SettingsOut>(key, (old) => (old ? { ...old, flipkart_gstin: out } : old));
+      queryClient.setQueryData<SettingsOut>(key, (old) => (old ? { ...old, [field]: out } : old));
       void queryClient.invalidateQueries({ queryKey: ["b", businessId, "returns"] }); // a return's checks may now pass
       setTyped(null);
     },
@@ -41,23 +59,24 @@ export function MarketplaceGstinSection({ businessId, canEdit }: { businessId: s
     e.preventDefault();
     if (dirty) save.mutate(shown);
   };
-  const warnings = save.data?.warnings ?? saved.data?.flipkart_gstin.warnings ?? [];
+  const warnings = save.data?.warnings ?? saved.data?.[field].warnings ?? [];
+  const heading = `${text.name}'s GSTIN for your state`;
 
   return (
-    <section className="panel" aria-labelledby="flipkart-gstin">
+    <section className="panel" aria-labelledby={`${market}-gstin`}>
       <div className="panel-h">
-        <h2 id="flipkart-gstin">Flipkart's GSTIN for your state</h2>
+        <h2 id={`${market}-gstin`}>{heading}</h2>
       </div>
       <div className="pad">
         {saved.isError && <Banner tone="error">We couldn't load this. {errorText(saved.error)}</Banner>}
         {saved.data && (
           <form onSubmit={submit} noValidate>
             <p className="lead">
-              Flipkart's sales report does not include it, and your GST return needs it for sales made through Flipkart. Until it is
-              entered, the return cannot be prepared.
+              {text.report}, and your GST return needs it for sales made through {text.name}. Until it is entered,
+              the return cannot be prepared.
             </p>
             <Field
-              label="Flipkart's GSTIN for your state"
+              label={heading}
               value={shown}
               onChange={(e) => {
                 if (save.isSuccess || save.isError) save.reset();
@@ -66,7 +85,7 @@ export function MarketplaceGstinSection({ businessId, canEdit }: { businessId: s
               disabled={!canEdit}
               autoComplete="off"
               maxLength={15}
-              hint="On the GST portal: Services, Returns, Returns Dashboard, pick the month, GSTR-2A, Part C, TCS Credits. It shows once Flipkart has filed its GSTR-8 for that month. Flipkart's own GSTR return report (sheet “Section 3 in GSTR-8”, column “GSTIN of Flipkart.Com”) also has it."
+              hint={text.hint}
               error={save.isError ? errorText(save.error) : undefined}
             />
             {warnings.map((w) => (
@@ -76,7 +95,7 @@ export function MarketplaceGstinSection({ businessId, canEdit }: { businessId: s
             {canEdit && (
               <div className="actions">
                 <Button type="submit" busy={save.isPending} disabled={!dirty}>
-                  Save Flipkart's GSTIN
+                  Save {text.name}'s GSTIN
                 </Button>
               </div>
             )}

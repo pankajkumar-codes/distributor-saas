@@ -192,6 +192,24 @@ def _meesho_return_on_month_end(included: list[_Row], period: tuple[str, ...]) -
     return any((d + timedelta(days=1)).month != d.month for _, d in _meesho_dates(included, period))
 
 
+def _amazon_notes(reader, included: list[_Row], period: tuple[str, ...]) -> list[str]:
+    """Warnings for an Amazon file (#626, answers A2, A4, A6), never blocks: rows whose dates span more than one month (an
+    MTR lists one month by document date, so this is odd); a promo discount on an invoice (who funded it is a question
+    for a human CA, A-4); on a B2B file, the e-invoice reminder and, for refunds, the buyer's ITC reversal (s.34(2))."""
+    out = []
+    months = {(d.year, d.month) for r in included if (d := _date_of(r.values, period)) is not None}
+    if len(months) > 1:
+        out.append("amazon_month_differs")
+    promo = ("item_promo_basis", "shipping_promo_basis", "gift_wrap_promo_basis", "item_promo_discount")
+    if any(documents.dec(r.values.get(k)) for r in included for k in promo):
+        out.append("amazon_promo")
+    if reader.id == "amazon_mtr_b2b_v1" and included:
+        out.append("amazon_b2b_einvoice")
+        if any(r.values.get("txn_type") == "Refund" for r in included):
+            out.append("amazon_b2b_refund_itc")
+    return out
+
+
 def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
     """How this report enters the return: a reviewed refdata flag per profile (the CA's answers), and a mapper
     in code. Own invoices are confirmed; the platform reports are not until the CA answers."""
@@ -232,6 +250,9 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
         return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)
     if reader.id == "flipkart_sales_v1":
         return marketplace_documents.flipkart_documents(items, fy_of, states)
+    if reader.section == "amazon":
+        return marketplace_documents.amazon_documents(
+            items, fy_of, states, Decimal(str(value_on(uow.tx, "filing.tax_diff_tolerance", today))))
     return documents.own_documents(items, fy_of, states)
 
 
@@ -415,6 +436,9 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
             notes.append(Note("meesho_month_differs", _label(uow, "meesho_month_differs", today)))
         if reader.id == "meesho_returns_v1" and _meesho_return_on_month_end(included, period):
             notes.append(Note("meesho_return_month_end", _label(uow, "meesho_return_month_end", today)))
+    if period is not None and reader is not None and getattr(reader, "section", None) == "amazon":
+        for code in _amazon_notes(reader, included, period):
+            notes.append(Note(code, _label(uow, code, today)))
     if _cgst_sgst_paisa(uow, included, today):
         notes.append(Note("cgst_sgst_paisa", _label(uow, "cgst_sgst_paisa", today)))
 

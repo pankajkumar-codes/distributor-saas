@@ -146,6 +146,8 @@ def _invoice(i: Invoice, o: Options, *, regular: bool = False) -> dict:
     if regular:
         out["rchrg"] = "N"
     out["inum"] = i.number
+    if i.operator_gstin:  # a marketplace's sale (M-2 "fill", #626): the e-commerce operator's GSTIN
+        out["etin"] = i.operator_gstin
     out.update(_flag(o, "cflag", "N"))
     out.update(_chk(o))
     return out

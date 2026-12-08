@@ -298,13 +298,17 @@ def test_lines_the_builder_will_not_guess_about(kind, cls, buyer, message):
         build_sections([ln])
 
 
-def test_only_marketplace_sales_to_consumers_are_built_and_other_marketplace_rows_are_not_guessed():
+def test_marketplace_rows_are_type_e_to_consumers_and_b2b_or_b2cl_with_the_operators_gstin():  # D-127, #626 A6/A8
     ln = line("X/1", 1, INV, "B2CS", WB, SOAP, "1", "100.00", value="100.00")
-    mp = SupplyLine(**{**ln.__dict__, "source_kind": "marketplace_row"})
+    mp = SupplyLine(**{**ln.__dict__, "source_kind": "marketplace_row", "marketplace": "amazon",
+                       "operator_gstin": "19AABCA1234A1CZ"})
     assert [r.marketplace for r in build_sections([mp]).b2cs] == [True]  # Table 7 type E (D-127)
     big = SupplyLine(**{**mp.__dict__, "supply_class": "B2CL"})
-    with pytest.raises(BadSupplyLine, match="not built yet"):
-        build_sections([big])
+    assert [(r.operator_gstin, r.marketplace) for r in build_sections([big]).b2cl] == [("19AABCA1234A1CZ", True)]
+    b2b = SupplyLine(**{**mp.__dict__, "supply_class": "B2B", "counterparty_gstin": "27AAAAB0000B1Z5"})
+    assert [(r.operator_gstin, r.marketplace) for r in build_sections([b2b]).b2b] == [("19AABCA1234A1CZ", True)]
+    own = SupplyLine(**{**ln.__dict__, "supply_class": "B2B", "counterparty_gstin": "27AAAAB0000B1Z5"})
+    assert [(r.operator_gstin, r.marketplace) for r in build_sections([own]).b2b] == [(None, False)]
 
 
 def test_lines_of_one_document_must_agree_on_the_header():

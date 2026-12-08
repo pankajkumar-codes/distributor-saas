@@ -268,3 +268,105 @@ def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_
     assert scalar(pg.owner, "select count(*) from imports.documents where source = 'marketplace'") == 1
     assert scalar(pg.owner, "select value from refdata.values where key = 'imports.profile.amazon_mtr_b2c_v1.treatment_confirmed'"
                   " and valid_to is null") == "false"
+
+
+# --- Amazon (#626) ---------------------------------------------------------------------------------------------------
+
+AMAZON_GSTIN = "29AABCA1234A1CQ"  # made up; the shape of an operator's TCS registration
+
+
+def stage_amazon(shop, name, content):  # noqa: F811
+    upload_id, _ = upload(shop, "amazon", name, content, "text/csv")
+    run_jobs(shop)
+    return state(shop, upload_id)["run_id"]
+
+
+def returns_for(pg, biz, start, end):
+    from sqlalchemy.orm import Session
+
+    from app.modules.filing.interface import build_return, instances_between, run_checks
+
+    from .conftest import ctx, user_id
+
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "alice"), biz)
+        tx = Session(bind=c)
+        inst = [i for i in instances_between(tx, GSTIN, start, end) if i.form == "GSTR1"][0]
+        b = build_return(tx, inst)
+        return b, [f.code for f in run_checks(tx, b)]
+
+
+def test_with_the_treatment_flag_off_an_amazon_file_still_cannot_be_confirmed(shop):  # noqa: F811
+    """The switch stays OFF in refdata until the owner approves (#626); only A-4 is named, as the open item."""
+    on_day(shop, (2026, 12, 8))
+    monthly(shop)
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, [fxa.sale("1", gstin=GSTIN, hsn=FULL)]))
+    out = check(shop, run_id)
+    assert [(b["code"], b["ca_items"]) for b in out["blockers"]] == [("treatment_unconfirmed", ["A-4"])]
+    assert confirm(shop, run_id).status_code == 409
+
+
+def test_an_amazon_sale_and_its_later_refund_reach_their_own_months_as_type_e_once_amazons_gstin_is_entered(
+        shop, monkeypatch):  # noqa: F811
+    from datetime import date
+
+    from .conftest import as_user
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 8))
+    switch_on(monkeypatch)
+    monthly(shop)
+    rows = [
+        fxa.sale("1", gstin=GSTIN, hsn=FULL, inv="IN-1", intra=False, state="MAHARASHTRA"),
+        fxa.sale("1", gstin=GSTIN, hsn=FULL, inv="IN-1", intra=False, state="MAHARASHTRA", kind="Refund",
+                 amount="-118.00", taxable="-100.00", tax="-18.00", credit="CN-1", credit_date="2026-08-02 00:00:00"),
+        fxa.sale("2", gstin=GSTIN, hsn=FULL, inv="", kind="Cancel", amount="0.00", taxable="0.00", tax="0.00"),
+    ]
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, rows))
+    out = check(shop, run_id)
+    assert out["blockers"] == [] and out["included"] == 2 and out["left_out"]["skipped_zero"] == 1, out
+    assert "amazon_month_differs" in [n["code"] for n in out["notes"]]
+    done = confirm(shop, run_id)
+    assert done.status_code == 200 and done.json()["documents"] == 2, done.text
+    docs = q(pg, "select doc_kind, doc_number, doc_date, marketplace, original_doc_number from imports.documents"
+                 " order by doc_date")
+    assert [tuple(d) for d in docs] == [("invoice", "IN-1", date(2026, 7, 4), "amazon", None),
+                                        ("credit_note", "CN-1", date(2026, 8, 2), "amazon", "IN-1")]
+    _, codes = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
+    assert "C-21" in codes  # Amazon's GSTIN is not in the file (A7)
+    r = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/amazon-gstin", json={"value": AMAZON_GSTIN},
+                      headers=as_user("alice"))
+    assert r.status_code == 200 and r.json()["marketplace"] == "amazon", r.text
+    july, codes = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
+    assert "C-21" not in codes
+    assert [(row.pos_state_code, row.operator_gstin, row.amounts.taxable_value) for row in july.sections.b2cs] == [
+        ("27", AMAZON_GSTIN, 100)]
+    august, _ = returns_for(pg, biz, date(2026, 8, 1), date(2026, 8, 31))
+    assert [(row.operator_gstin, row.amounts.taxable_value) for row in august.sections.b2cs] == [(AMAZON_GSTIN, -100)]
+    # the Flipkart setting is untouched, and the same GSTIN for both marketplaces is a warning
+    same = pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/flipkart-gstin", json={"value": AMAZON_GSTIN},
+                         headers=as_user("alice"))
+    assert same.status_code == 200 and any("another marketplace" in w for w in same.json()["warnings"])
+
+
+def test_an_amazon_b2b_sale_is_table_4a_with_amazons_gstin_written_as_etin(shop, monkeypatch):  # noqa: F811  # A6, A8
+    from datetime import date
+
+    from .conftest import as_user
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 8))
+    switch_on(monkeypatch)
+    monthly(shop)
+    headers = fxa.B2C_HEADERS + fxa.B2B_EXTRA
+    row = {**fxa.sale("20", gstin=GSTIN, hsn=FULL, intra=False, state="MAHARASHTRA"),
+           "Customer Bill To Gstid": fxa.OTHER, "Customer Ship To Gstid": fxa.OTHER}
+    run_id = stage_amazon(shop, "MTR_B2B-JULY-2026-1.csv", fxa.csv_bytes(headers, [row]))
+    out = check(shop, run_id)
+    assert out["blockers"] == [] and "amazon_b2b_einvoice" in [n["code"] for n in out["notes"]], out
+    assert confirm(shop, run_id).status_code == 200
+    assert pg.client.put(f"/api/v1/b/{biz}/marketplace-settings/amazon-gstin", json={"value": AMAZON_GSTIN},
+                         headers=as_user("alice")).status_code == 200
+    b, codes = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
+    assert "C-21" not in codes
+    assert [(r.recipient_gstin, r.operator_gstin, r.marketplace) for r in b.sections.b2b] == [(fxa.OTHER, AMAZON_GSTIN, True)]

@@ -214,3 +214,60 @@ def test_a_b2c_row_is_never_held_for_bill_ship():
     result = parsed(B2C, fx.b2c_good())
     assert all(B2C.classify(r, {"state_codes": STATES}) != (StagedRowStatus.held, "bill_ship_diff")
                for r in result.rows if r.normalized)
+
+
+# --- #626: the Amazon CA answers (A1 to A3), on rows built from the real header names with made-up values ---------------
+
+REAL = fx.REAL_B2C_HEADERS
+
+
+def real_rows(*rows):
+    return verdicts(B2C, fx.csv_bytes(REAL, list(rows)))
+
+
+def charges(item, **extra):
+    """A Shipment row with shipping, gift wrap and a promo, each written the way the CA answer A3 reads the columns."""
+    return {**fx.sale(item, intra=False, state="MAHARASHTRA", amount="167.32", taxable="141.80", tax="25.52"),
+            "Principal Amount Basis": "100.00", "Shipping Amount": "47.20", "Shipping Amount Basis": "40.00",
+            "Shipping Igst Tax": "7.20", "Gift Wrap Amount": "5.90", "Gift Wrap Amount Basis": "5.00",
+            "Gift Wrap Igst Tax": "0.90", "Item Promo Discount": "-3.78", "Item Promo Discount Basis": "-3.20",
+            "Item Promo Tax": "-0.58", "Igst Tax": "18.00", **extra}
+
+
+def test_a_valued_free_replacement_is_held_like_a_valued_cancel():  # A1
+    got = real_rows(fx.sale("30", kind="FreeReplacement", amount="118.00"), fx.sale("31", kind="FreeReplacement",
+                    amount="0.00", taxable="0.00", tax="0.00"))
+    assert got["ITEM-30"][1] == (StagedRowStatus.held, "sanity")
+    assert got["ITEM-31"][1] == (StagedRowStatus.skipped_zero, None)
+
+
+def test_a_refund_without_its_own_credit_note_date_is_held():  # A2: never the invoice date instead
+    got = real_rows(fx.sale("32", kind="Refund", amount="-118.00", taxable="-100.00", tax="-18.00", credit="CN-9"))
+    assert got["ITEM-32"][1] == (StagedRowStatus.held, "sanity")
+
+
+def test_shipping_gift_wrap_and_a_promo_that_add_up_are_read_and_their_tax_is_added():  # A3, A4
+    row = charges("33")
+    assert real_rows(row)["ITEM-33"][1] is None
+    n = {k: Decimal(v) for k, v in {"igst_tax": "18.00", "shipping_igst": "7.20", "gift_wrap_igst": "0.90",
+                                     "item_promo_tax": "-0.58", "total_tax": "25.52"}.items()}
+    assert amazon.tax_heads(n) == (Decimal("25.52"), 0, 0, 0)
+
+
+def test_a_value_that_does_not_match_its_basis_columns_is_held():  # A3: our reading of the columns would be wrong
+    assert real_rows(charges("34", **{"Tax Exclusive Gross": "145.00"}))["ITEM-34"][1] == (StagedRowStatus.held, "sanity")
+
+
+def test_taxes_that_do_not_add_up_to_the_total_are_held():  # A3
+    assert real_rows(charges("35", **{"Total Tax Amount": "30.00"}))["ITEM-35"][1] == (StagedRowStatus.held, "sanity")
+
+
+def test_shipping_taxed_at_another_rate_than_the_item_is_held():  # A3 point 5: needs a line per rate
+    row = charges("36", **{"Shipping Igst Tax": "2.00", "Total Tax Amount": "20.32", "Invoice Amount": "162.12"})
+    assert real_rows(row)["ITEM-36"][1] == (StagedRowStatus.held, "sanity")
+
+
+def test_a_promo_split_between_cgst_and_sgst_inside_the_state():  # A4
+    n = {"cgst_tax": Decimal("9.00"), "sgst_tax": Decimal("9.00"), "item_promo_tax": Decimal("-0.58"),
+         "total_tax": Decimal("17.42")}
+    assert amazon.tax_heads(n) == (0, Decimal("8.71"), Decimal("8.71"), 0)

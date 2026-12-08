@@ -1,6 +1,6 @@
 """Documents from a marketplace report's included rows (CA marketplace confirm answers; issue #544,
-slice D1). Pure: no database, no refdata. Nothing calls it yet, so no report enters a return because of this module:
-`treatment_confirmed` stays false for every platform profile until the confirm wiring and the return build exist.
+slice D1). Pure: no database, no refdata. Confirm calls a mapper only for a profile whose refdata
+`imports.profile.<id>.treatment_confirmed` is true, so each platform is switched on by a reviewed refdata change.
 
 Meesho (items M-6 and M-7). The file has one row per sub order and no invoice number, so the sub order number stands
 in as the document number (the seller's own invoice is Meesho's, and its number is only in Meesho's PDFs). A sales row
@@ -17,12 +17,23 @@ credit note takes the absolute value. Flipkart's file has no e-commerce operator
 filled for it here (open for the return build).
 
 Both: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None and the supply class follows
-the same rule as own invoices. Values are rounded half up to the paisa; never binary floating point.
+the same rule as own invoices.
+
+Amazon (issue #626; Amazon items A1 to A8, team/program-lead/amazon-ca-questions-v1.md). A Shipment row is an invoice by
+its Invoice Number and Invoice Date; a Refund row is a credit note by its own Credit Note No and Credit Note Date, linked
+to the invoice it refunds. The file states a refund as negative amounts, so a credit note takes the absolute value.
+Zero-value Cancel and FreeReplacement rows never get here (the reader leaves them out as zero-value, A1). The value is
+"Tax Exclusive Gross" as it stands, which already holds shipping and gift wrap less promo discounts (A3, A4; never added
+again, like Meesho's M-6). The tax is the file's own CGST, SGST, UTGST (written as SGST, the portal's State/UT tax), IGST
+and cess of the item, shipping and gift wrap (the reader holds a row whose columns do not add up). TCS columns are what Amazon collected under s.52 and never change the tax on a document (A5). An
+MTR file has no e-commerce operator GSTIN column (A7): the seller enters Amazon's once, and the return build applies it.
+A B2B row carries the buyer's GSTIN ("Customer Bill To Gstid"). Values are rounded half up to the paisa; never binary floating point.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
 
 from .documents import Doc, Line, _date, dec, fold, state_code
+from .readers.amazon import tax_heads as amazon_tax_heads
 
 PAISA = Decimal("0.01")
 
@@ -114,4 +125,58 @@ def flipkart_documents(rows, fy_of, states: dict[str, str]) -> tuple[list[Doc], 
             hsn=str(fixed_hsn or v.get("hsn") or "").strip(), hsn_from="fixed" if fixed_hsn else "file",
             unit=None, quantity=quantity, rate=rate, taxable_value=taxable, igst=igst, cgst=cgst, sgst=sgst,
             cess=Decimal(0)))
+    return list(docs.values()), [(code, sorted(nums)) for code, nums in problems.items()]
+
+
+_AMAZON_KINDS = {"Shipment": "invoice", "Refund": "credit_note"}
+
+
+def amazon_documents(rows, fy_of, states: dict[str, str], tolerance: Decimal = Decimal()
+                     ) -> tuple[list[Doc], list[tuple[str, list[int]]]]:
+    """Documents from the included rows of an Amazon MTR B2C or B2B run, in file order, and the problems found:
+    (code, row numbers). `rows` are (number, id, values, line_key, fixed_hsn, fixed_state); `tolerance` is the paisa gap
+    the reader allowed between the tax columns and the total (the refdata paisa tolerance for tax differences)."""
+    docs: dict[tuple, Doc] = {}
+    problems: dict[str, list[int]] = {}
+    for number, row_id, v, line_key, fixed_hsn, fixed_state in rows:
+        kind = _AMAZON_KINDS.get(str(v.get("txn_type") or "").strip())
+        note = kind == "credit_note"
+        invoice_number, invoice_day = str(v.get("invoice_number") or "").strip(), _date(v.get("invoice_date"))
+        doc_number = str(v.get("credit_note_no") or "").strip() if note else invoice_number
+        day = _date(v.get("credit_note_date")) if note else invoice_day  # A2: never the invoice date for a refund
+        pos = fixed_state or state_code(v.get("ship_to_state"), states)
+        gstin = _gstin(v.get("seller_gstin"))
+        heads = amazon_tax_heads(v, tolerance)
+        if kind is None or day is None or not doc_number or pos is None or not gstin or heads is None:
+            problems.setdefault("row_unusable", []).append(number)
+            continue
+        taxable = paisa(dec(v.get("taxable_value")))
+        igst, cgst, sgst, cess = (paisa(h) for h in heads)
+        amounts = (taxable, igst, cgst, sgst, cess)
+        if note:  # the file states a refund as negative amounts
+            if max(amounts) > 0:
+                problems.setdefault("sign_unexpected", []).append(number)
+                continue
+            taxable, igst, cgst, sgst, cess = (abs(x) for x in amounts)
+        elif min(amounts) < 0:
+            problems.setdefault("sign_unexpected", []).append(number)
+            continue
+        quantity = dec(v.get("quantity"), None)
+        quantity = abs(quantity) if quantity is not None else None
+        buyer = _gstin(v.get("buyer_gstin")) or None
+        key = (gstin, kind, fold(doc_number), fy_of(day))
+        doc = docs.get(key)
+        if doc is None:
+            doc = docs[key] = Doc(
+                gstin=gstin, kind=kind, number=doc_number, key=key[2], date=day,
+                original_number=(invoice_number or None) if note else None,
+                original_date=invoice_day if note else None, buyer_gstin=buyer, pos=pos,
+                inter_state=pos != gstin[:2], stated_total=None)
+        elif doc.pos != pos or doc.buyer_gstin != buyer:
+            problems.setdefault("place_of_supply_disagrees", []).append(number)
+        rate = dec(v.get("igst_rate")) or (dec(v.get("cgst_rate")) + dec(v.get("sgst_rate")) + dec(v.get("utgst_rate")))
+        doc.lines.append(Line(
+            row_id=row_id, row_number=number, line_key=line_key,
+            hsn=str(fixed_hsn or v.get("hsn") or "").strip(), hsn_from="fixed" if fixed_hsn else "file",
+            unit=None, quantity=quantity, rate=rate, taxable_value=taxable, igst=igst, cgst=cgst, sgst=sgst, cess=cess))
     return list(docs.values()), [(code, sorted(nums)) for code, nums in problems.items()]
