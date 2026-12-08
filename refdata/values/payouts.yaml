@@ -1,0 +1,24 @@
+# Marketplace payout files (#647, docs/PAYOUTS.md). Product rows, provisional. The switch ships off: Pankaj turns it on
+# after testing, with a later-dated row (values are never edited in place). The demo turns it on with ./demo.sh --payouts.
+
+- key: payouts.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-04-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/647
+  source_title: "#647: Meesho payment files are read behind a switch that stays off until Pankaj tests it (Pankaj 2026-12-08)"
+  last_checked: 2026-12-09
+  status: provisional
+  note: "While false every /payouts route is a 404. Payout lines never change sales, GSTR-1 or the 3B worksheet."
+
+- key: payouts.max_lines
+  value: "50000"
+  type: integer
+  kind: product
+  valid_from: 2026-04-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/647
+  source_title: "#647: the most payout lines read from one file; a larger file is refused, not cut short"
+  last_checked: 2026-12-09
+  status: provisional
+  note: "Seven real months held 126 lines in all. The upload size cap (imports.max_file_bytes) applies first."

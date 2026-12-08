@@ -1286,6 +1286,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The months with payout lines, and the latest uploads, rejected ones included. A 404 while the switch is off,
+         *     which is how the screens know to hide.
+         */
+        get: operations["overview_api_v1_b__business_id__payouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payouts/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start File
+         * @description A payout file and a presigned POST for exactly its key and declared size.
+         */
+        post: operations["start_file_api_v1_b__business_id__payouts_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payouts/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_b__business_id__payouts_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payouts/files/{file_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete File
+         * @description The upload finished: check it is there, then queue the read. Calling it again returns the same job.
+         */
+        post: operations["complete_file_api_v1_b__business_id__payouts_files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/payouts/{marketplace}/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Month Summary
+         * @description One marketplace's payouts for a month (YYYY-MM, by payment date): totals, every line counted, and the lines
+         *     held out of the totals with the reason. Each sub-order and transaction counts once, from the latest file.
+         */
+        get: operations["month_summary_api_v1_b__business_id__payouts__marketplace__months__month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/period-files": {
         parameters: {
             query?: never;
@@ -6426,6 +6525,210 @@ export interface components {
             /** Version */
             version?: number | null;
         };
+        /** PayoutFileOut */
+        PayoutFileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
+            /** Held Count */
+            held_count: number | null;
+            /** Id */
+            id: string;
+            /** Line Count */
+            line_count: number | null;
+            /**
+             * Marketplace
+             * @constant
+             */
+            marketplace: "meesho";
+            /** Other Counts */
+            other_counts: {
+                [key: string]: number;
+            };
+            /** Period From */
+            period_from: string | null;
+            /** Period To */
+            period_to: string | null;
+            /** Reject Message */
+            reject_message: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Report
+             * @constant
+             */
+            report: "payments_to_date";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "received" | "read" | "rejected";
+        };
+        /** PayoutFileStartIn */
+        PayoutFileStartIn: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Marketplace
+             * @constant
+             */
+            marketplace: "meesho";
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** PayoutFileStartOut */
+        PayoutFileStartOut: {
+            /** File Id */
+            file_id: string;
+            upload: components["schemas"]["PayoutPresignedPostOut"];
+        };
+        /** PayoutJobRef */
+        PayoutJobRef: {
+            /** Job Id */
+            job_id: string;
+        };
+        /** PayoutLineOut */
+        PayoutLineOut: {
+            /** Catalog Id */
+            catalog_id: string | null;
+            /** Claims */
+            claims: string | null;
+            /** Compensation */
+            compensation: string | null;
+            /** Dispatch Date */
+            dispatch_date: string | null;
+            /** Fees */
+            fees: string | null;
+            /** File Id */
+            file_id: string;
+            /** Final Settlement */
+            final_settlement: string | null;
+            /** Gst Percent */
+            gst_percent: string | null;
+            /** Hold */
+            hold: string | null;
+            /** Hold Message */
+            hold_message: string | null;
+            /** Id */
+            id: string;
+            /** Order Date */
+            order_date: string | null;
+            /** Order Source */
+            order_source: string | null;
+            /** Parts */
+            parts: {
+                [key: string]: string;
+            };
+            /** Payment Date */
+            payment_date: string | null;
+            /** Price Type */
+            price_type: string | null;
+            /** Quantity */
+            quantity: string | null;
+            /** Reasons */
+            reasons: {
+                [key: string]: string;
+            };
+            /** Recovery */
+            recovery: string | null;
+            /** Return Amount */
+            return_amount: string | null;
+            /** Row Number */
+            row_number: number;
+            /** Sale Amount */
+            sale_amount: string | null;
+            /** Sku */
+            sku: string | null;
+            /** Status */
+            status: string | null;
+            /** Sub Order */
+            sub_order: string | null;
+            /** Tcs */
+            tcs: string | null;
+            /** Tds */
+            tds: string | null;
+            /** Transaction Id */
+            transaction_id: string | null;
+        };
+        /** PayoutMonthOut */
+        PayoutMonthOut: {
+            /** Estimate Note */
+            estimate_note: string;
+            /** Held */
+            held: components["schemas"]["PayoutLineOut"][];
+            /** Lines */
+            lines: components["schemas"]["PayoutLineOut"][];
+            /**
+             * Marketplace
+             * @constant
+             */
+            marketplace: "meesho";
+            /** Month */
+            month: string;
+            /** Replaced */
+            replaced: number;
+            totals: components["schemas"]["PayoutTotalsOut"];
+            /** Transactions */
+            transactions: number;
+        };
+        /** PayoutMonthRefOut */
+        PayoutMonthRefOut: {
+            /** Lines */
+            lines: number;
+            /**
+             * Marketplace
+             * @constant
+             */
+            marketplace: "meesho";
+            /** Month */
+            month: string;
+        };
+        /** PayoutOverviewOut */
+        PayoutOverviewOut: {
+            /** Files */
+            files: components["schemas"]["PayoutFileOut"][];
+            /** Months */
+            months: components["schemas"]["PayoutMonthRefOut"][];
+        };
+        /** PayoutPresignedPostOut */
+        PayoutPresignedPostOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Url */
+            url: string;
+        };
+        /** PayoutTotalsOut */
+        PayoutTotalsOut: {
+            /** Claims */
+            claims: string;
+            /** Compensation */
+            compensation: string;
+            /** Fees */
+            fees: string;
+            /** Final Settlement */
+            final_settlement: string;
+            /** Recovery */
+            recovery: string;
+            /** Return Amount */
+            return_amount: string;
+            /** Sale Amount */
+            sale_amount: string;
+            /** Tcs */
+            tcs: string;
+            /** Tds */
+            tds: string;
+        };
         /** PdfRef */
         PdfRef: {
             /** Job Id */
@@ -11001,6 +11304,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoicePaymentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_b__business_id__payouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_file_api_v1_b__business_id__payouts_files_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutFileStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutFileStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_b__business_id__payouts_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_file_api_v1_b__business_id__payouts_files__file_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutJobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    month_summary_api_v1_b__business_id__payouts__marketplace__months__month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                marketplace: string;
+                month: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutMonthOut"];
                 };
             };
             /** @description Validation Error */

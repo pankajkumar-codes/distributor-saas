@@ -10,6 +10,7 @@
   .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 -Signature  start with the optional invoice signature on (Settings > Invoice signature); combine with -Finalize
   .\demo.ps1 -Logo     start with the optional invoice logo on (Settings > Invoice logo); combine with -Finalize
+  .\demo.ps1 -Payouts   start with reading Meesho payment files on (API only for now; #647)
   .\demo.ps1 reminders [YYYY-MM-DD]  turn the due-date reminder emails on and send them now, as if today were that date (#616)
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
@@ -32,7 +33,8 @@ param(
     [switch]$CaWorkspace,
     [switch]$Payments,
     [switch]$Signature,
-    [switch]$Logo
+    [switch]$Logo,
+    [switch]$Payouts
 )
 
 Set-Location -Path $PSScriptRoot
@@ -112,6 +114,12 @@ switch ($Command.ToLower()) {
             Say "GSTR-2B matching is on in this demo only." Yellow
             Say "Open Purchase invoices > Match with GSTR-2B and upload demo\samples\gstr2b-sample.json (made-up data)." Yellow
             Say "To see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27." Yellow
+        }
+        if ($Payouts) {
+            Get-Content -Raw "demo\enable-payouts.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching payout files on failed." "Run '.\demo.ps1 stop' and start again without -Payouts." }
+            Say "Reading Meesho payment files is on in this demo only (#647)." Yellow
+            Say "There is no screen yet: the next part adds the Payouts page. The API is under /api/v1/b/{id}/payouts." Yellow
         }
         if ($Payments) {
             Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null

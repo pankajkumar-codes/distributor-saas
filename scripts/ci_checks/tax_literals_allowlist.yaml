@@ -456,3 +456,12 @@
 - path: app/src/app/modules/sales/payments.py
   value: "90"
   reason: "money owed age bucket edge in days past due (61-90); a display grouping, not a tax rule"
+- path: app/src/app/modules/imports/api_payouts.py
+  value: "20"
+  reason: "how many recent payout uploads the screen lists (RECENT_FILES); display cap, not a tax rule"
+- path: app/src/app/modules/imports/payouts_meesho.py
+  value: "3"
+  reason: "heading rows above the lines on Meesho's Order Payments sheet (groups, names, letters); file layout, not a tax rule"
+- path: app/src/app/modules/imports/payouts_meesho.py
+  value: "120"
+  reason: "width of the short text fields kept from a payout line (varchar(120)); schema, not a tax rule"

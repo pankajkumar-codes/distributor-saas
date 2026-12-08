@@ -112,6 +112,12 @@ numbers, never in GST filing). To issue live numbers:
 > forgotten when the demo stops. The switches are not available in staging or production configuration, and stay off there
 > until Pankaj approves them (D-010, D-044, D-121). Without the flag the demo behaves as the product ships.
 
+### Trying marketplace payout files
+
+Reading Meesho payment files (#647, D-150) is **off in the product**. `./demo.sh --payouts` (Windows
+`.\demo.ps1 -Payouts`) turns it on in the demo only. There is no screen yet: part 2 adds the Payouts page. Until then
+the routes under `/api/v1/b/{id}/payouts` answer (see `docs/PAYOUTS.md`).
+
 ### Trying GSTR-2B matching
 
 GSTR-2B matching (#597, D-136) is **off in the product** until Pankaj turns it on after testing. To try it:

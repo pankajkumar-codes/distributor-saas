@@ -130,6 +130,10 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.gstr2b_file_received": frozenset({"file_id"}),
     "imports.gstr2b_file_rejected": frozenset({"file_id", "reason"}),
     "imports.gstr2b_file_read": frozenset({"file_id", "period", "records"}),
+    # Marketplace payout files (#647): ids and counts only; never a sub-order, transaction or amount.
+    "imports.payout_file_received": frozenset({"file_id"}),
+    "imports.payout_file_rejected": frozenset({"file_id", "reason"}),
+    "imports.payout_file_read": frozenset({"file_id", "lines", "held"}),
     # Accepting a warning on a return as shown (R1-M8): the check code and how many items; the note is the reason.
     "filing.accept_warning": frozenset({"check_code", "count"}),
     # A GSTR-1 file made from a return (R1-M8): which snapshot, its version and how many files. Never a figure.
