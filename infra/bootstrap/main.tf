@@ -3,7 +3,7 @@
 # to deploy (OIDC: no stored AWS keys anywhere).
 
 terraform {
-  required_version = ">= 1.10"
+  required_version = ">= 1.17"
   required_providers {
     aws = {
       source  = "hashicorp/aws"

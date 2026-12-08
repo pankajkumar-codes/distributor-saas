@@ -31,7 +31,7 @@ sign-in cookie works (D-096). One host serves both the landing page and the app 
 Steps marked **Pankaj** need his accounts. Do them in order.
 
 1. **Pankaj: AWS setup, one command.** On a machine with the AWS CLI signed in as `pankaj-admin` (Mumbai) and
-   Terraform 1.10.x:
+   Terraform 1.17.x:
    ```sh
    terraform -chdir=infra/bootstrap init
    terraform -chdir=infra/bootstrap apply

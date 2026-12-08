@@ -11,7 +11,7 @@
 #   terraform -chdir=infra/envs/emulator apply -var ca_bundle=<emulator certificate>
 
 terraform {
-  required_version = ">= 1.10"
+  required_version = ">= 1.17"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
