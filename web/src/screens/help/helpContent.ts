@@ -117,6 +117,17 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { label: "Upload your reports", to: "/uploads" },
       },
       {
+        id: "other-platforms",
+        q: "I sell on Shopify, my own website, or a quick-commerce app. How do I add those sales?",
+        a: [
+          "Use the own invoices Excel template on Upload your reports. Add one row for each line of each GST invoice you issued. The template's How to fill sheet shows where each Shopify order export column goes.",
+          "Sales from your own online store are your own sales. No platform collects TCS on them, so they go into your return like any other invoice.",
+          "When a company buys your stock and resells it, your invoice to it is a sale to a registered business. Type the GSTIN it gave you for the state the goods are delivered to.",
+          "When a platform sells to customers for you and collects TCS from your payout, Kartaa can't read its report yet. Ask us or your accountant how to report those sales.",
+        ],
+        link: { label: "Upload your reports", to: "/uploads" },
+      },
+      {
         id: "amazon",
         q: "Why can't my Amazon report go into my return?",
         a: [

@@ -138,6 +138,17 @@ describe("visibleGroups", () => {
     }
   });
 
+  it("tells sellers on Shopify and other platforms to use the own invoices template, and never claims TCS sales", () => {
+    const answer = HELP_GROUPS.flatMap((g) => g.answers).find((a) => a.id === "other-platforms");
+    expect(answer).toBeDefined();
+    expect(answer!.show).toBeUndefined();
+    const text = answer!.a.join(" ");
+    expect(text).toMatch(/own invoices Excel template/);
+    expect(text).toMatch(/Shopify/);
+    expect(text).toMatch(/can't read its report yet/);
+    expect(answer!.link?.to).toBe("/uploads");
+  });
+
   it("gives every answer a unique id", () => {
     const ids = HELP_GROUPS.flatMap((g) => g.answers.map((a) => a.id));
     expect(new Set(ids).size).toBe(ids.length);
