@@ -42,6 +42,9 @@ FORBIDDEN = {
 # (path, region name) -> why this one is allowed. Nothing here holds tenant data.
 ALLOWED = {
     ("infra/modules/cdn/main.tf", "us-east-1"): "CloudFront only accepts its public TLS certificate from us-east-1 (D-094, the one deliberate non-India resource)",
+    ("infra/envs/prod/main.tf", "us-east-1"): "the provider for the site's certificate only, CloudFront's rule (D-148); no data",
+    ("infra/envs/prod/tests/launch.tftest.hcl", "us-east-1"): "a comment on that provider's mock",
+    ("infra/bootstrap/main.tf", "us-east-1"): "a comment: the deploy role may make the us-east-1 certificate CloudFront needs (D-148)",
     ("libs/platform_common/platform_common/aws.py", "us-east-1"): "a comment: S3 only redirects a browser upload from buckets outside us-east-1",
     ("libs/platform_common/tests/test_s3_presigned_post_host.py", "us-east-1"): "the same remark in the test's docstring",
 }

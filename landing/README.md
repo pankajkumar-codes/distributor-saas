@@ -1,6 +1,6 @@
 # Kartaa landing page
 
-A static page, separate from the app bundle. For the test launch it is served with the app from Cloudflare Pages (D-131, `docs/RUNBOOK.md`); not deployed yet.
+A static page, separate from the app bundle. For the test launch it is served with the app from S3 + CloudFront at `https://kartaa.co.in` (D-148, `docs/RUNBOOK.md`); not deployed yet.
 
 - `index.template.html` and `styles.css`: the page. Light or dark follows the device; phone and desktop layouts. No scripts, no third-party fonts or analytics, no tenant data.
 - `site.config.json`: the one place for sign-up and sign-in addresses and every placeholder (support contact, legal entity, privacy and terms links, hosting wording). A value starting with `TODO` shows on the page as a visible TODO marker.
@@ -13,7 +13,7 @@ Locally, `http://localhost:5173/` shows this page: the Vite dev and preview serv
 
 ## Production routing
 
-On Cloudflare Pages (D-131), `scripts/deploy/build_pages.mjs` puts this site under `_landing/` beside the app and its worker routes every path with the same function as CloudFront below (`node scripts/deploy/pages/worker.test.mjs`). With the CloudFront fallback, one distribution serves both the landing page and the app from the same private web bucket in Mumbai (static files only; no new service, no new data location). `infra/modules/cdn/viewer_request.js` decides the file for each path before the cache lookup:
+One CloudFront distribution (D-148) serves both the landing page and the app from the same private web bucket in Mumbai (static files only; no new service, no new data location). `infra/modules/cdn/viewer_request.js` decides the file for each path before the cache lookup:
 
 | Path | File |
 | --- | --- |
@@ -22,5 +22,6 @@ On Cloudflare Pages (D-131), `scripts/deploy/build_pages.mjs` puts this site und
 | `/styles.css`, `/fonts/*`, `/shots/*` | `_landing/styles.css`, `_landing/fonts/*`, `_landing/shots/*` |
 | `/signin`, `/signup`, `/b/...` and other routes | `index.html` (the app) |
 | `/assets/*`, `/favicon.svg` | the app's own files |
+| any path on `www.kartaa.co.in` or the cloudfront.net name | a 301 to the same path on `kartaa.co.in` |
 
 The Sign in and Sign up buttons on the page link to `/signin` and `/signup`. The deploy workflow builds this site (`node landing/build.mjs --check`) and syncs it to `_landing/` in the bucket with `no-cache`, so a person who just signed in and types the address again gets the app, not a cached landing page. The `kartaa_in` cookie holds no identity or token and grants nothing; it only picks which static page is returned (the app checks the real session itself). The production Content-Security-Policy (`default-src 'self'`) blocks inline styles and scripts, so `--check` rejects them. `node infra/modules/cdn/routing.test.mjs` runs the routing function on sample requests. Not yet tried on a real distribution: nothing is deployed.

@@ -48,7 +48,10 @@ def test_every_service_the_stack_creates_has_an_endpoint():
         "availability_zones": "ec2",
         "region": None,  # no API call
     }
-    tf = "\n".join(p.read_text() for p in (ROOT / "infra/modules").rglob("*.tf"))
+    # infra/modules/domain (D-148) is called by infra/envs/prod only, never by the stack the emulator applies.
+    stack = (ROOT / "infra/modules/stack/main.tf").read_text()
+    assert not re.search(r'source\s*=\s*"[./]*(modules/)?domain"', EMULATOR + stack)
+    tf = "\n".join(p.read_text() for p in (ROOT / "infra/modules").rglob("*.tf") if p.parent.name != "domain")
     types = set(re.findall(r'^(?:resource|data) "aws_(\w+)"', tf, re.M))
     for t in sorted(types):
         prefix = next((p for p in sorted(prefix_to_endpoint, key=len, reverse=True) if t.startswith(p)), None)

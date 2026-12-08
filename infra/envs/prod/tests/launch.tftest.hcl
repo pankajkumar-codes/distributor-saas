@@ -1,4 +1,4 @@
-# The production root planned with mocked providers: no AWS account, credentials or network (D-131). Run:
+# The production root planned with mocked providers: no AWS account, credentials or network (D-131, D-148). Run:
 #   terraform -chdir=infra/envs/prod init -backend=false && terraform -chdir=infra/envs/prod test
 # It checks the launch switches, not AWS itself: a mock accepts any value a real API would refuse.
 
@@ -12,48 +12,64 @@ mock_provider "aws" {
   mock_data "aws_availability_zones" {
     defaults = { names = ["ap-south-1a", "ap-south-1b", "ap-south-1c"] }
   }
+  mock_data "aws_route53_zone" {
+    defaults = { zone_id = "Z0000000000000000000" }
+  }
+  # SES always gives an identity three DKIM tokens; the domain module makes one record for each.
+  mock_data "aws_sesv2_email_identity" {
+    defaults = { dkim_signing_attributes = [{ tokens = ["tok1", "tok2", "tok3"] }] }
+  }
   # IAM documents must parse as JSON for the policies built from them.
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
 }
+# The site's certificate is made through the us-east-1 provider (D-148).
+mock_provider "aws" {
+  alias = "us_east_1"
+}
 mock_provider "random" {}
 
 variables {
-  web_origins         = ["https://example.in"]
-  api_domain          = "api.example.in"
-  api_certificate_arn = "arn:aws:acm:ap-south-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
   budget_alert_emails = ["alerts@example.in"]
 }
 
-run "cloudflare_pages_is_the_default_web_host" {
+run "site_and_api_are_on_kartaa_co_in_on_aws" {
   command = plan
   assert {
-    condition     = output.cdn_distribution_id == "" && output.web_bucket == ""
-    error_message = "With Cloudflare Pages no CloudFront distribution or web bucket is planned."
+    condition     = output.app_url == "https://kartaa.co.in"
+    error_message = "The site (landing page and app) is https://kartaa.co.in (D-148)."
   }
   assert {
-    condition     = output.app_url == "https://example.in"
-    error_message = "app_url is the app's own origin on Cloudflare Pages."
-  }
-  assert {
-    condition     = output.upload_origin == "https://distsaas-prod-objects-123456789012.s3.ap-south-1.amazonaws.com"
-    error_message = "The uploads bucket's Mumbai origin is passed to the Pages worker's CSP."
-  }
-  assert {
-    condition     = output.api_origin == "https://api.example.in"
-    error_message = "The API is on its own sibling name (D-096)."
-  }
-}
-
-run "cloudfront_fallback_still_plans" {
-  command = plan
-  variables {
-    web_host = "cloudfront"
+    condition     = output.api_origin == "https://api.kartaa.co.in"
+    error_message = "The API is on its own sibling name in Mumbai (D-096)."
   }
   assert {
     condition     = output.web_bucket == "distsaas-prod-web-123456789012"
-    error_message = "The CloudFront fallback plans its private web bucket."
+    error_message = "The web files are in the private web bucket behind CloudFront."
+  }
+  assert {
+    condition     = output.upload_origin == "https://distsaas-prod-objects-123456789012.s3.ap-south-1.amazonaws.com"
+    error_message = "The uploads bucket's Mumbai origin is named in CloudFront's CSP."
+  }
+  assert {
+    condition     = module.domain.site_aliases == ["kartaa.co.in", "www.kartaa.co.in"]
+    error_message = "CloudFront answers for the domain and www (www redirects to the domain)."
+  }
+  assert {
+    condition     = module.domain.mail_from_domain == "mail.kartaa.co.in"
+    error_message = "SES bounces go to mail.<domain> so SPF and DMARC align on our own name."
+  }
+}
+
+run "another_domain_moves_every_name" {
+  command = plan
+  variables {
+    domain = "example.in"
+  }
+  assert {
+    condition     = output.app_url == "https://example.in" && output.api_origin == "https://api.example.in"
+    error_message = "Every name follows the domain variable."
   }
 }
 
@@ -63,15 +79,15 @@ run "the_lambda_caps_can_wait_for_the_quota" {
     reserve_concurrency = false
   }
   assert {
-    condition     = output.api_origin == "https://api.example.in"
+    condition     = output.api_origin == "https://api.kartaa.co.in"
     error_message = "Planning without reserved concurrency (quota request pending, P-4) works."
   }
 }
 
-run "an_unknown_web_host_is_refused" {
+run "a_domain_with_a_path_or_capitals_is_refused" {
   command = plan
   variables {
-    web_host = "vercel"
+    domain = "Kartaa.co.in/app"
   }
-  expect_failures = [var.web_host]
+  expect_failures = [var.domain]
 }

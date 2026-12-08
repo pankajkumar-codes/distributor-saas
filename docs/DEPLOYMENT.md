@@ -42,11 +42,13 @@ Compare:
 ## Current state (D-040)
 AWS in Mumbai (`ap-south-1`) is chosen (TD-1). **Tenant data stays in India (D-094):** only `ap-south-1` and `ap-south-2` are used for anything that holds tenant data; CI enforces it (`scripts/ci_checks/india_only.py`).
 
-**Test launch (D-131, 2026-11-29):** one production environment (`prod`, no staging), the backend and database on
-AWS Mumbai through Terraform, and the static web app and landing page on **Cloudflare Pages** (CloudFront stays as
-a fallback, `web_host = "cloudfront"`). The manual workflow `.github/workflows/deploy.yml` (plan, apply, web) and
-the one-time AWS setup in `infra/bootstrap` (state bucket and GitHub deploy role) are written but **not applied**:
-no AWS or Cloudflare resource exists until Pankaj sets up his accounts and approves the first production deploy.
+**Test launch (D-131, 2026-11-29; AWS only, D-148, 2026-12-08):** one production environment (`prod`, no staging),
+everything on AWS through Terraform: the backend and database in Mumbai, the static web app and landing page on S3 +
+CloudFront at `https://kartaa.co.in` (www redirects), the API at `https://api.kartaa.co.in`, DNS in a Route 53
+hosted zone (the registrar, Spaceship, only points the name servers at it), ACM certificates and SES's DKIM, SPF and
+DMARC records made by `infra/modules/domain`. The manual workflow `.github/workflows/deploy.yml` (plan, apply) and
+the one-time AWS setup in `infra/bootstrap` (state bucket, GitHub deploy role, hosted zone) are written but **not
+applied**: no AWS resource exists until Pankaj approves the first production deploy.
 **How to deploy, roll back, restore and handle incidents: `docs/RUNBOOK.md`.** The sections below on staging keep
 the earlier design for when staging is built.
 
@@ -87,20 +89,19 @@ a month at Lambda list prices (not verified against an AWS bill).
   keeps 100 of the account quota unreserved, so the apply fails on a smaller quota. The
   increase is requested in Service Quotas and costs nothing. Staging leaves the caps off.
 - The deploy setup below.
-- A domain and an ACM certificate in ap-south-1 for the API's `api.<domain>` (D-096; with the CloudFront fallback
-  also one in us-east-1 for CloudFront's web names), and SES production access for that
-  domain (tech plan §0, §4.5). Both names must be on the same registrable domain: the
-  refresh cookie is SameSite=Strict. After the apply, point `api.<domain>` at the
-  `api_regional_domain_name` output. Nothing enforces the sibling name: if `api_domain` is
+- Prod (D-148): the domain `kartaa.co.in` with its name servers pointed at the Route 53 zone from `infra/bootstrap`;
+  Terraform makes and validates the certificates (`api.` in ap-south-1, the site's in us-east-1, CloudFront's rule)
+  and every record. SES production access for the domain (tech plan §0, §4.5) is still a request Pankaj makes.
+  Both names are on the same registrable domain, as the SameSite=Strict refresh cookie needs; prod derives both
+  from one `domain` variable. Staging still takes them by hand: if its `api_domain` is
   not on the same site as the web name, sign-in silently fails. At the first staging deploy,
   check sign-in, refresh and sign-out from the real app origin, and that an expired-token
   401 from API Gateway's JWT authorizer still carries the CORS headers (the web's refresh
   and retry reads that status).
 
 ## How a deploy runs (`.github/workflows/deploy.yml`)
-Started by hand from `main` only, for the target picked at the start (`prod` or `staging`). Three jobs, all in the
-GitHub environment of that name, so each waits for its required reviewer (the third, `web`, deploys the web files to
-Cloudflare Pages without AWS credentials; `docs/RUNBOOK.md`):
+Started by hand from `main` only, for `prod`. Two jobs, both in the GitHub environment of that name, so each waits
+for its required reviewer (`docs/RUNBOOK.md`):
 1. **plan** builds `app.zip`, `migrator.zip`, `renderer.zip` and the web files, runs `terraform plan
    -out=tfplan`, and shows the plan in the run summary (sensitive values hidden). The
    plan, its provider lock file and the built files go to the state bucket under
@@ -112,7 +113,8 @@ Cloudflare Pages without AWS credentials; `docs/RUNBOOK.md`):
    after it was made. The migrator runs inside the apply, before the API and worker
    change (`aws_lambda_invocation.migrate` in the stack), and a migration error fails
    the apply. Then the web files are published and only `index.html` is invalidated;
-   older hashed files stay, so an open browser can still load its scripts.
+   older hashed files stay, so an open browser can still load its scripts. Last, a smoke
+   check calls the API's health route and the site on their public names.
 
 No third-party action runs in these jobs, because they can mint AWS credentials:
 Terraform is installed from HashiCorp and checked against its published SHA-256

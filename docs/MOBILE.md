@@ -106,7 +106,7 @@ A release to Google Play needs, in this order:
 
 - The Android build has not been run inside this repository's own sandbox (it cannot reach Google's Android
   downloads). The `android` workflow is the build of record.
-- The packed app has no Content-Security-Policy: on the web it comes from the Cloudflare Pages worker's headers, which
+- The packed app has no Content-Security-Policy: on the web it comes from CloudFront's response headers (D-148), which
   the packed files skip. Follow-up: a CSP `<meta>` for the packed build.
 - No push notifications or native share yet. Each is a Capacitor plugin when wanted.
 - Camera (#595): Purchase invoices has a "Take a photo of the bill" button, a plain `<input type="file" accept="image/*"

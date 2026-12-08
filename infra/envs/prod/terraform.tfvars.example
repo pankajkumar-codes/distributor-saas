@@ -1,12 +1,4 @@
-# The app's origin comes first. Before a domain exists, apply once with any https
-# placeholder, then put the app_url output here and apply again.
-web_origins         = ["https://app.example.in"]
+# For a local plan only; the deploy workflow sets these from the GitHub environment (docs/RUNBOOK.md).
+# The domain defaults to kartaa.co.in (D-148); its Route 53 hosted zone must exist first (infra/bootstrap).
 budget_alert_emails = ["you@example.com"]
-# Set once a domain is chosen and verified for SES (pending on Pankaj).
-# mail_domain = "example.in"
-# The API is served by a regional API Gateway endpoint in Mumbai on its own name, a sibling of the app's
-# (the same site, so the sign-in cookie works). It is not behind CloudFront (D-094). The certificate is an
-# ACM certificate in ap-south-1, the API's own region. After the apply, point api_domain at the
-# api_regional_domain_name output in DNS.
-# api_domain          = "api.example.in"
-# api_certificate_arn = "arn:aws:acm:ap-south-1:123456789012:certificate/..."
+# reserve_concurrency = false # until the Lambda quota of 156 is approved (P-4)

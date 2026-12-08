@@ -4,8 +4,8 @@
 # its own regional endpoint in Mumbai (infra/modules/api), a sibling name of this site so the
 # SameSite=Strict refresh cookie still works (TD-4b).
 #
-# The domain is not chosen yet (pending on Pankaj), so until `aliases` and an ACM
-# certificate in us-east-1 are given, the site is on the *.cloudfront.net name.
+# In prod the site is on the product's domain and www (D-148, infra/modules/domain makes the us-east-1
+# certificate); without `aliases` it is on the *.cloudfront.net name.
 
 variable "name" { type = string }
 variable "api_origin" {
@@ -19,6 +19,15 @@ variable "api_origin" {
 variable "aliases" {
   type    = list(string)
   default = []
+}
+variable "canonical_host" {
+  description = "The site's one public name (the first alias). Any other host name (www, the cloudfront.net name) is redirected to it with a 301, so a browser only ever holds the app on one origin. Empty: no redirect."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^[a-z0-9.-]*$", var.canonical_host))
+    error_message = "canonical_host must be a bare host name."
+  }
 }
 variable "acm_certificate_arn" {
   description = "Certificate for the aliases, issued in us-east-1. Empty for the CloudFront name."
@@ -109,12 +118,13 @@ resource "aws_s3_bucket_policy" "web" {
 # Which file a path gets (viewer_request.js, tested by routing.test.mjs): "/" is the landing page for a
 # visitor and the app's index.html for someone signed in (the app's `kartaa_in` hint cookie); /styles.css and
 # /fonts/* are the landing page's files under _landing/; /signin, /signup and the app's other routes get
-# index.html. It runs before the cache lookup, so the two pages have separate cache entries.
+# index.html; another host name is redirected to canonical_host. It runs before the cache lookup, so the two
+# pages have separate cache entries.
 resource "aws_cloudfront_function" "spa" {
   name    = "${var.name}-spa"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = file("${path.module}/viewer_request.js")
+  code    = replace(file("${path.module}/viewer_request.js"), "var CANONICAL_HOST = '';", "var CANONICAL_HOST = '${var.canonical_host}';")
 }
 
 locals {
@@ -157,6 +167,7 @@ resource "aws_cloudfront_distribution" "this" {
   default_root_object = "index.html"
   price_class         = var.price_class
   http_version        = "http2and3"
+  is_ipv6_enabled     = true
   aliases             = var.aliases
 
   origin {
@@ -194,5 +205,6 @@ resource "aws_cloudfront_distribution" "this" {
 }
 
 output "domain_name" { value = aws_cloudfront_distribution.this.domain_name }
+output "hosted_zone_id" { value = aws_cloudfront_distribution.this.hosted_zone_id }
 output "distribution_id" { value = aws_cloudfront_distribution.this.id }
 output "web_bucket" { value = aws_s3_bucket.web.bucket }

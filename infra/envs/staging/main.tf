@@ -47,11 +47,6 @@ variable "git_sha" {
   type    = string
   default = "unknown"
 }
-variable "web_host" {
-  description = "cloudflare_pages (D-131: the web files and landing page on Cloudflare Pages, deployed by .github/workflows/deploy.yml) or cloudfront (the AWS fallback)."
-  type        = string
-  default     = "cloudflare_pages"
-}
 variable "mail_domain" {
   type    = string
   default = ""
@@ -66,7 +61,6 @@ module "stack" {
   packages_dir        = "${path.root}/../../../build"
   git_sha             = var.git_sha
   mail_domain         = var.mail_domain
-  web_host            = var.web_host
   db_instance_class   = "db.t4g.micro"
   db_multi_az         = false # switch on before live invoices
   deletion_protection = false

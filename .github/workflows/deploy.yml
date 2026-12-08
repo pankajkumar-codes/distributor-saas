@@ -1,42 +1,30 @@
 name: deploy
 
-# TD-20, D-131: GitHub Actions with OIDC into AWS, and the web files to Cloudflare Pages. Manual only: nothing runs
-# this on a push or merge. It stays inert until Pankaj completes "First deploy" in docs/RUNBOOK.md, and the first
-# production deploy needs his approval (CLAUDE.md approval gates: paid services, public deploy).
+# TD-20, D-148: GitHub Actions with OIDC into AWS. Everything is on AWS: the API and data in Mumbai, the web app and
+# landing page as static files on S3 + CloudFront at https://kartaa.co.in, DNS in Route 53. Manual only: nothing
+# runs this on a push or merge. It stays inert until Pankaj completes "First deploy" in docs/RUNBOOK.md, and the
+# first production deploy needs his approval (CLAUDE.md approval gates: paid services, public deploy).
 #
-# One target at a time, chosen when the run is started: `prod` (the test launch; no staging, 2026-11-02) or
-# `staging` (kept for later). Every job runs in the GitHub environment of that name, so each waits for its required
-# reviewer, and reads that environment's variables and secrets:
+# One target: `prod` (the test launch; no staging, 2026-11-02). infra/envs/staging is kept for later but is not
+# wired to a domain here. Every job runs in the GitHub environment of that name, so each waits for its required
+# reviewer, and reads that environment's variables:
 #   plan   builds the Lambda zips and the web files, writes a saved plan and shows it in the run summary. The plan
 #          and the exact files it was made from go to the state bucket under plans/<target>/<run>/: a plan file
 #          holds the prior state, secrets included, so it never becomes a GitHub artifact.
 #   apply  runs `terraform apply` on that saved plan and nothing else, so what is applied is what the reviewer
-#          read. The migrator runs inside the apply, before the API and worker change (HLD §11). With the
-#          CloudFront fallback it also publishes the web files to the web bucket.
-#   web    (Cloudflare Pages, the default) builds the web app, the landing page and the Pages worker for the API
-#          and upload origins the apply reports, deploys them with the pinned Cloudflare CLI, then checks the API
-#          health route and the site's headers.
+#          read. The migrator runs inside the apply, before the API and worker change (HLD §11). Then it publishes
+#          the web files to the web bucket, refreshes CloudFront, and checks the API health route and the site's
+#          headers on their public names.
 #
-# The plan and apply jobs can mint AWS credentials, so no third-party action or package runs in them: Terraform
-# is checked against HashiCorp's SHA-256 and the sign-in uses the preinstalled AWS CLI (scripts/deploy/). The
-# Cloudflare CLI (an npm package, pinned with a lockfile in scripts/deploy/cloudflare/) runs only in the web job,
-# which has no AWS credentials. Only GitHub's own actions/* are used.
+# No third-party action or package runs here (both jobs can mint AWS credentials): Terraform is checked against
+# HashiCorp's SHA-256 and the sign-in uses the preinstalled AWS CLI (scripts/deploy/). Only GitHub's own actions/*.
 #
 # Environment variables (Settings > Environments > <target> > Environment variables):
 #   AWS_DEPLOY_ROLE_ARN    deploy_role_arn output of infra/bootstrap
 #   TF_STATE_BUCKET        state_bucket output of infra/bootstrap
-#   WEB_ORIGINS            JSON list, the app's origin first, e.g. ["https://example.in"]
-#   API_DOMAIN             the API's own name, a sibling of the app's, e.g. api.example.in (regional API Gateway in
-#                          Mumbai, D-094). The web build calls https://<this>.
-#   API_CERT_ARN           ACM certificate for API_DOMAIN, issued in ap-south-1
 #   BUDGET_ALERT_EMAILS    JSON list of addresses for budget and alarm emails
-#   MAIL_DOMAIN            optional: the SES sending domain, once verified
-#   WEB_HOST               optional: cloudflare_pages (default) or cloudfront
 #   RESERVE_CONCURRENCY    optional, prod only: false until the Lambda quota is at least 156 (default true)
-#   CLOUDFLARE_ACCOUNT_ID  Cloudflare account ID (Pages only)
-#   PAGES_PROJECT          Cloudflare Pages project name, e.g. kartaa (Pages only)
-# Environment secret:
-#   CLOUDFLARE_API_TOKEN   a token with Account > Cloudflare Pages > Edit only (Pages only)
+# The domain is SITE_DOMAIN below (D-148); its Route 53 zone comes from infra/bootstrap.
 
 on:
   workflow_dispatch:
@@ -44,7 +32,7 @@ on:
       target:
         description: Environment to deploy
         type: choice
-        options: [prod, staging]
+        options: [prod]
         default: prod
 
 permissions:
@@ -56,6 +44,8 @@ concurrency:
 
 env:
   AWS_REGION: ap-south-1
+  SITE_DOMAIN: kartaa.co.in
+  TF_VAR_domain: kartaa.co.in
   TF_IN_AUTOMATION: "1"
   TF_VAR_git_sha: ${{ github.sha }}
 
@@ -71,16 +61,11 @@ jobs:
         shell: bash
     env:
       AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-      TF_VAR_web_origins: ${{ vars.WEB_ORIGINS }}
-      TF_VAR_api_domain: ${{ vars.API_DOMAIN }}
-      TF_VAR_api_certificate_arn: ${{ vars.API_CERT_ARN }}
       TF_VAR_budget_alert_emails: ${{ vars.BUDGET_ALERT_EMAILS }}
-      TF_VAR_mail_domain: ${{ vars.MAIL_DOMAIN }}
-      TF_VAR_web_host: ${{ vars.WEB_HOST || 'cloudflare_pages' }}
       TF_VAR_reserve_concurrency: ${{ vars.RESERVE_CONCURRENCY || 'true' }}
     steps:
       - name: Refuse without the setup
-        if: vars.AWS_DEPLOY_ROLE_ARN == '' || vars.TF_STATE_BUCKET == '' || vars.WEB_ORIGINS == '' || vars.API_DOMAIN == '' || vars.API_CERT_ARN == '' || vars.BUDGET_ALERT_EMAILS == ''
+        if: vars.AWS_DEPLOY_ROLE_ARN == '' || vars.TF_STATE_BUCKET == '' || vars.BUDGET_ALERT_EMAILS == ''
         run: |
           echo "An environment variable listed at the top of this workflow is not set; nothing to deploy to." >&2
           exit 1
@@ -107,7 +92,7 @@ jobs:
       - name: Build web files
         working-directory: web
         env:
-          VITE_API_ORIGIN: https://${{ vars.API_DOMAIN }}
+          VITE_API_ORIGIN: https://api.${{ env.SITE_DOMAIN }}
         run: npm ci && npm run build
       # The landing page is built after `npm ci` in web/ (it takes its two fonts from there) and is checked:
       # no scripts, no inline styles, no third-party URLs (landing/README.md).
@@ -149,11 +134,6 @@ jobs:
       AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       PREFIX: s3://${{ vars.TF_STATE_BUCKET }}/plans/${{ inputs.target }}/${{ github.run_id }}
       TF_DIR: infra/envs/${{ inputs.target }}
-      WEB_HOST: ${{ vars.WEB_HOST || 'cloudflare_pages' }}
-    outputs:
-      web_host: ${{ steps.out.outputs.web_host }}
-      api_origin: ${{ steps.out.outputs.api_origin }}
-      upload_origin: ${{ steps.out.outputs.upload_origin }}
     steps:
       - uses: actions/checkout@v7
       - run: scripts/deploy/install_terraform.sh
@@ -178,21 +158,15 @@ jobs:
           terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
           terraform apply -input=false tfplan
 
-      # Not secret: the browser is told both (the web build and the CSP name them).
-      - name: Origins for the web job
-        id: out
+      # The web build was made for https://api.<domain>; refuse to publish it if the apply reports another API name.
+      - name: Publish web files
         run: |
-          echo "web_host=$WEB_HOST" >> "$GITHUB_OUTPUT"
-          echo "api_origin=$(terraform -chdir="$TF_DIR" output -raw api_origin)" >> "$GITHUB_OUTPUT"
-          echo "upload_origin=$(terraform -chdir="$TF_DIR" output -raw upload_origin)" >> "$GITHUB_OUTPUT"
-
-      # CloudFront fallback only. Old hashed files stay, so a browser still holding the previous index.html can
-      # load its scripts; only index.html is replaced and invalidated.
-      - name: Publish web files (CloudFront)
-        if: env.WEB_HOST == 'cloudfront'
-        run: |
+          api_origin=$(terraform -chdir="$TF_DIR" output -raw api_origin)
+          test "$api_origin" = "https://api.$SITE_DOMAIN" || { echo "API origin $api_origin is not https://api.$SITE_DOMAIN" >&2; exit 1; }
           bucket=$(terraform -chdir="$TF_DIR" output -raw web_bucket)
           dist=$(terraform -chdir="$TF_DIR" output -raw cdn_distribution_id)
+          # Old hashed files stay, so a browser still holding the previous index.html can load its scripts; only
+          # index.html is replaced and invalidated.
           aws s3 sync web/dist "s3://$bucket" --exclude index.html \
             --cache-control "public, max-age=31536000, immutable"
           aws s3 cp web/dist/index.html "s3://$bucket/index.html" --cache-control "no-cache"
@@ -203,74 +177,22 @@ jobs:
           aws cloudfront create-invalidation --distribution-id "$dist" \
             --paths /index.html /_landing/index.html /_landing/styles.css
 
+      # The live names, as a customer reaches them. A failure here says the deploy is up but not reachable: check the
+      # name servers at the registrar (docs/RUNBOOK.md, "Smoke check").
+      - name: Smoke check
+        run: |
+          app="https://$SITE_DOMAIN"
+          api="https://api.$SITE_DOMAIN"
+          curl -sSf --retry 5 --retry-delay 10 --retry-all-errors "$api/api/v1/health"
+          echo
+          headers=$(curl -sSf --retry 5 --retry-delay 10 --retry-all-errors -D - -o /dev/null "$app/signin")
+          grep -qi "^content-security-policy: default-src 'self'.*$api" <<< "$headers" || { echo "no CSP naming the API on $app" >&2; exit 1; }
+          curl -sSf -o /dev/null "$app/"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://www.$SITE_DOMAIN/signin")
+          test "$code" = 301 || { echo "www.$SITE_DOMAIN answered $code, not a redirect" >&2; exit 1; }
+          echo "site $app and API $api answer"
+
       - name: Remove the saved plan
         if: always()
         run: aws s3 rm --recursive "$PREFIX/"
 
-  web:
-    needs: apply
-    # The environment's own variables are not readable in a job's `if`, so the apply job passes WEB_HOST on.
-    if: needs.apply.outputs.web_host == 'cloudflare_pages'
-    runs-on: ubuntu-24.04
-    environment: ${{ inputs.target }}
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    env:
-      API_ORIGIN: ${{ needs.apply.outputs.api_origin }}
-      UPLOAD_ORIGIN: ${{ needs.apply.outputs.upload_origin }}
-      WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
-      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      WRANGLER_SEND_METRICS: "false"
-    steps:
-      - name: Refuse without the Cloudflare setup
-        if: vars.PAGES_PROJECT == '' || vars.CLOUDFLARE_ACCOUNT_ID == ''
-        run: |
-          echo "PAGES_PROJECT or CLOUDFLARE_ACCOUNT_ID is not set for this environment." >&2
-          exit 1
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-
-      # The same build as the plan job's, from the same commit, for the origins the apply reports. The API must be on
-      # its custom domain: the execute-api name is another site, and sign-in's cookie would not be sent (D-096).
-      - name: Build the web app, the landing page and the Pages worker
-        run: |
-          test "$API_ORIGIN" = "https://${{ vars.API_DOMAIN }}" || { echo "API origin $API_ORIGIN is not https://${{ vars.API_DOMAIN }}" >&2; exit 1; }
-          (cd web && npm ci && VITE_API_ORIGIN="$API_ORIGIN" npm run build)
-          node landing/build.mjs --check
-          node scripts/deploy/pages/worker.test.mjs
-          app_host=$(jq -r '.[0]' <<< "$WEB_ORIGINS" | sed 's#^https://##')
-          node scripts/deploy/build_pages.mjs --api-origin "$API_ORIGIN" --upload-origin "$UPLOAD_ORIGIN" \
-            --canonical-host "$app_host" --out build/pages
-
-      - name: Install the pinned Cloudflare CLI
-        working-directory: scripts/deploy/cloudflare
-        run: npm ci --ignore-scripts
-
-      # The project is created once, with main as its production branch, so this deploy is the live site.
-      - name: Deploy to Cloudflare Pages
-        working-directory: scripts/deploy/cloudflare
-        run: |
-          if ! npx wrangler pages project list | grep -qw -- "$PAGES_PROJECT"; then
-            npx wrangler pages project create "$PAGES_PROJECT" --production-branch main
-          fi
-          npx wrangler pages deploy ../../../build/pages --project-name "$PAGES_PROJECT" --branch main \
-            --commit-hash "$GITHUB_SHA" --commit-message "deploy ${GITHUB_SHA::12}"
-
-      # The live names, as a customer reaches them. A failure here says the deploy is up but not reachable:
-      # check DNS and the Pages custom domain (docs/RUNBOOK.md, "Smoke check").
-      - name: Smoke check
-        run: |
-          app=$(jq -r '.[0]' <<< "$WEB_ORIGINS")
-          curl -sSf --retry 5 --retry-delay 10 --retry-all-errors "$API_ORIGIN/api/v1/health"
-          echo
-          headers=$(curl -sSf --retry 5 --retry-delay 10 --retry-all-errors -D - -o /dev/null "$app/signin")
-          grep -qi "^content-security-policy: default-src 'self'.*$API_ORIGIN" <<< "$headers" || { echo "no CSP naming the API on $app" >&2; exit 1; }
-          curl -sSf -o /dev/null "$app/"
-          echo "web $app and API $API_ORIGIN answer"
