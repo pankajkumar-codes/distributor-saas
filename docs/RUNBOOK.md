@@ -12,7 +12,7 @@ approval. What was rehearsed, and how, is at the end.
 | Landing page and web app (static files), `https://kartaa.co.in` | S3 (Mumbai, private) behind CloudFront. `www.kartaa.co.in` and the cloudfront.net name redirect to `kartaa.co.in` | No. Static files only; the browser calls the API directly |
 | API, `https://api.kartaa.co.in` | API Gateway regional endpoint, Mumbai, not behind CloudFront (D-096) | Yes |
 | API, worker, mailer, renderer, migrator, retention | AWS Lambda, Mumbai (`ap-south-1`) | Yes |
-| Database | RDS PostgreSQL, Mumbai, private subnets, 35 days of automated backups | Yes |
+| Database | RDS PostgreSQL, Mumbai, private subnets, automated backups for `DB_BACKUP_DAYS` days (35 by default; 1 while on the AWS Free plan) | Yes |
 | Uploads, PDFs, exports | S3, Mumbai, KMS-encrypted, versioned | Yes |
 | Sign-in | Cognito, Mumbai | Yes (emails) |
 | Email sending (`no-reply@kartaa.co.in`) | SES, Mumbai; DKIM, SPF (`mail.kartaa.co.in`) and DMARC records in Route 53 | Yes (the email) |
@@ -111,6 +111,11 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
 ## Backups and restore
 
 - RDS keeps automated backups for 35 days (TD-22) with point-in-time restore to any second in that window.
+  **While `DB_BACKUP_DAYS` is set (1 on the AWS Free plan, Pankaj's choice 2026-12-08, #653), the window is only
+  that many days:** with 1, a restore reaches back one day at most, so damage noticed later than that cannot be
+  undone from backups. Check the variable in GitHub (Settings > Environments > `prod`) or the instance's
+  "Backup retention period" in the RDS console before promising a restore point. Delete the variable after moving
+  the account to a paid plan; the next deploy sets 35 days again.
   Deletion protection is on, and deleting the instance keeps a final snapshot.
 - Uploaded files and PDFs are versioned in S3: an overwritten or deleted file can be recovered from its earlier
   version for the retention set per area in `infra/modules/storage`.
