@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 
 import { errorText, type ApiError } from "../../api/errors";
 import { canUpload, canViewUploads } from "../../auth/roles";
@@ -14,6 +14,7 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { PURPOSE_NAME, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
+import { Dialog } from "../payments/Dialog";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -216,6 +217,51 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
   const setLine = (i: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const fieldError = (e: ApiError | null, field: string) => (e?.field === field ? e.message : undefined);
   const err = confirm.error;
+
+  // #644: typed values live only on this screen, and a confirm still on its way is cancelled by leaving. So while the
+  // form has unsaved edits or a confirm is being sent, leaving asks first: our own dialog for a move inside the app, the
+  // browser's own question for a reload, a closed tab or another site. The values are not kept in the browser.
+  const [startPurpose] = useState(purpose);
+  const startJson = useRef(JSON.stringify([start.head, start.lines, false]));
+  const edited = JSON.stringify([head, lines, reverseCharge]) !== startJson.current || purpose !== startPurpose;
+  const leaving = useRef(false); // a discard leaves on purpose
+  const guard = mayEdit && !decided && (edited || confirm.isPending);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => guard && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    if (blocker.state === "blocked" && !guard) blocker.proceed(); // the confirm finished while the question was up
+  }, [blocker, guard]);
+  useEffect(() => {
+    if (!guard) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // older browsers need this as well to ask
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [guard]);
+  const leaveQuestion = blocker.state === "blocked" && (
+    <Dialog
+      title="Leave without confirming?"
+      sub={
+        confirm.isPending
+          ? "We're still sending this bill. If you leave now, it may not be saved."
+          : "What you typed on this bill isn't saved. If you leave, it's lost and the bill stays waiting to be checked."
+      }
+      onClose={() => blocker.reset()}
+      footer={
+        <>
+          <Button type="button" onClick={() => blocker.reset()}>
+            Stay on this page
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => blocker.proceed()}>
+            Leave anyway
+          </Button>
+        </>
+      }
+    >
+      {null}
+    </Dialog>
+  );
 
   const checkCode = async (i: number) => {
     const code = lines[i].code.trim();
@@ -429,11 +475,12 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           <label className="check">
             <input type="checkbox" checked={reverseCharge} onChange={(e) => setReverseCharge(e.target.checked)} /> Reverse charge
           </label>
-          <Button type="button" variant="secondary" busy={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => navigate(`/b/${businessId}/purchases`) })}>
+          <Button type="button" variant="secondary" busy={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => { leaving.current = true; navigate(`/b/${businessId}/purchases`); } })}>
             Set this invoice aside
           </Button>
         </div>
       )}
+      {leaveQuestion}
     </form>
   );
 }
