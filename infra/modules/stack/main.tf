@@ -89,6 +89,11 @@ variable "monthly_budget_usd" {
 variable "budget_alert_emails" {
   type = list(string)
 }
+variable "permissions_boundary_arn" {
+  description = "IAM policy every function role is created with as its permissions boundary (#574). The deploy role may only create roles that carry it. Null in the emulator."
+  type        = string
+  default     = null
+}
 variable "emulator" {
   description = "Practice apply against the local AWS emulator only (infra/envs/emulator, docs/AWS_EMULATOR.md). True leaves out RDS (the emulator's is SQLite, not PostgreSQL) and CloudFront, and does not invoke the migrator (the emulator cannot run our Lambda code). Never true for staging or prod."
   type        = bool
@@ -268,6 +273,7 @@ locals {
 
 module "api_function" {
   source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
   region_guard         = !var.emulator
   name                 = "${local.name}-api"
   package_path         = local.app_zip
@@ -328,6 +334,7 @@ module "cdn" {
 # Jobs from SQS and the EventBridge schedules (app.worker.handler). Same zip as the API.
 module "worker" {
   source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
   region_guard         = !var.emulator
   name                 = "${local.name}-worker"
   package_path         = local.app_zip
@@ -346,6 +353,7 @@ module "worker" {
 # Outside the VPC, no database, SES only (HLD §4). The handler comes with SqsMailer.
 module "mailer" {
   source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
   region_guard         = !var.emulator
   name                 = "${local.name}-mailer"
   package_path         = local.app_zip
@@ -362,6 +370,7 @@ module "mailer" {
 # Applies migrations and refdata as the master. Invoked by the deploy step, never by users.
 module "migrator" {
   source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
   region_guard         = !var.emulator
   name                 = "${local.name}-migrator"
   package_path         = "${var.packages_dir}/migrator.zip"
@@ -398,16 +407,17 @@ resource "aws_lambda_invocation" "migrate" {
 # unreserved, so TD-6's caps and the prod quota of 156 are unchanged; its two schedules
 # never overlap and a second run would find nothing left to delete.
 module "retention" {
-  source          = "../function"
-  region_guard    = !var.emulator
-  name            = "${local.name}-retention"
-  package_path    = local.app_zip
-  handler         = "app.retention.handler"
-  timeout_seconds = 900 # the handler stops itself after 10 minutes (BUDGET_SECONDS)
-  vpc             = local.vpc
-  db_user         = "app_retention"
-  db_resource_id  = local.db.resource_id
-  environment     = merge(local.db_env, local.after_migrations)
+  source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
+  region_guard         = !var.emulator
+  name                 = "${local.name}-retention"
+  package_path         = local.app_zip
+  handler              = "app.retention.handler"
+  timeout_seconds      = 900 # the handler stops itself after 10 minutes (BUDGET_SECONDS)
+  vpc                  = local.vpc
+  db_user              = "app_retention"
+  db_resource_id       = local.db.resource_id
+  environment          = merge(local.db_env, local.after_migrations)
 }
 
 # The PDF renderer (TD-9; TD-1(b) amendment, D-042): WeasyPrint with its own native
@@ -437,13 +447,14 @@ module "render" {
 }
 
 module "renderer" {
-  source          = "../function"
-  region_guard    = !var.emulator
-  name            = "${local.name}-renderer"
-  package_path    = "${var.packages_dir}/renderer.zip"
-  handler         = "renderer.handler.handler"
-  memory_mb       = 1024
-  timeout_seconds = 60 # a 1000-line invoice took 12 s locally at this size
+  source               = "../function"
+  permissions_boundary = var.permissions_boundary_arn
+  region_guard         = !var.emulator
+  name                 = "${local.name}-renderer"
+  package_path         = "${var.packages_dir}/renderer.zip"
+  handler              = "renderer.handler.handler"
+  memory_mb            = 1024
+  timeout_seconds      = 60 # a 1000-line invoice took 12 s locally at this size
   # At most 5 renders at once, so a burst of finalized invoices waits in the queue rather
   # than taking concurrency from the API (2 is the lowest SQS allows).
   sqs_trigger = { arn = module.render.arn, batch_size = 1, maximum_concurrency = var.render_max_concurrency }

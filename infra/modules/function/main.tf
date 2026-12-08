@@ -44,6 +44,11 @@ variable "db_resource_id" {
   type    = string
   default = ""
 }
+variable "permissions_boundary" {
+  description = "ARN of the IAM policy that caps this function's role (#574, made by infra/bootstrap), or null for none (the emulator)."
+  type        = string
+  default     = null
+}
 variable "policy_statements" {
   description = "IAM statements as objects; `any` because statements with and without a Condition differ in type."
   type        = any
@@ -90,7 +95,8 @@ locals {
 }
 
 resource "aws_iam_role" "this" {
-  name = var.name
+  name                 = var.name
+  permissions_boundary = var.permissions_boundary
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

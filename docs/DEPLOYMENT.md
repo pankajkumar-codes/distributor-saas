@@ -131,8 +131,10 @@ Terraform is installed from HashiCorp and checked against its published SHA-256
      `repo:pankajkumar-codes/distributor-saas:environment:staging`, exactly, with no
      wildcard, so only jobs in the `staging` environment of this repository can assume it.
 
-   The role needs rights to create everything in `infra/modules` and to read and write
-   the state bucket. Narrowing them to a least-privilege policy is a follow-up.
+   `infra/bootstrap` makes the prod role with least-privilege rights (#574, D-149): IAM only for
+   `distsaas-staging-*` / `distsaas-prod-*` roles that carry `distsaas-function-boundary`, and the
+   project's own names for S3, Lambda, SQS, SNS, SSM, EventBridge and budgets. For staging, add
+   `staging` to its `deploy_environments` variable rather than making a second role.
 3. GitHub, Settings > Environments: create `staging` with **required reviewers** (you,
    or whoever you name) and **deployment branches limited to `main`**.
 4. GitHub, Settings > Secrets and variables > Actions > Variables: set

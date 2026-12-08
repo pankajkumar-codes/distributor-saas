@@ -79,16 +79,20 @@ module "domain" {
   mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
 }
 
+# Made by infra/bootstrap (#574): every function role carries it, and the deploy role can create no role without it.
+data "aws_caller_identity" "current" {}
+
 module "stack" {
-  source              = "../../modules/stack"
-  env                 = "prod"
-  web_origins         = ["https://${var.domain}"]
-  cdn_aliases         = module.domain.site_aliases
-  cdn_certificate_arn = module.domain.site_certificate_arn
-  api_domain          = module.domain.api_name
-  api_certificate_arn = module.domain.api_certificate_arn
-  packages_dir        = "${path.root}/../../../build"
-  git_sha             = var.git_sha
+  source                   = "../../modules/stack"
+  env                      = "prod"
+  permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/distsaas-function-boundary"
+  web_origins              = ["https://${var.domain}"]
+  cdn_aliases              = module.domain.site_aliases
+  cdn_certificate_arn      = module.domain.site_certificate_arn
+  api_domain               = module.domain.api_name
+  api_certificate_arn      = module.domain.api_certificate_arn
+  packages_dir             = "${path.root}/../../../build"
+  git_sha                  = var.git_sha
   # SES sends from no-reply@<domain>; it stays in the SES sandbox (verified addresses only) until production access.
   mail_domain         = var.domain
   db_instance_class   = "db.t4g.micro"
