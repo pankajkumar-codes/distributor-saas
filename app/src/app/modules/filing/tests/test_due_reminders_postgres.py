@@ -69,6 +69,7 @@ def test_due_soon_once_per_owner_and_return(shop):
         "when": "due in 3 days",
         "due_line": "is due on 11-12-2026",
         "link": f"{ORIGIN}/b/{b}/filing",
+        "settings_link": f"{ORIGIN}/b/{b}/settings/reminders",
     }
     # The same day again, and the next day: this owner already has this reminder.
     assert run(date(2026, 12, 8))[1].sent == []
@@ -107,6 +108,23 @@ def test_every_active_owner_gets_one_and_other_roles_none(shop):
     out, mail = run(date(2026, 12, 9))
     assert out["owners"] == 2
     assert sorted(to for _, to, _ in mail.sent) == sorted([email(pg, "alice"), email(pg, "bob")])
+
+
+def test_an_owner_who_turned_reminders_off_gets_none_and_others_still_do(shop):  # #622
+    pg, b = shop
+    seed_member(pg, b, "bob", "owner")
+    with pg.owner.connect() as c:
+        c.execute(text("update identity.users set due_reminders_off = true where cognito_sub = 'alice'"))
+    out, mail = run(date(2026, 12, 9))
+    assert out == {"enabled": True, "owners": 2, "sent": 1, "failed": 0}
+    assert [to for _, to, _ in mail.sent] == [email(pg, "bob")]
+    alice = user_id(pg.owner, "alice")
+    assert scalar(pg.owner, "select count(*) from filing.due_reminders where user_id = :u", u=alice) == 0
+    # Turned back on: alice gets the reminder she has not had yet, once.
+    with pg.owner.connect() as c:
+        c.execute(text("update identity.users set due_reminders_off = false where cognito_sub = 'alice'"))
+    out, mail = run(date(2026, 12, 9))
+    assert [to for _, to, _ in mail.sent] == [email(pg, "alice")]
 
 
 def test_each_business_mails_its_own_owners_only(shop):
@@ -149,10 +167,12 @@ def test_template_reads_as_one_message():
     subject, body = render("return_due", {
         "business_name": "Test Traders", "form_name": "GSTR-1", "period_label": "Nov 2026", "when": "due in 3 days",
         "due_line": "is due on 11-12-2026", "link": "https://app.example.test/b/x/filing",
+        "settings_link": "https://app.example.test/b/x/settings/reminders",
     })
     assert subject == "GSTR-1 for Nov 2026 is due in 3 days"
     assert body.startswith("Test Traders: GSTR-1 for Nov 2026 is due on 11-12-2026.\n\n")
     assert "https://app.example.test/b/x/filing" in body and "Mark it filed in Kartaa" in body
+    assert body.endswith("Settings > Email reminders: https://app.example.test/b/x/settings/reminders")  # #622
 
 
 @pytest.mark.parametrize(("due", "today", "kind"), [

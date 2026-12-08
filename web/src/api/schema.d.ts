@@ -2990,6 +2990,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/due-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Due Reminders
+         * @description Due-date reminder emails on or off for the caller, for every business they own (#622). Kept even while the
+         *     reminders themselves are switched off, so the choice holds when they are switched on.
+         */
+        put: operations["set_due_reminders_api_v1_me_due_reminders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/invitations/{token}": {
         parameters: {
             query?: never;
@@ -4837,6 +4858,11 @@ export interface components {
             /** Taxable Value */
             taxable_value: string;
         };
+        /** DueRemindersBody */
+        DueRemindersBody: {
+            /** On */
+            on: boolean;
+        };
         /** EmailBody */
         EmailBody: {
             /** Email */
@@ -4991,6 +5017,11 @@ export interface components {
              * @default false
              */
             client_workspace: boolean;
+            /**
+             * Due Reminders
+             * @default false
+             */
+            due_reminders: boolean;
             /**
              * Gstr2B
              * @default false
@@ -5939,6 +5970,11 @@ export interface components {
         };
         /** MeUser */
         MeUser: {
+            /**
+             * Due Reminders
+             * @default true
+             */
+            due_reminders: boolean;
             /** Email */
             email: string;
             /** Id */
@@ -6083,6 +6119,7 @@ export interface components {
              *       "amazon_returns": false,
              *       "bill_reader": false,
              *       "client_workspace": false,
+             *       "due_reminders": false,
              *       "gstr2b": false,
              *       "live_invoices": false,
              *       "payments": false,
@@ -14524,6 +14561,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientsOut"];
+                };
+            };
+        };
+    };
+    set_due_reminders_api_v1_me_due_reminders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueRemindersBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

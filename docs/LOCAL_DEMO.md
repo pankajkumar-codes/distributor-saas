@@ -164,6 +164,8 @@ them on. With the demo running, in a second terminal:
 
 The date is optional (default: today) and stands in for "today", so you can see a return that is due in 3 days or
 fewer, or overdue by up to 7 days. The business needs a filing frequency first. Running it twice sends nothing new.
+Once the switch is on, an owner can turn the emails off for themselves in Settings > Email reminders (#622); run it
+again and that owner gets nothing.
 
 > **Demo only**: `demo/enable-due-reminders.sql` turns the switch on in this throwaway database and nowhere else.
 

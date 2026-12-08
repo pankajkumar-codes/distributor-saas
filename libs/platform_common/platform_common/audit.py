@@ -24,6 +24,8 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "auth.totp_on": frozenset(),
     "auth.totp_off": frozenset(),
     "auth.totp_nudge_dismissed": frozenset(),  # "Not now" on Home's two-step prompt (D-123, #509)
+    "auth.due_reminders_on": frozenset(),  # due-date reminder emails back on for this person (#622)
+    "auth.due_reminders_off": frozenset(),  # due-date reminder emails off for this person (#622)
     # Written by identity.auth_totp_recovery_complete, not by record(): the row is the
     # account's own, and names the support user who removed its TOTP (LLD-2 §6.3).
     "auth.totp_removed_by_support": frozenset({"support_user_id"}),

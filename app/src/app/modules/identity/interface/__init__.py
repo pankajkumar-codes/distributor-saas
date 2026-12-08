@@ -193,6 +193,14 @@ def due_reminder_owners(tx: Session) -> list[tuple[uuid.UUID, uuid.UUID]]:
             tx.execute(text("select business_id, user_id from identity.auth_due_reminder_owners()"))]
 
 
+def own_due_reminders_on(tx: Session) -> bool:
+    """False when the signed-in user turned off due-date reminder emails (#622, users_self)."""
+    return tx.execute(
+        text("select not due_reminders_off from identity.users"
+             " where id = nullif(current_setting('app.user_id', true), '')::uuid")
+    ).scalar() is True
+
+
 def own_email(tx: Session) -> str | None:
     """The signed-in user's own email (users_self), or None."""
     return tx.execute(
