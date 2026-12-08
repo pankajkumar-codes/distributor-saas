@@ -24,6 +24,8 @@ name: deploy
 #   TF_STATE_BUCKET        state_bucket output of infra/bootstrap
 #   BUDGET_ALERT_EMAILS    JSON list of addresses for budget and alarm emails
 #   RESERVE_CONCURRENCY    optional, prod only: false until the Lambda quota is at least 156 (default true)
+#   DB_BACKUP_DAYS         optional: days of database backups (default 35); 1 while the AWS account is on the
+#                          Free plan, which refuses more (#653). Remove it once the account is on a paid plan.
 # The domain is SITE_DOMAIN below (D-148); its Route 53 zone comes from infra/bootstrap.
 
 on:
@@ -63,6 +65,7 @@ jobs:
       AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       TF_VAR_budget_alert_emails: ${{ vars.BUDGET_ALERT_EMAILS }}
       TF_VAR_reserve_concurrency: ${{ vars.RESERVE_CONCURRENCY || 'true' }}
+      TF_VAR_db_backup_retention_days: ${{ vars.DB_BACKUP_DAYS || '35' }}
     steps:
       - name: Refuse without the setup
         if: vars.AWS_DEPLOY_ROLE_ARN == '' || vars.TF_STATE_BUCKET == '' || vars.BUDGET_ALERT_EMAILS == ''

@@ -62,6 +62,16 @@ variable "git_sha" {
   type    = string
   default = "unknown"
 }
+variable "db_backup_retention_days" {
+  description = "Days of automated database backups. TD-22 wants 35 (RDS's maximum); 1 only while the AWS account is on the Free plan, which refuses more (#653, Pankaj 2026-12-08). Back to 35 when the account moves to a paid plan (P-5, before 2027-01-25)."
+  type        = number
+  default     = 35
+  validation {
+    condition     = var.db_backup_retention_days >= 1 && var.db_backup_retention_days <= 35
+    error_message = "Between 1 and 35 days: 0 would switch database backups off."
+  }
+}
+
 variable "reserve_concurrency" {
   description = "Reserve TD-6's per-function caps. Needs an account Lambda concurrency quota of at least 156 in ap-south-1 (P-4); false deploys without reserving, for a small test launch while the quota request is pending."
   type        = bool
@@ -94,10 +104,11 @@ module "stack" {
   packages_dir             = "${path.root}/../../../build"
   git_sha                  = var.git_sha
   # SES sends from no-reply@<domain>; it stays in the SES sandbox (verified addresses only) until production access.
-  mail_domain         = var.domain
-  db_instance_class   = "db.t4g.micro"
-  db_multi_az         = false # switch on before live invoices
-  deletion_protection = true
+  mail_domain              = var.domain
+  db_instance_class        = "db.t4g.micro"
+  db_multi_az              = false # switch on before live invoices
+  db_backup_retention_days = var.db_backup_retention_days
+  deletion_protection      = true
   # TD-6. Needs an account Lambda concurrency quota of at least 156 (these 56 plus the
   # 100 Lambda keeps unreserved); request the increase before the first prod apply.
   reserved_concurrency = var.reserve_concurrency ? { api = 40, worker = 10, mailer = 5, migrator = 1 } : null

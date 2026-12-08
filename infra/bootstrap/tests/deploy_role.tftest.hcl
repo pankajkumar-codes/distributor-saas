@@ -86,7 +86,7 @@ run "the_deploy_role_trusts_the_id_form_of_the_github_subject" {
   }
 }
 
-# The first apply (run 48187119445) stopped on these two: ACM's key lookup in us-east-1 for the site certificate,
+# The first apply (run 48187119445) stopped on these two: ACM's key lookup for the CloudFront site certificate,
 # and tagging the SQS triggers. Both are allowed now, and nothing else outside India.
 run "the_first_apply_s_missing_rights_are_granted" {
   command = plan

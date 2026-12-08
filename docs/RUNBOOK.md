@@ -60,7 +60,9 @@ Steps marked **Pankaj** need his accounts. Do them in order.
      role trusts any job that runs in the `prod` environment, so these settings are what keep it to reviewed runs
      from `main`.
    - Environment variables: `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET` (step 1), `BUDGET_ALERT_EMAILS`
-     (`["you@…"]`), and `RESERVE_CONCURRENCY` = `false` while the quota request is pending. No secrets.
+     (`["you@…"]`), and `RESERVE_CONCURRENCY` = `false` while the quota request is pending. While the AWS account is
+     on the Free plan, also set `DB_BACKUP_DAYS` = `1` (the Free plan refuses longer database backups, #653), and
+     delete it after moving to a paid plan so backups go back to 35 days. No secrets.
 5. **Pankaj approves the first production deploy** (it creates paid AWS resources, about USD 49 a month).
 6. **Run it:** Actions > deploy > Run workflow > target `prod`. Approve `plan`, read the plan in the run summary,
    approve `apply`. The apply waits for the certificates (a few minutes once step 2 has taken effect; it gives up
