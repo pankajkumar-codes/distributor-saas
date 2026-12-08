@@ -21,8 +21,8 @@ test("Help is one press away on every screen, at both sizes", async ({ page }, i
   await expect(page).toHaveURL(/\/b\/[^/]+\/help$/);
   await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeVisible();
 
-  // The shipped switches: Amazon and practice invoices are explained; switched-off features are not mentioned.
-  await expect(page.getByText("Why can't my Amazon report go into my return?")).toBeVisible();
+  // The shipped switches: Amazon is on (#630), so its "can't" entry is gone; switched-off features are not mentioned.
+  await expect(page.getByText("Why can't my Amazon report go into my return?")).toHaveCount(0);
   await expect(page.getByText("How do I record a payment or remind a customer?")).toHaveCount(0);
   await page.getByText("Does Kartaa file my return for me?").click();
   await expect(page.getByText(/You upload it and file the return on the GST portal yourself/)).toBeVisible();

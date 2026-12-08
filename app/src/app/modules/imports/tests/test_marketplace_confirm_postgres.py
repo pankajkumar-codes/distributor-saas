@@ -255,8 +255,8 @@ def test_a_flipkart_sku_that_is_a_catalog_product_code_takes_that_products_unit_
     assert units() == {"KGS"}  # the code matches the SKU, case ignored: the product's unit
 
 
-def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_amazon_stays_closed(shop):  # noqa: F811
-    """Slice E: no code switch here, the refdata flags themselves. Amazon's flag was not touched."""
+def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_amazon_opens_on_8_december(shop):  # noqa: F811
+    """Slice E: no code switch here, the refdata flags themselves. Amazon's flag turned true from 2026-12-08 (#630)."""
     pg, _, _ = shop
     on_day(shop, (2026, 11, 29))
     monthly(shop)
@@ -266,8 +266,11 @@ def test_from_29_november_the_reviewed_flags_let_a_meesho_file_be_confirmed_and_
     done = confirm(shop, run_id)
     assert done.status_code == 200 and done.json()["documents"] == 1
     assert scalar(pg.owner, "select count(*) from imports.documents where source = 'marketplace'") == 1
-    assert scalar(pg.owner, "select value from refdata.values where key = 'imports.profile.amazon_mtr_b2c_v1.treatment_confirmed'"
-                  " and valid_to is null") == "false"
+    for profile in ("amazon_mtr_b2c_v1", "amazon_mtr_b2b_v1"):
+        key = f"imports.profile.{profile}.treatment_confirmed"
+        assert scalar(pg.owner, f"select value from refdata.values where key = '{key}' and valid_to is null") == "true"
+        assert scalar(pg.owner, f"select value from refdata.values where key = '{key}' and valid_from < '2026-12-08'"
+                      " order by valid_from desc limit 1") == "false"
 
 
 # --- Amazon (#626) ---------------------------------------------------------------------------------------------------
@@ -296,13 +299,13 @@ def returns_for(pg, biz, start, end):
         return b, [f.code for f in run_checks(tx, b)]
 
 
-def test_with_the_treatment_flag_off_an_amazon_file_still_cannot_be_confirmed(shop):  # noqa: F811
-    """The switch stays OFF in refdata until the owner approves (#626); only A-4 is named, as the open item."""
-    on_day(shop, (2026, 12, 8))
+def test_before_8_december_an_amazon_file_cannot_be_confirmed(shop):  # noqa: F811
+    """Before the owner's approval took effect (2026-12-08, #630) the switch was off and named the items then open."""
+    on_day(shop, (2026, 12, 7))
     monthly(shop)
     run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, [fxa.sale("1", gstin=GSTIN, hsn=FULL)]))
     out = check(shop, run_id)
-    assert [(b["code"], b["ca_items"]) for b in out["blockers"]] == [("treatment_unconfirmed", ["A-4"])]
+    assert [(b["code"], b["ca_items"]) for b in out["blockers"]] == [("treatment_unconfirmed", ["M-1", "M-2", "M-8", "M-9", "V-2"])]
     assert confirm(shop, run_id).status_code == 409
 
 
@@ -370,3 +373,16 @@ def test_an_amazon_b2b_sale_is_table_4a_with_amazons_gstin_written_as_etin(shop,
     b, codes = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
     assert "C-21" not in codes
     assert [(r.recipient_gstin, r.operator_gstin, r.marketplace) for r in b.sections.b2b] == [(fxa.OTHER, AMAZON_GSTIN, True)]
+
+
+def test_from_8_december_the_reviewed_flag_itself_lets_an_amazon_file_be_confirmed(shop):  # noqa: F811  # #630
+    """No code switch here: the refdata rows the owner approved."""
+    pg, _, _ = shop
+    on_day(shop, (2026, 12, 8))
+    monthly(shop)
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, [fxa.sale("1", gstin=GSTIN, hsn=FULL)]))
+    out = check(shop, run_id)
+    assert out["blockers"] == [] and out["included"] == 1, out
+    done = confirm(shop, run_id)
+    assert done.status_code == 200 and done.json()["documents"] == 1, done.text
+    assert scalar(pg.owner, "select count(*) from imports.documents where marketplace = 'amazon'") == 1

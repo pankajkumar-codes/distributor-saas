@@ -1661,3 +1661,23 @@
   source_title: "#626: Amazon items A1 to A8 answered from the documents; only A-4 (who funds a promo) stays for a human CA, as a note"
   last_checked: 2026-12-08
   status: provisional
+
+- key: imports.profile.amazon_mtr_b2c_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "Switched on by D-147 (issue #626), approved by Pankaj 2026-12-08: the Amazon mapper, value checks, Amazon GSTIN setting and marketplace B2B/B2CL build are merged (#629). The treatment rests on the GST CA expert's reading, not a human CA's; A-4 stays open as a note"
+  last_checked: 2026-12-08
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2b_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-08
+  source_url: team/program-lead/ca-amazon-items-answer-v1.md
+  source_title: "Switched on by D-147 (issue #626), approved by Pankaj 2026-12-08: the Amazon mapper, value checks, Amazon GSTIN setting and marketplace B2B/B2CL build are merged (#629). The treatment rests on the GST CA expert's reading, not a human CA's; A-4 stays open as a note"
+  last_checked: 2026-12-08
+  status: provisional
