@@ -237,5 +237,5 @@ def test_support_grants_is_not_found_for_anyone_else(team, who):
 def test_my_businesses_marks_support_staff(team):  # the SPA asks GET /support/grants for them
     client, _, _, _ = team
     support_user()
-    assert client.get("/api/v1/me/businesses", headers=H(SUPPORT)).json() == {"businesses": [], "is_support": True, "features": {"client_workspace": False, "live_invoices": False, "payments": False, "gstr2b": False, "signature": False, "bill_reader": False, "amazon_returns": False}}
+    assert client.get("/api/v1/me/businesses", headers=H(SUPPORT)).json() == {"businesses": [], "is_support": True, "features": {"client_workspace": False, "live_invoices": False, "payments": False, "gstr2b": False, "signature": False, "bill_reader": False, "amazon_returns": True}}
     assert client.get("/api/v1/me/businesses", headers=H("alice")).json()["is_support"] is False
