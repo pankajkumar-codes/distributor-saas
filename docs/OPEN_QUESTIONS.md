@@ -489,3 +489,11 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 ## Invoice logo (2026-12-07, #613, D-142)
 - **OQ-LOGO-1 (Pankaj, when he switches it on):** turn `invoice.logo.enabled` on in production with a refdata row after trying it in the demo.
 - **OQ-LOGO-2 (PO, later):** show the logo on the draft preview too, so a seller sees it before finalizing. Left out to keep the preview template unchanged.
+
+## Marketplace payouts (2026-12-08, #647, D-150, `docs/PAYOUTS.md`)
+- **OQ-PO-1 (Pankaj):** turn `payouts.enabled` on outside the demo once the Payouts page (part 2) is built and tested.
+- **OQ-PO-2 (Pankaj, when there is one):** a Meesho payments file whose Ads Cost, Referral Payments or Compensation and Recovery sheet has data. Those sheets were empty in all seven files, so they are counted but not read.
+- **OQ-PO-3 (CA expert):** the GST TCS rate to show as "expected" against sales (the real files charge 0.50% of taxable value while the formula label says 1%), with its notification and start date; and the income-tax TDS (194-O) rate, if any is to be shown.
+- **OQ-PO-4 (PO, part 2):** how long to wait before an order with no payment is flagged (spec default 15 days), and the claim window per marketplace from each marketplace's own help page.
+- **OQ-PO-5 (Pankaj, when there is one):** a Flipkart settled-transactions file where the non-order sheets (Ads, storage, services, fines, TCS_Recovery, TDS, GST_Details) carry charges worth reading for money. In the five real files only Ads (one row) and GST_Details had rows, so they are counted but not read (#650, D-151).
+

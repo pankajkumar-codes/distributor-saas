@@ -8,6 +8,7 @@
 #   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
 #   ./demo.sh --logo     start with the optional invoice logo on (Settings > Invoice logo); combine with --finalize
+#   ./demo.sh --payouts  start with reading Meesho payment files on (API only for now; #647)
 #   ./demo.sh reminders [YYYY-MM-DD]  turn the due-date reminder emails on and send them now, as if today were that date (#616)
 #   ./demo.sh stop       stop it and forget everything it held
 #   ./demo.sh codes      show the sign-up codes again (Ctrl+C leaves the demo running)
@@ -59,6 +60,7 @@ GSTR2B=0
 CA_WORKSPACE=0
 SIGNATURE=0
 LOGO=0
+PAYOUTS=0
 for arg in "$@"; do
   [ "$arg" = "--finalize" ] && FINALIZE=1
   [ "$arg" = "--payments" ] && PAYMENTS=1
@@ -66,9 +68,10 @@ for arg in "$@"; do
   [ "$arg" = "--ca-workspace" ] && CA_WORKSPACE=1
   [ "$arg" = "--signature" ] && SIGNATURE=1
   [ "$arg" = "--logo" ] && LOGO=1
+  [ "$arg" = "--payouts" ] && PAYOUTS=1
 done
 cmd="${1:-start}"
-case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature|--logo) cmd=start ;; esac
+case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature|--logo|--payouts) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -96,6 +99,11 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-gstr2b.sql >/dev/null \
         || die "Switching GSTR-2B matching on failed." "Run './demo.sh stop' and start again without --gstr2b, or send demo-logs.txt."
       printf '\nGSTR-2B matching is on in this demo only.\nOpen Purchase invoices > Match with GSTR-2B and upload demo/samples/gstr2b-sample.json (made-up data).\nTo see a match, first confirm a purchase bill from supplier 19DEMOS1111S1Z1, number SUP-1, dated 03-07-2026, taxable 300, CGST 27, SGST 27.\n'
+    fi
+    if [ "$PAYOUTS" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payouts.sql >/dev/null \
+        || die "Switching payout files on failed." "Run './demo.sh stop' and start again without --payouts, or send demo-logs.txt."
+      printf '\nReading Meesho payment files is on in this demo only (#647).\nThere is no screen yet: the next part adds the Payouts page. The API is under /api/v1/b/{id}/payouts.\n'
     fi
     if [ "$PAYMENTS" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payments.sql >/dev/null \
