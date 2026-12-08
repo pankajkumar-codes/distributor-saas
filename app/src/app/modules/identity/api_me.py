@@ -48,6 +48,7 @@ class Features(BaseModel):
     signature: bool = False  # invoice.signature.enabled (D-138)
     bill_reader: bool = False  # imports.purchase.ai_reader_enabled (D-134)
     amazon_returns: bool = False  # every Amazon MTR profile's treatment_confirmed: Amazon rows can go into a return
+    due_reminders: bool = False  # filing.due_reminders.enabled (D-143): shows the owner's on/off setting (#622)
 
 
 # Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
@@ -62,6 +63,7 @@ FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
         "imports.profile.amazon_mtr_b2c_v1.treatment_confirmed",
         "imports.profile.amazon_mtr_b2b_v1.treatment_confirmed",
     ),
+    "due_reminders": ("filing.due_reminders.enabled",),
 }
 
 
@@ -91,6 +93,8 @@ class MeUser(BaseModel):
     is_support: bool = False  # the SPA lands support staff on /support (LLD-2 §6.2)
     # When the person last said "Not now" to Home's prompt to turn on two-step sign-in; the SPA snoozes it from there.
     totp_nudge_dismissed_at: datetime | None = None
+    # Due-date reminder emails for the businesses this person owns (#622); on unless they turned them off.
+    due_reminders: bool = True
 
 
 class MeMembership(MyBusiness):
@@ -119,6 +123,10 @@ class PasswordBody(BaseModel):
     new_password: str = Field(max_length=1024)  # the policy's own limit gives the friendly error
 
 
+class DueRemindersBody(BaseModel):
+    on: bool
+
+
 class TotpSecretOut(BaseModel):
     secret: str  # for the QR code only; never logged or stored by us
 
@@ -139,7 +147,7 @@ def _me_out(me: account.Me) -> MeOut:
     return MeOut(
         user=MeUser(
             id=str(me.user_id), email=me.email, name=me.name, totp_enabled=me.totp_enabled, is_support=me.is_support,
-            totp_nudge_dismissed_at=me.totp_nudge_dismissed_at,
+            totp_nudge_dismissed_at=me.totp_nudge_dismissed_at, due_reminders=me.due_reminders,
         ),
         memberships=[
             MeMembership(
@@ -173,6 +181,13 @@ def set_my_name(body: NameBody, uow: MeUoW) -> MeOut:
 def dismiss_totp_nudge(uow: MeUoW) -> None:
     """"Not now" on Home's prompt to turn on two-step sign-in (security audit item 10). Two-step stays optional."""
     account.dismiss_totp_nudge(uow)
+
+
+@router.put("/me/due-reminders", status_code=204)
+def set_due_reminders(body: DueRemindersBody, uow: MeUoW) -> None:
+    """Due-date reminder emails on or off for the caller, for every business they own (#622). Kept even while the
+    reminders themselves are switched off, so the choice holds when they are switched on."""
+    account.set_due_reminders(uow, body.on)
 
 
 @router.post("/me/password", status_code=204, responses=error_responses(401, 422, 429))

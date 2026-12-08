@@ -6,7 +6,8 @@ write, and looks at the returns "Your GST filing" would list (the same rules as 
 - a return not filed, skipped or (an IFF) marked submitted, due in SOON_DAYS days or fewer: one "soon" email;
 - the same return once it is past its due date, up to OVERDUE_DAYS days: one "overdue" email.
 A filing.due_reminders row per owner, return and kind is written in the transaction that queues the email, so a
-second run sends nothing more. An old overdue return (more than OVERDUE_DAYS days) never starts a reminder, so
+second run sends nothing more. An owner who turned reminders off for themselves (#622, Settings > Email reminders)
+gets nothing, and nothing is claimed for them. An old overdue return (more than OVERDUE_DAYS days) never starts a reminder, so
 switching the feature on does not mail a backlog.
 
 Off until refdata `filing.due_reminders.enabled` is true; while off, nothing is read or sent.
@@ -82,6 +83,8 @@ def _for_owner(mail: Mailer, business_id: uuid.UUID, user_id: uuid.UUID, today: 
         profile = business.get_profile(tx)
         if profile is None or profile.gstin is None:
             return 0  # no GSTIN, no returns
+        if not identity.own_due_reminders_on(tx):
+            return 0  # this owner turned them off (#622)
         email = identity.own_email(tx)
         if not email:
             return 0
@@ -103,6 +106,7 @@ def _for_owner(mail: Mailer, business_id: uuid.UUID, user_id: uuid.UUID, today: 
                 "when": when,
                 "due_line": due_line,
                 "link": f"{origin}/b/{business_id}/filing",
+                "settings_link": f"{origin}/b/{business_id}/settings/reminders",
             })
             queued += 1
         return queued

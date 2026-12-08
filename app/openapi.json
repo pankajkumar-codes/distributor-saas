@@ -4900,6 +4900,19 @@
         "title": "DrillRowOut",
         "type": "object"
       },
+      "DueRemindersBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "DueRemindersBody",
+        "type": "object"
+      },
       "EmailBody": {
         "properties": {
           "email": {
@@ -5315,6 +5328,11 @@
           "client_workspace": {
             "default": false,
             "title": "Client Workspace",
+            "type": "boolean"
+          },
+          "due_reminders": {
+            "default": false,
+            "title": "Due Reminders",
             "type": "boolean"
           },
           "gstr2b": {
@@ -8001,6 +8019,11 @@
       },
       "MeUser": {
         "properties": {
+          "due_reminders": {
+            "default": true,
+            "title": "Due Reminders",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -8477,6 +8500,7 @@
               "amazon_returns": false,
               "bill_reader": false,
               "client_workspace": false,
+              "due_reminders": false,
               "gstr2b": false,
               "live_invoices": false,
               "payments": false,
@@ -25713,6 +25737,41 @@
         "summary": "My Clients",
         "tags": [
           "workspace"
+        ]
+      }
+    },
+    "/api/v1/me/due-reminders": {
+      "put": {
+        "description": "Due-date reminder emails on or off for the caller, for every business they own (#622). Kept even while the\nreminders themselves are switched off, so the choice holds when they are switched on.",
+        "operationId": "set_due_reminders_api_v1_me_due_reminders_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DueRemindersBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Due Reminders",
+        "tags": [
+          "me"
         ]
       }
     },

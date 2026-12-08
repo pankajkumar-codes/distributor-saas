@@ -5,6 +5,7 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { canEditSettings, canViewDocuments } from "../../auth/roles";
+import { useFeatures } from "../../auth/useFeatures";
 import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
 import { usePaymentsOn } from "../payments/usePayments";
 import { FEATURES } from "../../features";
@@ -21,6 +22,7 @@ import { FilingPage, FREQUENCY_LABEL } from "./FilingPage";
 import { PlatformsSection } from "./PlatformsSection";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { useLogo } from "./LogoPage";
+import { REMINDER_ROLES } from "./RemindersPage";
 import { useSignature } from "./SignaturePage";
 import { SUPPORT_VIEWERS } from "./SupportPage";
 
@@ -133,6 +135,7 @@ export function SettingsPage() {
   const signature = useSignature(businessId, member && FEATURES.invoicing);
   // #613: likewise the Invoice logo link.
   const logo = useLogo(businessId, member && FEATURES.invoicing);
+  const features = useFeatures(); // #622: Email reminders shows only while the reminders switch is on
 
   if (businesses.isPending) {
     return (
@@ -178,6 +181,11 @@ export function SettingsPage() {
         {member && (
           <li>
             <Link to={`${base}/security`}>Two-step sign-in</Link>
+          </li>
+        )}
+        {member && features.due_reminders && REMINDER_ROLES.has(business.role) && (
+          <li>
+            <Link to={`${base}/reminders`}>Email reminders</Link>
           </li>
         )}
         {member && FEATURES.invoicing && (

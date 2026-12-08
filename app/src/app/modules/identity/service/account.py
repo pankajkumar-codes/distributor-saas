@@ -120,13 +120,14 @@ class Me:
     memberships: list[MyMembership]
     is_support: bool = False  # support staff reach businesses through grants, never memberships (AC2-14)
     totp_nudge_dismissed_at: datetime | None = None  # last "Not now" on Home's two-step prompt
+    due_reminders: bool = True  # due-date reminder emails for the businesses they own (#622)
 
 
 def _user(uow: UnitOfWork):
     # users_self also limits app_rw to the bound user's row; the filter says so here too.
     return uow.tx.execute(
-        text("select id, email, name, totp_enabled_at is not null as totp, is_support, totp_nudge_dismissed_at"
-             " from identity.users where id = :me"),
+        text("select id, email, name, totp_enabled_at is not null as totp, is_support, totp_nudge_dismissed_at,"
+             " not due_reminders_off as due_reminders from identity.users where id = :me"),
         {"me": uow.principal.user_id},
     ).one()
 
@@ -153,6 +154,7 @@ def get_me(uow: UnitOfWork) -> Me:
         ],
         u.is_support,
         u.totp_nudge_dismissed_at,
+        u.due_reminders,
     )
 
 
@@ -161,6 +163,18 @@ def dismiss_totp_nudge(uow: UnitOfWork) -> None:
     uow.tx.execute(text("update identity.users set totp_nudge_dismissed_at = now() where id = :i"),
                    {"i": uow.principal.user_id})
     audit.record(uow, "auth.totp_nudge_dismissed", "user", uow.principal.user_id, user_level=True)  # #509
+
+
+def set_due_reminders(uow: UnitOfWork, on: bool) -> None:
+    """PUT /me/due-reminders (#622). app_rw may update only this column, and only its own row. Audited when it
+    changes; setting what is already set writes nothing."""
+    changed = uow.tx.execute(
+        text("update identity.users set due_reminders_off = :off where id = :i and due_reminders_off <> :off"),
+        {"off": not on, "i": uow.principal.user_id},
+    ).rowcount
+    if changed:
+        audit.record(uow, "auth.due_reminders_on" if on else "auth.due_reminders_off", "user", uow.principal.user_id,
+                     user_level=True)
 
 
 def set_name(uow: UnitOfWork, name: str | None) -> Me:

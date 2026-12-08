@@ -211,3 +211,24 @@ def test_not_now_on_the_two_step_prompt_is_remembered_for_the_caller_only(env): 
                       " and business_id is null and target_kind = 'user'")
     assert rows == 1  # #509: the dismissal is in the audit log, as a user-level row
     assert client.post("/api/v1/me/totp-nudge/dismiss").status_code == 401  # needs a signed-in caller
+
+
+def test_due_reminder_emails_turn_off_and_on_for_the_caller_only(env):  # #622
+    client, _, mail, admin = env
+    ravi = verify(client, sign_up(client, mail, email="ravi@example.com").params["code"], email="ravi@example.com")
+    assert ravi.status_code == 200
+    me = bearer(client)
+    assert client.get("/api/v1/me", headers=me).json()["user"]["due_reminders"] is True  # on unless turned off
+    r = client.put("/api/v1/me/due-reminders", headers=me, json={"on": False})
+    assert r.status_code == 204, r.text
+    assert client.get("/api/v1/me", headers=me).json()["user"]["due_reminders"] is False
+    assert one(admin, "select count(*) from identity.users where due_reminders_off") == 1  # not Ravi
+    # Saying it again changes nothing and writes no second audit row.
+    assert client.put("/api/v1/me/due-reminders", headers=me, json={"on": False}).status_code == 204
+    assert client.put("/api/v1/me/due-reminders", headers=me, json={"on": True}).status_code == 204
+    assert client.get("/api/v1/me", headers=me).json()["user"]["due_reminders"] is True
+    actions = one(admin, "select string_agg(action, ',' order by id) from platform.audit_log"
+                         " where action like 'auth.due_reminders_%' and business_id is null and target_kind = 'user'")
+    assert actions == "auth.due_reminders_off,auth.due_reminders_on"
+    assert client.put("/api/v1/me/due-reminders", headers=me, json={"on": "maybe"}).status_code == 422
+    assert client.put("/api/v1/me/due-reminders", json={"on": False}).status_code == 401  # needs a signed-in caller

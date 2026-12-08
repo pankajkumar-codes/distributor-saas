@@ -13,6 +13,7 @@ export const FEATURES_OFF: Features = {
   signature: false,
   bill_reader: false,
   amazon_returns: false,
+  due_reminders: false,
 };
 
 /**
