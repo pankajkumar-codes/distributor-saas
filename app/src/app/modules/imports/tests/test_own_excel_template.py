@@ -58,6 +58,16 @@ def test_the_how_to_sheet_names_every_column_and_every_unsupported_case_in_plain
     assert "not supported" in text.lower()
 
 
+def test_the_how_to_sheet_guides_sellers_from_shopify_and_other_platforms_without_claiming_tcs_sales():
+    text = "\n".join(" ".join(str(c) for c in row if c) for row in workbook()[template.HELP_SHEET].iter_rows(values_only=True))
+    for shopify_column, _ in template.SHOPIFY:
+        assert shopify_column in text
+    assert "Shopify" in text and "own online store" in text
+    assert "collects TCS" in text and "does not support them yet" in text
+    for column in ("Document number", "Place of supply", "Taxable value", "Buyer GSTIN"):
+        assert column in text
+
+
 def test_the_template_suggests_no_gst_rate_anywhere():
     import re
 

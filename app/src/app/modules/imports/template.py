@@ -42,6 +42,33 @@ NOT_SUPPORTED = (
 )
 
 
+OTHER_PLATFORMS = (
+    "Sales from your own online store (for example Shopify) or another platform",
+    "Sales from your own online store are your own sales. No platform collects TCS on them, so add them here like "
+    "any other invoice: one row for each line of each GST invoice you issued.",
+    "When a company buys your stock and resells it (for example a quick-commerce company that runs its own stores), "
+    "your invoice to that company is a sale to a registered business: type its GSTIN in Buyer GSTIN. Use the GSTIN it gave you for the "
+    "state the goods are delivered to, as printed on your invoice. Such invoices may also need an e-invoice, "
+    "depending on your turnover.",
+    "When a platform sells to customers for you and collects TCS from your payout, those are e-commerce operator "
+    "sales. This sheet does not support them yet (see the list below): ask us or your accountant.",
+)
+SHOPIFY_HEADING = ("Shopify column", "Where it goes in the Invoices sheet")
+SHOPIFY = (
+    ("Name", "Document number: the number on your GST invoice. Shopify's order number starts with a hash sign, "
+             "which a GST invoice number cannot have, so use your invoice number, not the order number."),
+    ("Created at", "Document date, as DD-MM-YYYY. This is the order date: use your invoice's date if it differs."),
+    ("Shipping Province Name", "Place of supply: the state the goods are delivered to, as its full name."),
+    ("Lineitem quantity", "Quantity."),
+    ("Lineitem price", "Taxable value is this price times the quantity, less any discount on the line, before tax. "
+                       "If your store's prices include tax, take the value before tax from your GST invoice."),
+    ("Total", "Invoice total: the total printed on your GST invoice."),
+    ("Not in Shopify's export", "HSN, Unit, GST rate % and the tax amounts. Type them from your GST invoice. Shopify's "
+                                "tax columns are for the whole order, not each line, so do not copy them."),
+    ("Refunds and returns", "Add the credit note you issued as a Credit note row, with the original invoice's number."),
+)
+
+
 def build() -> bytes:
     wb = openpyxl.Workbook()
     sheet = wb.active
@@ -71,6 +98,16 @@ def build() -> bytes:
     guide.cell(row=guide.max_row, column=2).font = Font(bold=True)
     for column in COLUMNS:
         guide.append([column.header, column.help])
+    guide.append([])
+    for index, line in enumerate(OTHER_PLATFORMS):
+        guide.append([line])
+        if index == 0:
+            guide.cell(row=guide.max_row, column=1).font = Font(bold=True)
+    guide.append(list(SHOPIFY_HEADING))
+    guide.cell(row=guide.max_row, column=1).font = Font(bold=True)
+    guide.cell(row=guide.max_row, column=2).font = Font(bold=True)
+    for row in SHOPIFY:
+        guide.append(list(row))
     guide.append([])
     for index, line in enumerate(NOT_SUPPORTED):
         guide.append([line])
