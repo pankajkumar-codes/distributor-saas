@@ -462,6 +462,8 @@ jobs:
           done
       - name: Production plan with mocked AWS (launch switches, D-131; no credentials or network)
         run: terraform -chdir=infra/envs/prod test
+      - name: Deploy role rights with mocked AWS (#574, D-149)
+        run: terraform -chdir=infra/bootstrap test
 
   demo-smoke:
     # The local demo, run as a person runs it (./demo.sh) on Docker: nginx in front, the demo account, an API

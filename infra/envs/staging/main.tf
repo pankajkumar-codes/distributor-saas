@@ -52,18 +52,22 @@ variable "mail_domain" {
   default = ""
 }
 
+# Made by infra/bootstrap (#574): every function role carries it, and the deploy role can create no role without it.
+data "aws_caller_identity" "current" {}
+
 module "stack" {
-  source              = "../../modules/stack"
-  env                 = "staging"
-  web_origins         = var.web_origins
-  api_domain          = var.api_domain
-  api_certificate_arn = var.api_certificate_arn
-  packages_dir        = "${path.root}/../../../build"
-  git_sha             = var.git_sha
-  mail_domain         = var.mail_domain
-  db_instance_class   = "db.t4g.micro"
-  db_multi_az         = false # switch on before live invoices
-  deletion_protection = false
+  source                   = "../../modules/stack"
+  env                      = "staging"
+  permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/distsaas-function-boundary"
+  web_origins              = var.web_origins
+  api_domain               = var.api_domain
+  api_certificate_arn      = var.api_certificate_arn
+  packages_dir             = "${path.root}/../../../build"
+  git_sha                  = var.git_sha
+  mail_domain              = var.mail_domain
+  db_instance_class        = "db.t4g.micro"
+  db_multi_az              = false # switch on before live invoices
+  deletion_protection      = false
   # Lets scripts/smoke_test.sh sign in test users from the command line.
   allow_test_password_login = true
   # TD-6's caps are left off here: Lambda keeps 100 of the account's concurrency

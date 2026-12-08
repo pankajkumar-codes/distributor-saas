@@ -44,6 +44,11 @@ Steps marked **Pankaj** need his accounts. Do them in order.
    only this repository's `prod` environment can use (no stored AWS keys), and the Route 53 hosted zone for
    `kartaa.co.in`. Note the outputs `state_bucket`, `deploy_role_arn` and the four `name_servers`. Cost: about
    USD 0.50 a month for the zone, a few cents for the bucket.
+
+   **Already ran it before #574 merged?** Run the same two commands once more after pulling `main`. Terraform
+   shows it will create `distsaas-function-boundary` and `distsaas-github-deploy` (the deploy role's narrowed rights),
+   attach the second to the role, and detach `AdministratorAccess`. Type `yes`. Nothing else changes and the outputs
+   stay the same.
 2. **Pankaj: name servers at Spaceship.** Spaceship > Domains > `kartaa.co.in` > Nameservers > Custom: replace
    Spaceship's with the four `name_servers` from step 1, exactly, and save. It usually takes effect within an hour
    (up to 48). Check with `nslookup -type=NS kartaa.co.in` (it should list the `awsdns` names). The deploy's
@@ -166,7 +171,13 @@ Owner for the test launch: Pankaj. Support contact: `support@kartaa.co.in` (on t
   first real deploy is also the first test of: the certificates and DNS records, the india-only Deny on VPC functions (check each
   function is created with it; if AWS refuses, stop and fix the policy, never switch the guard off), Cognito's
   real token claims, SES, and the CORS answer on an expired-token 401 from API Gateway.
-- The deploy role has AdministratorAccess (with the India-only deny). A least-privilege policy is a follow-up (#574).
+- The deploy role has least-privilege rights (#574, D-149): only what `infra/modules` and the deploy workflow use,
+  IAM limited to `distsaas-prod-*` / `distsaas-staging-*` function roles that must carry `distsaas-function-boundary`,
+  and the India-only deny. They are written from the Terraform code, not yet tried against real AWS, so the first
+  deploy may stop with `AccessDenied` on an action we missed. If it does: note the action from the log, set
+  `deploy_admin_fallback = true` in `infra/bootstrap` (`terraform -chdir=infra/bootstrap apply -var deploy_admin_fallback=true`),
+  re-run the deploy, then add the action to `aws_iam_policy.deploy` in a PR and apply bootstrap again without the
+  variable so the fallback is off.
 - One availability zone for the database and the private endpoints; Multi-AZ is a later decision (TD-22).
 
 ## What was rehearsed

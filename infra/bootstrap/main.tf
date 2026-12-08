@@ -116,15 +116,185 @@ resource "aws_iam_role" "deploy" {
   })
 }
 
-# Terraform creates IAM roles, VPC endpoints, RDS and the rest of infra/modules, so the role is broad. A
-# least-privilege policy is a follow-up (docs/DEPLOYMENT.md). The deny below keeps it to India (D-094):
-# outside Mumbai and Hyderabad it may only call the global services (IAM, STS, budgets, Route 53, and
-# CloudFront with the us-east-1 certificate CloudFront needs for the site, D-148). None of them hold tenant data.
+# Least privilege for the deploy role (#574, D-149). It replaces AdministratorAccess with only what
+# infra/modules and the deploy workflow use:
+# - S3, Lambda, SQS, SNS, SSM, EventBridge rules and budgets limited to this project's own names (distsaas-*);
+# - IAM limited to the function roles (distsaas-prod-*, distsaas-staging-*), each of which must carry the
+#   function boundary below, so no role the deploy makes can do more than a Kartaa function needs;
+# - the network, database, keys, certificates, CDN, DNS, API Gateway, Cognito, SES, logs and alarms by service,
+#   because their resource names are made by AWS or their APIs do not take a resource for every call.
+# The India-only deny below still applies on top. Nothing here can change the deploy role itself, the boundary,
+# or the state bucket's settings. If a deploy stops with AccessDenied for something new, set
+# deploy_admin_fallback = true, apply this root again, deploy, then add the missing action here and set it back.
+locals {
+  account    = data.aws_caller_identity.current.account_id
+  role_arns  = ["arn:aws:iam::${local.account}:role/distsaas-prod-*", "arn:aws:iam::${local.account}:role/distsaas-staging-*"]
+  boundary   = "arn:aws:iam::${local.account}:policy/distsaas-function-boundary"
+  state_arn  = "arn:aws:s3:::${aws_s3_bucket.state.bucket}"
+  deploy_arn = "arn:aws:iam::${local.account}:role/distsaas-github-deploy" # aws_iam_role.deploy.arn, known at plan
+  mine       = "distsaas-*"
+}
+
+variable "deploy_admin_fallback" {
+  description = "Temporary escape hatch (#574): true attaches AdministratorAccess again (still India-only). Leave false."
+  type        = bool
+  default     = false
+}
+
+# The most any function role may do, whatever its own policy says (#574). Function roles are made by
+# infra/modules/function with this as their permissions boundary; the deploy role cannot change it.
+resource "aws_iam_policy" "function_boundary" {
+  name        = "distsaas-function-boundary"
+  description = "Kartaa: the most a Lambda function role may do (#574)"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "FunctionWork"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents",
+          "ec2:CreateNetworkInterface", "ec2:DescribeNetworkInterfaces", "ec2:DeleteNetworkInterface",
+          "ec2:DescribeSubnets", "ec2:DescribeSecurityGroups", "ec2:DescribeVpcs",
+          "ec2:AssignPrivateIpAddresses", "ec2:UnassignPrivateIpAddresses",
+          "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket", "s3:GetObjectAttributes",
+          "sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility", "sqs:GetQueueUrl",
+          "kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt",
+          "ses:SendEmail", "ses:SendRawEmail",
+          "ssm:GetParameter", "ssm:GetParameters",
+          "cognito-idp:Admin*",
+          "lambda:InvokeFunction",
+          "rds-db:connect",
+          "bedrock:InvokeModel", # the AI bill reader (D-134), still switched off
+        ]
+        Resource = "*"
+      },
+      {
+        Sid       = "IndiaOnly"
+        Effect    = "Deny"
+        NotAction = ["iam:*", "sts:*"]
+        Resource  = "*"
+        Condition = { StringNotEquals = { "aws:RequestedRegion" = ["ap-south-1", "ap-south-2"] } }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_policy" "deploy" {
+  name        = "distsaas-github-deploy"
+  description = "Kartaa: what the GitHub deploy role may do (#574)"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "Read"
+        Effect = "Allow"
+        Action = [
+          "ec2:Describe*", "rds:Describe*", "rds:ListTagsForResource", "iam:Get*", "iam:List*", "lambda:Get*",
+          "lambda:List*", "apigateway:GET", "cloudfront:Get*", "cloudfront:List*", "cloudfront:Describe*",
+          "acm:Describe*", "acm:List*", "acm:Get*", "route53:Get*", "route53:List*", "logs:Describe*",
+          "logs:List*", "cloudwatch:Describe*", "cloudwatch:List*", "cloudwatch:Get*", "events:Describe*",
+          "events:List*", "sns:Get*", "sns:List*", "sqs:Get*", "sqs:List*", "ssm:Describe*", "kms:Describe*",
+          "kms:List*", "kms:Get*", "cognito-idp:Describe*", "cognito-idp:List*", "cognito-idp:Get*", "ses:Get*",
+          "ses:List*", "budgets:View*", "budgets:Describe*", "s3:ListAllMyBuckets", "sts:GetCallerIdentity",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "ByService"
+        Effect = "Allow"
+        Action = [
+          "ec2:CreateVpc", "ec2:DeleteVpc", "ec2:ModifyVpcAttribute", "ec2:*Subnet*", "ec2:*RouteTable*",
+          "ec2:CreateRoute", "ec2:DeleteRoute", "ec2:ReplaceRoute", "ec2:*SecurityGroup*", "ec2:*VpcEndpoint*",
+          "ec2:CreateTags", "ec2:DeleteTags", "ec2:DeleteNetworkInterface", "ec2:DetachNetworkInterface",
+          "rds:*", "kms:*", "acm:*", "cloudfront:*", "route53:ChangeResourceRecordSets", "route53:ChangeTagsForResource",
+          "apigateway:*", "cognito-idp:*", "ses:*", "logs:*", "cloudwatch:*", "lambda:CreateEventSourceMapping",
+          "lambda:UpdateEventSourceMapping", "lambda:DeleteEventSourceMapping",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "OwnNames"
+        Effect = "Allow"
+        Action = ["s3:*", "lambda:*", "sqs:*", "sns:*", "ssm:*", "events:*", "budgets:*"]
+        Resource = [
+          "arn:aws:s3:::${local.mine}", "arn:aws:s3:::${local.mine}/*",
+          "arn:aws:lambda:*:${local.account}:function:${local.mine}",
+          "arn:aws:sqs:*:${local.account}:${local.mine}", "arn:aws:sns:*:${local.account}:${local.mine}",
+          "arn:aws:ssm:*:${local.account}:parameter/${local.mine}",
+          "arn:aws:events:*:${local.account}:rule/${local.mine}",
+          "arn:aws:budgets::${local.account}:budget/${local.mine}",
+        ]
+      },
+      {
+        Sid       = "FunctionRolesWithBoundary"
+        Effect    = "Allow"
+        Action    = ["iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePermissionsBoundary"]
+        Resource  = local.role_arns
+        Condition = { StringEquals = { "iam:PermissionsBoundary" = local.boundary } }
+      },
+      {
+        Sid      = "FunctionRoles"
+        Effect   = "Allow"
+        Action   = ["iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole"]
+        Resource = local.role_arns
+      },
+      {
+        Sid       = "PassFunctionRolesToLambda"
+        Effect    = "Allow"
+        Action    = "iam:PassRole"
+        Resource  = local.role_arns
+        Condition = { StringEquals = { "iam:PassedToService" = "lambda.amazonaws.com" } }
+      },
+      {
+        Sid       = "ServiceLinkedRoles"
+        Effect    = "Allow"
+        Action    = "iam:CreateServiceLinkedRole"
+        Resource  = "*"
+        Condition = { StringEquals = { "iam:AWSServiceName" = ["rds.amazonaws.com", "ops.apigateway.amazonaws.com"] } }
+      },
+      {
+        Sid      = "NoNewPoliciesOrUnboundedRoles"
+        Effect   = "Deny"
+        Action   = ["iam:DeleteRolePermissionsBoundary", "iam:CreatePolicy*", "iam:DeletePolicy*", "iam:SetDefaultPolicyVersion"]
+        Resource = "*"
+      },
+      {
+        Sid      = "StateBucketSettingsAndHistory"
+        Effect   = "Deny"
+        Action   = ["s3:DeleteBucket*", "s3:PutBucket*", "s3:PutLifecycleConfiguration", "s3:PutEncryptionConfiguration", "s3:DeleteObjectVersion"]
+        Resource = [local.state_arn, "${local.state_arn}/*"]
+      },
+      {
+        Sid       = "NotItself"
+        Effect    = "Deny"
+        NotAction = ["iam:Get*", "iam:List*"]
+        Resource  = [local.deploy_arn, local.boundary, "arn:aws:iam::${local.account}:policy/distsaas-github-deploy"]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "deploy" {
+  role       = aws_iam_role.deploy.name
+  policy_arn = aws_iam_policy.deploy.arn
+}
+
 resource "aws_iam_role_policy_attachment" "deploy_admin" {
+  count      = var.deploy_admin_fallback ? 1 : 0
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
+moved {
+  from = aws_iam_role_policy_attachment.deploy_admin
+  to   = aws_iam_role_policy_attachment.deploy_admin[0]
+}
+
+# The deny below keeps it to India (D-094): outside Mumbai and Hyderabad it may only call the global services
+# (IAM, STS, budgets, Route 53, and CloudFront with the us-east-1 certificate CloudFront needs for the site, D-148).
+# None of them hold tenant data.
 resource "aws_iam_role_policy" "deploy_india_only" {
   name = "india-only"
   role = aws_iam_role.deploy.id
