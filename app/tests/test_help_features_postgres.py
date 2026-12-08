@@ -36,15 +36,18 @@ def features(pg, sub="alice"):
 
 
 def test_shipped_values(pg):
-    """As shipped every switch is off, so Help shows the Amazon and practice-invoice answers and none of the others."""
+    """As shipped, Amazon returns are on (from 2026-12-08, #630) and every other switch is off, so Help shows the
+    practice-invoice answer and none of the switched-off ones."""
     new_business(pg, "alice")
-    assert features(pg) == {name: False for name in FEATURE_SWITCHES}
+    assert features(pg) == {name: name == "amazon_returns" for name in FEATURE_SWITCHES}
 
 
 @pytest.mark.parametrize("name", sorted(FEATURE_SWITCHES))
 def test_each_follows_its_own_switches_only(pg, name):
     new_business(pg, "alice")
-    set_values(pg, {key: True for key in FEATURE_SWITCHES[name]})
+    # start from everything off (Amazon ships on), then turn on only this feature's switches
+    set_values(pg, {**{key: False for key in FEATURE_SWITCHES["amazon_returns"]},
+                    **{key: True for key in FEATURE_SWITCHES[name]}})
     got = features(pg)
     assert got[name] is True
     assert [n for n, on in got.items() if on] == [name]
