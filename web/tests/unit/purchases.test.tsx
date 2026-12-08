@@ -244,6 +244,43 @@ describe("purchase invoices", () => {
   });
 });
 
+describe("an invoice that is already confirmed (#645)", () => {
+  const DUP = `${B}/purchase-duplicate-check`;
+  const openDraft = async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft() });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    await screen.findByLabelText("Supplier GSTIN");
+  };
+
+  it("says so as soon as the supplier, number and date are typed, before any line", async () => {
+    await openDraft();
+    server.reply(DUP, { status: 200, body: { duplicate: true } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    expect(await screen.findByText(/You've already confirmed this invoice from this supplier\./)).toBeInTheDocument();
+    const asked = server.sent.find((s) => s.path === DUP)!;
+    expect(Object.fromEntries(new URL(asked.url).searchParams)).toEqual({ supplier_gstin: "19ABCDE1234F1ZX", doc_number: "SUP-1", doc_date: "2026-07-03" });
+    expect(screen.getByLabelText("Invoice number")).toHaveAttribute("aria-invalid", "true");
+    // changing the number clears it until the field is left again, and a new number is not a duplicate
+    fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "SUP-2" } });
+    expect(screen.queryByText(/already confirmed this invoice/)).toBeNull();
+    server.reply(DUP, { status: 200, body: { duplicate: false } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    await vi.waitFor(() => expect(server.sent.filter((s) => s.path === DUP)).toHaveLength(2));
+    expect(new URL(server.sent.filter((s) => s.path === DUP)[1].url).searchParams.get("doc_number")).toBe("SUP-2");
+    expect(screen.queryByText(/already confirmed this invoice/)).toBeNull();
+  });
+
+  it("does not ask until all three are filled in", async () => {
+    await openDraft();
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "" } });
+    fireEvent.blur(screen.getByLabelText("Invoice number"));
+    fireEvent.blur(screen.getByLabelText("Supplier GSTIN"));
+    await new Promise((ok) => setTimeout(ok, 0));
+    expect(server.paths()).not.toContain(DUP);
+  });
+});
+
 describe("leaving the review screen before the bill is confirmed (#644)", () => {
   const listReplies = () => {
     server.reply(`${B}/purchase-files`, { status: 200, body: { files: [], has_more: false } });

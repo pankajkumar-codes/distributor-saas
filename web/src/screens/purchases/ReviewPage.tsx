@@ -12,7 +12,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
-import { PURPOSE_NAME, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../payments/Dialog";
 
@@ -143,6 +143,8 @@ export function confirmBody(head: Head, lines: LineState[], purpose: Purpose = "
   };
 }
 
+const DUPLICATE_TEXT = "You've already confirmed this invoice from this supplier. Use Set this invoice aside below instead of typing it in again.";
+
 /** The review screen (R2-M2): what we read, ready to correct, and nothing is added until you confirm. */
 export function ReviewPage() {
   const { businessId = "", draftId = "" } = useParams();
@@ -263,6 +265,22 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
     </Dialog>
   );
 
+  // #645: say a bill is a duplicate as soon as its supplier, number and date are typed, not after every line.
+  const [duplicate, setDuplicate] = useState(false);
+  const checkDuplicate = async () => {
+    const [gstin, number, date] = [head.gstin.trim(), head.number.trim(), head.date];
+    if (!gstin || !number || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    try {
+      setDuplicate(await alreadyConfirmed(businessId, gstin, number, date));
+    } catch {
+      setDuplicate(false); // only a hint: the confirm still refuses a duplicate
+    }
+  };
+  const setHeadKey = (patch: Partial<typeof head>) => {
+    setHead({ ...head, ...patch });
+    setDuplicate(false); // asked again when the field is left
+  };
+
   const checkCode = async (i: number) => {
     const code = lines[i].code.trim();
     if (!code) return;
@@ -332,10 +350,10 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
       <fieldset disabled={decided || !mayEdit} className="plain">
         <section className="panel" aria-label="Supplier invoice">
         <div className="f6 pad">
-        <Field label="Supplier GSTIN" {...headCheck("supplier_gstin")} value={head.gstin} onChange={(e) => setHead({ ...head, gstin: e.target.value })} error={fieldError(err, "supplier_gstin")} />
+        <Field label="Supplier GSTIN" {...headCheck("supplier_gstin")} value={head.gstin} onChange={(e) => setHeadKey({ gstin: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "supplier_gstin")} />
         <Field label="Supplier name (optional)" value={head.supplierName} onChange={(e) => setHead({ ...head, supplierName: e.target.value })} />
-        <Field label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} error={fieldError(err, "doc_number")} />
-        <Field label="Invoice date" {...headCheck("doc_date")} type="date" value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} error={fieldError(err, "doc_date")} />
+        <Field label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHeadKey({ number: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_number") ?? (duplicate ? DUPLICATE_TEXT : undefined)} />
+        <Field label="Invoice date" {...headCheck("doc_date")} type="date" value={head.date} onChange={(e) => setHeadKey({ date: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_date")} />
         <Field label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} />
         <Field label="Received on (optional)" type="date" value={head.received ?? ""} onChange={(e) => setHead({ ...head, received: e.target.value })} error={fieldError(err, "received_on")} title="When the goods arrived, if after the bill date. The tax counts in that month on your GSTR-3B worksheet." />
         </div>

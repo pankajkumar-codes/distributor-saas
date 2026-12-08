@@ -133,6 +133,16 @@ export async function codeAvailable(businessId: string, code: string): Promise<b
   return out.available;
 }
 
+/** #645: has the business already confirmed this supplier's invoice? Asked once the head is typed; the confirm still refuses. */
+export async function alreadyConfirmed(businessId: string, supplierGstin: string, docNumber: string, docDate: string): Promise<boolean> {
+  const out = await call(() =>
+    api.GET("/api/v1/b/{business_id}/purchase-duplicate-check", {
+      params: { path: { business_id: businessId }, query: { supplier_gstin: supplierGstin, doc_number: docNumber, doc_date: docDate } },
+    }),
+  );
+  return out.duplicate;
+}
+
 /** The business's active products (up to a page), for putting a line into one that exists. */
 export function useActiveProducts(businessId: string) {
   return useQuery({

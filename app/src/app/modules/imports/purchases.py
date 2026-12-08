@@ -560,6 +560,17 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
                      get_clock().now(), tuple(received), tuple(warnings), purpose, reverse_charge, tax, received_on)
 
 
+def already_confirmed(uow: UnitOfWork, *, supplier_gstin: str, doc_number: str, doc_date: date) -> bool:
+    """For the review screen (#645): has this business already confirmed this supplier's invoice? The same rule as the
+    confirm (supplier GSTIN, financial year, number with spaces and case folded). Only a hint: the confirm still refuses.
+    A GSTIN or number the confirm would refuse anyway answers False, since the confirm reports those itself."""
+    found = check_gstin(supplier_gstin or "", own=False)
+    number = (doc_number or "").strip()
+    if not found.ok or not number:
+        return False
+    return _already_confirmed(uow.tx, _business(uow), found.normalised, fy_of(doc_date), _fold(number))
+
+
 def _already_confirmed(tx, business_id: uuid.UUID, gstin: str, fy: str, key: str) -> bool:
     return tx.execute(text("select 1 from imports.purchase_reviews where business_id = :b and decision = 'confirmed'"
                            " and supplier_gstin = :g and fy = :fy and doc_key = :k"),
