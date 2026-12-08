@@ -60,3 +60,28 @@ run "the_fallback_attaches_administrator_access_again" {
     error_message = "deploy_admin_fallback = true is the escape hatch for a missing permission."
   }
 }
+
+# The first deploy failed with "Not authorized to perform sts:AssumeRoleWithWebIdentity": this repository was made
+# after 15 July 2026, so GitHub's token subject carries the owner and repository ids.
+run "the_deploy_role_trusts_the_id_form_of_the_github_subject" {
+  command = plan
+  override_resource {
+    target          = aws_iam_openid_connect_provider.github
+    override_during = plan
+    values          = { arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+  }
+  assert {
+    condition = contains(
+      jsondecode(aws_iam_role.deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"],
+      "repo:pankajkumar-codes@13355077/distributor-saas@1415858118:environment:prod"
+    )
+    error_message = "The deploy role must trust repo:owner@id/name@id:environment:prod."
+  }
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role.deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] :
+      endswith(s, ":environment:prod") && !strcontains(s, "*")
+    ])
+    error_message = "Only the prod environment, exactly, with no wildcard."
+  }
+}

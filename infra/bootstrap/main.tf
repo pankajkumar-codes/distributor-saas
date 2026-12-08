@@ -21,6 +21,14 @@ variable "github_repository" {
   type        = string
   default     = "pankajkumar-codes/distributor-saas"
 }
+# GitHub's numeric ids for that owner and repository. Repositories created after 15 July 2026 (this one was created
+# on 12 October 2026) get OIDC tokens whose subject carries these ids: repo:OWNER@OWNER_ID/REPO@REPO_ID:...
+# The ids never change on a rename or transfer. Read them with: gh api repos/<owner>/<name> --jq '[.owner.id, .id]'
+variable "github_repository_ids" {
+  description = "Numeric GitHub ids of github_repository's owner and of the repository itself, for the OIDC subject"
+  type        = object({ owner = number, repository = number })
+  default     = { owner = 13355077, repository = 1415858118 }
+}
 variable "domain" {
   description = "The product's domain (D-148). Its Route 53 hosted zone is made here, once, so its name servers can be set at the registrar (Spaceship) before the first deploy; infra/envs/prod finds the zone by this name."
   type        = string
@@ -97,6 +105,16 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 # Only a job of this repository running in one of the listed GitHub environments can assume it, exactly
 # (no wildcard on the subject), so a pull request or another branch never gets AWS credentials.
+# GitHub sends this repository's subject in its id form (repo:owner@id/name@id:environment:prod); the name-only
+# form is kept beside it so the role still works if GitHub ever sends that one, as it does for older repositories.
+locals {
+  repo_owner = split("/", var.github_repository)[0]
+  repo_name  = split("/", var.github_repository)[1]
+  deploy_subjects = flatten([for e in var.deploy_environments : [
+    "repo:${local.repo_owner}@${var.github_repository_ids.owner}/${local.repo_name}@${var.github_repository_ids.repository}:environment:${e}",
+    "repo:${var.github_repository}:environment:${e}",
+  ]])
+}
 resource "aws_iam_role" "deploy" {
   name                 = "distsaas-github-deploy"
   max_session_duration = 3600
@@ -109,7 +127,7 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = [for e in var.deploy_environments : "repo:${var.github_repository}:environment:${e}"]
+          "token.actions.githubusercontent.com:sub" = local.deploy_subjects
         }
       }
     }]

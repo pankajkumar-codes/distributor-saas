@@ -128,8 +128,10 @@ Terraform is installed from HashiCorp and checked against its published SHA-256
    audience `sts.amazonaws.com`), and a deploy role that trusts it with these conditions:
    - `token.actions.githubusercontent.com:aud` equals `sts.amazonaws.com`;
    - `token.actions.githubusercontent.com:sub` equals
-     `repo:pankajkumar-codes/distributor-saas:environment:staging`, exactly, with no
-     wildcard, so only jobs in the `staging` environment of this repository can assume it.
+     `repo:pankajkumar-codes@13355077/distributor-saas@1415858118:environment:staging`, exactly,
+     with no wildcard, so only jobs in the `staging` environment of this repository can assume it.
+     This repository was created after 15 July 2026, so GitHub puts the owner and repository ids in
+     the subject; `infra/bootstrap` also trusts the name-only form beside it.
 
    `infra/bootstrap` makes the prod role with least-privilege rights (#574, D-149): IAM only for
    `distsaas-staging-*` / `distsaas-prod-*` roles that carry `distsaas-function-boundary`, and the
