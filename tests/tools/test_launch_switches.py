@@ -81,14 +81,21 @@ def test_deploys_run_from_main_only_and_need_the_environment():
     assert "github.ref != 'refs/heads/main'" in DEPLOY
     assert "workflow_dispatch" in DEPLOY and "push:" not in DEPLOY and "pull_request" not in DEPLOY
     jobs = re.findall(r"^  (\w+):\n    (?:needs: \w+\n    )?(?:#.*\n    )?(?:if: .*\n    )?runs-on", DEPLOY, re.M)
-    assert set(jobs) == {"plan", "apply", "web"}, jobs
-    assert DEPLOY.count("environment: ${{ inputs.target }}") == 3
+    assert set(jobs) == {"plan", "apply"}, jobs
+    assert DEPLOY.count("environment: ${{ inputs.target }}") == 2
 
 
 def test_no_third_party_code_where_aws_credentials_are_minted():
-    """Only GitHub's own actions anywhere, and the Cloudflare CLI only in the web job, which has no id-token."""
+    """Only GitHub's own actions, and no npx package run: both jobs can mint AWS credentials."""
     assert set(re.findall(r"uses:\s*([\w-]+)/", DEPLOY)) == {"actions"}
-    web = DEPLOY[DEPLOY.index("\n  web:\n") :]
-    before_web = DEPLOY[: DEPLOY.index("\n  web:\n")]
-    assert "id-token" not in web
-    assert "wrangler" not in before_web.split("\njobs:\n", 1)[1]
+    assert "npx " not in DEPLOY.split("\njobs:\n", 1)[1]
+
+
+def test_everything_is_hosted_on_aws_for_the_domain():
+    """D-148: the site and app on CloudFront + S3, DNS in Route 53, no Cloudflare in the deploy path."""
+    assert "cloudflare" not in DEPLOY.lower() and "wrangler" not in DEPLOY
+    assert "cloudflare" not in INFRA.lower().replace("cloudfront", "")
+    assert not (ROOT / "scripts/deploy/cloudflare").exists() and not (ROOT / "scripts/deploy/pages").exists()
+    prod = (ROOT / "infra/envs/prod/main.tf").read_text()
+    assert re.search(r'variable "domain" \{[^}]*default\s*=\s*"kartaa\.co\.in"', prod, re.S)
+    assert "SITE_DOMAIN: kartaa.co.in" in DEPLOY and "TF_VAR_domain: kartaa.co.in" in DEPLOY

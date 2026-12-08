@@ -95,16 +95,6 @@ variable "emulator" {
   default     = false
 }
 
-variable "web_host" {
-  description = "Where the static web files and the landing page are served from: \"cloudflare_pages\" (D-131, the test launch; deployed by the workflow, nothing in AWS) or \"cloudfront\" (the CloudFront and S3 fallback in ../cdn). Either way they are static files only and the API stays in Mumbai (D-094)."
-  type        = string
-  default     = "cloudfront"
-  validation {
-    condition     = contains(["cloudfront", "cloudflare_pages"], var.web_host)
-    error_message = "web_host must be \"cloudfront\" or \"cloudflare_pages\"."
-  }
-}
-
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
@@ -113,10 +103,10 @@ locals {
   app_zip  = "${var.packages_dir}/app.zip"
   vpc      = { subnet_ids = module.network.private_subnet_ids, security_group_ids = [module.network.lambda_security_group_id] }
   reserved = var.reserved_concurrency == null ? { api = -1, worker = -1, mailer = -1, migrator = -1 } : var.reserved_concurrency
-  # The presigned POST goes to the bucket's regional host (R1-M3), so the web CSP names it (CloudFront's
-  # policy here, or the Cloudflare Pages worker built by scripts/deploy/build_pages.mjs from the output).
+  # The presigned POST goes to the bucket's regional host (R1-M3), so the web CSP names it (CloudFront's policy).
   upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.name}.amazonaws.com"
-  cloudfront    = !var.emulator && var.web_host == "cloudfront"
+  # The static web files and the landing page are on CloudFront + S3 (D-148); the emulator has no CloudFront.
+  cloudfront = !var.emulator
 }
 
 module "network" {
@@ -198,6 +188,15 @@ resource "aws_ssm_parameter" "app_key" {
 resource "aws_sesv2_email_identity" "mail" {
   count          = var.mail_domain == "" ? 0 : 1
   email_identity = var.mail_domain
+}
+
+# Bounces go to mail.<domain> instead of amazonses.com, so SPF passes on our own name and DMARC aligns (D-148;
+# the MX and SPF records are in infra/modules/domain). Until those records resolve, SES uses its own name.
+resource "aws_sesv2_email_identity_mail_from_attributes" "mail" {
+  count                  = var.mail_domain == "" ? 0 : 1
+  email_identity         = aws_sesv2_email_identity.mail[0].email_identity
+  mail_from_domain       = "mail.${var.mail_domain}"
+  behavior_on_mx_failure = "USE_DEFAULT_VALUE"
 }
 
 locals {
@@ -321,6 +320,7 @@ module "cdn" {
   name                = local.name
   api_origin          = module.api.origin
   aliases             = var.cdn_aliases
+  canonical_host      = length(var.cdn_aliases) > 0 ? var.cdn_aliases[0] : ""
   acm_certificate_arn = var.cdn_certificate_arn
   upload_origin       = local.upload_origin
 }
@@ -622,7 +622,7 @@ resource "aws_budgets_budget" "monthly" {
   }
 }
 
-output "app_url" { value = local.cloudfront ? "https://${module.cdn[0].domain_name}" : var.web_origins[0] }
+output "app_url" { value = local.cloudfront && length(var.cdn_aliases) == 0 ? "https://${module.cdn[0].domain_name}" : var.web_origins[0] }
 output "api_endpoint" { value = module.api.endpoint }
 output "api_origin" { value = module.api.origin }
 # Point api_domain at this name in DNS (empty until api_domain is set).
@@ -635,3 +635,13 @@ output "objects_bucket" { value = module.storage.bucket }
 output "upload_origin" { value = local.upload_origin }
 output "web_bucket" { value = local.cloudfront ? module.cdn[0].web_bucket : "" }
 output "cdn_distribution_id" { value = local.cloudfront ? module.cdn[0].distribution_id : "" }
+# For the DNS records (infra/modules/domain).
+output "cdn_target" {
+  value = local.cloudfront ? { domain_name = module.cdn[0].domain_name, zone_id = module.cdn[0].hosted_zone_id } : null
+}
+output "api_target" {
+  value = var.api_domain == "" ? null : { domain_name = module.api.regional_domain_name, zone_id = module.api.regional_zone_id }
+}
+# The identity's id (its name), which is only known once it exists, so the DNS module reads its DKIM tokens
+# after it is made (on the first apply), not before.
+output "mail_identity" { value = var.mail_domain == "" ? "" : aws_sesv2_email_identity.mail[0].id }

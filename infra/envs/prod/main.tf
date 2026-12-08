@@ -33,14 +33,29 @@ provider "aws" {
   }
 }
 
-variable "web_origins" { type = list(string) }
-variable "api_domain" {
-  type    = string
-  default = ""
+# Only for the site's certificate: CloudFront accepts certificates from us-east-1 alone (D-148). Nothing else,
+# and no data, is created there.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project     = "distributor-saas"
+      Environment = "prod"
+      ManagedBy   = "terraform"
+    }
+  }
 }
-variable "api_certificate_arn" {
-  type    = string
-  default = ""
+
+variable "domain" {
+  description = "The product's domain (D-148). The site (landing page and app) is https://<domain>, www.<domain> redirects there, and the API is https://api.<domain>. Its Route 53 hosted zone comes from infra/bootstrap."
+  type        = string
+  default     = "kartaa.co.in"
+  validation {
+    condition     = can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", var.domain))
+    error_message = "domain must be a bare lower-case name such as kartaa.co.in."
+  }
 }
 variable "budget_alert_emails" { type = list(string) }
 variable "git_sha" {
@@ -52,30 +67,30 @@ variable "reserve_concurrency" {
   type        = bool
   default     = true
 }
-variable "web_host" {
-  description = "cloudflare_pages (D-131: the web files and landing page on Cloudflare Pages, deployed by .github/workflows/deploy.yml) or cloudfront (the AWS fallback)."
-  type        = string
-  default     = "cloudflare_pages"
-  validation {
-    condition     = contains(["cloudfront", "cloudflare_pages"], var.web_host)
-    error_message = "web_host must be cloudfront or cloudflare_pages."
-  }
-}
-variable "mail_domain" {
-  type    = string
-  default = ""
+
+# Certificates and DNS records for the domain (D-148). The certificates are inputs to the stack, the records point
+# at what the stack makes; Terraform orders the two.
+module "domain" {
+  source      = "../../modules/domain"
+  providers   = { aws = aws, aws.us_east_1 = aws.us_east_1 }
+  domain      = var.domain
+  site_target = module.stack.cdn_target
+  api_target  = module.stack.api_target
+  mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
 }
 
 module "stack" {
   source              = "../../modules/stack"
   env                 = "prod"
-  web_origins         = var.web_origins
-  api_domain          = var.api_domain
-  api_certificate_arn = var.api_certificate_arn
+  web_origins         = ["https://${var.domain}"]
+  cdn_aliases         = module.domain.site_aliases
+  cdn_certificate_arn = module.domain.site_certificate_arn
+  api_domain          = module.domain.api_name
+  api_certificate_arn = module.domain.api_certificate_arn
   packages_dir        = "${path.root}/../../../build"
   git_sha             = var.git_sha
-  mail_domain         = var.mail_domain
-  web_host            = var.web_host
+  # SES sends from no-reply@<domain>; it stays in the SES sandbox (verified addresses only) until production access.
+  mail_domain         = var.domain
   db_instance_class   = "db.t4g.micro"
   db_multi_az         = false # switch on before live invoices
   deletion_protection = true
@@ -88,7 +103,6 @@ module "stack" {
 
 output "api_endpoint" { value = module.stack.api_endpoint }
 output "api_origin" { value = module.stack.api_origin }
-output "api_regional_domain_name" { value = module.stack.api_regional_domain_name }
 output "user_pool_id" { value = module.stack.user_pool_id }
 output "user_pool_client_id" { value = module.stack.user_pool_client_id }
 output "migrator_function" { value = module.stack.migrator_function }
@@ -96,3 +110,4 @@ output "app_url" { value = module.stack.app_url }
 output "web_bucket" { value = module.stack.web_bucket }
 output "cdn_distribution_id" { value = module.stack.cdn_distribution_id }
 output "upload_origin" { value = module.stack.upload_origin }
+output "mail_from_domain" { value = module.domain.mail_from_domain }

@@ -21,6 +21,11 @@ variable "github_repository" {
   type        = string
   default     = "pankajkumar-codes/distributor-saas"
 }
+variable "domain" {
+  description = "The product's domain (D-148). Its Route 53 hosted zone is made here, once, so its name servers can be set at the registrar (Spaceship) before the first deploy; infra/envs/prod finds the zone by this name."
+  type        = string
+  default     = "kartaa.co.in"
+}
 variable "deploy_environments" {
   description = "GitHub environments (Settings > Environments) whose jobs may assume the deploy role. Each must have required reviewers and deployment branches limited to main."
   type        = list(string)
@@ -113,8 +118,8 @@ resource "aws_iam_role" "deploy" {
 
 # Terraform creates IAM roles, VPC endpoints, RDS and the rest of infra/modules, so the role is broad. A
 # least-privilege policy is a follow-up (docs/DEPLOYMENT.md). The deny below keeps it to India (D-094):
-# outside Mumbai and Hyderabad it may only call the global services (IAM, STS, budgets, and CloudFront with
-# the certificate CloudFront needs for the fallback web host).
+# outside Mumbai and Hyderabad it may only call the global services (IAM, STS, budgets, Route 53, and
+# CloudFront with the us-east-1 certificate CloudFront needs for the site, D-148). None of them hold tenant data.
 resource "aws_iam_role_policy_attachment" "deploy_admin" {
   role       = aws_iam_role.deploy.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
@@ -128,7 +133,7 @@ resource "aws_iam_role_policy" "deploy_india_only" {
     Statement = [{
       Sid       = "IndiaOnly"
       Effect    = "Deny"
-      NotAction = ["iam:*", "sts:*", "budgets:*", "cloudfront:*", "acm:*", "support:*", "health:*", "ce:*"]
+      NotAction = ["iam:*", "sts:*", "budgets:*", "cloudfront:*", "acm:*", "route53:*", "support:*", "health:*", "ce:*"]
       Resource  = "*"
       Condition = { StringNotEquals = { "aws:RequestedRegion" = ["ap-south-1", "ap-south-2"] } }
     }]
@@ -136,3 +141,19 @@ resource "aws_iam_role_policy" "deploy_india_only" {
 }
 
 output "deploy_role_arn" { value = aws_iam_role.deploy.arn }
+
+# DNS for the domain (D-148). The registrar stays Spaceship; after this apply, set the four name_servers there
+# (docs/RUNBOOK.md, "First deploy"). Deleting the zone would change its name servers and take the site and email
+# off the internet, so it is protected. About USD 0.50 a month.
+resource "aws_route53_zone" "domain" {
+  name    = var.domain
+  comment = "Kartaa: site, API and mail records (infra/envs/prod)"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+output "name_servers" {
+  description = "Set these four at the registrar (Spaceship > the domain > Nameservers > Custom)."
+  value       = aws_route53_zone.domain.name_servers
+}

@@ -241,13 +241,13 @@ Every row in `refdata/` is `provisional`. Before go-live:
 
 ## Test launch deployment (D-131, 2026-11-29)
 Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "First deploy".
-1. **Final product name and domain** (blocks the deploy: sign-in needs the app and API on one domain). Buy it at Cloudflare Registrar.
-2. **Cloudflare account** and a Pages-only API token.
-3. **AWS:** run `infra/bootstrap` once; request the Lambda quota of 156 (deploy with `RESERVE_CONCURRENCY=false` meanwhile); the API certificate in ap-south-1; move to a paid plan before 2027-01-25 (P-5).
-4. **GitHub:** the `prod` environment with required reviewers, main only, its variables and the Cloudflare secret.
+1. **Final product name and domain: done.** Kartaa, `kartaa.co.in`, bought at Spaceship (2026-12-08); hosting AWS only (D-148).
+2. **Name servers:** after step 3's bootstrap, set the four Route 53 name servers at Spaceship.
+3. **AWS:** run `infra/bootstrap` once; request the Lambda quota of 156 (deploy with `RESERVE_CONCURRENCY=false` meanwhile); move to a paid plan before 2027-01-25 (P-5). Certificates are now made by Terraform.
+4. **GitHub:** the `prod` environment with required reviewers, main only, and its three variables (no secrets).
 5. **Approve the first production deploy** (paid resources, about USD 49 a month).
 6. **SES production access** for the domain, so invites reach any address.
-7. **Support contact** and the landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
+7. **Support contact** (proposed `support@kartaa.co.in`, not yet confirmed; it needs a mailbox provider and its MX records) and the landing placeholders (`landing/site.config.json`). The app's Help page (D-141) shows the same `support_contact`.
 8. **Privacy policy and terms**, written or checked by a lawyer, before businesses upload GST data; and the breach-reporting obligations (CERT-In directions, DPDP Act) confirmed.
 9. **A human CA check** of the filing rules and the **portal test upload** of a Kartaa GSTR-1 file, before customers file from Kartaa's files (not needed to deploy).
 10. **Own GST registration:** the earlier rule was "before production"; decide whether it still comes before a free test launch.

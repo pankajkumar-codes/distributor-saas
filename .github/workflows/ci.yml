@@ -156,12 +156,11 @@ jobs:
         run: npx vite build
       - name: No source maps in the production build (#516)
         run: node scripts/check-no-sourcemaps.mjs
-      - name: Landing page (no scripts, inline styles or third-party URLs), the CloudFront routing function and the Pages worker
+      - name: Landing page (no scripts, inline styles or third-party URLs) and the CloudFront routing function
         working-directory: .
         run: |
           node landing/build.mjs --check
           node infra/modules/cdn/routing.test.mjs
-          node scripts/deploy/pages/worker.test.mjs
 
   web-e2e:
     # The sign-up flow in a real browser at 360 px and 1280 px, against the API on real

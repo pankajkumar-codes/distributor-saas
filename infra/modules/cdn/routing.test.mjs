@@ -27,4 +27,22 @@ const cases = [
 for (const [uri, cookies, want] of cases) assert.equal(route(uri, cookies), want, `${uri} ${JSON.stringify(cookies)}`);
 // A request with no cookies object at all (CloudFront omits it when there are none) is a visitor.
 assert.equal(ctx.handler({ request: { uri: "/" } }).uri, "/_landing/index.html");
-console.log(`routing: ${cases.length + 1} cases pass`);
+
+// The canonical host (D-148): Terraform replaces this exact line (infra/modules/cdn/main.tf), so it must be there once.
+const LINE = "var CANONICAL_HOST = '';";
+assert.equal(code.split(LINE).length, 2, "viewer_request.js must hold the CANONICAL_HOST line exactly once");
+const canon = {};
+vm.runInNewContext(code.replace(LINE, "var CANONICAL_HOST = 'kartaa.co.in';"), canon);
+const at = (host, uri, querystring) => canon.handler({ request: { uri, headers: host ? { host: { value: host } } : {}, querystring } });
+// The canonical name itself is routed as before.
+assert.equal(at("kartaa.co.in", "/signin").uri, "/index.html");
+assert.equal(at("kartaa.co.in", "/").uri, "/_landing/index.html");
+// www and the cloudfront.net name go to the canonical name, keeping the path and query.
+const www = at("www.kartaa.co.in", "/signin", { next: { value: "%2Fb" } });
+assert.equal(www.statusCode, 301);
+assert.equal(www.headers.location.value, "https://kartaa.co.in/signin?next=%2Fb");
+const multi = at("d123.cloudfront.net", "/", { a: { value: "1", multiValue: [{ value: "1" }, { value: "2" }] }, b: { value: "" } });
+assert.equal(multi.headers.location.value, "https://kartaa.co.in/?a=1&a=2&b");
+// With no canonical host set (no domain yet), nothing is redirected.
+assert.equal(ctx.handler({ request: { uri: "/signin", headers: { host: { value: "d123.cloudfront.net" } } } }).uri, "/index.html");
+console.log(`routing: ${cases.length + 6} cases pass`);

@@ -174,3 +174,4 @@ output "endpoint" { value = aws_apigatewayv2_api.this.api_endpoint }
 output "origin" { value = var.domain_name == "" ? aws_apigatewayv2_api.this.api_endpoint : "https://${var.domain_name}" }
 # For the DNS record at the registrar: point domain_name (CNAME or alias) at this.
 output "regional_domain_name" { value = var.domain_name == "" ? "" : aws_apigatewayv2_domain_name.this[0].domain_name_configuration[0].target_domain_name }
+output "regional_zone_id" { value = var.domain_name == "" ? "" : aws_apigatewayv2_domain_name.this[0].domain_name_configuration[0].hosted_zone_id }

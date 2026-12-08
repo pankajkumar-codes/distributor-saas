@@ -1,8 +1,0 @@
-{
-  "name": "kartaa-pages-deploy",
-  "private": true,
-  "description": "Pinned Cloudflare CLI for the Pages deploy job only (.github/workflows/deploy.yml, D-131). Not part of the app.",
-  "devDependencies": {
-    "wrangler": "4.171.0"
-  }
-}

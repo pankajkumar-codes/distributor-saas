@@ -29,14 +29,6 @@ updates:
       # accept it, so `npm ci` fails. Remove this entry when both support it.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
-  # The Cloudflare CLI the deploy workflow's web job runs (D-131); not part of the app.
-  - package-ecosystem: npm
-    directory: /scripts/deploy/cloudflare
-    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Asia/Kolkata }
-    open-pull-requests-limit: 1
-    groups:
-      deploy-cli:
-        patterns: ["*"]
   # The Android app's Capacitor packages (mobile/) and its Gradle build (mobile/android). Capacitor's npm packages and
   # its Android template move together, so a major Capacitor update needs `npx cap migrate`, not just a version bump.
   - package-ecosystem: npm
