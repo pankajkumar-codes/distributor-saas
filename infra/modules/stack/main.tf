@@ -50,6 +50,11 @@ variable "db_instance_class" {
   type    = string
   default = "db.t4g.micro"
 }
+variable "db_backup_retention_days" {
+  description = "Days of automated database backups (TD-22: 35). The AWS Free plan refuses more than it allows (#653)."
+  type        = number
+  default     = 35
+}
 variable "db_multi_az" {
   type    = bool
   default = false
@@ -135,14 +140,15 @@ moved {
 }
 
 module "database" {
-  count               = var.emulator ? 0 : 1
-  source              = "../database"
-  name                = local.name
-  subnet_ids          = module.network.private_subnet_ids
-  security_group_id   = module.network.database_security_group_id
-  instance_class      = var.db_instance_class
-  multi_az            = var.db_multi_az
-  deletion_protection = var.deletion_protection
+  count                 = var.emulator ? 0 : 1
+  source                = "../database"
+  name                  = local.name
+  subnet_ids            = module.network.private_subnet_ids
+  security_group_id     = module.network.database_security_group_id
+  instance_class        = var.db_instance_class
+  multi_az              = var.db_multi_az
+  deletion_protection   = var.deletion_protection
+  backup_retention_days = var.db_backup_retention_days
 }
 
 module "auth" {

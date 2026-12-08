@@ -91,3 +91,22 @@ run "a_domain_with_a_path_or_capitals_is_refused" {
   }
   expect_failures = [var.domain]
 }
+
+run "one_day_of_backups_while_on_the_aws_free_plan" {
+  command = plan
+  variables {
+    db_backup_retention_days = 1
+  }
+  assert {
+    condition     = output.api_origin == "https://api.kartaa.co.in"
+    error_message = "Planning with DB_BACKUP_DAYS=1 (AWS Free plan, #653) works."
+  }
+}
+
+run "backups_cannot_be_switched_off" {
+  command = plan
+  variables {
+    db_backup_retention_days = 0
+  }
+  expect_failures = [var.db_backup_retention_days]
+}

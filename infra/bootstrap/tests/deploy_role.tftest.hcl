@@ -85,3 +85,30 @@ run "the_deploy_role_trusts_the_id_form_of_the_github_subject" {
     error_message = "Only the prod environment, exactly, with no wildcard."
   }
 }
+
+# The first apply (run 48187119445) stopped on these two: ACM's key lookup for the CloudFront site certificate,
+# and tagging the SQS triggers. Both are allowed now, and nothing else outside India.
+run "the_first_apply_s_missing_rights_are_granted" {
+  command = plan
+  assert {
+    condition = anytrue([
+      for s in jsondecode(aws_iam_policy.deploy.policy).Statement :
+      s.Effect == "Allow" && contains(flatten([s.Action]), "lambda:TagResource") && strcontains(jsonencode(s.Resource), "event-source-mapping")
+    ])
+    error_message = "The deploy role must be able to tag the SQS event source mappings it creates."
+  }
+  assert {
+    condition = anytrue([
+      for s in jsondecode(aws_iam_role_policy.deploy_india_only.policy).Statement :
+      try(s.Action, "") == "kms:DescribeKey" && try(s.Condition.StringNotLike["kms:ViaService"], "") == "acm.*.amazonaws.com" && s.Effect == "Deny"
+    ])
+    error_message = "Outside India, kms:DescribeKey must be denied unless ACM makes the call."
+  }
+  assert {
+    condition = alltrue([
+      for a in jsondecode(aws_iam_role_policy.deploy_india_only.policy).Statement[0].NotAction :
+      !startswith(a, "kms:") || a == "kms:DescribeKey"
+    ])
+    error_message = "No other KMS action may leave India."
+  }
+}
