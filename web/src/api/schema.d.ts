@@ -6565,7 +6565,7 @@ export interface components {
              * Marketplace
              * @enum {string}
              */
-            marketplace: "meesho" | "flipkart";
+            marketplace: "meesho" | "flipkart" | "amazon";
             /** Other Counts */
             other_counts: {
                 [key: string]: number;
@@ -6582,7 +6582,7 @@ export interface components {
              * Report
              * @enum {string}
              */
-            report: "payments_to_date" | "settled_transactions";
+            report: "payments_to_date" | "settled_transactions" | "transactions";
             /**
              * Status
              * @enum {string}
@@ -6597,7 +6597,7 @@ export interface components {
              * Marketplace
              * @enum {string}
              */
-            marketplace: "meesho" | "flipkart";
+            marketplace: "meesho" | "flipkart" | "amazon";
             /** Size Bytes */
             size_bytes: number;
         };
@@ -6689,7 +6689,7 @@ export interface components {
              * Marketplace
              * @enum {string}
              */
-            marketplace: "meesho" | "flipkart";
+            marketplace: "meesho" | "flipkart" | "amazon";
             /** Month */
             month: string;
             /** Replaced */
@@ -6706,7 +6706,7 @@ export interface components {
              * Marketplace
              * @enum {string}
              */
-            marketplace: "meesho" | "flipkart";
+            marketplace: "meesho" | "flipkart" | "amazon";
             /** Month */
             month: string;
         };

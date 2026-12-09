@@ -1,8 +1,9 @@
 # Marketplace payouts (feature flag `payouts.enabled`)
 
 Status: part 1 of the marketplace payout and TCS check, built behind a switch that is **off by default** (D-150,
-#647; Flipkart D-151, #650). Pankaj turns it on after testing. Kartaa reads Meesho's "Payments to date" file and
-Flipkart's "Settled transactions" report and keeps every line; there is no screen yet. The checks (unpaid orders, return claims, TCS against sales) and the Payouts page come in later parts.
+#647; Flipkart D-151, #650; Amazon D-152, #678). Pankaj turns it on after testing. Kartaa reads Meesho's "Payments to
+date" file, Flipkart's "Settled transactions" report and Amazon's Date Range Transaction report, and keeps every line;
+there is no screen yet. The checks (unpaid orders, return claims, TCS against sales) and the Payouts page come in later parts.
 
 Source: PM research 2026-12-06, feature #5; spec "Spec: marketplace payout and TCS check" (Claude Doc, 2026-12-07,
 linked from #647); Pankaj sent seven real months of Meesho payment files on 2026-12-08.
@@ -83,6 +84,32 @@ Checked on the five real files Pankaj sent (July to November 2026; two months ha
 - A file uploaded under the wrong marketplace is refused as `wrong_marketplace_meesho` or `wrong_marketplace_flipkart`
   when it reads cleanly as the other one, so the message says which to choose.
 
+## Amazon Date Range "Transaction" report: the layout read (#678)
+
+Checked on the five real monthly files Pankaj sent (July to November 2026, 65 rows). `payouts_amazon.py`.
+
+- **File:** the CSV from Seller Central, Reports, Payments, Date Range Reports, report type **Transaction** (a zip
+  holding exactly one CSV is also taken). The Summary report (a PDF of monthly totals) is not it and is refused as
+  `file_type`; its totals were used to check the reader.
+- **Layout:** 13 explanation lines above the table, each exactly as Amazon writes it, then the 29 column names. Any
+  change is `layout_changed`; a CSV that is not this report is `not_amazon_transactions`.
+- **Check:** `total` = the sum of the 13 amount columns from product sales to other, to the paisa, or the row is held.
+  All 65 real rows held.
+- **Heads:** product sales + shipping, gift wrap, promotional rebates + total sales tax liable is `sale_amount`, or
+  `return_amount` on a Refund row (GST included, as the other marketplaces report it). TCS = CGST + SGST + IGST; TDS =
+  Section 194-O. Selling, FBA and other transaction fees plus `other` are `fees`, except a SAFE-T Reimbursement's
+  `other`, which is `claims`. The reader's July totals equal Amazon's July Summary PDF line by line (sales 535.00 with
+  GST, refunds -336.00, fees -245.44, TCS -0.84, SAFE-T 28.99, transfers -70.02).
+- **Transfers:** a Transfer row is money sent to the bank, not earned. It is kept with its amount as the part
+  `transfer_to_bank`, and its settlement is 0, so the month's total is what was earned.
+- **Dates:** posted times are UTC; the payment date is the posted day in India time. Amazon writes September "Sept".
+  Transaction Status and Release Date are kept in `reasons` (deferred rows keep their release date).
+- **Key:** Amazon gives a row no id. `sub_order` is the first 40 hex characters of a SHA-256 over the posted time,
+  settlement id, type, order id, SKU, description and total, so a re-download gives the same keys; the settlement id
+  is the transaction and the Amazon order id is `order_id`. The very same row twice in one file holds both.
+- **Not kept:** buyer city, state and PIN code, and the product description of Order and Refund rows. Other rows keep
+  their description (for example "Easy Ship weight handling fees").
+
 ## Holds
 
 A held line is stored, shown in the month's `held` list with its reason, and in no total.
@@ -125,4 +152,5 @@ The month is by payment date. Money is a 2-place decimal string.
 
 - P2: the checks C1, C3, C5, C6 for Meesho and the Payouts page, from a mock first.
 - P3: Flipkart's settled transactions report: **built** (#650), the checks for Flipkart still to come with P2's.
-- P4: Amazon, P5: the remaining checks and the Excel download.
+- P4: Amazon's Date Range Transaction report: **built** (#678).
+- P5: the remaining checks and the Excel download.

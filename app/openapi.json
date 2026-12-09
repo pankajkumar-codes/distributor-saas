@@ -9484,7 +9484,8 @@
           "marketplace": {
             "enum": [
               "meesho",
-              "flipkart"
+              "flipkart",
+              "amazon"
             ],
             "title": "Marketplace",
             "type": "string"
@@ -9545,7 +9546,8 @@
           "report": {
             "enum": [
               "payments_to_date",
-              "settled_transactions"
+              "settled_transactions",
+              "transactions"
             ],
             "title": "Report",
             "type": "string"
@@ -9590,7 +9592,8 @@
           "marketplace": {
             "enum": [
               "meesho",
-              "flipkart"
+              "flipkart",
+              "amazon"
             ],
             "title": "Marketplace",
             "type": "string"
@@ -9991,7 +9994,8 @@
           "marketplace": {
             "enum": [
               "meesho",
-              "flipkart"
+              "flipkart",
+              "amazon"
             ],
             "title": "Marketplace",
             "type": "string"
@@ -10034,7 +10038,8 @@
           "marketplace": {
             "enum": [
               "meesho",
-              "flipkart"
+              "flipkart",
+              "amazon"
             ],
             "title": "Marketplace",
             "type": "string"

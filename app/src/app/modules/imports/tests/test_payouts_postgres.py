@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.modules.imports import payouts_meesho as m
 
 from .conftest import PG_ADMIN_URL, new_business, scalar
+from . import test_payouts_amazon as amz
 from . import test_payouts_flipkart as fk
 from .test_payouts_meesho import line, workbook, zipped
 from .test_uploads_postgres import get, post, run_jobs, shop  # noqa: F401  (shop is a fixture)
@@ -43,7 +44,7 @@ def upload(shop_, content: bytes, name="meesho_PREVIOUS_PAYMENT.zip", sub="alice
                    key=uuid.uuid4().hex)
     assert started.status_code == 201, started.text
     up = started.json()["upload"]
-    assert pg.client.post(up["url"], data=up["fields"], files={"file": (name, content, ZIP)}).status_code == 204
+    assert pg.client.post(up["url"], data=up["fields"], files={"file": (name, content, up["fields"].get("Content-Type", ZIP))}).status_code == 204
     file_id = started.json()["file_id"]
     assert post(pg, f"/api/v1/b/{biz}/payouts/files/{file_id}/complete", sub=sub).status_code == 202
     run_jobs(shop_)
@@ -129,12 +130,12 @@ def test_refused_files(on):
                        ({"marketplace": "meesho", "file_name": "p.zip", "size_bytes": 10 ** 9}, "file_too_large")]:
         r = post(pg, f"/api/v1/b/{biz}/payouts/files", body, key=uuid.uuid4().hex)
         assert (r.status_code, r.json()["error"]["code"]) == (422, code)
-    r = post(pg, f"/api/v1/b/{biz}/payouts/files", {"marketplace": "amazon", "file_name": "p.zip", "size_bytes": 10},
+    r = post(pg, f"/api/v1/b/{biz}/payouts/files", {"marketplace": "ajio", "file_name": "p.zip", "size_bytes": 10},
              key=uuid.uuid4().hex)
     assert r.status_code == 422
     for month in ("2026-13", "26-08", "x"):
         assert get(pg, f"/api/v1/b/{biz}/payouts/meesho/months/{month}").status_code == 404
-    assert get(pg, f"/api/v1/b/{biz}/payouts/amazon/months/2026-08").status_code == 404
+    assert get(pg, f"/api/v1/b/{biz}/payouts/ajio/months/2026-08").status_code == 404
 
 
 def test_roles(on):
@@ -203,5 +204,31 @@ def test_a_flipkart_file_is_read_beside_meesho_and_each_month_is_its_own(on):
     wrong = upload(on, fk.workbook([fk.line()]), name="settled.xlsx")
     assert wrong["reject_reason"] == "wrong_marketplace_flipkart"
     assert "choose Flipkart" in wrong["reject_message"]
-    body = {"marketplace": "amazon", "file_name": "a.zip", "size_bytes": 10}
+    body = {"marketplace": "ajio", "file_name": "a.zip", "size_bytes": 10}
     assert post(pg, f"/api/v1/b/{biz}/payouts/files", body, key=uuid.uuid4().hex).status_code == 422
+
+
+def test_an_amazon_report_is_read_and_transfers_are_not_earnings(on):
+    pg, biz, _ = on
+    rows = [amz.row(**amz.SALE),
+            amz.row(kind="Shipping Services", sku="", description="Easy Ship weight handling fees",
+                    **{"other transaction fees": "-64.90"}),
+            amz.row(kind="Transfer", order="", sku="", description="To account ending with: 000",
+                    posted="29 Oct 2026 11:47:11 pm UTC", other="-100.00"),
+            amz.row(sku="SKU-9", total="1.00", **amz.SALE)]
+    f = upload(on, amz.report(rows), name="2026OctMonthlyUnifiedTransaction.csv", marketplace="amazon")
+    assert (f["status"], f["report"], f["line_count"], f["held_count"]) == ("read", "transactions", 4, 1)
+    mo = get(pg, f"/api/v1/b/{biz}/payouts/amazon/months/2026-10").json()
+    assert mo["totals"] == {"final_settlement": "130.90", "sale_amount": "199.00", "return_amount": "0.00",
+                            "fees": "-67.26", "tcs": "-0.84", "tds": "0.00", "compensation": "0.00",
+                            "claims": "0.00", "recovery": "0.00"}
+    transfer = next(ln for ln in mo["lines"] if ln["price_type"] == "Transfer")
+    assert (transfer["final_settlement"], transfer["parts"]) == ("0.00", {"transfer_to_bank": "-100.00"})
+    assert transfer["payment_date"] == "2026-10-30" and "transfers to your bank" in mo["estimate_note"]
+    assert {ln["order_id"] for ln in mo["lines"] if ln["price_type"] == "Order"} == {"111-1111111-1111111"}
+    assert mo["held"][0]["hold"] == "parts_dont_add_up"
+    stored = pg.owner.connect().execute(text("select row_to_json(l)::text from imports.payout_lines l")).scalars().all()
+    assert "MADE-UP" not in str(stored) and "Made-up product" not in str(stored)
+    # The same report uploaded as Flipkart names Amazon.
+    wrong = upload(on, amz.report(rows[:1]), name="t.csv", marketplace="flipkart")
+    assert wrong["reject_reason"] == "wrong_marketplace_amazon"

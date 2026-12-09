@@ -29,16 +29,17 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import payouts_flipkart, payouts_meesho, purchases
+from . import payouts_amazon, payouts_flipkart, payouts_meesho, purchases
 from .reading import MB
 
 # Each marketplace Kartaa can read payout files from, and its reader.
-READERS = {payouts_meesho.MARKETPLACE: payouts_meesho, payouts_flipkart.MARKETPLACE: payouts_flipkart}
+READERS = {payouts_meesho.MARKETPLACE: payouts_meesho, payouts_flipkart.MARKETPLACE: payouts_flipkart,
+           payouts_amazon.MARKETPLACE: payouts_amazon}
 
 MAX_FILE_NAME = purchases.MAX_FILE_NAME
 FLAG = "payouts.enabled"
 REJECT_MESSAGES = {
-    "file_type": "Upload the zip or Excel file you downloaded from the marketplace's payments page.",
+    "file_type": "Upload the zip, Excel or CSV file you downloaded from the marketplace's payments page.",
     "bad_zip": "This zip should hold one Excel file, as the marketplace gives it. Download it again and upload it as"
                " it is.",
     "not_meesho_payments": "This isn't a Meesho payments file. On Meesho, open Payments, download Payments to date and"
@@ -48,6 +49,9 @@ REJECT_MESSAGES = {
     "layout_changed": "This payments file isn't in the layout we know. It may have changed. Contact support, so"
                       " we can check it before reading it.",
     "wrong_marketplace_meesho": "This is a Meesho payments file. Upload it again and choose Meesho.",
+    "not_amazon_transactions": "This isn't an Amazon Transaction report. In Seller Central, open Reports, Payments,"
+                               " Date Range Reports, generate a Transaction report and upload that CSV.",
+    "wrong_marketplace_amazon": "This is an Amazon Transaction report. Upload it again and choose Amazon.",
     "wrong_marketplace_flipkart": "This is a Flipkart settlement file. Upload it again and choose Flipkart.",
     "too_many_lines": "This file has more lines than we can read at once. Download a shorter date range.",
     "already_uploaded": "You have already uploaded this exact file.",
@@ -127,12 +131,12 @@ def list_files(uow: UnitOfWork, limit: int) -> list[PayoutFile]:
 
 def start(uow: UnitOfWork, marketplace: str, file_name: str, size_bytes: int, today: date) -> PayoutFile:
     if marketplace not in READERS:
-        raise Invalid("marketplace_not_supported", "Only Meesho and Flipkart payment files can be read so far",
+        raise Invalid("marketplace_not_supported", "Only Meesho, Flipkart and Amazon payment files can be read so far",
                       field="marketplace")
     name = (file_name or "").strip()
     if not name or len(name) > MAX_FILE_NAME or not name.isprintable():
         raise Invalid("file_name_invalid", "Give the file's name", field="file_name")
-    if not name.lower().endswith((".zip", ".xlsx")):
+    if not name.lower().endswith((".zip", ".xlsx", ".csv")):
         raise Invalid("file_type_not_allowed", REJECT_MESSAGES["file_type"], field="file_name")
     most = int(value_on(uow.tx, "imports.max_file_bytes", today))
     if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or not 0 < size_bytes <= most:

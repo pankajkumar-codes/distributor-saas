@@ -468,3 +468,6 @@
 - path: app/src/app/modules/imports/payouts_flipkart.py
   value: "2"
   reason: "heading rows above the lines on Flipkart's Orders sheet (group headings, column names); file layout, not a tax rule"
+- path: app/src/app/modules/imports/payouts_amazon.py
+  value: "40"
+  reason: "length of an Amazon payout row's key, cut from a SHA-256 hex digest to fit sub_order varchar(40); schema, not a tax rule"

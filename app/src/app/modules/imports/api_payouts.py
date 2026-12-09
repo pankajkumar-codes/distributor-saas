@@ -29,7 +29,7 @@ CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
 VIEW = [Depends(require(Permission.UPLOADS_VIEW))]
 RECENT_FILES = 20  # uploads listed under the upload box, newest first
 Today = Annotated[Clock, Depends(get_clock)]
-Marketplace = Literal["meesho", "flipkart"]
+Marketplace = Literal["meesho", "flipkart", "amazon"]
 
 
 def _m(x: Decimal | None) -> str | None:
@@ -63,7 +63,7 @@ class PayoutFileOut(BaseModel):
     id: str
     file_name: str
     marketplace: Marketplace
-    report: Literal["payments_to_date", "settled_transactions"]
+    report: Literal["payments_to_date", "settled_transactions", "transactions"]
     status: Literal["pending", "received", "read", "rejected"]
     reject_reason: str | None
     reject_message: str | None
@@ -141,10 +141,14 @@ class PayoutMonthOut(BaseModel):
     held: list[PayoutLineOut]
 
 
+CONTENT_TYPES = {"zip": "application/zip", "csv": "text/csv",
+                 "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 NOT_SALES = "Payouts are not sales: nothing here changes your GST returns."
 ESTIMATE_NOTES = {
     "meesho": f"Meesho says these amounts are estimates that can change once logistics costs are set. {NOT_SALES}",
     "flipkart": f"These are payments Flipkart has settled, as its report shows them. {NOT_SALES}",
+    "amazon": f"These are amounts Amazon posted to your account; transfers to your bank are shown but not counted as"
+              f" earnings. {NOT_SALES}",
 }
 
 
@@ -194,8 +198,7 @@ def start_file(body: PayoutFileStartIn, request: Request, uow: BusinessUoW, cloc
     f = payouts.get_file(uow, parse_id(done["file_id"]))
     if f.status != "pending":
         raise Conflict("upload_already_started", "This upload has already moved on. Start a new one")
-    kind = "application/zip" if f.file_name.lower().endswith(".zip") else \
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    kind = CONTENT_TYPES[f.file_name.lower().rsplit(".", 1)[-1]]
     post = storage.get_store().presign_post(uow.principal.business_id, f.s3_key, max_bytes=f.size_bytes,
                                            content_type=kind)
     return PayoutFileStartOut(file_id=str(f.id), upload=PayoutPresignedPostOut(url=post.url, fields=post.fields,
