@@ -91,7 +91,7 @@ def start(caller: Caller, email: str, request_id: str, mail: Mailer, today: date
             {"i": uuid7(), "e": email, "h": digest, "t": timedelta(minutes=terms.ttl_minutes), "m": terms.max_tries},
         ).scalar()
         if issued:
-            send_after_commit(uow, mail, "totp_recovery_code", email, {"code": code})
+            send_after_commit(uow, mail, "totp_recovery_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
     return terms
 
 

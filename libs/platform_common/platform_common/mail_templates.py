@@ -1,83 +1,203 @@
-"""The emails the mailer Lambda sends (LLD-1 §2 mailer/templates), as plain text.
+"""The emails the mailer Lambda sends (LLD-1 §2 mailer/templates, #676).
 
-The wording is a first draft for the PO to review; it names no product (not chosen yet)
-and no code lifetime (that is refdata). A code never appears in a subject line, which
-mail apps show in notifications and lists.
+Every email is written once as structured content (`_Email`) and rendered twice from the same words: a branded HTML
+part (one shared layout, email-safe tables and inline styles) and a plain-text part for mail apps that show no HTML.
+SES sends both as multipart/alternative.
 
-`render` is also the check every Mailer runs before a message leaves the request, so a
-missing, extra or non-string parameter fails in tests rather than in the mailer.
+Rules the templates keep:
+- A code never appears in a subject line or the inbox preview line, which mail apps show in notifications and lists.
+- Every parameter is a one-line string; in HTML it is escaped, so a business or person's name can't add markup.
+- Nothing visible is a placeholder (#658): the footer names only what exists (the support address, the site).
+
+`render` is also the check every Mailer runs before a message leaves the request, so a missing, extra or non-string
+parameter fails in tests rather than in the mailer.
 """
 
+import html
+import os
+from dataclasses import dataclass, field
 from string import Template
 
-_IGNORE = "If this wasn't you, you can ignore this email."
-_SECURE = "If you didn't do this, reset your password now."
+# The support address and the site. SUPPORT_EMAIL is the same value as `support_contact` in landing/site.config.json
+# (a test checks they match).
+SUPPORT_EMAIL = "support@kartaa.co.in"
+DEFAULT_ORIGIN = "https://kartaa.co.in"
+# Served from web/public/email/; versioned, because the site caches everything but index.html for a year.
+LOGO_PATH = "/email/kartaa-logo-v1.png"
+LOGO_WIDTH, LOGO_HEIGHT = 136, 32
 
-# name -> (subject, body, defaults for parameters that may be empty)
-_TEMPLATES: dict[str, tuple[str, str, dict[str, str]]] = {
-    "signup_code": ("Your sign-up code", f"Your sign-up code is $code.\n\n{_IGNORE}", {}),
-    "already_registered": (
-        "You already have an account",
-        "Someone, perhaps you, tried to sign up with this email address. You already have an account:"
-        f" sign in, or reset your password if you've forgotten it.\n\n{_IGNORE}",
-        {},
+# Brand tokens (web/src/styles.css, mocks v16).
+_ACCENT, _ACCENT_SOFT, _INK, _MUTED, _FAINT = "#0f5f57", "#e8f3f1", "#111111", "#5b5b5b", "#767676"
+_LINE, _PAGE = "#e3e3e3", "#f4f4f4"
+_SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+_MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono','Courier New',monospace"
+
+_IGNORE = "If this wasn't you, you can ignore this email."
+_SECURE = "If you didn't do this, reset your password now and contact support."
+
+
+@dataclass(frozen=True)
+class _Email:
+    subject: str
+    preheader: str  # the grey line after the subject in an inbox list: never a code
+    heading: str
+    intro: tuple[str, ...]  # paragraphs before the code or button
+    code: bool = False  # show $code large, with "valid for $minutes minutes"
+    button: tuple[str, str] | None = None  # (label, url); the url may be "$link" or "{origin}/path"
+    outro: tuple[str, ...] = ()  # paragraphs after the code or button
+    note: str = _IGNORE  # the small line before the footer
+    reason: str = "You got this email because someone used this address on Kartaa."
+    defaults: dict[str, str] = field(default_factory=dict)  # for params that may be empty
+    optional: frozenset[str] = frozenset()  # params an older queued message may lack
+
+
+_CODE_OPTIONAL = frozenset({"minutes"})  # messages queued before #676 carry only "code"
+
+_TEMPLATES: dict[str, _Email] = {
+    "signup_code": _Email(
+        subject="Your Kartaa sign-up code",
+        preheader="Use this code to finish creating your Kartaa account.",
+        heading="Confirm your email",
+        intro=("Enter this code on the sign-up page to finish creating your Kartaa account.",),
+        code=True,
+        outro=("Don't share this code with anyone. Kartaa will never ask you for it by phone, chat or email.",),
+        optional=_CODE_OPTIONAL,
     ),
-    "reset_code": (
-        "Your password reset code",
-        f"Your password reset code is $code.\n\n{_IGNORE} Your password hasn't changed.",
-        {},
+    "already_registered": _Email(
+        subject="You already have a Kartaa account",
+        preheader="Sign in, or reset your password if you've forgotten it.",
+        heading="You already have an account",
+        intro=(
+            "Someone, perhaps you, tried to sign up with this email address. You already have a Kartaa account,"
+            " so there's nothing to create.",
+        ),
+        button=("Sign in to Kartaa", "{origin}/signin"),
+        outro=("Forgotten your password? Reset it here: {origin}/reset",),
     ),
-    "reset_no_account": (
-        "Password reset",
-        "Someone asked to reset the password for this email address, but no account uses it."
-        f" If that was you, you may have signed up with a different address.\n\n{_IGNORE}",
-        {},
+    "reset_code": _Email(
+        subject="Your Kartaa password reset code",
+        preheader="Use this code to choose a new password.",
+        heading="Reset your password",
+        intro=("Enter this code on the reset page to choose a new password.",),
+        code=True,
+        outro=("Don't share this code with anyone. Kartaa will never ask you for it by phone, chat or email.",),
+        note=f"{_IGNORE} Your password hasn't changed.",
+        optional=_CODE_OPTIONAL,
     ),
-    "password_changed": (
-        "Your password was changed",
-        f"Your password was just changed, and you've been signed out everywhere else.\n\n{_SECURE}",
-        {},
+    "reset_no_account": _Email(
+        subject="Kartaa password reset",
+        preheader="No Kartaa account uses this email address.",
+        heading="No account with this email",
+        intro=(
+            "Someone asked to reset the password for this email address, but no Kartaa account uses it."
+            " If that was you, you may have signed up with a different address.",
+        ),
+        button=("Create an account", "{origin}/signup"),
     ),
-    "totp_on": ("Two-step sign-in is on", f"Two-step sign-in with an authenticator app is now on.\n\n{_SECURE}", {}),
-    "totp_off": ("Two-step sign-in is off", f"Two-step sign-in with an authenticator app is now off.\n\n{_SECURE}", {}),
+    "password_changed": _Email(
+        subject="Your Kartaa password was changed",
+        preheader="You've been signed out everywhere else.",
+        heading="Your password was changed",
+        intro=("Your Kartaa password was just changed, and you've been signed out everywhere else.",),
+        button=("Reset your password", "{origin}/reset"),
+        note=_SECURE,
+        reason="You got this email because it's about the security of your Kartaa account.",
+    ),
+    "totp_on": _Email(
+        subject="Two-step sign-in is on",
+        preheader="Your Kartaa account now asks for a code from your authenticator app.",
+        heading="Two-step sign-in is on",
+        intro=(
+            "Two-step sign-in with an authenticator app is now on. Each time you sign in, Kartaa will ask for"
+            " the code your app shows.",
+        ),
+        button=("Reset your password", "{origin}/reset"),
+        note=_SECURE,
+        reason="You got this email because it's about the security of your Kartaa account.",
+    ),
+    "totp_off": _Email(
+        subject="Two-step sign-in is off",
+        preheader="Your Kartaa account no longer asks for an authenticator code.",
+        heading="Two-step sign-in is off",
+        intro=("Two-step sign-in with an authenticator app is now off. You can turn it on again from your profile.",),
+        button=("Reset your password", "{origin}/reset"),
+        note=_SECURE,
+        reason="You got this email because it's about the security of your Kartaa account.",
+    ),
     # TOTP recovery by support (LLD-2 §6.3). The code goes only to the account's address; the
     # user reads it to support, never the other way round.
-    "totp_recovery_code": (
-        "Your code for support",
-        "Support is helping you turn off two-step sign-in. Your code is $code.\n\nRead it to the support"
-        " person only if you contacted support yourself. If you didn't, ignore this email: nothing changes"
-        " without the code.",
-        {},
+    "totp_recovery_code": _Email(
+        subject="Your code for Kartaa support",
+        preheader="Read this code to support only if you contacted them yourself.",
+        heading="Your code for support",
+        intro=("Kartaa support is helping you turn off two-step sign-in. Here is your code.",),
+        code=True,
+        outro=("Read it to the support person only if you contacted support yourself.",),
+        note="If you didn't contact support, ignore this email: nothing changes without the code.",
+        reason="You got this email because it's about the security of your Kartaa account.",
+        optional=_CODE_OPTIONAL,
     ),
-    "totp_off_by_support": (
-        "Support turned off two-step sign-in",
-        "Support removed two-step sign-in from your account, and you've been signed out everywhere."
-        f" Sign in with your password and turn it on again from your profile.\n\n{_SECURE}",
-        {},
+    "totp_off_by_support": _Email(
+        subject="Support turned off two-step sign-in",
+        preheader="Sign in with your password and turn it on again from your profile.",
+        heading="Support turned off two-step sign-in",
+        intro=(
+            "Kartaa support removed two-step sign-in from your account, and you've been signed out everywhere."
+            " Sign in with your password and turn it on again from your profile.",
+        ),
+        button=("Sign in to Kartaa", "{origin}/signin"),
+        note=_SECURE,
+        reason="You got this email because it's about the security of your Kartaa account.",
     ),
     # Local demo only (never sent in AWS: see identity/demo_hint.py). The fake provider's two-step code is not what an
     # authenticator app shows, so the demo prints it where the sign-up codes are printed.
-    "demo_totp_code": ("Local demo: your two-step code", "Local demo only. Your two-step code is $code.", {}),
-    "invitation": (
-        "$inviter_name invited you to join $business_name",
-        "$inviter_name invited you to join $business_name as $role_label.\n\nAccept the invitation: $link\n\n"
-        "If you weren't expecting this, you can ignore this email.",
-        {"business_name": "their business"},
+    "demo_totp_code": _Email(
+        subject="Local demo: your two-step code",
+        preheader="Local demo only.",
+        heading="Local demo: your two-step code",
+        intro=("Local demo only. Enter this two-step code to sign in.",),
+        code=True,
+        note="This email is only sent by the local demo.",
+        optional=_CODE_OPTIONAL,
+    ),
+    "invitation": _Email(
+        subject="$inviter_name invited you to join $business_name on Kartaa",
+        preheader="Accept the invitation to start working together on Kartaa.",
+        heading="You're invited to $business_name",
+        intro=("$inviter_name invited you to join $business_name on Kartaa as $role_label.",),
+        button=("Accept the invitation", "$link"),
+        note="If you weren't expecting this, you can ignore this email.",
+        reason="You got this email because a Kartaa user invited this address.",
+        defaults={"business_name": "their business"},
     ),
     # Due-date reminders (issue #616, D-143), to each owner of the business. "when": "due in 3 days", "due today",
     # "overdue"; "due_line": "is due on 11-12-2026" or "was due on ... and is not marked filed in Kartaa yet";
     # "settings_link": the owner's on/off setting (#622).
-    "return_due": (
-        "$form_name for $period_label is $when",
-        "$business_name: $form_name for $period_label $due_line.\n\nSee what is ready and get your files in Kartaa:"
-        " $link\n\nFiled it outside Kartaa already? Mark it filed in Kartaa and the reminders stop for that return."
-        "\n\nYou get this email because you own $business_name in Kartaa. To stop these emails, turn them off in"
-        " Settings > Email reminders: $settings_link",
-        {},
+    "return_due": _Email(
+        subject="$form_name for $period_label is $when",
+        preheader="$business_name: $form_name for $period_label $due_line.",
+        heading="$form_name for $period_label is $when",
+        intro=("$business_name: $form_name for $period_label $due_line.", "See what is ready and get your files in Kartaa."),
+        button=("Open your return", "$link"),
+        outro=("Filed it outside Kartaa already? Mark it filed in Kartaa and the reminders stop for that return.",),
+        note="To stop these emails, turn them off in Settings > Email reminders: $settings_link",
+        reason="You got this email because you own $business_name in Kartaa.",
     ),
 }
 
 TEMPLATES = frozenset(_TEMPLATES)
+
+
+@dataclass(frozen=True)
+class RenderedEmail:
+    subject: str
+    text: str
+    html: str
+
+
+def origin() -> str:
+    """The site the links and the logo point at: APP_ORIGIN (https://kartaa.co.in in production, D-148)."""
+    return (os.environ.get("APP_ORIGIN") or DEFAULT_ORIGIN).rstrip("/")
 
 
 def _one_line(value: str) -> str:
@@ -85,13 +205,178 @@ def _one_line(value: str) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in value).split())
 
 
-def render(template: str, params: dict[str, str]) -> tuple[str, str]:
-    """(subject, body). Raises ValueError for an unknown template or wrong parameters."""
+def _all_text(e: _Email) -> str:
+    parts = [e.subject, e.preheader, e.heading, *e.intro, *e.outro, e.note, e.reason]
+    if e.button:
+        parts += list(e.button)
+    return "\n".join(parts) + ("\n$code" if e.code else "")
+
+
+def _expected(e: _Email) -> set[str]:
+    return set(Template(_all_text(e)).get_identifiers()) | (set(e.optional) if e.code else set())
+
+
+def _values(template: str, params: dict[str, str]) -> tuple[_Email, dict[str, str]]:
     if template not in _TEMPLATES:
         raise ValueError(f"unknown mail template {template!r}")
-    subject, body, defaults = _TEMPLATES[template]
-    expected = set(Template(subject).get_identifiers()) | set(Template(body).get_identifiers())
-    if set(params) != expected or not all(isinstance(v, str) for v in params.values()):
+    e = _TEMPLATES[template]
+    expected = _expected(e)
+    given = set(params)
+    if not (expected - e.optional <= given <= expected) or not all(isinstance(v, str) for v in params.values()):
         raise ValueError(f"mail template {template!r} takes exactly the string params {sorted(expected)}")
-    values = {k: _one_line(v) or defaults.get(k, "") for k, v in params.items()}
-    return Template(subject).substitute(values), Template(body).substitute(values)
+    values = {k: _one_line(v) or e.defaults.get(k, "") for k, v in params.items()}
+    return e, values
+
+
+def _fill(s: str, values: dict[str, str], site: str) -> str:
+    return Template(s.replace("{origin}", site)).substitute(values)
+
+
+def _expiry(values: dict[str, str]) -> str:
+    minutes = values.get("minutes", "")
+    if minutes.isdigit():
+        return f"This code is valid for {minutes} minute{'s' if minutes != '1' else ''}."
+    return "This code is valid for a short time only."
+
+
+def render(template: str, params: dict[str, str]) -> tuple[str, str]:
+    """(subject, plain-text body). Raises ValueError for an unknown template or wrong parameters."""
+    r = render_email(template, params)
+    return r.subject, r.text
+
+
+def render_email(template: str, params: dict[str, str]) -> RenderedEmail:
+    """The subject, the plain-text part and the HTML part. Raises ValueError like `render`."""
+    e, values = _values(template, params)
+    site = origin()
+    fill = lambda s: _fill(s, values, site)  # noqa: E731
+    subject = fill(e.subject)
+    return RenderedEmail(subject, _text(e, values, fill, site), _html(e, values, fill, site, subject))
+
+
+def _text(e: _Email, values: dict[str, str], fill, site: str) -> str:
+    out = [fill(e.heading), *(fill(p) for p in e.intro)]
+    if e.code:
+        out += [f"Your code: {values['code']}", _expiry(values)]
+    if e.button:
+        out.append(f"{fill(e.button[0])}: {fill(e.button[1])}")
+    out += [fill(p) for p in e.outro]
+    out.append(fill(e.note))
+    out.append(
+        "--\nKartaa: GST invoicing and filing\n"
+        f"Need help? Write to {SUPPORT_EMAIL}\n{site}\n{fill(e.reason)}"
+    )
+    return "\n\n".join(out) + "\n"
+
+
+def _esc(s: str) -> str:
+    return html.escape(s, quote=True)
+
+
+def _linkify(text: str, site: str) -> str:
+    """Escape a paragraph, and turn a trailing URL on our site (or the $link params, already on it) into a link."""
+    head, sep, tail = text.rpartition(": ")
+    if sep and tail.startswith(("https://", "http://")) and " " not in tail:
+        return f'{_esc(head)}: <a href="{_esc(tail)}" style="color:{_ACCENT};text-decoration:underline;">{_esc(tail)}</a>'
+    return _esc(text)
+
+
+def _p(content_html: str, *, size: int = 16, color: str = _INK, margin: str = "0 0 16px") -> str:
+    return (
+        f'<p style="margin:{margin};font-family:{_SANS};font-size:{size}px;line-height:1.55;color:{color};">'
+        f"{content_html}</p>"
+    )
+
+
+def _html(e: _Email, values: dict[str, str], fill, site: str, subject: str) -> str:
+    body: list[str] = [
+        f'<h1 style="margin:0 0 16px;font-family:{_SANS};font-size:22px;line-height:1.3;font-weight:700;color:{_INK};">'
+        f"{_esc(fill(e.heading))}</h1>"
+    ]
+    body += [_p(_linkify(fill(p), site)) for p in e.intro]
+    if e.code:
+        body.append(
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;">'
+            f'<tr><td class="code" align="center" style="background:{_ACCENT_SOFT};border:1px solid #c9e2de;border-radius:8px;'
+            f'padding:16px 28px;font-family:{_MONO};font-size:34px;line-height:1.1;font-weight:700;'
+            f'letter-spacing:8px;color:{_ACCENT};">{_esc(values["code"])}</td></tr></table>'
+        )
+        body.append(_p(f"<strong>{_esc(_expiry(values))}</strong>", size=14, color=_MUTED))
+    if e.button:
+        label, url = fill(e.button[0]), fill(e.button[1])
+        body.append(
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 12px;">'
+            f'<tr><td align="center" bgcolor="{_ACCENT}" style="border-radius:6px;background:{_ACCENT};">'
+            f'<a href="{_esc(url)}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:{_SANS};'
+            f'font-size:16px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:6px;">'
+            f"{_esc(label)}</a></td></tr></table>"
+        )
+        body.append(
+            _p(
+                "Or open this link: "
+                f'<a href="{_esc(url)}" style="color:{_ACCENT};text-decoration:underline;word-break:break-all;">'
+                f"{_esc(url)}</a>",
+                size=13,
+                color=_FAINT,
+                margin="0 0 20px",
+            )
+        )
+    body += [_p(_linkify(fill(p), site), size=15, color=_MUTED) for p in e.outro]
+    body.append(
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+        f'<td style="border-top:1px solid {_LINE};padding-top:16px;">'
+        + _p(_linkify(fill(e.note), site), size=14, color=_MUTED, margin="0")
+        + "</td></tr></table>"
+    )
+    logo = _esc(site + LOGO_PATH)
+    support = (
+        f'Need help? Write to <a href="mailto:{SUPPORT_EMAIL}" style="color:{_ACCENT};text-decoration:underline;">'
+        f"{SUPPORT_EMAIL}</a>"
+    )
+    footer = (
+        _p(support, size=13, color=_MUTED, margin="0 0 6px")
+        + _p(_esc(fill(e.reason)), size=12, color=_FAINT, margin="0 0 6px")
+        + _p(
+            f'<a href="{_esc(site)}" style="color:{_FAINT};text-decoration:underline;">Kartaa</a>'
+            " &middot; GST invoicing and filing",
+            size=12,
+            color=_FAINT,
+            margin="0",
+        )
+    )
+    # Hidden preview text, padded so the mail app doesn't pull body text (the code) into the inbox preview.
+    pad = "&#847;&zwnj;&nbsp;" * 60
+    return f"""<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{_esc(subject)}</title>
+<style>@media only screen and (max-width:480px){{.card{{padding:24px 20px 22px !important;}}.code{{font-size:28px !important;letter-spacing:6px !important;padding:14px 20px !important;}}}}</style>
+<!--[if mso]><style>table,td,p,a,h1{{font-family:Arial,sans-serif !important;}}</style><![endif]-->
+</head>
+<body style="margin:0;padding:0;background:{_PAGE};-webkit-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:{_PAGE};">{_esc(fill(e.preheader))}{pad}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{_PAGE}" style="background:{_PAGE};">
+<tr><td align="center" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+<tr><td style="padding:4px 8px 16px;">
+<a href="{_esc(site)}" style="text-decoration:none;"><img src="{logo}" width="{LOGO_WIDTH}" height="{LOGO_HEIGHT}" alt="Kartaa" style="display:block;border:0;outline:none;width:{LOGO_WIDTH}px;height:{LOGO_HEIGHT}px;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:{_ACCENT};"></a>
+</td></tr>
+<tr><td class="card" bgcolor="#ffffff" style="background:#ffffff;border:1px solid {_LINE};border-top:4px solid {_ACCENT};border-radius:8px;padding:32px 32px 28px;">
+{''.join(body)}
+</td></tr>
+<tr><td style="padding:20px 8px 8px;">
+{footer}
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>
+"""

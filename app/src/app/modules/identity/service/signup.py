@@ -109,7 +109,7 @@ def request_code(
                 "m": terms.max_tries,
             },
         )
-        send_after_commit(uow, mail, "signup_code", email, {"code": code})
+        send_after_commit(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
     return terms
 
 

@@ -91,7 +91,8 @@ class S3ObjectStore:
 
 
 class SesSender:
-    """Sends one plain-text email through SES v2 from our verified domain. The mailer
+    """Sends one email through SES v2 from our verified domain: the plain-text part, and the HTML part when given
+    (SES builds multipart/alternative from the two, #676). The mailer
     Lambda's role may call ses:SendEmail on that identity, and (for the SES sandbox's
     recipient check, #665) on the account's other identities only as no-reply@ that domain."""
 
@@ -99,12 +100,14 @@ class SesSender:
         self.from_address = from_address
         self.client = client or boto3.client("sesv2", config=client_config())
 
-    def send(self, to: str, subject: str, body: str) -> str:
+    def send(self, to: str, subject: str, body: str, html: str | None = None) -> str:
+        parts = {"Text": {"Data": body, "Charset": "UTF-8"}}
+        if html:
+            parts["Html"] = {"Data": html, "Charset": "UTF-8"}
         r = self.client.send_email(
             FromEmailAddress=self.from_address,
             Destination={"ToAddresses": [to]},
-            Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"},
-                                "Body": {"Text": {"Data": body, "Charset": "UTF-8"}}}},
+            Content={"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"}, "Body": parts}},
         )
         return r["MessageId"]
 
