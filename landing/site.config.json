@@ -1,10 +1,10 @@
 {
-  "_note": "Every placeholder for the landing page lives here. A value that starts with TODO shows on the page as a visible TODO marker. Replace it with the real text or link; nothing else needs to change.",
+  "_note": "Every changeable value on the landing page lives here. An empty value (or one still starting with TODO) is left off the page entirely, and the build check fails if TODO text reaches the page (#658). legal_entity shows after '© 2026 Kartaa'; privacy_url and terms_url show as footer links once the pages exist.",
   "signup_url": "/signup",
   "signin_url": "/signin",
   "support_contact": "support@kartaa.co.in",
-  "legal_entity": "TODO: legal entity name to confirm",
-  "privacy_url": "TODO: link to the privacy policy once it exists",
-  "terms_url": "TODO: link to the terms of use once they exist",
+  "legal_entity": "",
+  "privacy_url": "",
+  "terms_url": "",
   "hosting_line": "Your GST and invoice data is stored in India, on Amazon Web Services in Mumbai."
 }

@@ -294,7 +294,7 @@ describe("the issued invoice page", () => {
   it.each([
     [{}, "Where the goods are delivered."],
     [{ pos_basis: "third_party" }, /goods went to another person on the buyer's direction \("Goods go to a third party, not the buyer" was ticked\)/],
-    [{ pos_basis: "customer_collects" }, /the buyer collects the goods .* CA to confirm/],
+    [{ pos_basis: "customer_collects" }, /the buyer collects the goods .* Ask your CA if unsure/],
     [{ pos_basis: "buyer_address" }, "The buyer has no GSTIN: their delivery address, or billing address if none."],
     [{ pos_basis: "override", pos_override_reason: "Goods handed over in Kolkata" }, "Chosen by hand on the draft. Reason given: Goods handed over in Kolkata"],
   ])("says why the place of supply was chosen (%o)", async (body, text) => {

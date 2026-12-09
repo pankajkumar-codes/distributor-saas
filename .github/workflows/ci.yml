@@ -161,6 +161,9 @@ jobs:
         run: |
           node landing/build.mjs --check
           node infra/modules/cdn/routing.test.mjs
+      - name: No placeholder text (TODO, TBD, FIXME, lorem ipsum) in what customers see (#658)
+        working-directory: .
+        run: node web/scripts/check-no-placeholders.mjs web/dist landing/dist
 
   web-e2e:
     # The sign-up flow in a real browser at 360 px and 1280 px, against the API on real

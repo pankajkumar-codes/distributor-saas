@@ -3,7 +3,7 @@
 A static page, separate from the app bundle. For the test launch it is served with the app from S3 + CloudFront at `https://kartaa.co.in` (D-148, `docs/RUNBOOK.md`); not deployed yet.
 
 - `index.template.html` and `styles.css`: the page. Light or dark follows the device; phone and desktop layouts. No scripts, no third-party fonts or analytics, no tenant data.
-- `site.config.json`: the one place for sign-up and sign-in addresses and every placeholder (support contact, legal entity, privacy and terms links, hosting wording). A value starting with `TODO` shows on the page as a visible TODO marker.
+- `site.config.json`: the one place for sign-up and sign-in addresses and every placeholder (support contact, legal entity, privacy and terms links, hosting wording). An empty value is left off the page; the build check fails if TODO text reaches the page (#658).
 - `shots/`: three screenshots of the product with made-up data (the GSTR-1 screen, Home, a new invoice), 1600 px wide. Retake them from the local demo when those screens change, and keep the words "made-up data" beside them.
 - `build.mjs`: `node landing/build.mjs --check` writes `landing/dist/` (ignored by git) and fails if the output has a script, a third-party URL, an unfilled placeholder, or a picture that is missing or has no description. The two fonts are copied from `web/node_modules` (run `npm ci` in `web/` first).
 

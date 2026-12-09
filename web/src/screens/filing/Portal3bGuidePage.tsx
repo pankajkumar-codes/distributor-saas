@@ -81,7 +81,7 @@ export function Portal3bGuidePage() {
             ))}
           </ol>
           <p className="pad hint">
-            Draft wording. The step order and screen names are checked against the live portal before launch, in the same test as the GSTR-1 guide. The official GSTR-3B Excel utility can also make a file for the portal's offline upload, for Tables 3.1, 3.1.1 and 3.2 only. Whether we offer that file in a later release is not decided.{" "}
+            The step order and screen names have not yet been checked on the live portal, so the portal's own screens may differ slightly. The official GSTR-3B Excel utility can also make a file for the portal's offline upload, for Tables 3.1, 3.1.1 and 3.2 only; Kartaa does not make that file.{" "}
             <span className="chip chip-warn">Not checked</span> We have not tried that utility.
           </p>
         </Panel>
