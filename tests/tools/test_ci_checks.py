@@ -213,3 +213,32 @@ def test_pip_audit_retries_a_failed_run_with_no_finding():
 
     code, report = pip_audit.run_with_retries([], runner=skipped_then_clean, sleep=lambda s: None)
     assert (code, len(calls)) == (0, 2)
+
+
+# API Gateway routes (#663): an ANY route swallows the browser's CORS preflight.
+api_routes = _script("api_routes")
+_TF = 'public_methods = ["GET", "POST"]\nauthenticated_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]\n'
+_SPEC = {"paths": {"/api/v1/auth/signup": {"post": {}}, "/api/v1/b/{id}": {"get": {}, "patch": {}}}}
+
+
+def test_api_routes_pass_on_the_repository():
+    assert api_routes.main(["api_routes"]) == 0
+
+
+def test_api_routes_pass_when_every_method_has_a_route():
+    assert api_routes.problems(_TF, _SPEC) == []
+
+
+def test_api_routes_fail_on_an_any_route():
+    found = api_routes.problems(_TF + 'route_key = "ANY /api/{proxy+}"\n', _SPEC)
+    assert any("ANY /api/{proxy+}" in f for f in found)
+
+
+def test_api_routes_fail_on_a_method_without_a_route():
+    found = api_routes.problems(_TF.replace('"PATCH", ', ""), _SPEC)
+    assert found == ["PATCH /api/v1/b/{id} has no API Gateway route"]
+
+
+def test_api_routes_fail_on_options_in_a_method_list():
+    found = api_routes.problems(_TF.replace('["GET", "POST"]', '["GET", "POST", "OPTIONS"]'), _SPEC)
+    assert any("OPTIONS" in f for f in found)
