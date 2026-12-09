@@ -81,8 +81,20 @@ resource "aws_apigatewayv2_integration" "app" {
 }
 
 locals {
-  # API Gateway picks the most specific match, so these win over ANY /api/{proxy+}.
-  public_routes = ["ANY /api/v1/auth/{proxy+}", "ANY /api/v1/public/{proxy+}", "GET /api/v1/health"]
+  # One route per method the API uses, never ANY (#663): an ANY route also matches the browser's CORS preflight
+  # (OPTIONS), so API Gateway hands it to the JWT authorizer or the app instead of answering it from
+  # cors_configuration, and the browser blocks every JSON request. With no route for OPTIONS, API Gateway answers
+  # every preflight itself. A new method in app/openapi.json needs a line here; scripts/ci_checks/api_routes.py
+  # fails CI until it has one. API Gateway picks the most specific match, so the public routes win over /api/{proxy+}.
+  public_methods        = ["GET", "POST"]
+  authenticated_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+  auth_routes           = [for m in local.public_methods : "${m} /api/v1/auth/{proxy+}"]
+  public_routes = concat(
+    local.auth_routes,
+    [for m in local.public_methods : "${m} /api/v1/public/{proxy+}"],
+    ["GET /api/v1/health"],
+  )
+  authenticated_routes = [for m in local.authenticated_methods : "${m} /api/{proxy+}"]
 }
 
 resource "aws_apigatewayv2_route" "public" {
@@ -93,8 +105,9 @@ resource "aws_apigatewayv2_route" "public" {
 }
 
 resource "aws_apigatewayv2_route" "authenticated" {
+  for_each           = toset(local.authenticated_routes)
   api_id             = aws_apigatewayv2_api.this.id
-  route_key          = "ANY /api/{proxy+}"
+  route_key          = each.key
   target             = "integrations/${aws_apigatewayv2_integration.app.id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.jwt.id
@@ -125,10 +138,13 @@ resource "aws_apigatewayv2_stage" "default" {
     throttling_rate_limit  = var.throttling_rate_limit
   }
 
-  route_settings {
-    route_key              = "ANY /api/v1/auth/{proxy+}"
-    throttling_burst_limit = var.auth_throttling_burst_limit
-    throttling_rate_limit  = var.auth_throttling_rate_limit
+  dynamic "route_settings" {
+    for_each = toset(local.auth_routes)
+    content {
+      route_key              = route_settings.value
+      throttling_burst_limit = var.auth_throttling_burst_limit
+      throttling_rate_limit  = var.auth_throttling_rate_limit
+    }
   }
 
   # No bodies, no headers, no query strings: codes and tokens never reach this log.

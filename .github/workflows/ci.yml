@@ -85,6 +85,8 @@ jobs:
         run: pytest -q tests/tools
       - name: Tenant data stays in India (D-094)
         run: python scripts/ci_checks/india_only.py
+      - name: API Gateway routes let the browser's CORS preflight through (#663)
+        run: python scripts/ci_checks/api_routes.py
       - name: Python dependencies pinned exactly
         run: python scripts/ci_checks/python_pins.py
       - name: pip-audit (known vulnerabilities in the app, migrator and renderer dependencies)
