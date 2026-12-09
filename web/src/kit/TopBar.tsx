@@ -90,7 +90,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         <aside className="side" aria-label="Business">
           {/* #670: the product's own name above the business, and its footer line at the bottom. */}
           <Link className="side-brand" to={`${base}/home`}>
-            <KartaaWordmark height={20} />
+            <KartaaWordmark height={18} />
           </Link>
           <div className="biz">
             <div className="mark" aria-hidden="true">
