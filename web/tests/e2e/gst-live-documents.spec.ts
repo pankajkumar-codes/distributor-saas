@@ -120,7 +120,11 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
   await noSeriousAxeFindings(page);
   const month = inv1.slice(4, 9); // YY-MM
   const label = new Date(`20${month.slice(0, 2)}-${month.slice(3)}-01`).toLocaleString("en-IN", { month: "short", year: "numeric" });
-  await page.getByRole("link", { name: new RegExp(`^Open GSTR-1 for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }).first().click();
+  // The page opens on the return to work on (#674), which can be the month before the invoices: page to theirs.
+  const open = page.getByRole("link", { name: new RegExp(`^Open GSTR-1 for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }).first();
+  await expect(page.getByRole("table")).toBeVisible();
+  for (let i = 0; i < 6 && !(await open.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click();
+  await open.click();
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-1, / })).toBeVisible();
   await noSeriousAxeFindings(page);
 
@@ -165,7 +169,10 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
 
   // GSTR-3B worksheet: 3.1(a) has the same net taxable value and tax.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Your GST filing" }).click();
-  await page.getByRole("link", { name: new RegExp(`^Open the GSTR-3B worksheet for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }).click();
+  const sheet = page.getByRole("link", { name: new RegExp(`^Open the GSTR-3B worksheet for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) });
+  await expect(page.getByRole("table")).toBeVisible();
+  for (let i = 0; i < 6 && !(await sheet.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click(); // #674, as above
+  await sheet.click();
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-3B worksheet/ })).toBeVisible();
   await page.getByRole("button", { name: "Build the worksheet" }).click();
   const outward = page.getByRole("row", { name: /^\(a\) Outward taxable supplies/ });
