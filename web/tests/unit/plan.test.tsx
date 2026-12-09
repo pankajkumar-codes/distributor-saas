@@ -8,7 +8,7 @@ import { fakeApi } from "./fakeApi";
 vi.mock("../../src/features", () => ({ FEATURES: { invoicing: true } })); // R2 screens
 
 const plan = (over: Record<string, unknown> = {}) => ({
-  name: "Invoicing and GST", monthly_rupees: 999, quarterly_rupees: 2499, gst_note: "18% GST is extra on our fee.", free_for_now: true,
+  name: "Invoicing + GST returns", monthly_rupees: 999, quarterly_rupees: 2499, gst_note: "18% GST is extra on our fee.", free_for_now: true,
   free_invoices: 10, used: 3, remaining_free: 7, needs_plan: false, ...over,
 });
 

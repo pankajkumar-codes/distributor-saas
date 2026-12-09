@@ -640,7 +640,7 @@ class PlanOut(BaseModel):
 def get_plan() -> PlanOut:
     """The GST-filing plan and its prices, and whether it is free for now (`plans.FREE_FOR_NOW`). Read-only; nothing is charged."""
     return PlanOut(
-        name="GST filing",
+        name="GST returns",
         monthly_rupees=plans.FILING_ONLY["monthly"],
         quarterly_rupees=plans.FILING_ONLY["quarterly"],
         gst_note=plans.GST_NOTE,

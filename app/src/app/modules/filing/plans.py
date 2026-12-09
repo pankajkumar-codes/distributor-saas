@@ -10,13 +10,13 @@ Prices are release-plan-v2 section 6 and BRD v1.3 (GST-filing-only plan, in whol
 
 FREE_FOR_NOW = True
 
-GST_NOTE = "plus 18% GST on our fee"
+GST_NOTE = "plus GST on our fee at the applicable rate (currently 18%)"
 
 # The filing-only plan: price in whole rupees by filing frequency.
 FILING_ONLY = {"monthly": 499, "quarterly": 1499}
 
 # The invoicing plan (R2, release-plan-v2 section 6): the first FREE_INVOICES finalized invoices of a business are free,
-# then the chosen plan applies; GST filing support is included. Prices in whole rupees, plus 18% GST on our fee.
+# then the chosen plan applies; GST filing support is included. Prices in whole rupees, plus GST on our fee (currently 18%).
 INVOICING = {"monthly": 999, "quarterly": 2499}
 FREE_INVOICES = 10
 
