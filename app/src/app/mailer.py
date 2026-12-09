@@ -7,8 +7,9 @@ plain text. A message that fails is reported in the partial batch response, so o
 comes back; after five receives SQS moves it to the mail DLQ, which keeps it an hour
 and raises an alarm.
 
-Logs carry the template name and message IDs only: never the address, the parameters
-or an exception's text, which can quote either (RM2-28).
+Logs carry the template name, message IDs and, for an AWS error, its error code (such as
+AccessDeniedException or MessageRejected, #665): never the address, the parameters or an
+exception's text, which can quote either (RM2-28).
 """
 
 import json
@@ -32,6 +33,13 @@ def _sender():
     return SesSender(f"no-reply@{domain}")
 
 
+def _aws_code(e: Exception) -> str:
+    """The AWS error code of a botocore ClientError, e.g. " (AccessDeniedException)"; empty otherwise.
+    Only the code: the message text can quote the address."""
+    code = getattr(e, "response", {}).get("Error", {}).get("Code") if isinstance(getattr(e, "response", None), dict) else None
+    return f" ({code})" if isinstance(code, str) and code.isidentifier() else ""
+
+
 def handler(event, context):  # noqa: ARG001
     failures = []
     for record in event.get("Records", []):
@@ -43,6 +51,6 @@ def handler(event, context):  # noqa: ARG001
             ses_id = _sender().send(to, subject, body)
             logger.info("sent %s, message %s, SES %s", template, message_id, ses_id)
         except Exception as e:  # noqa: BLE001 (any failure goes back to the queue)
-            logger.error("could not send message %s: %s", message_id, type(e).__name__)
+            logger.error("could not send message %s: %s%s", message_id, type(e).__name__, _aws_code(e))
             failures.append({"itemIdentifier": message_id})
     return {"batchItemFailures": failures}
