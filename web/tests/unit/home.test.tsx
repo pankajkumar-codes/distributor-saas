@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { greeting, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
+import { currentReturn, greeting, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
 import { formatDate } from "../../src/format/dates";
 import { screenPath } from "../../src/screens/home/links";
 import { SETUP, daysUntil, dueWords, nextStep, timeline, type Gstr1Build } from "../../src/screens/home/nextStep";
@@ -416,5 +416,22 @@ describe("Two-step sign-in prompt (security audit item 10)", () => {
     const list = await screen.findByRole("region", { name: "Needs your attention" });
     await waitFor(() => expect(server.paths()).toContain(ME_USER));
     expect(within(list).queryByText("Protect your account with two-step sign-in")).toBeNull();
+  });
+});
+
+describe("currentReturn (#669)", () => {
+  const r = (period: string, due_date: string | null, status = "open") => ({ form: "GSTR1", status, due_date, period_label: period });
+  const quarter = [r("October 2026", "2026-11-11"), r("November 2026", "2026-12-11"), r("December 2026", "2027-01-11")];
+
+  it("picks the open return due next, not the quarter's first month", () => {
+    expect(currentReturn(quarter, "GSTR1", "2026-12-09")?.period_label).toBe("November 2026");
+    expect(currentReturn(quarter, "GSTR1", "2026-12-11")?.period_label).toBe("November 2026");
+    expect(currentReturn(quarter, "GSTR1", "2026-12-12")?.period_label).toBe("December 2026");
+  });
+
+  it("skips filed returns and falls back to the earliest open one", () => {
+    expect(currentReturn([r("November 2026", "2026-12-11", "filed_locked"), r("December 2026", "2027-01-11")], "GSTR1", "2026-12-09")?.period_label).toBe("December 2026");
+    expect(currentReturn([r("October 2026", "2026-11-11"), r("November 2026", null)], "GSTR1", "2026-12-20")?.period_label).toBe("October 2026");
+    expect(currentReturn([], "GSTR1", "2026-12-09")).toBeUndefined();
   });
 });

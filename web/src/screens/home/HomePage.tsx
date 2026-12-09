@@ -104,6 +104,17 @@ function NextStepCard({ step }: { step: NextStep }) {
   );
 }
 
+/**
+ * The return of a form that home is about (#669): the open one due next, from today on. Someone who signs up on
+ * 9 December files November's GSTR-1 (due 11 December), not October's, even though the quarter's earlier months
+ * exist as open returns too. Those stay on Your GST filing. With nothing due from today on, the earliest open one.
+ */
+export function currentReturn<T extends { form: string; status: string; due_date?: string | null; period_start?: string }>(rows: T[], form: string, today: string): T | undefined {
+  const open = rows.filter((r) => r.form === form && (r.status === "open" || r.status === "unlocked"));
+  const upcoming = open.filter((r) => r.due_date && r.due_date >= today).sort((a, b) => (a.due_date! < b.due_date! ? -1 : a.due_date! > b.due_date! ? 1 : 0));
+  return upcoming[0] ?? open[0];
+}
+
 /** Today and the due dates of this month, as a track; on a phone, as a list. */
 function Timeline({ today, rows, period, frequency }: { today: string; rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[]; period?: string; frequency?: string | null }) {
   const t = timeline(today, rows, period);
@@ -167,7 +178,7 @@ export function HomePage() {
   // Only roles that may see returns ask for them; the others would get a 404.
   const filing = Boolean(business) && canViewReturns(role);
   const returns = useReturns(businessId, undefined, filing);
-  const open = (form: string) => returns.data?.returns.find((r) => r.form === form && (r.status === "open" || r.status === "unlocked"));
+  const open = (form: string) => currentReturn(returns.data?.returns ?? [], form, today);
   const gstr1 = open("GSTR1");
   // The read-only build of that return says how far along the path it is (the same read as the return page).
   const build = useQuery<ReturnDetail, ApiError>({
