@@ -319,8 +319,9 @@ moved {
 
 # The deny below keeps it to India (D-094): outside Mumbai and Hyderabad it may only call the global services
 # (IAM, STS, budgets, Route 53, and CloudFront with the us-east-1 certificate CloudFront needs for the site, D-148).
-# ACM looks up its own AWS-managed key there while it issues that certificate (kms:DescribeKey, metadata only), so
-# that one read is let through too, and only when ACM makes the call. None of them hold tenant data.
+# ACM uses its own AWS-managed key there while it issues that certificate: it reads the key (kms:DescribeKey) and
+# gives itself a grant on it (kms:CreateGrant, later kms:RetireGrant). Those three are let through outside India only
+# when ACM makes the call on the deploy's behalf. None of them hold tenant data.
 resource "aws_iam_role_policy" "deploy_india_only" {
   name = "india-only"
   role = aws_iam_role.deploy.id
@@ -329,13 +330,13 @@ resource "aws_iam_role_policy" "deploy_india_only" {
     Statement = [{
       Sid       = "IndiaOnly"
       Effect    = "Deny"
-      NotAction = ["iam:*", "sts:*", "budgets:*", "cloudfront:*", "acm:*", "route53:*", "support:*", "health:*", "ce:*", "kms:DescribeKey"]
+      NotAction = ["iam:*", "sts:*", "budgets:*", "cloudfront:*", "acm:*", "route53:*", "support:*", "health:*", "ce:*", "kms:DescribeKey", "kms:CreateGrant", "kms:RetireGrant"]
       Resource  = "*"
       Condition = { StringNotEquals = { "aws:RequestedRegion" = ["ap-south-1", "ap-south-2"] } }
       }, {
       Sid      = "KeyLookupOutsideIndiaOnlyForAcm"
       Effect   = "Deny"
-      Action   = "kms:DescribeKey"
+      Action   = ["kms:DescribeKey", "kms:CreateGrant", "kms:RetireGrant"]
       Resource = "*"
       Condition = {
         StringNotEquals = { "aws:RequestedRegion" = ["ap-south-1", "ap-south-2"] }
