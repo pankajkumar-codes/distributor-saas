@@ -10,24 +10,29 @@ const out = join(here, "dist");
 const config = JSON.parse(readFileSync(join(here, "site.config.json"), "utf8"));
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// A value that is empty or still starts with TODO is not decided yet: it is left off the page entirely (#658).
+// Nothing unfilled may ever show to a visitor; --check below also fails if placeholder text reaches the output.
 const isTodo = (v) => /^TODO\b/i.test(String(v ?? "").trim()) || !String(v ?? "").trim();
-const todo = (v) => `<mark class="todo">${esc(String(v ?? "").trim() || "TODO: fill in site.config.json")}</mark>`;
 // A real value shows as text, or as a link when it looks like a URL or an email address.
 const show = (v, label) => {
-  if (isTodo(v)) return todo(v);
   const s = String(v).trim();
   if (/^https?:\/\//.test(s) || s.startsWith("/")) return `<a href="${esc(s)}">${esc(label)}</a>`;
   if (s.includes("@")) return `<a href="mailto:${esc(s)}">${esc(s)}</a>`;
   return esc(s);
 };
+const legalLinks = [
+  isTodo(config.privacy_url) ? "" : show(config.privacy_url, "Privacy policy"),
+  isTodo(config.terms_url) ? "" : show(config.terms_url, "Terms of use"),
+].filter(Boolean);
 
 const values = {
   signup_url: esc(config.signup_url),
   signin_url: esc(config.signin_url),
-  support_contact: isTodo(config.support_contact) ? `Support: ${todo(config.support_contact)}` : `Support: ${show(config.support_contact, "Contact support")}`,
-  legal_entity: isTodo(config.legal_entity) ? todo(config.legal_entity) : esc(config.legal_entity),
-  privacy_terms: `${isTodo(config.privacy_url) ? "Privacy policy " + todo(config.privacy_url) : show(config.privacy_url, "Privacy policy")} · ${isTodo(config.terms_url) ? "Terms of use " + todo(config.terms_url) : show(config.terms_url, "Terms of use")}`,
-  hosting_line: isTodo(config.hosting_line) ? todo(config.hosting_line) : esc(config.hosting_line),
+  support_contact: isTodo(config.support_contact) ? "" : `Support: ${show(config.support_contact, "Contact support")}`,
+  support_question: isTodo(config.support_contact) ? "" : ` Questions before you sign up? Support: ${show(config.support_contact, "Contact support")}`,
+  legal_entity: isTodo(config.legal_entity) ? "" : ` · ${esc(config.legal_entity)}`,
+  privacy_terms: legalLinks.length ? `<span>${legalLinks.join(" · ")}</span>` : "",
+  hosting_line: isTodo(config.hosting_line) ? "" : esc(config.hosting_line),
 };
 
 let html = readFileSync(join(here, "index.template.html"), "utf8");
@@ -57,6 +62,7 @@ if (process.argv.includes("--check")) {
   if (/https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(all)) problems.push("an absolute http(s) URL (third-party fonts, scripts or links)");
   if (/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i.test(html)) problems.push("inline style or event-handler code (the production Content-Security-Policy blocks it)");
   if (/\{\{/.test(html)) problems.push("an unfilled placeholder");
+  if (/class="todo"/.test(html)) problems.push("a TODO marker");
   for (const m of html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"[^>]*>/gi)) {
     if (!existsSync(join(out, m[1]))) problems.push(`a picture that is not in the build (${m[1]})`);
     if (!/\balt="[^"]+"/.test(m[0])) problems.push(`a picture with no description (${m[1]})`);
@@ -70,6 +76,6 @@ if (process.argv.includes("--check")) {
     console.error("landing check failed: " + problems.join("; "));
     process.exit(1);
   }
-  console.log("landing check passed: no scripts, no third-party URLs, no unfilled placeholders");
+  console.log("landing check passed: no scripts, no third-party URLs, no unfilled placeholders, no TODO text");
 }
 console.log(`landing built into ${out}`);

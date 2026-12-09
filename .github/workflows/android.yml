@@ -55,11 +55,11 @@ jobs:
           REQUIRE_GRADLE_CHECKSUMS: "1"
         run: node scripts/check-config.mjs
       - name: Build the web app for the app
-        # The production API origin is not decided yet (it needs the final domain), so the packed build points at a
-        # placeholder. The demo APK below does not use the packed build at all.
+        # The packed build points at the production API (domain final, D-148); a repository variable can override it.
+        # The demo APK below does not use the packed build at all.
         working-directory: web
         env:
-          VITE_API_ORIGIN: ${{ vars.ANDROID_API_ORIGIN || 'https://api.example.invalid' }}
+          VITE_API_ORIGIN: ${{ vars.ANDROID_API_ORIGIN || 'https://api.kartaa.co.in' }}
         run: npm run build
       - name: Debug APK, demo target (opens ./demo.sh on the computer through adb reverse)
         working-directory: mobile

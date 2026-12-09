@@ -98,9 +98,12 @@ jobs:
           VITE_API_ORIGIN: https://api.${{ env.SITE_DOMAIN }}
         run: npm ci && npm run build
       # The landing page is built after `npm ci` in web/ (it takes its two fonts from there) and is checked:
-      # no scripts, no inline styles, no third-party URLs (landing/README.md).
+      # no scripts, no inline styles, no third-party URLs (landing/README.md), and no placeholder text (#658;
+      # npm run build above already ran the same placeholder check on web/dist).
       - name: Build the landing page
-        run: node landing/build.mjs --check
+        run: |
+          node landing/build.mjs --check
+          node web/scripts/check-no-placeholders.mjs landing/dist
 
       - run: scripts/deploy/aws_oidc_login.sh
 
