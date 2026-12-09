@@ -170,9 +170,11 @@ def test_template_reads_as_one_message():
         "settings_link": "https://app.example.test/b/x/settings/reminders",
     })
     assert subject == "GSTR-1 for Nov 2026 is due in 3 days"
-    assert body.startswith("Test Traders: GSTR-1 for Nov 2026 is due on 11-12-2026.\n\n")
+    # The plain-text part (#676 adds a heading above and the shared footer below).
+    assert body.startswith("GSTR-1 for Nov 2026 is due in 3 days\n\nTest Traders: GSTR-1 for Nov 2026 is due on 11-12-2026.\n\n")
     assert "https://app.example.test/b/x/filing" in body and "Mark it filed in Kartaa" in body
-    assert body.endswith("Settings > Email reminders: https://app.example.test/b/x/settings/reminders")  # #622
+    assert "Settings > Email reminders: https://app.example.test/b/x/settings/reminders" in body  # #622
+    assert body.rstrip().endswith("You got this email because you own Test Traders in Kartaa.")
 
 
 @pytest.mark.parametrize(("due", "today", "kind"), [

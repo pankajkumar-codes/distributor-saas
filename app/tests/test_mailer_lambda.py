@@ -13,10 +13,10 @@ class FakeSes:
     def __init__(self, fail_for=()):
         self.sent, self.fail_for = [], set(fail_for)
 
-    def send(self, to, subject, body):
+    def send(self, to, subject, body, html=None):
         if to in self.fail_for:
             raise RuntimeError(f"Email address is not verified: {to}")
-        self.sent.append((to, subject, body))
+        self.sent.append((to, subject, body, html))
         return f"ses-{len(self.sent)}"
 
 
@@ -40,8 +40,9 @@ def test_messages_are_sent_and_failures_come_back_alone(ses, caplog):
         {"messageId": "m4", "body": "not json"},
     ]}
     assert mailer.handler(event, None) == {"batchItemFailures": [{"itemIdentifier": m} for m in ("m2", "m3", "m4")]}
-    assert [(to, subject) for to, subject, _ in ses.sent] == [("a@example.com", "Your sign-up code")]
-    assert "042424" in ses.sent[0][2]
+    assert [(to, subject) for to, subject, _, _ in ses.sent] == [("a@example.com", "Your Kartaa sign-up code")]
+    assert "042424" in ses.sent[0][2]  # the plain-text part
+    assert "042424" in ses.sent[0][3] and ses.sent[0][3].startswith("<!DOCTYPE html>")  # and the branded HTML part (#676)
     logged = caplog.text
     for secret in ("042424", "135791", "a@example.com", "bounce@example.com", "not verified"):
         assert secret not in logged
@@ -65,7 +66,7 @@ class AwsError(Exception):
 
 def test_an_aws_error_logs_its_code_but_not_its_message(monkeypatch, caplog):
     class Refusing:
-        def send(self, to, subject, body):
+        def send(self, to, subject, body, html=None):
             raise AwsError("AccessDeniedException", f"not authorized to send to {to}")
 
     monkeypatch.setattr(mailer, "_sender", lambda: Refusing())
@@ -79,7 +80,7 @@ def test_an_aws_error_logs_its_code_but_not_its_message(monkeypatch, caplog):
 
 def test_an_odd_error_code_is_not_logged(monkeypatch, caplog):
     class Odd:
-        def send(self, to, subject, body):
+        def send(self, to, subject, body, html=None):
             raise AwsError("bad code with a@example.com", "x")
 
     monkeypatch.setattr(mailer, "_sender", lambda: Odd())

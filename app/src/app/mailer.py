@@ -3,7 +3,7 @@ through SES from our verified domain.
 
 It consumes the SQS mail queue that QueueMailer fills after a request commits. Each
 message is rendered from its template (platform_common.mail_templates) and sent as
-plain text. A message that fails is reported in the partial batch response, so only it
+multipart email: a branded HTML part and a plain-text part (#676). A message that fails is reported in the partial batch response, so only it
 comes back; after five receives SQS moves it to the mail DLQ, which keeps it an hour
 and raises an alarm.
 
@@ -17,7 +17,7 @@ import logging
 import os
 from functools import cache
 
-from platform_common.mail_templates import render
+from platform_common.mail_templates import render_email
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -47,8 +47,8 @@ def handler(event, context):  # noqa: ARG001
         try:
             message = json.loads(record["body"])
             template, to = message["template"], message["to"]
-            subject, body = render(template, message["params"])
-            ses_id = _sender().send(to, subject, body)
+            mail = render_email(template, message["params"])
+            ses_id = _sender().send(to, mail.subject, mail.text, mail.html)
             logger.info("sent %s, message %s, SES %s", template, message_id, ses_id)
         except Exception as e:  # noqa: BLE001 (any failure goes back to the queue)
             logger.error("could not send message %s: %s%s", message_id, type(e).__name__, _aws_code(e))

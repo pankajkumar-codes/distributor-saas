@@ -63,7 +63,7 @@ def request_reset(email: str, ip: str, request_id: str, mail: Mailer, today: dat
             text("select identity.auth_issue_code(:i, 'reset', :e, :h, :t, :m)"),
             {"i": uuid7(), "e": email, "h": digest, "t": timedelta(minutes=terms.ttl_minutes), "m": terms.max_tries},
         )
-        send_after_commit(uow, mail, "reset_code", email, {"code": code})
+        send_after_commit(uow, mail, "reset_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
     return terms
 
 
