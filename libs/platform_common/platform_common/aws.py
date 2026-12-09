@@ -92,7 +92,8 @@ class S3ObjectStore:
 
 class SesSender:
     """Sends one plain-text email through SES v2 from our verified domain. The mailer
-    Lambda's role may call ses:SendEmail on that identity only (HLD §4)."""
+    Lambda's role may call ses:SendEmail on that identity, and (for the SES sandbox's
+    recipient check, #665) on the account's other identities only as no-reply@ that domain."""
 
     def __init__(self, from_address: str, client=None):
         self.from_address = from_address

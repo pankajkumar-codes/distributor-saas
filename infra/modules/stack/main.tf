@@ -368,9 +368,19 @@ module "mailer" {
   reserved_concurrency = local.reserved.mailer
   environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain }
   sqs_trigger          = { arn = module.mail.arn, batch_size = 10 }
-  policy_statements = var.mail_domain == "" ? [] : [
-    { Effect = "Allow", Action = ["ses:SendEmail"], Resource = [aws_sesv2_email_identity.mail[0].arn] },
-  ]
+  # While SES is in the sandbox it also authorizes the call against the verified recipient identity, so the role needs
+  # this account's other identities too (#665); that grant is limited to sending as no-reply@<mail domain>.
+  policy_statements = concat(
+    var.mail_domain == "" ? [] : [
+      { Effect = "Allow", Action = ["ses:SendEmail"], Resource = [aws_sesv2_email_identity.mail[0].arn] },
+    ],
+    var.mail_domain == "" ? [] : [{
+      Effect    = "Allow"
+      Action    = ["ses:SendEmail"]
+      Resource  = ["arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:identity/*"]
+      Condition = { StringEquals = { "ses:FromAddress" = "no-reply@${var.mail_domain}" } }
+    }],
+  )
 }
 
 # Applies migrations and refdata as the master. Invoked by the deploy step, never by users.

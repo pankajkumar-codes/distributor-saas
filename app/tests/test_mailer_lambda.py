@@ -53,3 +53,36 @@ def test_without_a_mail_domain_every_message_goes_back(monkeypatch):
     mailer._sender.cache_clear()
     event = {"Records": [record("m1", "password_changed", "a@example.com", {})]}
     assert mailer.handler(event, None) == {"batchItemFailures": [{"itemIdentifier": "m1"}]}
+
+
+class AwsError(Exception):
+    """Shaped like botocore's ClientError: the code is safe to log, the message is not."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.response = {"Error": {"Code": code, "Message": message}}
+
+
+def test_an_aws_error_logs_its_code_but_not_its_message(monkeypatch, caplog):
+    class Refusing:
+        def send(self, to, subject, body):
+            raise AwsError("AccessDeniedException", f"not authorized to send to {to}")
+
+    monkeypatch.setattr(mailer, "_sender", lambda: Refusing())
+    caplog.set_level(logging.INFO)
+    event = {"Records": [record("m1", "signup_code", "a@example.com", {"code": "042424"})]}
+    assert mailer.handler(event, None) == {"batchItemFailures": [{"itemIdentifier": "m1"}]}
+    assert "AwsError (AccessDeniedException)" in caplog.text
+    for secret in ("a@example.com", "042424", "not authorized"):
+        assert secret not in caplog.text
+
+
+def test_an_odd_error_code_is_not_logged(monkeypatch, caplog):
+    class Odd:
+        def send(self, to, subject, body):
+            raise AwsError("bad code with a@example.com", "x")
+
+    monkeypatch.setattr(mailer, "_sender", lambda: Odd())
+    caplog.set_level(logging.INFO)
+    mailer.handler({"Records": [record("m1", "signup_code", "a@example.com", {"code": "1"})]}, None)
+    assert "a@example.com" not in caplog.text and "AwsError" in caplog.text
