@@ -357,6 +357,7 @@ module "worker" {
 }
 
 # Outside the VPC, no database, SES only (HLD §4). The handler comes with SqsMailer.
+# The mailer gets APP_ORIGIN for the links and the logo in every email (#676).
 module "mailer" {
   source               = "../function"
   permissions_boundary = var.permissions_boundary_arn
@@ -366,7 +367,6 @@ module "mailer" {
   handler              = "app.mailer.handler"
   timeout_seconds      = 30
   reserved_concurrency = local.reserved.mailer
-  # APP_ORIGIN: the links and the logo in every email (#676).
   environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain, APP_ORIGIN = var.web_origins[0] }
   sqs_trigger          = { arn = module.mail.arn, batch_size = 10 }
   # While SES is in the sandbox it also authorizes the call against the verified recipient identity, so the role needs
