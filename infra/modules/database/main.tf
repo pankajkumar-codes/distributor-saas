@@ -67,9 +67,12 @@ resource "aws_db_parameter_group" "this" {
   name   = var.name
   family = "postgres${split(".", var.engine_version)[0]}"
 
+  # RDS reports this parameter as pending-reboot; matching it here stops a
+  # no-op change from appearing in every plan (#667). No reboot is triggered.
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 }
 
