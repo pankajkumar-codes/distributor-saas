@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { currentReturn, greeting, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
+import { currentReturn, greeting, nextDueReturn, overdueReturn, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
 import { formatDate } from "../../src/format/dates";
 import { screenPath } from "../../src/screens/home/links";
 import { SETUP, daysUntil, dueWords, nextStep, timeline, type Gstr1Build } from "../../src/screens/home/nextStep";
@@ -130,6 +130,29 @@ describe("Home", () => {
     const next = await screen.findByRole("region", { name: /GSTR-1 file ready/ });
     expect(await within(next).findByText("Step 5 of 5")).toBeInTheDocument();
     expect(within(next).getByRole("link", { name: /Mark it filed/ })).toHaveAttribute("href", "/b/b-1/filing/GSTR1-1");
+  });
+
+  it("leads with an overdue GSTR-1, marked Overdue, only when it came due after Kartaa made it (#672)", async () => {
+    server.reply(HOME, allSet);
+    server.reply(RETURNS, returns(
+      ret("GSTR1", { instance_id: "joined-late", period_label: "October 2020", due_date: "2020-11-11", created_on: "2020-12-09" }),
+      ret("GSTR1", { instance_id: "missed", period_label: "November 2020", due_date: "2020-12-11", created_on: "2020-12-09" }),
+      ret("GSTR1"),
+    ));
+    server.reply("/api/v1/b/b-1/returns/missed", build());
+    open();
+    const next = await screen.findByRole("region", { name: /November 2020 GSTR-1 file ready/ });
+    expect(within(next).getByText("Overdue")).toBeInTheDocument();
+    expect(within(next).queryByText(/October 2020/)).toBeNull();
+  });
+
+  it("shows no Overdue mark on the return due next", async () => {
+    server.reply(HOME, allSet);
+    server.reply(RETURNS, returns(ret("GSTR1", { due_date: "2999-12-11", created_on: "2026-12-01" })));
+    server.reply("/api/v1/b/b-1/returns/GSTR1-1", build());
+    open();
+    const next = await screen.findByRole("region", { name: /GSTR-1 file ready/ });
+    expect(within(next).queryByText("Overdue")).toBeNull();
   });
 
   it("asks for the file again when the return changed after it was made", async () => {
@@ -419,18 +442,29 @@ describe("Two-step sign-in prompt (security audit item 10)", () => {
   });
 });
 
-describe("currentReturn (#669)", () => {
-  const r = (period: string, due_date: string | null, status = "open") => ({ form: "GSTR1", status, due_date, period_label: period });
+describe("currentReturn (#669, #672)", () => {
+  // created_on: the day Kartaa made the row. A business that joined on 9 December got the whole quarter that day.
+  const r = (period: string, due_date: string | null, status = "open", created_on: string | null = "2026-12-09") => ({ form: "GSTR1", status, due_date, period_label: period, created_on });
   const quarter = [r("October 2026", "2026-11-11"), r("November 2026", "2026-12-11"), r("December 2026", "2027-01-11")];
 
-  it("picks the open return due next, not the quarter's first month", () => {
+  it("a new sign-up gets the return due next, not a month already past due when it joined", () => {
     expect(currentReturn(quarter, "GSTR1", "2026-12-09")?.period_label).toBe("November 2026");
     expect(currentReturn(quarter, "GSTR1", "2026-12-11")?.period_label).toBe("November 2026");
-    expect(currentReturn(quarter, "GSTR1", "2026-12-12")?.period_label).toBe("December 2026");
+    expect(overdueReturn(quarter, "GSTR1", "2026-12-09")).toBeUndefined();
   });
 
-  it("skips filed returns and falls back to the earliest open one", () => {
-    expect(currentReturn([r("November 2026", "2026-12-11", "filed_locked"), r("December 2026", "2027-01-11")], "GSTR1", "2026-12-09")?.period_label).toBe("December 2026");
+  it("leads with a return that came due unfiled while the business used Kartaa, then the next due one", () => {
+    expect(currentReturn(quarter, "GSTR1", "2026-12-12")?.period_label).toBe("November 2026");
+    expect(overdueReturn(quarter, "GSTR1", "2026-12-12")?.period_label).toBe("November 2026");
+    expect(nextDueReturn(quarter, "GSTR1", "2026-12-12")?.period_label).toBe("December 2026");
+    // Two overdue: the oldest first.
+    const old = [r("October 2026", "2026-11-11", "open", "2026-10-02"), r("November 2026", "2026-12-11", "open", "2026-10-02")];
+    expect(currentReturn(old, "GSTR1", "2026-12-12")?.period_label).toBe("October 2026");
+  });
+
+  it("skips filed returns, rows without dates, and falls back to the earliest open one", () => {
+    expect(currentReturn([r("November 2026", "2026-12-11", "filed_locked"), r("December 2026", "2027-01-11")], "GSTR1", "2026-12-12")?.period_label).toBe("December 2026");
+    expect(overdueReturn([r("November 2026", "2026-12-11", "open", null)], "GSTR1", "2026-12-12")).toBeUndefined();
     expect(currentReturn([r("October 2026", "2026-11-11"), r("November 2026", null)], "GSTR1", "2026-12-20")?.period_label).toBe("October 2026");
     expect(currentReturn([], "GSTR1", "2026-12-09")).toBeUndefined();
   });

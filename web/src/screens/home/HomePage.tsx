@@ -61,11 +61,12 @@ const Arrow = () => (
 );
 
 /** "Your next step": where the business is on its path, and one blue button for the current step. */
-function NextStepCard({ step }: { step: NextStep }) {
+function NextStepCard({ step, overdue = false }: { step: NextStep; overdue?: boolean }) {
   return (
     <section className="guide" aria-labelledby="next-step">
       <div className="gk">
         <span className="chip chip-blue">Your next step</span>
+        {overdue && <span className="chip chip-bad">Overdue</span>}
         {step.current >= 0 && (
           <span>
             Step {step.current + 1} of {step.steps.length}
@@ -104,15 +105,30 @@ function NextStepCard({ step }: { step: NextStep }) {
   );
 }
 
+type HomeRow = { form: string; status: string; due_date?: string | null; created_on?: string | null };
+const byDue = (a: HomeRow, b: HomeRow) => (a.due_date! < b.due_date! ? -1 : a.due_date! > b.due_date! ? 1 : 0);
+const isOpen = (r: HomeRow, form: string) => r.form === form && (r.status === "open" || r.status === "unlocked");
+
 /**
- * The return of a form that home is about (#669): the open one due next, from today on. Someone who signs up on
- * 9 December files November's GSTR-1 (due 11 December), not October's, even though the quarter's earlier months
- * exist as open returns too. Those stay on Your GST filing. With nothing due from today on, the earliest open one.
+ * The open return of a form due next, from today on (#669). Someone who signs up on 9 December files November's
+ * GSTR-1 (due 11 December), not October's, even though the quarter's earlier months exist as open returns too.
  */
-export function currentReturn<T extends { form: string; status: string; due_date?: string | null; period_start?: string }>(rows: T[], form: string, today: string): T | undefined {
-  const open = rows.filter((r) => r.form === form && (r.status === "open" || r.status === "unlocked"));
-  const upcoming = open.filter((r) => r.due_date && r.due_date >= today).sort((a, b) => (a.due_date! < b.due_date! ? -1 : a.due_date! > b.due_date! ? 1 : 0));
-  return upcoming[0] ?? open[0];
+export function nextDueReturn<T extends HomeRow>(rows: T[], form: string, today: string): T | undefined {
+  return rows.filter((r) => isOpen(r, form) && r.due_date && r.due_date >= today).sort(byDue)[0];
+}
+
+/**
+ * The oldest open return of a form that is overdue (#672): its server due date (D-106) is before today and on or
+ * after the day Kartaa made the return, so it came due while the business used Kartaa. Months already past due
+ * when the business joined (a December sign-up's October) are not counted; they stay on Your GST filing.
+ */
+export function overdueReturn<T extends HomeRow>(rows: T[], form: string, today: string): T | undefined {
+  return rows.filter((r) => isOpen(r, form) && r.due_date && r.created_on && r.due_date < today && r.due_date >= r.created_on).sort(byDue)[0];
+}
+
+/** The return Home's next-step card works on: an overdue one first (#672), then the one due next (#669), then the earliest open one. */
+export function currentReturn<T extends HomeRow>(rows: T[], form: string, today: string): T | undefined {
+  return overdueReturn(rows, form, today) ?? nextDueReturn(rows, form, today) ?? rows.find((r) => isOpen(r, form));
 }
 
 /** Today and the due dates of this month, as a track; on a phone, as a list. */
@@ -180,6 +196,9 @@ export function HomePage() {
   const returns = useReturns(businessId, undefined, filing);
   const open = (form: string) => currentReturn(returns.data?.returns ?? [], form, today);
   const gstr1 = open("GSTR1");
+  const gstr1Overdue = !!gstr1 && gstr1 === overdueReturn(returns.data?.returns ?? [], "GSTR1", today);
+  // The timeline is about this month's deadlines: the return due next, even while an overdue one leads the card.
+  const gstr1Next = nextDueReturn(returns.data?.returns ?? [], "GSTR1", today) ?? gstr1;
   // The read-only build of that return says how far along the path it is (the same read as the return page).
   const build = useQuery<ReturnDetail, ApiError>({
     queryKey: [...returnKey(businessId, gstr1?.instance_id ?? ""), "detail"],
@@ -449,9 +468,9 @@ export function HomePage() {
             came and pushed the panel below it down, a layout shift Lighthouse scored 0.19 on a phone. */}
         {data && step && !(filing && returns.isPending) && (
           <div className="homegrid">
-            <NextStepCard step={step} />
+            <NextStepCard step={step} overdue={step.kind === "gstr1" && gstr1Overdue} />
             <div>
-              {filing && <Timeline today={today} rows={returns.data?.returns.filter((r) => r.status === "open" || r.status === "unlocked") ?? []} period={gstr1?.period_label} frequency={returns.data?.filing_frequency} />}
+              {filing && <Timeline today={today} rows={returns.data?.returns.filter((r) => r.status === "open" || r.status === "unlocked") ?? []} period={gstr1Next?.period_label} frequency={returns.data?.filing_frequency} />}
               <div className="panel">
                 <Tabs tabs={tabs} current={tab} onChange={setTab} label="Home" />
               </div>

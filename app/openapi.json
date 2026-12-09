@@ -6065,26 +6065,32 @@
       "Gstr2bAmountsOut": {
         "properties": {
           "cess": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cess",
             "type": "string"
           },
           "cgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cgst",
             "type": "string"
           },
           "igst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Igst",
             "type": "string"
           },
           "sgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Sgst",
             "type": "string"
           },
           "tax": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax",
             "type": "string"
           },
           "taxable_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Taxable Value",
             "type": "string"
           }
@@ -6543,6 +6549,7 @@
       "Gstr2bReportOut": {
         "properties": {
           "at_risk": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "At Risk",
             "type": "string"
           },
@@ -6593,6 +6600,7 @@
       "Gstr2bResultOut": {
         "properties": {
           "at_risk": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "At Risk",
             "type": "string"
           },
@@ -13483,6 +13491,18 @@
               }
             ],
             "title": "Arn"
+          },
+          "created_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created On"
           },
           "due_date": {
             "anyOf": [

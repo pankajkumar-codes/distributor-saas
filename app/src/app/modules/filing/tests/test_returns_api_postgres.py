@@ -150,3 +150,15 @@ def scalar_user(pg):
     from .conftest import user_id
 
     return user_id(pg.owner, "alice")
+
+
+def test_each_return_says_the_india_date_it_was_made(api):
+    # #672: Home counts a return as overdue only when it came due on or after this date.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    pg, b = api
+    choose(pg, b, "monthly")
+    made = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    rows = get(pg, b).json()["returns"]
+    assert rows and {x["created_on"] for x in rows} == {made}
