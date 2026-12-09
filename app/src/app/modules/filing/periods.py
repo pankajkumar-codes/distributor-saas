@@ -169,6 +169,22 @@ def get_instance(tx: Session, instance_id: uuid.UUID) -> ReturnInstance | None:
     return None if r is None else _instance(r)
 
 
+def created_on(tx: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
+    """The India date Kartaa first made each instance among `ids` (#672). Home counts a return as overdue only when it
+    came due on or after this date, so a business that signs up late in a quarter is not told that the quarter's
+    earlier months, already past due when it joined, are overdue."""
+    if not ids:
+        return {}
+    rows = tx.execute(
+        text(
+            "select id, (created_at at time zone 'Asia/Kolkata')::date as created_on from filing.return_instances"
+            f" where {BOUND} and id = any(:ids)"
+        ),
+        {"ids": ids},
+    ).all()
+    return {r.id: r.created_on for r in rows}
+
+
 def submitted_on(tx: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, date]:
     """The IFF instances among `ids` marked submitted on the portal and not filed (#489), with the date the user gave:
     the latest `submitted` or `submission_cleared` event of each decides. A filed or unlocked IFF is not open, so it is

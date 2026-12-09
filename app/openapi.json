@@ -13484,6 +13484,18 @@
             ],
             "title": "Arn"
           },
+          "created_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created On"
+          },
           "due_date": {
             "anyOf": [
               {

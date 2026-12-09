@@ -68,6 +68,7 @@ class ReturnOut(BaseModel):
     filed_on: date | None = None  # when the user filed it on the portal, once it is locked
     arn: str | None = None  # the acknowledgement number they gave
     submitted_on: date | None = None  # an open IFF the user submitted on the portal and has not filed yet (#489)
+    created_on: date | None = None  # the India date Kartaa first made this return (#672); Home's overdue rule reads it
 
 
 def _filed_on_arn(tx, inst) -> dict:
@@ -122,13 +123,15 @@ def list_returns(uow: BusinessUoW, clock: Today, fy: Annotated[str | None, Query
             insts = periods.instances_between(uow.tx, gstin, q, month_end(quarter_months(q)[-1]))
         else:
             insts = periods.ensure_instances(uow.tx, gstin, q)
+        made = periods.created_on(uow.tx, [i.id for i in insts])
         for inst in insts:
             due = periods.due_now(uow.tx, inst)
             out.append(ReturnOut(
                 instance_id=str(inst.id), form=inst.form, period=periods.period_key(inst),
                 period_label=periods.period_label(inst), period_start=inst.period_start,
                 period_end=inst.period_end, due_date=due.date, due_date_confirmed=due.confirmed,
-                due_date_source_url=due.source_url, status=inst.status, **_status_extra(uow.tx, inst),
+                due_date_source_url=due.source_url, status=inst.status, created_on=made.get(inst.id),
+                **_status_extra(uow.tx, inst),
             ))  # fmt: skip
     return ReturnsOut(fy=fy, gstin=gstin, filing_frequency=None if current is None else current.frequency, returns=out)
 

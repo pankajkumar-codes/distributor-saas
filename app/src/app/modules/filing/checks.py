@@ -178,6 +178,8 @@ _RELIED_ON_PLAIN = {
 
 
 def c16_provisional_values(tx: Session, b: ReturnBuild) -> list[Finding]:
+    if not b.lines:
+        return []  # #673: an empty return applies none of these rules
     unconfirmed = []
     for key in RELIED_ON:
         try:

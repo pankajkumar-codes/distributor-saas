@@ -1,13 +1,15 @@
 """Accepting findings and the export gate (R1-M8 S1)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, seed_member
+from .test_gstr1_from_invoices_postgres import doc
 from .test_periods_postgres import choose, lock
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
@@ -22,7 +24,9 @@ def ret(pg):
     b = new_business(pg, "alice")
     choose(pg, b, "monthly")
     rows = pg.client.get(f"/api/v1/b/{b}/returns", params={"fy": "2026-27"}, headers=as_user("alice")).json()["returns"]
-    inst = next(x["instance_id"] for x in rows if x["form"] == "GSTR1" and x["period"] == "2026-10")
+    inst = next(x["instance_id"] for x in rows if x["form"] == "GSTR1" and x["period"] == "2026-11")
+    # One invoice in it: an empty return applies none of the rules C-16 is about, so it has no C-16 (#673).
+    doc(pg, b, SimpleNamespace(id=uuid.UUID(inst)), "INV/26-11/000001", date(2026, 11, 5))
     return pg, b, inst
 
 
@@ -215,3 +219,18 @@ def test_the_row_level_check_refuses_a_row_for_a_business_other_than_the_bound_o
         accept(pg, a, inst, {"check_code": "C-16", "note": "ok"})
         ctx(c, user_id(pg.owner, "mallory"), other)
         assert c.execute(text("select count(*) from filing.check_acceptances")).scalar() == 0
+
+
+def test_an_empty_return_has_no_ca_rules_box_and_no_c16(pg):
+    # #673: a return with no sales applies none of the rules, so neither the box nor the C-16 warning shows.
+    from app import api as app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 11, 15, 12, 0, tzinfo=IST))
+    b = new_business(pg, "alice")
+    choose(pg, b, "monthly")
+    rows = pg.client.get(f"/api/v1/b/{b}/returns", params={"fy": "2026-27"}, headers=as_user("alice")).json()["returns"]
+    inst = next(x["instance_id"] for x in rows if x["form"] == "GSTR1" and x["period"] == "2026-10")
+    d = detail(pg, b, inst).json()
+    assert not [f for f in d["findings"] if f["code"] == "C-16"]
+    assert d["ca_flags"] == []

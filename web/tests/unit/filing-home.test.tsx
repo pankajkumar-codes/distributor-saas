@@ -104,9 +104,10 @@ describe("Filing home", () => {
   });
 
   it("keeps each month's GSTR-1 and GSTR-3B on one page when last year has a lone open return (#410)", async () => {
+    const next = (ym: string) => `2026-${String(Number(ym.slice(5)) + 1).padStart(2, "0")}`;
     const m = (ym: string, label: string, status = "open") => [
-      row({ form: "GSTR1", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, status }),
-      row({ form: "GSTR3B", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, status }),
+      row({ form: "GSTR1", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: `${next(ym)}-11`, status }),
+      row({ form: "GSTR3B", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: `${next(ym)}-20`, status }),
     ];
     const lastYear = [row({ form: "GSTR3B", period: "2026-03", period_label: "March 2026", period_start: "2026-03-01", period_end: "2026-03-31", status: "open" })];
     const year = [...m("2026-04", "April 2026", "filed_locked"), ...m("2026-05", "May 2026", "filed_locked"), ...m("2026-06", "June 2026"), ...m("2026-07", "July 2026")];
@@ -115,8 +116,8 @@ describe("Filing home", () => {
     vi.setSystemTime(new Date("2026-07-10T06:00:00Z"));
     onTestFinished(() => void vi.useRealTimers());
     open();
-    expect(await screen.findByText("5–5 of 5 periods")).toBeInTheDocument(); // opens on July, the month running now
-    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(await screen.findByText("3–4 of 5 periods")).toBeInTheDocument(); // opens on June, due 11 July, not July, still running (#674)
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
     expect(screen.getByText("1–2 of 5 periods")).toBeInTheDocument();
     for (let i = 0; i < 3; i++) {
       const table = screen.getByRole("table");
@@ -128,6 +129,21 @@ describe("Filing home", () => {
       if ((next as HTMLButtonElement).disabled) break;
       fireEvent.click(next);
     }
+  });
+
+  it("a monthly filer who joins on 9 December opens on November, the return due next, not December (#674)", async () => {
+    const m = (ym: string, label: string, g1: string, g3: string) => [
+      row({ form: "GSTR1", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: g1, created_on: "2026-12-09" }),
+      row({ form: "GSTR3B", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: g3, created_on: "2026-12-09" }),
+    ];
+    const year = [...m("2026-10", "Oct 2026", "2026-11-11", "2026-11-20"), ...m("2026-11", "Nov 2026", "2026-12-11", "2026-12-20"), ...m("2026-12", "Dec 2026", "2027-01-11", "2027-01-20")];
+    server.reply(NOW, ok(year, "monthly"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T06:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    open();
+    expect(await screen.findByText("1–2 of 3 periods")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getAllByText("Nov 2026")).toHaveLength(2);
   });
 
   it("shows the date even when not confirmed yet, and for no date says to check the portal with an https source link only (D-106)", async () => {
