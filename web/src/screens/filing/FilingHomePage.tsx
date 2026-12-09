@@ -11,6 +11,7 @@ import { Field } from "../../kit/Field";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { useChannels } from "../uploads/useChannels";
+import { currentReturn } from "./pick";
 import { useReturns, type ReturnRow } from "./returns";
 import { NoAccess } from "../../kit/NoAccess";
 import { Pager } from "../../kit/Pager";
@@ -123,13 +124,14 @@ function byPeriod(rows: ReturnRow[]): ReturnRow[][] {
   return groups;
 }
 
-/** The page to open on: the one with the next open return whose period has ended or is running now. */
-function startPage(groups: ReturnRow[][], today: string): number {
-  const open = (r: ReturnRow) => r.status === "open" || r.status === "unlocked";
-  const find = (test: (r: ReturnRow) => boolean) => groups.findIndex((g) => g.some(test));
-  let i = find((r) => open(r) && r.period_start <= today && r.period_end >= today);
-  if (i < 0) i = find((r) => open(r) && r.period_end < today);
-  if (i < 0) i = find(open);
+/**
+ * The page to open on: the one holding the return to work on (#674), the same pick as Home and the sidebar's
+ * GSTR-1 link: an overdue GSTR-1 first, then the one due next. On 9 December a monthly filer opens on November's
+ * period, not December's, which is still running.
+ */
+function startPage(groups: ReturnRow[][], rows: ReturnRow[], today: string): number {
+  const pick = currentReturn(rows, "GSTR1", today) ?? currentReturn(rows, "GSTR3B", today);
+  const i = pick ? groups.findIndex((g) => g.includes(pick)) : -1;
   return i < 0 ? 0 : Math.floor(i / PAGE);
 }
 
@@ -174,7 +176,7 @@ export function FilingHomePage() {
   const frequency = now.data?.filing_frequency;
   const today = todayIst();
   const groups = byPeriod(rows);
-  const at = Math.min(page ?? startPage(groups, today), Math.max(0, Math.ceil(groups.length / PAGE) - 1));
+  const at = Math.min(page ?? startPage(groups, rows, today), Math.max(0, Math.ceil(groups.length / PAGE) - 1));
   const shownGroups = groups.slice(at * PAGE, at * PAGE + PAGE);
   const shown = shownGroups.flat();
   const prepare = canPrepareReturns(business.role);

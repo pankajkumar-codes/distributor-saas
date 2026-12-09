@@ -40,10 +40,10 @@ _LINE_COLUMNS = (
 # What every build of uploaded invoices rests on and the CA has not answered (OPEN_QUESTIONS). Shown with
 # the return, never hidden. Codes are stable; the wording is for people.
 M7_OMISSIONS = (
-    ("marketplace_reports", "Flipkart and Meesho sales are in this return on an AI reading of the GST law, not a human"
-                            " CA's. Flipkart cash back and Meesho price adjustments are left out at full sale value until"
-                            " a CA decides, Table 14 (tax collected at source) is not built, and Amazon reports are not in"
-                            " this return yet; confirm all of this with your CA."),
+    ("marketplace_reports", "Amazon, Flipkart and Meesho sales are in this return on an AI reading of the GST law, not"
+                            " a human CA's. Flipkart cash back and Meesho price adjustments are left out at full sale"
+                            " value until a CA decides, and Table 14 (tax collected at source) is not built; confirm"
+                            " all of this with your CA."),
     ("exports_sez_rcm", "Exports, SEZ supplies, reverse charge, advances, nil-rated and exempt supplies are"
                         " not built from uploads yet; confirm with your CA."),
     ("uqc_mapping", "Units come from your file as typed; the match to the portal's unit list needs a CA check."),
@@ -252,6 +252,8 @@ def _debit_notes(tx: Session, instance: ReturnInstance) -> int:
 def _flags(
     tx: Session, instance: ReturnInstance, lines: list[SupplyLine], sections: Gstr1Sections, debit_notes: int
 ) -> tuple[CaFlag, ...]:
+    if not lines and not debit_notes:
+        return ()  # #673: a return with nothing in it rests on no rule yet, so there is nothing for a CA to confirm
     flags = [CaFlag(*PENDING_PLAIN[t]) for t in sections.pending]  # plain words; the team text stays in sections.py
     if debit_notes:
         flags.append(CaFlag("debit_notes_unsummed", f"{debit_notes} debit note(s) uploaded before debit notes were"
