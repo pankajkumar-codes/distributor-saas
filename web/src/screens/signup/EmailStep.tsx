@@ -54,7 +54,6 @@ export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
           onChange={(e) => setEmail(e.target.value)}
           error={emailError}
         />
-        <Field label="Mobile number" type="tel" disabled hint="Sign-up by mobile is coming later" />
         <Field
           label="Password"
           type="password"

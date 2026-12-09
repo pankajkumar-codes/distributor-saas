@@ -416,8 +416,8 @@ def test_the_plan_shows_the_prices_and_says_free_for_now_until_the_one_flag_is_r
     pg, b, inst, stage, queue, _ = ex
     r = pg.client.get(f"/api/v1/b/{b}/plan", headers=as_user("alice"))
     assert r.status_code == 200
-    assert r.json() == {"name": "GST filing", "monthly_rupees": 499, "quarterly_rupees": 1499,
-                        "gst_note": "plus 18% GST on our fee", "free_for_now": True}  # fmt: skip
+    assert r.json() == {"name": "GST returns", "monthly_rupees": 499, "quarterly_rupees": 1499,
+                        "gst_note": "plus GST on our fee at the applicable rate (currently 18%)", "free_for_now": True}  # fmt: skip
     assert start(pg, b, inst).status_code == 202  # free for now: the download is open to this business
     monkeypatch.setattr(entitlement.plans, "FREE_FOR_NOW", False)
     assert pg.client.get(f"/api/v1/b/{b}/plan", headers=as_user("alice")).json()["free_for_now"] is False

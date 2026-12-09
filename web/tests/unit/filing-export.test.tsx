@@ -271,13 +271,13 @@ describe("A locked return", () => {
 
 describe("The plan beside the file (R1-M9)", () => {
   const PLAN = "/api/v1/b/b-1/plan";
-  const plan = (free: boolean) => ({ status: 200, body: { name: "GST filing", monthly_rupees: 499, quarterly_rupees: 1499, gst_note: "plus 18% GST on our fee", free_for_now: free } });
+  const plan = (free: boolean) => ({ status: 200, body: { name: "GST returns", monthly_rupees: 499, quarterly_rupees: 1499, gst_note: "plus GST on our fee at the applicable rate (currently 18%)", free_for_now: free } });
 
   it("shows the prices and says free for now when the server says so", async () => {
     server.reply(DETAIL, detail({ export: ready }));
     server.reply(PLAN, plan(true));
     open();
-    expect(await screen.findByText(/₹499 a month, or ₹1,499 a quarter, plus 18% GST on our fee/)).toBeInTheDocument();
+    expect(await screen.findByText(/₹499 a month, or ₹1,499 a quarter, plus GST on our fee at the applicable rate \(currently 18%\)/)).toBeInTheDocument();
     expect(screen.getByText(/free for now/)).toBeInTheDocument();
   });
 

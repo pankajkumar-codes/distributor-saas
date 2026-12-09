@@ -489,7 +489,7 @@ def get_invoicing_plan(uow: BusinessUoW):
     used = finalize.invoices_used(uow)
     free = filing.FREE_INVOICES
     return {
-        "name": "Invoicing and GST", "monthly_rupees": filing.INVOICING["monthly"],
+        "name": "Invoicing + GST returns", "monthly_rupees": filing.INVOICING["monthly"],
         "quarterly_rupees": filing.INVOICING["quarterly"], "gst_note": filing.GST_NOTE,
         "free_for_now": filing.free_for_now(), "free_invoices": free, "used": used,
         "remaining_free": max(free - used, 0),
