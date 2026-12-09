@@ -100,15 +100,15 @@ run "the_first_apply_s_missing_rights_are_granted" {
   assert {
     condition = anytrue([
       for s in jsondecode(aws_iam_role_policy.deploy_india_only.policy).Statement :
-      try(s.Action, "") == "kms:DescribeKey" && try(s.Condition.StringNotLike["kms:ViaService"], "") == "acm.*.amazonaws.com" && s.Effect == "Deny"
+      try(s.Action, []) == ["kms:DescribeKey", "kms:CreateGrant", "kms:RetireGrant"] && try(s.Condition.StringNotLike["kms:ViaService"], "") == "acm.*.amazonaws.com" && s.Effect == "Deny"
     ])
-    error_message = "Outside India, kms:DescribeKey must be denied unless ACM makes the call."
+    error_message = "Outside India, ACM's key calls must be denied unless ACM makes them."
   }
   assert {
     condition = alltrue([
       for a in jsondecode(aws_iam_role_policy.deploy_india_only.policy).Statement[0].NotAction :
-      !startswith(a, "kms:") || a == "kms:DescribeKey"
+      !startswith(a, "kms:") || contains(["kms:DescribeKey", "kms:CreateGrant", "kms:RetireGrant"], a)
     ])
-    error_message = "No other KMS action may leave India."
+    error_message = "No other KMS action may leave India, and these three only through ACM."
   }
 }
