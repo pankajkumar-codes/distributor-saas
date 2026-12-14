@@ -158,7 +158,7 @@ jobs:
         run: npx vite build
       - name: No source maps in the production build (#516)
         run: node scripts/check-no-sourcemaps.mjs
-      - name: Landing page (no scripts, inline styles or third-party URLs) and the CloudFront routing function
+      - name: Landing page (only its own script, no inline styles or third-party URLs) and the CloudFront routing function
         working-directory: .
         run: |
           node landing/build.mjs --check

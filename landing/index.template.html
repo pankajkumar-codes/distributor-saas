@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kartaa: one GST return from your shop and marketplace sales</title>
-<meta name="description" content="Kartaa brings your own invoices and your marketplace sales reports together and prepares GSTR-1 and GSTR-3B from them. For small GST-registered sellers in India.">
+<title>{{t_title}}</title>
+<meta name="description" content="{{t_description}}">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="styles.css">
+<script src="site.js" defer></script>
 </head>
 <body>
 <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
@@ -17,143 +18,221 @@
     <path class="mk-fg" d="M15.5 25 28 13"/>
     <path class="mk-fg" d="M18 26.5 24.5 34.5 34.5 22"/>
   </symbol>
+  <symbol id="ok" viewBox="0 0 24 24">
+    <circle class="ok-bg" cx="12" cy="12" r="11"/>
+    <path class="ok-fg" d="M7 12.5l3.2 3.2L17 9"/>
+  </symbol>
+  <symbol id="pointer" viewBox="0 0 22 24">
+    <path class="ptr" d="M2 2l6 19 3.4-7.2L19 11z"/>
+  </symbol>
 </svg>
 <a class="skip" href="#main">Skip to main content</a>
 
 <header class="nav"><div class="in2">
   <a class="lock" href="#top" aria-label="Kartaa home"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg><svg class="w" viewBox="82 -1400 6075 1423" role="img" aria-label="Kartaa"><path class="wm-kar" d="M498 -547 1031 -1088Q1085 -1141 1101 -1187.5Q1117 -1234 1100.5 -1268.5Q1084 -1303 1037 -1319L999 -1329Q983 -1335 975.5 -1343.5Q968 -1352 968 -1366Q968 -1382 979 -1391Q990 -1400 1012 -1400H1447Q1470 -1400 1480.5 -1391Q1491 -1382 1491 -1366Q1491 -1352 1482 -1344Q1473 -1336 1449 -1327Q1428 -1319 1405 -1306Q1382 -1293 1349 -1267.5Q1316 -1242 1266.5 -1197Q1217 -1152 1141 -1079L531 -475ZM701 -720 979 -968 1434 -157Q1457 -115 1477 -97Q1497 -79 1526 -75Q1544 -68 1551 -57.5Q1558 -47 1558 -34Q1558 -18 1547 -9Q1536 0 1513 0H978Q956 0 945 -9.5Q934 -19 934 -35Q934 -49 941 -58Q948 -67 961 -70L1010 -80Q1027 -84 1029.5 -100Q1032 -116 1012 -152ZM590 -131Q590 -112 600.5 -101.5Q611 -91 632 -84L685 -72Q704 -65 710.5 -56.5Q717 -48 717 -34Q717 -19 706 -9.5Q695 0 672 0H127Q104 0 93 -9.5Q82 -19 82 -34Q82 -62 114 -72L171 -84Q195 -90 206.5 -101Q218 -112 218 -131V-1269Q218 -1288 206.5 -1299Q195 -1310 171 -1316L114 -1328Q82 -1338 82 -1366Q82 -1382 93 -1391Q104 -1400 127 -1400H681Q704 -1400 714.5 -1391Q725 -1382 725 -1366Q725 -1338 694 -1328L636 -1316Q614 -1310 602 -1299Q590 -1288 590 -1269ZM2182 -114V-131L2161 -126V-778Q2161 -832 2135 -862.5Q2109 -893 2063 -893Q2017 -893 1991.5 -870.5Q1966 -848 1966 -815V-719Q1966 -653 1920 -612.5Q1874 -572 1794 -572Q1731 -572 1696 -603Q1661 -634 1661 -692Q1661 -751 1712 -810Q1763 -869 1864 -908Q1965 -947 2114 -947Q2303 -947 2395.5 -873Q2488 -799 2488 -668V-165Q2488 -139 2499 -125.5Q2510 -112 2529 -112Q2547 -112 2559.5 -122.5Q2572 -133 2578 -151Q2582 -157 2586 -160Q2590 -163 2596 -163Q2605 -163 2609.5 -156.5Q2614 -150 2614 -139Q2614 -109 2589.5 -71Q2565 -33 2514 -5Q2463 23 2382 23Q2285 23 2233.5 -15.5Q2182 -54 2182 -114ZM1616 -205Q1616 -328 1723.5 -401.5Q1831 -475 2045 -475Q2103 -475 2144 -464.5Q2185 -454 2215 -437L2196 -393Q2168 -408 2140.5 -415Q2113 -422 2079 -422Q2016 -422 1980.5 -379.5Q1945 -337 1945 -257Q1945 -178 1978.5 -138.5Q2012 -99 2065 -99Q2103 -99 2138 -118Q2173 -137 2195 -168L2213 -127Q2166 -55 2081 -16Q1996 23 1899 23Q1773 23 1694.5 -41Q1616 -105 1616 -205ZM3076 -530Q3076 -669 3116 -762Q3156 -855 3220 -901.5Q3284 -948 3356 -948Q3446 -948 3494.5 -893Q3543 -838 3543 -731Q3543 -629 3499 -580Q3455 -531 3387 -531Q3320 -531 3287.5 -566.5Q3255 -602 3253 -668V-705Q3252 -732 3240.5 -747Q3229 -762 3203 -762Q3177 -762 3154 -737.5Q3131 -713 3117 -662.5Q3103 -612 3103 -532ZM3091 -895 3103 -630V-131Q3103 -108 3111.5 -96Q3120 -84 3144 -80L3233 -64Q3250 -61 3257.5 -53Q3265 -45 3265 -31Q3265 -16 3255 -8Q3245 0 3225 0H2722Q2701 0 2691 -8.5Q2681 -17 2681 -31Q2681 -41 2688 -49.5Q2695 -58 2709 -63L2746 -72Q2761 -77 2767.5 -89Q2774 -101 2774 -125V-741Q2774 -760 2768.5 -769Q2763 -778 2750 -780L2704 -783Q2691 -786 2685.5 -793Q2680 -800 2680 -811Q2680 -823 2687.5 -831Q2695 -839 2714 -845L2975 -921Q3011 -935 3027.5 -939Q3044 -943 3055 -943Q3071 -943 3079.5 -931.5Q3088 -920 3091 -895Z"/><path class="wm-taa" d="M3704 -849 3633 -864Q3617 -868 3611 -873.5Q3605 -879 3605 -887Q3605 -897 3612 -902Q3619 -907 3630 -907H3706Q3724 -907 3735 -913Q3746 -919 3755 -934L3864 -1096Q3874 -1110 3883.5 -1117Q3893 -1124 3904 -1124Q3916 -1124 3922 -1117Q3928 -1110 3928 -1097V-226Q3928 -154 3957.5 -117Q3987 -80 4038 -80Q4067 -80 4086 -89Q4105 -98 4118.5 -112.5Q4132 -127 4143 -142Q4154 -157 4166 -169Q4174 -171 4179.5 -166.5Q4185 -162 4184 -149Q4176 -101 4147.5 -63.5Q4119 -26 4072 -4.5Q4025 17 3963 17Q3857 17 3796 -36Q3735 -89 3735 -198V-809Q3735 -826 3728.5 -835Q3722 -844 3704 -849ZM3850 -856 3852 -907H4153Q4166 -907 4173 -902.5Q4180 -898 4180 -888Q4180 -874 4165.5 -865Q4151 -856 4122 -856ZM4862 -109V-123H4851V-708Q4851 -796 4811.5 -842.5Q4772 -889 4696 -889Q4620 -889 4582.5 -855.5Q4545 -822 4545 -779V-705Q4545 -660 4515.5 -634Q4486 -608 4437 -608Q4396 -608 4372.5 -631Q4349 -654 4349 -695Q4349 -752 4393 -805.5Q4437 -859 4521.5 -893.5Q4606 -928 4727 -928Q4888 -928 4967 -858Q5046 -788 5046 -667V-130Q5046 -94 5059 -78Q5072 -62 5093 -62Q5114 -62 5126.5 -73Q5139 -84 5145 -101Q5148 -105 5151.5 -108.5Q5155 -112 5160 -112Q5167 -112 5170 -107Q5173 -102 5173 -94Q5173 -71 5156 -44.5Q5139 -18 5104 1Q5069 20 5015 20Q4941 20 4901.5 -14Q4862 -48 4862 -109ZM4303 -200Q4303 -312 4399.5 -383Q4496 -454 4678 -454Q4747 -454 4799 -441Q4851 -428 4892 -408L4881 -376Q4841 -393 4797.5 -404.5Q4754 -416 4703 -416Q4608 -416 4556 -366.5Q4504 -317 4504 -231Q4504 -148 4549 -102.5Q4594 -57 4666 -57Q4725 -57 4781 -83.5Q4837 -110 4877 -160L4892 -132Q4839 -59 4754 -19Q4669 21 4572 21Q4452 21 4377.5 -40Q4303 -101 4303 -200ZM5846 -109V-123H5835V-708Q5835 -796 5795.5 -842.5Q5756 -889 5680 -889Q5604 -889 5566.5 -855.5Q5529 -822 5529 -779V-705Q5529 -660 5499.5 -634Q5470 -608 5421 -608Q5380 -608 5356.5 -631Q5333 -654 5333 -695Q5333 -752 5377 -805.5Q5421 -859 5505.5 -893.5Q5590 -928 5711 -928Q5872 -928 5951 -858Q6030 -788 6030 -667V-130Q6030 -94 6043 -78Q6056 -62 6077 -62Q6098 -62 6110.5 -73Q6123 -84 6129 -101Q6132 -105 6135.5 -108.5Q6139 -112 6144 -112Q6151 -112 6154 -107Q6157 -102 6157 -94Q6157 -71 6140 -44.5Q6123 -18 6088 1Q6053 20 5999 20Q5925 20 5885.5 -14Q5846 -48 5846 -109ZM5287 -200Q5287 -312 5383.5 -383Q5480 -454 5662 -454Q5731 -454 5783 -441Q5835 -428 5876 -408L5865 -376Q5825 -393 5781.5 -404.5Q5738 -416 5687 -416Q5592 -416 5540 -366.5Q5488 -317 5488 -231Q5488 -148 5533 -102.5Q5578 -57 5650 -57Q5709 -57 5765 -83.5Q5821 -110 5861 -160L5876 -132Q5823 -59 5738 -19Q5653 21 5556 21Q5436 21 5361.5 -40Q5287 -101 5287 -200Z"/></svg></a>
-  <nav class="links" aria-label="Page sections"><a href="#features">Features</a><a href="#screens">See it</a><a href="#how">How it works</a><a href="#trust">Trust</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+  <nav class="links" aria-label="Page sections"><a href="#invoices">Invoices</a><a href="#marketplaces">Marketplaces</a><a href="#returns">GST returns</a><a href="#how">How it works</a><a href="#faq">Questions</a></nav>
   <div class="acts"><a class="signin" href="{{signin_url}}">Sign in</a><a class="btn pri" href="{{signup_url}}">Sign up</a></div>
-  <details class="menu"><summary>Menu</summary><nav aria-label="Page sections (menu)"><a href="#features">Features</a><a href="#screens">See it</a><a href="#how">How it works</a><a href="#trust">Trust</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav></details>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Page sections (menu)"><a href="#invoices">Invoices</a><a href="#marketplaces">Marketplaces</a><a href="#returns">GST returns</a><a href="#how">How it works</a><a href="#faq">Questions</a></nav></details>
 </div></header>
 
 <main id="main">
-<section class="hero band" id="top"><div class="in2">
-  <div>
-    <p class="eyebrow">GST returns for shop and marketplace sellers</p>
-    <h1>One GST return from every sale: your shop and your marketplaces.</h1>
-    <p class="lead lead-gap">Kartaa brings your own invoices and your marketplace sales reports into one place, checks every row, and prepares GSTR-1 and GSTR-3B from them. Month-end becomes a check, not a rebuild in Excel.</p>
-    <div class="cta"><a class="btn pri" href="{{signup_url}}">Sign up</a><a class="btn sec" href="#screens">See the product</a></div>
-    <p class="fine">Free for now while we launch. Set up takes a few minutes.</p>
-    <ul class="aud" aria-label="Who it is for"><li>Online sellers</li><li>Retailers</li><li>Wholesalers</li><li>Distributors</li></ul>
+<section class="hero paper" id="top"><div class="in2">
+  <p class="pill up1">{{t_hero_eyebrow}}</p>
+  <h1 class="up2">{{t_hero_h1}}</h1>
+  <p class="lead up3">{{t_hero_sub}}</p>
+  <div class="cta up3"><a class="btn pri big" href="{{signup_url}}">Sign up</a><a class="btn sec big" href="#see">See how it works</a></div>
+  <p class="fine up3">Free for now while we launch. You file on the GST portal yourself.</p>
+  <div class="scene" id="scene">
+    <div class="scene-card">
+      <div class="flow" role="img" aria-label="Illustration: marketplace reports and your invoices flow into Kartaa and come out as a GSTR-1 file and a GSTR-3B worksheet; unclear rows are held for you">
+        <svg class="pipes" width="500" height="400" viewBox="0 0 500 400" aria-hidden="true">
+          <path class="bed c1" d="M150 52 C 215 52, 190 200, 250 200"/><path class="run c1 mo" d="M150 52 C 215 52, 190 200, 250 200"/>
+          <path class="bed c2" d="M150 144 C 215 144, 190 200, 250 200"/><path class="run c2 mo" d="M150 144 C 215 144, 190 200, 250 200"/>
+          <path class="bed c3" d="M150 236 C 215 236, 190 200, 250 200"/><path class="run c3 mo" d="M150 236 C 215 236, 190 200, 250 200"/>
+          <path class="bed c4" d="M150 328 C 215 328, 190 200, 250 200"/><path class="run c4 mo" d="M150 328 C 215 328, 190 200, 250 200"/>
+          <path class="bed c1" d="M250 200 C 320 200, 300 112, 372 112"/><path class="run c1 mo" d="M250 200 C 320 200, 300 112, 372 112"/>
+          <path class="bed c1" d="M250 200 C 320 200, 300 288, 372 288"/><path class="run c1 mo" d="M250 200 C 320 200, 300 288, 372 288"/>
+          <path class="bed held" d="M250 200 L250 340"/>
+        </svg>
+        <span class="dot d1 mo"></span><span class="dot d2 mo"></span><span class="dot d3 mo"></span><span class="dot d4 mo"></span><span class="dot d5 mo"></span><span class="dot d6 mo"></span><span class="dot-held mo"></span>
+        <span class="src s1">Amazon report</span><span class="src s2">Flipkart report</span><span class="src s3">Meesho report</span><span class="src s4">Your invoices</span>
+        <span class="out o1"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>GSTR-1 file</span>
+        <span class="out o2"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>GSTR-3B sheet</span>
+        <span class="hub mo"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg></span>
+        <svg class="ring mo" width="108" height="108" viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="50"/></svg>
+        <span class="heldbox">Held for you, with the reason</span>
+      </div>
+    </div>
+    <label class="pause"><input type="checkbox" data-pause>Pause motion</label>
   </div>
-  <figure class="shot">
-    <img src="shots/return.png" width="1600" height="1000" alt="Kartaa's GSTR-1 screen for October 2026: sales to businesses, sales to consumers, credit notes and the HSN summary, each with its taxable value and tax, built from four invoices.">
-    <figcaption>The GSTR-1 screen, with made-up data.</figcaption>
-  </figure>
 </div></section>
 
-<section class="band alt" id="features"><div class="in2">
+<section class="band" id="see"><div class="in2">
+  <div class="head"><p class="eyebrow">See it work</p><h2 class="rv">One month in Kartaa, in three steps</h2><p class="sub">Click a step, or watch it play. All figures are made up.</p></div>
+  <div class="demo" id="demo">
+    <div class="demo-tabs">
+      <button class="demo-tab" type="button" aria-pressed="true" aria-controls="demo-1"><span class="demo-tab-h"><span class="n">1</span><span class="t">{{t_demo1_tab}}</span></span><span class="s">{{t_demo1_caption}}</span><span class="bar" aria-hidden="true"></span></button>
+      <button class="demo-tab" type="button" aria-pressed="false" aria-controls="demo-2"><span class="demo-tab-h"><span class="n">2</span><span class="t">Upload report</span></span><span class="s">Upload a marketplace sales report. Every row is read. Unclear rows are held for you.</span><span class="bar" aria-hidden="true"></span></button>
+      <button class="demo-tab" type="button" aria-pressed="false" aria-controls="demo-3"><span class="demo-tab-h"><span class="n">3</span><span class="t">Review return</span></span><span class="s">Open any figure to see what is behind it. Then file on the GST portal yourself.</span><span class="bar" aria-hidden="true"></span></button>
+      <label class="pause"><input type="checkbox" data-pause>Pause motion</label>
+    </div>
+    <div class="demo-stage paper">
+      <div class="demo-panel" id="demo-1"><div class="sheet" role="img" aria-label="{{t_demo1_label}}">
+        <div class="row"><span class="sheet-h">New invoice</span><span class="stamp mono mo">{{t_demo1_stamp}}</span></div>
+        <div class="row ia1 mo"><span class="lab">Customer</span><b><span class="typed mo">Sharma Traders</span></b></div>
+        <div class="row ia2 mo"><span class="lab">Place of supply</span><span>West Bengal</span></div>
+        <div class="row rule ia3 mo"><span>Cotton kurta × 1</span><span class="mono">₹500.00</span></div>
+        <div class="row ia4 mo"><span>Steel bottle × 2</span><span class="mono">₹300.00</span></div>
+        <div class="row rule tax ia5 mo"><span>CGST, worked out for you</span><span class="mono">₹20.00</span></div>
+        <div class="row tax ia6 mo"><span>SGST, worked out for you</span><span class="mono">₹20.00</span></div>
+        <div class="row total ia7 mo"><span>Total</span><span class="mono big">₹<span class="count-inv mo" aria-hidden="true"></span><span class="vh">840</span>.00</span></div>
+        <div class="row last"><span class="cap">Made-up data</span><span class="press"><span class="press-a mo">{{t_demo1_button}}</span><span class="press-b mo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>{{t_demo1_done}}</span></span></div>
+        <svg class="cursor cur-inv mo" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><use href="#pointer"/></svg>
+      </div></div>
+      <div class="demo-panel" id="demo-2"><div class="sheet" role="img" aria-label="Illustration with made-up data: a marketplace report is read row by row, a duplicate is counted once and an unclear row is held for you">
+        <div class="row ra1 mo"><b class="file"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>flipkart-sales-oct.xlsx</b><span class="cap">Made-up data</span></div>
+        <span class="meter"><span class="meter-fill mo"></span></span>
+        <div class="row line ra2 mo"><span class="mono id">OD-4291</span><span class="grow">West Bengal</span><span class="mono">₹1,200.00</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg></div>
+        <div class="row line ra3 mo"><span class="mono id">OD-4292</span><span class="grow">Bihar</span><span class="mono">₹2,000.00</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg></div>
+        <div class="row line ra4 mo"><span class="mono id">OD-4292</span><span class="grow">Bihar</span><span class="flag">Duplicate, counted once</span></div>
+        <div class="row line ra5 mo"><span class="mono id">OD-4301</span><span class="grow">State missing</span><span class="flag held mo">Held for you</span></div>
+        <span class="cap">Each row is read one by one. An unclear row waits for you.</span>
+      </div></div>
+      <div class="demo-panel" id="demo-3"><div class="sheet" role="img" aria-label="Illustration with made-up data: a prepared sales return where one figure is opened to show the rows behind it">
+        <div class="row"><span class="sheet-h">Sales return (GSTR-1)</span><span class="cap">October 2026, made-up data</span></div>
+        <div class="row fig ta1 mo"><span>Sales to businesses</span><span class="mono">₹2,000.00</span></div>
+        <div class="row fig lit ta2 mo"><span>Sales to consumers</span><span class="mono open">₹3,650.00</span></div>
+        <div class="row fig ta3 mo"><span>Rows held for you</span><span class="mono warn">1</span></div>
+        <div class="behind mo"><b>Behind ₹3,650.00</b><span class="row mono"><span>OD-4291, Flipkart</span><span>₹1,200.00</span></span><span class="row mono"><span>OD-4292, Flipkart</span><span>₹2,000.00</span></span><span class="row mono"><span>INV-118, your invoice</span><span>₹450.00</span></span></div>
+        <div class="row chips ta4 mo"><span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>GSTR-1 file</span><span class="chip"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>GSTR-3B worksheet</span><span class="cap">Prepared for you to review and file</span></div>
+        <svg class="cursor cur-ret mo" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><use href="#pointer"/></svg>
+      </div></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="what"><div class="in2">
   <p class="eyebrow">What you get</p>
-  <h2>Everything for the GST side of selling, in one place</h2>
-  <div class="grid4">
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4"/></svg></div>
-      <h3>Marketplace reports, checked row by row</h3><p>Upload the sales reports from Amazon, Flipkart and Meesho. Kartaa reads every row, catches duplicates, and holds anything unclear for you to decide. It never guesses.</p></article>
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></div>
-      <h3>GSTR-1 and GSTR-3B, prepared</h3><p>At the end of each period Kartaa prepares your GSTR-1 file and a GSTR-3B worksheet, with a step-by-step guide for the GST portal. You review them and file on the portal yourself.</p></article>
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></div>
-      <h3>Invoices, products and stock</h3><p>Create GST sales invoices for your own customers, with credit and debit notes. Taxes are worked out from the GSTIN and place of supply, and stock moves with each sale.</p></article>
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3.5-2-3.5 2-3.5-2L5 20z"/><path d="M9 9h6M9 13h4"/></svg></div>
-      <h3>Purchase bills for your input credit</h3><p>Upload supplier bills or type them in. Their GST goes into your GSTR-3B worksheet, so the credit you claim comes from the bills you hold.</p></article>
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></div>
-      <h3>Every number has a source</h3><p>Open any figure in a return and see the invoices and report rows behind it. When your accountant asks where a number came from, the answer is one click away.</p></article>
-    <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.5-3.6 3-5.4 6-5.4s5.5 1.8 6 5.4"/><path d="M16 5.2a3.2 3.2 0 010 5.8M18.5 14.8c1.5.8 2.4 2.3 2.7 4.7"/></svg></div>
-      <h3>Your accountant, with the right access</h3><p>Invite your accountant, your staff or a partner and give each person only the access they need. Every change is recorded with who made it and when.</p></article>
+  <h2 class="rv">Three things Kartaa does for you</h2>
+  <div class="cards">
+    <article class="card lift rv"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z"/><path d="M10 8h4M10 12h4"/></svg></span>
+      <h3>Invoices with the GST worked out</h3><p>{{t_pillar1_body}}</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>GST worked out as you add each item</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>A preview of the invoice as you build it</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>{{t_pillar1_bullet3}}</span></li></ul>
+      <a class="more" href="#invoices">See more<span class="vh"> about invoices</span></a></article>
+    <article class="card lift rv"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span>
+      <h3>Marketplace reports, read row by row</h3><p>Upload your sales reports from Amazon, Flipkart and Meesho. Kartaa reads every row, catches duplicates, and holds any unclear row for you to decide.</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Amazon monthly tax reports, B2C and B2B</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Flipkart Sales Report</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Meesho GST report, including returns</span></li></ul>
+      <a class="more" href="#marketplaces">See more<span class="vh"> about marketplace reports</span></a></article>
+    <article class="card lift rv"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg></span>
+      <h3>GST returns prepared for you to file</h3><p>Kartaa prepares a file for your sales return (GSTR-1) and a worksheet for your summary return (GSTR-3B). You review them and file on the GST portal yourself.</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>A GSTR-1 file and a GSTR-3B worksheet</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>A step-by-step guide for the GST portal</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Kartaa never asks for your portal password</span></li></ul>
+      <a class="more" href="#returns">See more<span class="vh"> about GST returns</span></a></article>
   </div>
 </div></section>
 
-<section class="band" id="free"><div class="in2">
-  <p class="eyebrow">Free</p>
-  <h2>See your GSTR-1 summary from your marketplace report, free</h2>
-  <p class="lead lead-gap">Sign up, set up your business, and upload your monthly Flipkart or Meesho report. Kartaa shows the GSTR-1 it builds from it: sales by state and tax rate and the HSN summary, each traced back to the report rows. Seeing this summary stays free, whatever plan you choose later.</p>
-  <div class="cta"><a class="btn pri" href="{{signup_url}}?start=marketplace">Get my free summary</a></div>
-  <p class="fine">Kartaa prepares; you review and file on the GST portal yourself.</p>
+<section class="band tint" id="invoices"><div class="in2"><div class="spot">
+  <div class="spot-text"><p class="eyebrow">Invoices</p><h2 class="rv">Invoices with the GST worked out as you go</h2><p class="rv">{{t_invoices_body}}</p></div>
+  <div class="spot-box"><ul class="points">
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>GST worked out for you</b><span>Kartaa uses the customer's GSTIN and the place of supply to work out the tax on each line.</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>{{t_inv_point2_title}}</b><span>{{t_inv_point2_body}}</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>{{t_inv_point3_title}}</b><span>{{t_inv_point3_body}}</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>{{t_inv_point4_title}}</b><span>{{t_inv_point4_body}}</span></span></li>
+  </ul></div>
+</div></div></section>
+
+<section class="band" id="marketplaces"><div class="in2"><div class="spot">
+  <div class="spot-text"><p class="eyebrow">Marketplaces</p><h2 class="rv">Your marketplace sales, read row by row</h2><p class="rv">Download your sales report from the marketplace and upload it to Kartaa. Each row is read one by one. Sales from all three marketplaces go into your sales return (GSTR-1), along with your own invoices.</p></div>
+  <div class="spot-box"><ul class="points">
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Three marketplaces today</b><span>Amazon monthly tax reports (B2C and B2B), the Flipkart Sales Report and the Meesho GST report.</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Duplicates are caught</b><span>If the same rows come in twice, Kartaa catches the duplicates so a sale is counted once.</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Unclear rows wait for you</b><span>A row Kartaa cannot read clearly is held and shown to you with the reason. You decide what to do.</span></span></li>
+  </ul></div>
+</div></div></section>
+
+<section class="band tint" id="returns"><div class="in2"><div class="spot">
+  <div class="spot-text"><p class="eyebrow">GST returns</p><h2 class="rv">Your GST returns, prepared for you to review</h2><p class="rv">For each period, Kartaa prepares a file for your sales return (GSTR-1) and a worksheet for your summary return (GSTR-3B), with a step-by-step guide for the GST portal. You check them and file on the portal yourself.</p></div>
+  <div class="spot-box"><ul class="points">
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>You file, not Kartaa</b><span>Kartaa does not file for you and never asks for your GST portal password.</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Every number can be opened</b><span>Open any figure in a return to see the invoices and report rows behind it.</span></span></li>
+    <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Purchase bills are counted</b><span>The GST on the purchase bills you add goes into your GSTR-3B worksheet.</span></span></li>
+  </ul></div>
+</div></div></section>
+
+<section class="facts" aria-label="Kartaa in four numbers"><div class="in2">
+  <div class="fact rv"><span class="fig"><span class="count to3 mo" aria-hidden="true"></span><span class="vh">3</span></span><b>marketplaces read</b><span>Amazon, Flipkart and Meesho sales reports</span></div>
+  <div class="fact rv"><span class="fig"><span class="count to2 mo" aria-hidden="true"></span><span class="vh">2</span></span><b>returns prepared</b><span>A GSTR-1 file and a GSTR-3B worksheet. You file them.</span></div>
+  <div class="fact rv"><span class="fig"><span class="count to0 mo" aria-hidden="true"></span><span class="vh">0</span></span><b>portal passwords asked</b><span>Kartaa never asks for your GST portal password</span></div>
+  <div class="fact rv"><span class="fig">₹<span class="count to0 mo" aria-hidden="true"></span><span class="vh">0</span></span><b>while we launch</b><span>We will tell you before paid plans start</span></div>
 </div></section>
 
-<section class="band" id="screens"><div class="in2">
-  <p class="eyebrow">See it</p>
-  <h2>The real product, not a drawing</h2>
-  <p class="lead lead-gap">These are screens from Kartaa itself, with made-up data.</p>
-  <div class="shots">
-    <figure class="shot">
-      <img src="shots/home.png" width="1600" height="1000" loading="lazy" alt="Kartaa's home screen. A card titled Your next step lists five steps to get the October 2026 GSTR-1 file ready, with the first step done and a button for the next one.">
-      <figcaption><b>Home tells you the next step.</b> What is due, what is done, and the one thing to do now.</figcaption>
-    </figure>
-    <figure class="shot">
-      <img src="shots/invoice.png" width="1600" height="1000" loading="lazy" alt="Kartaa's new invoice screen. A customer and two products are chosen on the left, and a live preview of the tax invoice on the right shows the taxable value, CGST, SGST and total.">
-      <figcaption><b>Invoices work out the tax for you.</b> Pick the customer and the products; the preview shows the GST as you go.</figcaption>
-    </figure>
-  </div>
-</div></section>
-
-<section class="band alt" id="how"><div class="in2">
+<section class="band tint" id="how"><div class="in2">
   <p class="eyebrow">How it works</p>
-  <h2>From sign-up to a return ready to review</h2>
-  <div class="steps">
-    <div class="step"><div class="n">Step 1</div><h3>Set up your business</h3><p>Sign up, enter your GSTIN and business details, and say which marketplaces you sell on.</p></div>
-    <div class="step"><div class="n">Step 2</div><h3>Bring in your sales</h3><p>Upload your marketplace reports. Create invoices in Kartaa, or upload the ones you already made as Excel or PDF. Selling on Shopify or another platform? Use our Excel template.</p></div>
-    <div class="step"><div class="n">Step 3</div><h3>Review and file</h3><p>Fix what the checks found, download the GSTR-1 file and the GSTR-3B worksheet, and file them on the GST portal.</p></div>
+  <h2 class="rv">Three steps to a return you can review</h2>
+  <div class="dashes mo" aria-hidden="true"></div>
+  <div class="cards">
+    <article class="card lift rv"><span class="stepn">1</span><h3>Set up your business</h3><p>Sign up and enter your GSTIN and business details. Tell Kartaa which marketplaces you sell on.</p></article>
+    <article class="card lift rv"><span class="stepn">2</span><h3>Add your sales and purchases</h3><p>{{t_how2_body}}</p></article>
+    <article class="card lift rv"><span class="stepn">3</span><h3>Review and file</h3><p>Sort out any rows Kartaa has held. Check the GSTR-1 file and the GSTR-3B worksheet, then file on the GST portal yourself.</p></article>
+  </div>
+</div></section>
+
+<section class="band" id="more"><div class="in2">
+  <p class="eyebrow">Also in Kartaa</p>
+  <h2 class="rv">More that works today</h2>
+  <div class="tiles">
+    <article class="card small lift rv"><h3>Purchase bills</h3><p>Upload supplier bills or type them in. Their GST goes into your GSTR-3B worksheet.</p></article>
+    <article class="card small lift rv"><h3>Every number has a source</h3><p>Open any figure in a return and see the invoices and report rows behind it.</p></article>
+    <article class="card small lift rv"><h3>Access for your accountant</h3><p>Invite your accountant or staff and give them limited access.</p></article>
+    <article class="card small lift rv"><h3>Products and customers</h3><p>Keep your product and customer lists in Kartaa, ready to pick from.</p></article>
+    <article class="card small lift rv"><h3>Excel template for other sales</h3><p>Sell on Shopify or your own website? Add those invoices with our Excel template.</p></article>
+    <article class="card small lift rv"><h3>Two-step sign-in</h3><p>Add a second step when you sign in, if you want extra safety for your account.</p></article>
   </div>
 </div></section>
 
 <section class="band" id="trust"><div class="in2">
   <p class="eyebrow">Trust</p>
-  <h2>Built so you can check everything</h2>
-  <div class="grid4 trust">
-    <article class="card"><h3>Nothing is guessed</h3><p>A row Kartaa cannot read with certainty is held and shown to you with the reason. It goes into a return only after you decide.</p></article>
-    <article class="card"><h3>Nothing is filed behind your back</h3><p>Kartaa prepares; you file. You see every figure before it reaches the GST portal, and Kartaa never asks for your portal password.</p></article>
-    <article class="card"><h3>Your business is kept apart</h3><p>Each business's data is separate from every other business, and only the people you invite can open it. You can add two-step sign-in to your account.</p></article>
-    <article class="card"><h3>A record of every change</h3><p>Issued invoices are never silently edited. Corrections are credit notes, debit notes or cancellations, and the change log shows who did what.</p></article>
+  <h2 class="rv">Built so you can check everything</h2>
+  <div class="blocks">
+    <article class="block wide mist rv"><h3>Nothing is guessed</h3><p>A row Kartaa cannot read clearly is held and shown to you with the reason. It waits for you to decide.</p></article>
+    <article class="block teal rv"><h3>You file, not Kartaa</h3><p>Kartaa prepares your returns. You review and file them on the GST portal. Kartaa never asks for your portal password.</p></article>
+    <article class="block cream rv"><h3>Your data stays separate</h3><p>Each business's data is kept separate from every other business. {{hosting_line}}</p></article>
+    <article class="block wide soft rv"><h3>Every change is recorded</h3><p>Kartaa keeps a record of every change, with who made it and when.</p></article>
   </div>
-  <p class="fine2">{{hosting_line}}{{support_question}}</p>
 </div></section>
 
-<section class="band alt" id="pricing"><div class="in2">
-  <p class="eyebrow">Pricing</p>
-  <h2>Simple plans. GST at the applicable rate (currently 18%) is added on top.</h2>
-  <p class="freebar">Free for now while we launch. Paid plans start later and we will tell you before they do.</p>
-  <div class="plans">
-    <article class="plan"><h3>GST returns</h3>
-      <div class="pr"><span class="big num">₹499</span><span class="sub">per month</span></div>
-      <p class="sub num">or ₹1,499 per quarter</p>
-      <ul><li>GSTR-1 and GSTR-3B prepared for you</li><li>Upload your own invoices and purchases</li><li>Team roles</li></ul>
-      <a class="btn sec" href="{{signup_url}}">Sign up</a></article>
-    <article class="plan best"><h3>Invoicing + GST returns</h3>
-      <div class="pr"><span class="big num">₹999</span><span class="sub">per month</span></div>
-      <p class="sub num">or ₹2,499 per quarter</p>
-      <ul><li>Everything in GST returns</li><li>Sales invoices, products and stock</li><li>Your first 10 invoices are free</li></ul>
-      <a class="btn pri" href="{{signup_url}}">Sign up</a></article>
-  </div>
-  <p class="fine2">Prices are before GST (currently 18%). Kartaa's software prepares your return files; you upload them to the GST portal yourself. Marketplace uploads are an add-on. Paid plans are not refundable, and when you change plan we show the prorated amount first.</p>
-</div></section>
+<section class="band tint" id="free"><div class="in2"><div class="offer">
+  <div class="offer-free rv"><p class="eyebrow">Free</p><h2>See your GSTR-1 summary from a marketplace report, free</h2><p>Sign up, set up your business and upload a Flipkart or Meesho sales report. Kartaa shows you a GSTR-1 summary made from it. This summary stays free in every plan.</p><a class="btn light" href="{{signup_url}}?start=marketplace">Get my free summary</a></div>
+  <div class="offer-price rv" id="pricing"><p class="eyebrow">Pricing</p><h2>Free while we launch</h2><p>Kartaa is free for now while we launch. Paid plans will start later, and we will tell you before they do. The GSTR-1 summary from a Flipkart or Meesho report stays free in every plan.</p></div>
+</div></div></section>
 
 <section class="band" id="faq"><div class="in2">
   <p class="eyebrow">Questions</p>
-  <h2>Before you sign up</h2>
+  <h2 class="rv">Before you sign up</h2>
   <div class="faq">
-    <details><summary>Does Kartaa file my return for me?</summary><p>No. Kartaa prepares the GSTR-1 file and the GSTR-3B figures from your invoices. You review them and upload or enter them on the GST portal yourself.</p></details>
-    <details><summary>Who is it for?</summary><p>Small GST-registered businesses, and most of all sellers who sell both to their own customers and on marketplaces. Online sellers, retailers, wholesalers and distributors all fit. You need a GSTIN to set up your business.</p></details>
-    <details><summary>Which marketplace reports can I upload?</summary><p>Amazon, Flipkart and Meesho. All three go into your GSTR-1 today: Amazon's monthly tax reports (B2C and B2B), Flipkart's Sales Report and Meesho's GST report.</p></details>
-    <details><summary>I sell on Shopify, my own website or another platform. Can I use Kartaa?</summary><p>Yes. Add those sales with our Excel template for your own invoices: one row for each line of each GST invoice, with a guide to where each Shopify order export column goes. Sales from your own online store go into your return like any other invoice. If a platform sells for you and collects TCS from your payout, we can't read its report yet, so ask us first.</p></details>
-    <details><summary>Do I have to create invoices in Kartaa?</summary><p>You can start with the GST returns plan and upload your own invoices, or create them in Kartaa with the Invoicing + GST returns plan. Returns are prepared from whichever invoices you have in it.</p></details>
-    <details><summary>Can my accountant use it?</summary><p>Yes. Invite them and choose what they can see and change. Changes are recorded so you can see who did what.</p></details>
-    <details><summary>What does it cost?</summary><p>It is free for now while we launch. Planned prices are shown above, with GST (currently 18%) added.</p></details>
-    <details><summary>Where is my data kept?</summary><p>Your business data is kept separate from every other business, and only the people you invite can see it. {{hosting_line}}</p></details>
+    <details class="rv" open><summary>Does Kartaa file my GST return for me?<span class="plus" aria-hidden="true">+</span></summary><p>No. Kartaa prepares a file for your sales return (GSTR-1) and a worksheet for your summary return (GSTR-3B), with a guide for the GST portal. You review them and file on the portal yourself. Kartaa never asks for your GST portal password.</p></details>
+    <details class="rv"><summary>Who is Kartaa for?<span class="plus" aria-hidden="true">+</span></summary><p>Small GST-registered sellers in India: shop owners, online and marketplace sellers, retailers, wholesalers and distributors. It suits you most if you sell both to your own customers and on marketplaces. You need a GSTIN to set up your business.</p></details>
+    <details class="rv"><summary>Which marketplace reports can I upload?<span class="plus" aria-hidden="true">+</span></summary><p>Amazon, Flipkart and Meesho. For Amazon, the monthly tax reports (B2C and B2B). For Flipkart, the Sales Report. For Meesho, the GST report, including returns. All three go into your sales return (GSTR-1).</p></details>
+    <details class="rv"><summary>Can I create invoices in Kartaa?<span class="plus" aria-hidden="true">+</span></summary><p>{{t_faq_invoices}}</p></details>
+    <details class="rv"><summary>I sell on Shopify or my own website. Can I use Kartaa?<span class="plus" aria-hidden="true">+</span></summary><p>Yes. Add those sales with our Excel template for your own invoices. They go into your return like any other invoice. Kartaa does not read Shopify reports directly. If you sell on another marketplace, ask us first.</p></details>
+    <details class="rv"><summary>Can my accountant use it?<span class="plus" aria-hidden="true">+</span></summary><p>Yes. Invite your accountant or staff and give them limited access. Every change is recorded with who made it and when.</p></details>
+    <details class="rv"><summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary><p>Kartaa is free for now while we launch. Paid plans will start later, and we will tell you before they do. The GSTR-1 summary from a Flipkart or Meesho report stays free in every plan.</p></details>
+    <details class="rv"><summary>Where is my data kept?<span class="plus" aria-hidden="true">+</span></summary><p>{{hosting_line}} Each business's data is kept separate from every other business.</p></details>
   </div>
+  <p class="fine">{{support_question}}</p>
 </div></section>
 
-<section class="band closer"><div class="in2"><div class="box">
-  <h2>Get your next GST return ready in Kartaa</h2>
-  <div class="acts"><a class="btn pri" href="{{signup_url}}">Sign up</a><a class="btn sec" href="{{signin_url}}">Sign in</a></div>
-</div></div></section>
+<section class="closer"><div class="in2">
+  <h2 class="rv">Get your next GST return prepared in Kartaa</h2>
+  <div class="acts"><a class="btn pri big" href="{{signup_url}}">Sign up</a><a class="btn sec big" href="{{signin_url}}">Sign in</a></div>
+</div></section>
 </main>
 
 <footer><div class="in2">
-  <div><a class="lock" href="#top"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg><svg class="w" viewBox="82 -1400 6075 1423" role="img" aria-label="Kartaa"><path class="wm-kar" d="M498 -547 1031 -1088Q1085 -1141 1101 -1187.5Q1117 -1234 1100.5 -1268.5Q1084 -1303 1037 -1319L999 -1329Q983 -1335 975.5 -1343.5Q968 -1352 968 -1366Q968 -1382 979 -1391Q990 -1400 1012 -1400H1447Q1470 -1400 1480.5 -1391Q1491 -1382 1491 -1366Q1491 -1352 1482 -1344Q1473 -1336 1449 -1327Q1428 -1319 1405 -1306Q1382 -1293 1349 -1267.5Q1316 -1242 1266.5 -1197Q1217 -1152 1141 -1079L531 -475ZM701 -720 979 -968 1434 -157Q1457 -115 1477 -97Q1497 -79 1526 -75Q1544 -68 1551 -57.5Q1558 -47 1558 -34Q1558 -18 1547 -9Q1536 0 1513 0H978Q956 0 945 -9.5Q934 -19 934 -35Q934 -49 941 -58Q948 -67 961 -70L1010 -80Q1027 -84 1029.5 -100Q1032 -116 1012 -152ZM590 -131Q590 -112 600.5 -101.5Q611 -91 632 -84L685 -72Q704 -65 710.5 -56.5Q717 -48 717 -34Q717 -19 706 -9.5Q695 0 672 0H127Q104 0 93 -9.5Q82 -19 82 -34Q82 -62 114 -72L171 -84Q195 -90 206.5 -101Q218 -112 218 -131V-1269Q218 -1288 206.5 -1299Q195 -1310 171 -1316L114 -1328Q82 -1338 82 -1366Q82 -1382 93 -1391Q104 -1400 127 -1400H681Q704 -1400 714.5 -1391Q725 -1382 725 -1366Q725 -1338 694 -1328L636 -1316Q614 -1310 602 -1299Q590 -1288 590 -1269ZM2182 -114V-131L2161 -126V-778Q2161 -832 2135 -862.5Q2109 -893 2063 -893Q2017 -893 1991.5 -870.5Q1966 -848 1966 -815V-719Q1966 -653 1920 -612.5Q1874 -572 1794 -572Q1731 -572 1696 -603Q1661 -634 1661 -692Q1661 -751 1712 -810Q1763 -869 1864 -908Q1965 -947 2114 -947Q2303 -947 2395.5 -873Q2488 -799 2488 -668V-165Q2488 -139 2499 -125.5Q2510 -112 2529 -112Q2547 -112 2559.5 -122.5Q2572 -133 2578 -151Q2582 -157 2586 -160Q2590 -163 2596 -163Q2605 -163 2609.5 -156.5Q2614 -150 2614 -139Q2614 -109 2589.5 -71Q2565 -33 2514 -5Q2463 23 2382 23Q2285 23 2233.5 -15.5Q2182 -54 2182 -114ZM1616 -205Q1616 -328 1723.5 -401.5Q1831 -475 2045 -475Q2103 -475 2144 -464.5Q2185 -454 2215 -437L2196 -393Q2168 -408 2140.5 -415Q2113 -422 2079 -422Q2016 -422 1980.5 -379.5Q1945 -337 1945 -257Q1945 -178 1978.5 -138.5Q2012 -99 2065 -99Q2103 -99 2138 -118Q2173 -137 2195 -168L2213 -127Q2166 -55 2081 -16Q1996 23 1899 23Q1773 23 1694.5 -41Q1616 -105 1616 -205ZM3076 -530Q3076 -669 3116 -762Q3156 -855 3220 -901.5Q3284 -948 3356 -948Q3446 -948 3494.5 -893Q3543 -838 3543 -731Q3543 -629 3499 -580Q3455 -531 3387 -531Q3320 -531 3287.5 -566.5Q3255 -602 3253 -668V-705Q3252 -732 3240.5 -747Q3229 -762 3203 -762Q3177 -762 3154 -737.5Q3131 -713 3117 -662.5Q3103 -612 3103 -532ZM3091 -895 3103 -630V-131Q3103 -108 3111.5 -96Q3120 -84 3144 -80L3233 -64Q3250 -61 3257.5 -53Q3265 -45 3265 -31Q3265 -16 3255 -8Q3245 0 3225 0H2722Q2701 0 2691 -8.5Q2681 -17 2681 -31Q2681 -41 2688 -49.5Q2695 -58 2709 -63L2746 -72Q2761 -77 2767.5 -89Q2774 -101 2774 -125V-741Q2774 -760 2768.5 -769Q2763 -778 2750 -780L2704 -783Q2691 -786 2685.5 -793Q2680 -800 2680 -811Q2680 -823 2687.5 -831Q2695 -839 2714 -845L2975 -921Q3011 -935 3027.5 -939Q3044 -943 3055 -943Q3071 -943 3079.5 -931.5Q3088 -920 3091 -895Z"/><path class="wm-taa" d="M3704 -849 3633 -864Q3617 -868 3611 -873.5Q3605 -879 3605 -887Q3605 -897 3612 -902Q3619 -907 3630 -907H3706Q3724 -907 3735 -913Q3746 -919 3755 -934L3864 -1096Q3874 -1110 3883.5 -1117Q3893 -1124 3904 -1124Q3916 -1124 3922 -1117Q3928 -1110 3928 -1097V-226Q3928 -154 3957.5 -117Q3987 -80 4038 -80Q4067 -80 4086 -89Q4105 -98 4118.5 -112.5Q4132 -127 4143 -142Q4154 -157 4166 -169Q4174 -171 4179.5 -166.5Q4185 -162 4184 -149Q4176 -101 4147.5 -63.5Q4119 -26 4072 -4.5Q4025 17 3963 17Q3857 17 3796 -36Q3735 -89 3735 -198V-809Q3735 -826 3728.5 -835Q3722 -844 3704 -849ZM3850 -856 3852 -907H4153Q4166 -907 4173 -902.5Q4180 -898 4180 -888Q4180 -874 4165.5 -865Q4151 -856 4122 -856ZM4862 -109V-123H4851V-708Q4851 -796 4811.5 -842.5Q4772 -889 4696 -889Q4620 -889 4582.5 -855.5Q4545 -822 4545 -779V-705Q4545 -660 4515.5 -634Q4486 -608 4437 -608Q4396 -608 4372.5 -631Q4349 -654 4349 -695Q4349 -752 4393 -805.5Q4437 -859 4521.5 -893.5Q4606 -928 4727 -928Q4888 -928 4967 -858Q5046 -788 5046 -667V-130Q5046 -94 5059 -78Q5072 -62 5093 -62Q5114 -62 5126.5 -73Q5139 -84 5145 -101Q5148 -105 5151.5 -108.5Q5155 -112 5160 -112Q5167 -112 5170 -107Q5173 -102 5173 -94Q5173 -71 5156 -44.5Q5139 -18 5104 1Q5069 20 5015 20Q4941 20 4901.5 -14Q4862 -48 4862 -109ZM4303 -200Q4303 -312 4399.5 -383Q4496 -454 4678 -454Q4747 -454 4799 -441Q4851 -428 4892 -408L4881 -376Q4841 -393 4797.5 -404.5Q4754 -416 4703 -416Q4608 -416 4556 -366.5Q4504 -317 4504 -231Q4504 -148 4549 -102.5Q4594 -57 4666 -57Q4725 -57 4781 -83.5Q4837 -110 4877 -160L4892 -132Q4839 -59 4754 -19Q4669 21 4572 21Q4452 21 4377.5 -40Q4303 -101 4303 -200ZM5846 -109V-123H5835V-708Q5835 -796 5795.5 -842.5Q5756 -889 5680 -889Q5604 -889 5566.5 -855.5Q5529 -822 5529 -779V-705Q5529 -660 5499.5 -634Q5470 -608 5421 -608Q5380 -608 5356.5 -631Q5333 -654 5333 -695Q5333 -752 5377 -805.5Q5421 -859 5505.5 -893.5Q5590 -928 5711 -928Q5872 -928 5951 -858Q6030 -788 6030 -667V-130Q6030 -94 6043 -78Q6056 -62 6077 -62Q6098 -62 6110.5 -73Q6123 -84 6129 -101Q6132 -105 6135.5 -108.5Q6139 -112 6144 -112Q6151 -112 6154 -107Q6157 -102 6157 -94Q6157 -71 6140 -44.5Q6123 -18 6088 1Q6053 20 5999 20Q5925 20 5885.5 -14Q5846 -48 5846 -109ZM5287 -200Q5287 -312 5383.5 -383Q5480 -454 5662 -454Q5731 -454 5783 -441Q5835 -428 5876 -408L5865 -376Q5825 -393 5781.5 -404.5Q5738 -416 5687 -416Q5592 -416 5540 -366.5Q5488 -317 5488 -231Q5488 -148 5533 -102.5Q5578 -57 5650 -57Q5709 -57 5765 -83.5Q5821 -110 5861 -160L5876 -132Q5823 -59 5738 -19Q5653 21 5556 21Q5436 21 5361.5 -40Q5287 -101 5287 -200Z"/></svg></a>
-    <p class="foot-note">GST returns and invoicing for small sellers in India.</p></div>
-  <div><h3>Product</h3><a href="#features">Features</a><a href="#screens">See it</a><a href="#how">How it works</a><a href="#trust">Trust</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
-  <div><h3>Account and help</h3><a href="{{signin_url}}">Sign in</a><a href="{{signup_url}}">Sign up</a><span>{{support_contact}}</span></div>
-  <div class="legal">{{privacy_terms}}<span>Kartaa prepares returns for you to review. It does not file on your behalf and is not tax advice.</span><span>© 2026 Kartaa{{legal_entity}}</span></div>
+  <div class="foot-brand"><a class="lock" href="#top" aria-label="Kartaa, back to the top"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg><svg class="w" viewBox="82 -1400 6075 1423" role="img" aria-label="Kartaa"><path class="wm-kar" d="M498 -547 1031 -1088Q1085 -1141 1101 -1187.5Q1117 -1234 1100.5 -1268.5Q1084 -1303 1037 -1319L999 -1329Q983 -1335 975.5 -1343.5Q968 -1352 968 -1366Q968 -1382 979 -1391Q990 -1400 1012 -1400H1447Q1470 -1400 1480.5 -1391Q1491 -1382 1491 -1366Q1491 -1352 1482 -1344Q1473 -1336 1449 -1327Q1428 -1319 1405 -1306Q1382 -1293 1349 -1267.5Q1316 -1242 1266.5 -1197Q1217 -1152 1141 -1079L531 -475ZM701 -720 979 -968 1434 -157Q1457 -115 1477 -97Q1497 -79 1526 -75Q1544 -68 1551 -57.5Q1558 -47 1558 -34Q1558 -18 1547 -9Q1536 0 1513 0H978Q956 0 945 -9.5Q934 -19 934 -35Q934 -49 941 -58Q948 -67 961 -70L1010 -80Q1027 -84 1029.5 -100Q1032 -116 1012 -152ZM590 -131Q590 -112 600.5 -101.5Q611 -91 632 -84L685 -72Q704 -65 710.5 -56.5Q717 -48 717 -34Q717 -19 706 -9.5Q695 0 672 0H127Q104 0 93 -9.5Q82 -19 82 -34Q82 -62 114 -72L171 -84Q195 -90 206.5 -101Q218 -112 218 -131V-1269Q218 -1288 206.5 -1299Q195 -1310 171 -1316L114 -1328Q82 -1338 82 -1366Q82 -1382 93 -1391Q104 -1400 127 -1400H681Q704 -1400 714.5 -1391Q725 -1382 725 -1366Q725 -1338 694 -1328L636 -1316Q614 -1310 602 -1299Q590 -1288 590 -1269ZM2182 -114V-131L2161 -126V-778Q2161 -832 2135 -862.5Q2109 -893 2063 -893Q2017 -893 1991.5 -870.5Q1966 -848 1966 -815V-719Q1966 -653 1920 -612.5Q1874 -572 1794 -572Q1731 -572 1696 -603Q1661 -634 1661 -692Q1661 -751 1712 -810Q1763 -869 1864 -908Q1965 -947 2114 -947Q2303 -947 2395.5 -873Q2488 -799 2488 -668V-165Q2488 -139 2499 -125.5Q2510 -112 2529 -112Q2547 -112 2559.5 -122.5Q2572 -133 2578 -151Q2582 -157 2586 -160Q2590 -163 2596 -163Q2605 -163 2609.5 -156.5Q2614 -150 2614 -139Q2614 -109 2589.5 -71Q2565 -33 2514 -5Q2463 23 2382 23Q2285 23 2233.5 -15.5Q2182 -54 2182 -114ZM1616 -205Q1616 -328 1723.5 -401.5Q1831 -475 2045 -475Q2103 -475 2144 -464.5Q2185 -454 2215 -437L2196 -393Q2168 -408 2140.5 -415Q2113 -422 2079 -422Q2016 -422 1980.5 -379.5Q1945 -337 1945 -257Q1945 -178 1978.5 -138.5Q2012 -99 2065 -99Q2103 -99 2138 -118Q2173 -137 2195 -168L2213 -127Q2166 -55 2081 -16Q1996 23 1899 23Q1773 23 1694.5 -41Q1616 -105 1616 -205ZM3076 -530Q3076 -669 3116 -762Q3156 -855 3220 -901.5Q3284 -948 3356 -948Q3446 -948 3494.5 -893Q3543 -838 3543 -731Q3543 -629 3499 -580Q3455 -531 3387 -531Q3320 -531 3287.5 -566.5Q3255 -602 3253 -668V-705Q3252 -732 3240.5 -747Q3229 -762 3203 -762Q3177 -762 3154 -737.5Q3131 -713 3117 -662.5Q3103 -612 3103 -532ZM3091 -895 3103 -630V-131Q3103 -108 3111.5 -96Q3120 -84 3144 -80L3233 -64Q3250 -61 3257.5 -53Q3265 -45 3265 -31Q3265 -16 3255 -8Q3245 0 3225 0H2722Q2701 0 2691 -8.5Q2681 -17 2681 -31Q2681 -41 2688 -49.5Q2695 -58 2709 -63L2746 -72Q2761 -77 2767.5 -89Q2774 -101 2774 -125V-741Q2774 -760 2768.5 -769Q2763 -778 2750 -780L2704 -783Q2691 -786 2685.5 -793Q2680 -800 2680 -811Q2680 -823 2687.5 -831Q2695 -839 2714 -845L2975 -921Q3011 -935 3027.5 -939Q3044 -943 3055 -943Q3071 -943 3079.5 -931.5Q3088 -920 3091 -895Z"/><path class="wm-taa" d="M3704 -849 3633 -864Q3617 -868 3611 -873.5Q3605 -879 3605 -887Q3605 -897 3612 -902Q3619 -907 3630 -907H3706Q3724 -907 3735 -913Q3746 -919 3755 -934L3864 -1096Q3874 -1110 3883.5 -1117Q3893 -1124 3904 -1124Q3916 -1124 3922 -1117Q3928 -1110 3928 -1097V-226Q3928 -154 3957.5 -117Q3987 -80 4038 -80Q4067 -80 4086 -89Q4105 -98 4118.5 -112.5Q4132 -127 4143 -142Q4154 -157 4166 -169Q4174 -171 4179.5 -166.5Q4185 -162 4184 -149Q4176 -101 4147.5 -63.5Q4119 -26 4072 -4.5Q4025 17 3963 17Q3857 17 3796 -36Q3735 -89 3735 -198V-809Q3735 -826 3728.5 -835Q3722 -844 3704 -849ZM3850 -856 3852 -907H4153Q4166 -907 4173 -902.5Q4180 -898 4180 -888Q4180 -874 4165.5 -865Q4151 -856 4122 -856ZM4862 -109V-123H4851V-708Q4851 -796 4811.5 -842.5Q4772 -889 4696 -889Q4620 -889 4582.5 -855.5Q4545 -822 4545 -779V-705Q4545 -660 4515.5 -634Q4486 -608 4437 -608Q4396 -608 4372.5 -631Q4349 -654 4349 -695Q4349 -752 4393 -805.5Q4437 -859 4521.5 -893.5Q4606 -928 4727 -928Q4888 -928 4967 -858Q5046 -788 5046 -667V-130Q5046 -94 5059 -78Q5072 -62 5093 -62Q5114 -62 5126.5 -73Q5139 -84 5145 -101Q5148 -105 5151.5 -108.5Q5155 -112 5160 -112Q5167 -112 5170 -107Q5173 -102 5173 -94Q5173 -71 5156 -44.5Q5139 -18 5104 1Q5069 20 5015 20Q4941 20 4901.5 -14Q4862 -48 4862 -109ZM4303 -200Q4303 -312 4399.5 -383Q4496 -454 4678 -454Q4747 -454 4799 -441Q4851 -428 4892 -408L4881 -376Q4841 -393 4797.5 -404.5Q4754 -416 4703 -416Q4608 -416 4556 -366.5Q4504 -317 4504 -231Q4504 -148 4549 -102.5Q4594 -57 4666 -57Q4725 -57 4781 -83.5Q4837 -110 4877 -160L4892 -132Q4839 -59 4754 -19Q4669 21 4572 21Q4452 21 4377.5 -40Q4303 -101 4303 -200ZM5846 -109V-123H5835V-708Q5835 -796 5795.5 -842.5Q5756 -889 5680 -889Q5604 -889 5566.5 -855.5Q5529 -822 5529 -779V-705Q5529 -660 5499.5 -634Q5470 -608 5421 -608Q5380 -608 5356.5 -631Q5333 -654 5333 -695Q5333 -752 5377 -805.5Q5421 -859 5505.5 -893.5Q5590 -928 5711 -928Q5872 -928 5951 -858Q6030 -788 6030 -667V-130Q6030 -94 6043 -78Q6056 -62 6077 -62Q6098 -62 6110.5 -73Q6123 -84 6129 -101Q6132 -105 6135.5 -108.5Q6139 -112 6144 -112Q6151 -112 6154 -107Q6157 -102 6157 -94Q6157 -71 6140 -44.5Q6123 -18 6088 1Q6053 20 5999 20Q5925 20 5885.5 -14Q5846 -48 5846 -109ZM5287 -200Q5287 -312 5383.5 -383Q5480 -454 5662 -454Q5731 -454 5783 -441Q5835 -428 5876 -408L5865 -376Q5825 -393 5781.5 -404.5Q5738 -416 5687 -416Q5592 -416 5540 -366.5Q5488 -317 5488 -231Q5488 -148 5533 -102.5Q5578 -57 5650 -57Q5709 -57 5765 -83.5Q5821 -110 5861 -160L5876 -132Q5823 -59 5738 -19Q5653 21 5556 21Q5436 21 5361.5 -40Q5287 -101 5287 -200Z"/></svg></a>
+    <p>{{t_footer_tagline}}</p></div>
+  <div class="foot-col"><h2>Product</h2><a href="#invoices">Invoices</a><a href="#marketplaces">Marketplaces</a><a href="#returns">GST returns</a><a href="#how">How it works</a><a href="#faq">Questions</a></div>
+  <div class="foot-col"><h2>Account and help</h2><a href="{{signin_url}}">Sign in</a><a href="{{signup_url}}">Sign up</a><span>{{support_contact}}</span></div>
+  <div class="legal">{{privacy_terms}}<span>Kartaa prepares returns for you to review. It does not file for you and does not give tax advice.</span><span>© 2026 Kartaa{{legal_entity}}</span></div>
 </div></footer>
 </body>
 </html>
