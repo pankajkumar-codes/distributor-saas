@@ -997,3 +997,8 @@ h1 .muted { color: var(--accent); }
   main .panel:nth-of-type(3) { animation-delay: 0.14s; }
   main .panel:nth-of-type(4) { animation-delay: 0.21s; }
 }
+
+/* Annual return (GSTR-9), #706: the two "record what you did" cards sit side by side and stack on a phone. */
+.ar-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.ar-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--surface); }
+.ar-card h3 { margin: 0 0 8px; }

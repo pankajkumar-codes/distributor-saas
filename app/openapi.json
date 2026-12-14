@@ -539,6 +539,24 @@
         "title": "AnnualEventOut",
         "type": "object"
       },
+      "AnnualExcelOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "AnnualExcelOut",
+        "type": "object"
+      },
       "AnnualFiledIn": {
         "additionalProperties": false,
         "properties": {
@@ -6293,6 +6311,11 @@
             "title": "Amazon Returns",
             "type": "boolean"
           },
+          "annual_return": {
+            "default": false,
+            "title": "Annual Return",
+            "type": "boolean"
+          },
           "bill_reader": {
             "default": false,
             "title": "Bill Reader",
@@ -9487,6 +9510,7 @@
             "default": {
               "account_closure": false,
               "amazon_returns": false,
+              "annual_return": false,
               "bill_reader": false,
               "client_workspace": false,
               "data_export": false,
@@ -17338,6 +17362,58 @@
           }
         },
         "summary": "Get Year",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/excel": {
+      "get": {
+        "description": "The year's worksheet as it is now, as an Excel file stored with the exports and given as a 60-second link.",
+        "operationId": "worksheet_excel_api_v1_b__business_id__annual_returns__fy__excel_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualExcelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Worksheet Excel",
         "tags": [
           "annual-return"
         ]

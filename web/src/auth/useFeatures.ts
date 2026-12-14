@@ -16,6 +16,7 @@ export const FEATURES_OFF: Features = {
   due_reminders: false,
   data_export: false,
   account_closure: false,
+  annual_return: false,
 };
 
 /**

@@ -266,6 +266,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Worksheet Excel
+         * @description The year's worksheet as it is now, as an Excel file stored with the exports and given as a 60-second link.
+         */
+        get: operations["worksheet_excel_api_v1_b__business_id__annual_returns__fy__excel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/annual-returns/{fy}/filed": {
         parameters: {
             query?: never;
@@ -3768,6 +3788,13 @@ export interface components {
             /** Turnover Band */
             turnover_band: ("up_to_limit" | "above_limit") | null;
         };
+        /** AnnualExcelOut */
+        AnnualExcelOut: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
         /** AnnualFiledIn */
         AnnualFiledIn: {
             /** Arn */
@@ -5675,6 +5702,11 @@ export interface components {
              */
             amazon_returns: boolean;
             /**
+             * Annual Return
+             * @default false
+             */
+            annual_return: boolean;
+            /**
              * Bill Reader
              * @default false
              */
@@ -6800,6 +6832,7 @@ export interface components {
              * @default {
              *       "account_closure": false,
              *       "amazon_returns": false,
+             *       "annual_return": false,
              *       "bill_reader": false,
              *       "client_workspace": false,
              *       "data_export": false,
@@ -9785,6 +9818,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    worksheet_excel_api_v1_b__business_id__annual_returns__fy__excel_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualExcelOut"];
                 };
             };
             /** @description Validation Error */
