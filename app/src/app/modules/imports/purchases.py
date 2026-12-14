@@ -15,7 +15,7 @@ values typed never reach a log or an audit row from here; only ids, counts and f
 import hashlib
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 import re
 
@@ -296,10 +296,11 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> PurchaseFile:
     today = get_clock().today()
     invoices = ()
     reader_id = "none"
+    pages = 0
     if f.kind == "pdf":
-        invoices, reader_id = _read_pdf(uow, file_id, content, today)
+        invoices, reader_id, pages = _read_pdf(uow, file_id, content, today)
     if not invoices:  # a photo, a scan, or a PDF the text reader found no invoice in
-        invoices, reader_id = _read_picture(uow, file_id, content, today)
+        invoices, reader_id = _read_picture(uow, file_id, content, today, pages)
     _set(uow, file_id, status="read", checksum_sha256=sha)
     if not invoices:
         _insert_draft(uow, file_id, 1, "none", pages=[1], doc_type=None, values={}, unclear=list(DOC_FIELDS), lines=())
@@ -323,32 +324,73 @@ def _read_pdf(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
         reject(uow, file_id, PDF_REJECTS.get(refused.code, "read_failed"))
         raise _Settled from None
     if result.unreadable_pages or not result.invoices:
-        return (), "none"
-    return result.invoices, "pdf_text_v1"
+        return (), "none", result.page_count
+    return result.invoices, "pdf_text_v1", result.page_count
 
 
-def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
+# Spend caps on the paid reader (#728). Every call to the model is counted, whatever it returned, because every call is
+# paid for: per business per month (`purchase_files.ai_read_at`), per person per day across all their businesses, and for
+# the whole platform per day (both in `platform.rate_counters`, daily windows, kept 48 hours). A file past any cap, or a
+# PDF with more pages than `ai_max_pages`, is not sent and gets the blank draft to type in, as before.
+_AI_USER_BUCKET = "ai_bill_read:user:{}"  # an opaque user id, never an email (the worker holds no HMAC key)
+_AI_PLATFORM_BUCKET = "ai_bill_read:platform"
+_COUNT = text("select coalesce((select count from platform.rate_counters where bucket = :b and window_start = :w), 0)")
+_ADD = text("insert into platform.rate_counters (bucket, window_start, count) values (:b, :w, 1)"
+            " on conflict (bucket, window_start) do update set count = platform.rate_counters.count + 1")
+
+
+def _ai_day_start(now: datetime) -> datetime:
+    return datetime(now.year, now.month, now.day, tzinfo=UTC)  # a UTC day, as rate.hit's daily window would be
+
+
+def _ai_cap_reached(uow: UnitOfWork, file_id: uuid.UUID, uploader: str, today, day: datetime) -> str | None:
+    tx = uow.tx
+    used = tx.execute(
+        text("select count(*) from imports.purchase_files where business_id = :b and ai_read_at >= :m and id <> :f"),
+        {"b": _business(uow), "m": today.replace(day=1), "f": file_id}).scalar_one()
+    if used >= int(value_on(tx, "imports.purchase.ai_reads_per_month", today)):
+        return "monthly_reads_used"
+    if tx.execute(_COUNT, {"b": _AI_USER_BUCKET.format(uploader), "w": day}).scalar_one() >= int(
+            value_on(tx, "imports.purchase.ai_reads_per_user_per_day", today)):
+        return "daily_reads_used"
+    if tx.execute(_COUNT, {"b": _AI_PLATFORM_BUCKET, "w": day}).scalar_one() >= int(
+            value_on(tx, "imports.purchase.ai_reads_platform_per_day", today)):
+        return "platform_reads_used"
+    return None
+
+
+def _ai_count(uow: UnitOfWork, file_id: uuid.UUID, uploader: str, day: datetime) -> None:
+    """After the call, so the shared platform row is locked only for the rest of this short job, not during the call.
+    A crash between the call and the commit loses the count; the queue's receive limit bounds the retries."""
+    _set(uow, file_id, ai_read_at=get_clock().now())
+    for bucket in (_AI_USER_BUCKET.format(uploader), _AI_PLATFORM_BUCKET):
+        uow.tx.execute(_ADD, {"b": bucket, "w": day})
+
+
+def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pages: int = 0):
     """The AI bill reader (#595, D-134), only when refdata switches it on and this environment configured one. It never
-    rejects the file: a refusal, a file it cannot take (HEIC) or a business over its monthly reads gives the blank draft,
-    as before. What it read only fills in the review screen; the business checks and confirms (D-084)."""
+    rejects the file: a refusal, a file it cannot take (HEIC), a cap reached (#728) or a PDF too long for it gives the
+    blank draft, as before. What it read only fills in the review screen; the business checks and confirms (D-084)."""
     reader = get_bill_reader()
     if reader is None:
         return (), "none"
     # The refdata switch governs the paid reader. The demo's practice reader is free and registered only in a local
-    # debug run, so it needs no switch.
-    if not (getattr(reader, "practice", False) or value_on(uow.tx, "imports.purchase.ai_reader_enabled", today)):
+    # debug run, so it needs no switch and no cap.
+    practice = getattr(reader, "practice", False)
+    if not (practice or value_on(uow.tx, "imports.purchase.ai_reader_enabled", today)):
         return (), "none"
     media = media_of(content)
     outcome = None
+    uploader = day = None
     if media is None:
         outcome = "file_kind_not_read"
-    else:
-        start = today.replace(day=1)
-        used = uow.tx.execute(
-            text("select count(distinct d.file_id) from imports.purchase_drafts d where d.business_id = :b"
-                 " and d.reader_id like 'ai\\_%' and d.created_at >= :m"), {"b": _business(uow), "m": start}).scalar_one()
-        if used >= int(value_on(uow.tx, "imports.purchase.ai_reads_per_month", today)):
-            outcome = "monthly_reads_used"
+    elif media == "pdf" and pages > int(value_on(uow.tx, "imports.purchase.ai_max_pages", today)):
+        outcome = "too_many_pages"
+    elif not practice:
+        uploader = str(uow.tx.execute(text("select created_by from imports.purchase_files where id = :f and business_id = :b"),
+                                      {"f": file_id, "b": _business(uow)}).scalar_one())
+        day = _ai_day_start(get_clock().now())
+        outcome = _ai_cap_reached(uow, file_id, uploader, today, day)
     if outcome is None:
         try:
             result = reader.read(content, media, pdf_limits(uow.tx, today))
@@ -357,6 +399,9 @@ def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
             outcome = "nothing_read"
         except PdfRefused as refused:
             outcome = refused.code  # a fixed code, never a value read
+        finally:
+            if not practice:
+                _ai_count(uow, file_id, uploader, day)
     audit.record(uow, "imports.purchase_ai_read_skipped", "purchase_file", file_id,
                  data={"file_id": str(file_id), "reader": reader.id, "outcome": outcome})
     return (), "none"

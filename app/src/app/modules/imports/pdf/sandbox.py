@@ -115,12 +115,15 @@ def _result(answer: dict, limits: Limits) -> ReadResult:
         return ExtractedInvoice(pages=_ints(d["pages"], limits.max_pages, limits.max_pages),
                                 lines=tuple(line(x) for x in d["lines"]), unclear=_names(d["unclear"]), **text)
 
-    if set(answer) != {"invoices", "unreadable_pages"} or not isinstance(answer["invoices"], list):
+    if set(answer) != {"invoices", "unreadable_pages", "page_count"} or not isinstance(answer["invoices"], list):
         raise ValueError("keys")
     if len(answer["invoices"]) > limits.max_documents:
         raise ValueError("documents")
+    count = answer["page_count"]
+    if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= limits.max_pages:
+        raise ValueError("page_count")
     return ReadResult(tuple(invoice(d) for d in answer["invoices"]),
-                      _ints(answer["unreadable_pages"], limits.max_pages, limits.max_pages))
+                      _ints(answer["unreadable_pages"], limits.max_pages, limits.max_pages), count)
 
 
 def to_json(result: ReadResult) -> str:

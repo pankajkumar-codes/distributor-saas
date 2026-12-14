@@ -1454,6 +1454,36 @@
   last_checked: 2026-12-07
   status: provisional
 
+- key: imports.purchase.ai_reads_per_user_per_day
+  value: "100"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/728
+  source_title: "#728: the most AI bill reads one person can start in a UTC day across all their businesses (a spend cap, so making more businesses does not multiply it; not a tax rule)"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.purchase.ai_reads_platform_per_day
+  value: "500"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/728
+  source_title: "#728: the most AI bill reads the whole of Kartaa makes in a UTC day (a spend ceiling against many accounts; past it every bill is typed in; not a tax rule)"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.purchase.ai_max_pages
+  value: "5"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/728
+  source_title: "#728: the most pages a scanned PDF may have to be sent to the AI bill reader (a spend cap; a longer scan is typed in; not a tax rule)"
+  last_checked: 2026-12-14
+  status: provisional
+
 - key: imports.purchase.max_lines
   value: "300"
   type: integer

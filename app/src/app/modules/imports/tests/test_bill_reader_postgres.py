@@ -9,7 +9,8 @@ from sqlalchemy import text
 from app.modules.imports import bill_reader
 from app.modules.imports.pdf import ExtractedInvoice, ExtractedLine, PdfRefused, ReadResult
 
-from .conftest import PG_ADMIN_URL, scalar
+from .conftest import PG_ADMIN_URL, new_business, scalar
+from .fixtures.pdf import pdf
 from .test_purchases_postgres import JPEG, SUPPLIER, confirm_body, line, read, shop  # noqa: F401
 from .test_uploads_postgres import get, post
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401
@@ -54,7 +55,29 @@ def ai(shop):  # noqa: F811
     yield shop, fake
     bill_reader.set_bill_reader(None)
     switch(pg, "imports.purchase.ai_reader_enabled", "false")
-    switch(pg, "imports.purchase.ai_reads_per_month", "300")
+    for key, value in CAPS.items():
+        switch(pg, key, value)
+    with pg.owner.begin() as c:
+        c.execute(text("delete from platform.rate_counters where bucket like 'ai\\_bill\\_read:%'"))
+
+
+CAPS = {"imports.purchase.ai_reads_per_month": "300", "imports.purchase.ai_reads_per_user_per_day": "100",
+        "imports.purchase.ai_reads_platform_per_day": "500", "imports.purchase.ai_max_pages": "5"}
+
+
+def outcomes(pg):
+    rows = pg.owner.connect().execute(text(
+        "select data->>'outcome' from platform.audit_log where action = 'imports.purchase_ai_read_skipped'"
+        " order by at, id")).scalars().all()
+    return list(rows)
+
+
+def second_business(shop_, sub="alice"):
+    pg, _, queue = shop_
+    biz = new_business(pg, sub)
+    with pg.owner.begin() as c:
+        c.execute(text("update business.profiles set business_type = 'retail' where business_id = :b"), {"b": biz})
+    return (pg, biz, queue)
 
 
 def test_a_photo_read_by_ai_fills_the_draft_and_nothing_is_saved_before_confirm(ai):
@@ -103,6 +126,47 @@ def test_a_business_over_its_monthly_reads_gets_a_blank_draft(ai):
     _, (first,) = read(shop_, "one.jpg", JPEG, "image/jpeg")
     _, (second,) = read(shop_, "two.jpg", JPEG + b"2", "image/jpeg")
     assert (first["reader"], second["reader"]) == ("ai_bedrock_v1", "none") and fake.calls == ["jpeg"]
+
+
+def test_a_failed_reading_still_counts_against_the_monthly_cap(ai):
+    """#728: every call is paid for, so a reply the business can't use is counted too."""
+    shop_, _ = ai
+    switch(shop_[0], "imports.purchase.ai_reads_per_month", "1")
+    failing = FakeReader(error="pdf_paid_reader_failed")
+    bill_reader.set_bill_reader(failing)
+    read(shop_, "one.jpg", JPEG, "image/jpeg")
+    read(shop_, "two.jpg", JPEG + b"2", "image/jpeg")
+    assert failing.calls == ["jpeg"] and outcomes(shop_[0]) == ["pdf_paid_reader_failed", "monthly_reads_used"]
+
+
+def test_one_person_cannot_multiply_reads_by_making_more_businesses(ai):
+    """#728: the per-person daily cap holds across all of that person's businesses."""
+    shop_, fake = ai
+    pg = shop_[0]
+    switch(pg, "imports.purchase.ai_reads_per_user_per_day", "1")
+    _, (first,) = read(shop_, "one.jpg", JPEG, "image/jpeg")
+    _, (second,) = read(second_business(shop_), "two.jpg", JPEG + b"2", "image/jpeg")
+    assert (first["reader"], second["reader"]) == ("ai_bedrock_v1", "none") and fake.calls == ["jpeg"]
+    assert outcomes(pg) == ["daily_reads_used"]
+
+
+def test_the_platform_daily_ceiling_stops_reads_for_everyone(ai):
+    shop_, fake = ai
+    pg = shop_[0]
+    switch(pg, "imports.purchase.ai_reads_platform_per_day", "1")
+    read(shop_, "one.jpg", JPEG, "image/jpeg")
+    _, (other,) = read(second_business(shop_, "zara"), "two.jpg", JPEG + b"2", "image/jpeg", sub="zara")
+    assert other["reader"] == "none" and fake.calls == ["jpeg"] and outcomes(pg) == ["platform_reads_used"]
+
+
+def test_a_long_scan_is_not_sent_but_a_short_one_is(ai):
+    shop_, fake = ai
+    pg = shop_[0]
+    switch(pg, "imports.purchase.ai_max_pages", "2")
+    _, (long_,) = read(shop_, "long.pdf", pdf([[]] * 3))
+    _, (short,) = read(shop_, "short.pdf", pdf([[]] * 2))
+    assert (long_["reader"], short["reader"]) == ("none", "ai_bedrock_v1") and fake.calls == ["pdf"]
+    assert outcomes(pg) == ["too_many_pages"]
 
 
 def test_another_business_cannot_see_an_ai_draft(ai):
