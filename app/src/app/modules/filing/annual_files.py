@@ -127,12 +127,20 @@ def _insert(tx: Session, gstin: str, fy: str, kind: str, today: date, *, delete_
     ).scalar()  # fmt: skip
 
 
+def _lock(tx: Session, gstin: str, fy: str) -> None:
+    """The year's files lock, held to the end of the transaction. `set_keep` takes it; the daily task takes it and
+    then the annual return's own lock (`annual.lock_year`, which recording and reopening take), always in that order,
+    before it reads the plan it deletes by. So a hold or a reopen either lands first and stops the delete, or waits
+    until the delete is recorded."""
+    tx.execute(text("select pg_advisory_xact_lock(hashtextextended('filing.annual_files:' || :g || ':' || :fy, 0))"),
+               {"g": gstin, "fy": fy})  # fmt: skip
+
+
 def set_keep(uow: UnitOfWork, gstin: str, fy: str, keep: bool, today: date) -> None:
     """Keep the year's uploaded files, or allow deletion again. The same answer again writes nothing. Allowing deletion
     starts the wait and the warnings afresh from today."""
     tx = uow.tx
-    tx.execute(text("select pg_advisory_xact_lock(hashtextextended('filing.annual_files:' || :g || ':' || :fy, 0))"),
-               {"g": gstin, "fy": fy})  # fmt: skip
+    _lock(tx, gstin, fy)
     holds = [e for e in _events(tx, gstin, fy) if e.kind in ("hold_on", "hold_off")]
     if (bool(holds) and holds[-1].kind == "hold_on") == keep:
         return
@@ -199,6 +207,13 @@ def _due(p: Plan, owners: list[uuid.UUID], today: date, final_days: int) -> bool
     return all(u in warned and (today - warned[u]).days >= final_days for u in owners)
 
 
+def _mark_missing(tx: Session, store: ObjectStore, business_id: uuid.UUID, fy: str) -> int:
+    from app.modules.imports.interface import mark_raw_files_missing  # here: imports.interface imports filing at load
+
+    start, end = annual.year_of(fy)
+    return mark_raw_files_missing(tx, start, end, [o.key for o in store.list_objects(business_id, AREA)])
+
+
 def _delete(store: ObjectStore, business_id: uuid.UUID, owners: list[uuid.UUID], today: date, request_id: str) -> int:
     """Delete the files of every year that is due, as the system inside the business. Returns how many files went."""
     principal = Principal(user_sub=None, request_id=request_id, business_id=business_id, role="owner")
@@ -210,7 +225,15 @@ def _delete(store: ObjectStore, business_id: uuid.UUID, owners: list[uuid.UUID],
         final_days = int(value_on(tx, FINAL, today))
         total = 0
         for fy in _outcome_years(tx, profile.gstin):
+            # Both locks first, then the plan: nothing read before them decides a delete (see `_lock`).
+            _lock(tx, profile.gstin, fy)
+            annual.lock_year(tx, profile.gstin, fy)
             p = plan(tx, store, business_id, profile.gstin, fy, today)
+            if p.delete_on is not None and today >= p.delete_on and not p.files:
+                # Nothing stored for a year whose date has passed: if an earlier run deleted the files and then failed
+                # before it could record that, the upload rows still offer them. Mark those rows now.
+                _mark_missing(tx, store, business_id, fy)
+                continue
             if not _due(p, owners, today, final_days):
                 continue
             keys = []

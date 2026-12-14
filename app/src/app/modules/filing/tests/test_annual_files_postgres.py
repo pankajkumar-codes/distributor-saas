@@ -7,6 +7,7 @@ is set by the test. Skipped unless PG_ADMIN_URL is set.
 
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 
 import pytest
@@ -211,3 +212,80 @@ def test_the_file_records_cannot_be_edited_or_removed(shop):
     for sql in ("update filing.annual_file_events set kind = 'hold_off'", "delete from filing.annual_file_events"):
         with pytest.raises(DBAPIError), pg.owner.begin() as c:
             c.execute(text(sql))
+
+
+def ready(pg, b, store):
+    """Filed, both warnings sent: the files are due on 30-01-2028."""
+    filed(pg, b)
+    run(store, date(2028, 1, 23))
+    at(pg, datetime(2028, 1, 30, 9, 0, tzinfo=IST))
+
+
+@pytest.mark.parametrize(("tail", "body"), [("keep-files", {"keep": True}), ("reopen", {"reason": "Open notice"})])
+def test_a_hold_or_reopen_that_lands_before_the_task_locks_the_year_stops_the_delete(shop, monkeypatch, tail, body):
+    """The task reads the plan only after it holds the year's locks, so what was written just before wins."""
+    from app.modules.filing import annual_files
+
+    pg, b, store, keys = shop
+    ready(pg, b, store)
+    real, done = annual_files._lock, []
+
+    def lock_after_the_customer(tx, gstin, fy):
+        if not done:  # once, and in its own thread: a request is its own unit of work (and takes this lock itself)
+            done.append(None)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                done[0] = pool.submit(post, pg, b, f"/{FY}/{tail}", body).result(timeout=30).status_code
+        real(tx, gstin, fy)
+
+    monkeypatch.setattr(annual_files, "_lock", lock_after_the_customer)
+    out, _ = run(store, date(2028, 1, 30))
+    assert done == [200] and out["deleted"] == 0 and out["failed"] == 0
+    assert stored(store, keys) == [True, True, True]
+
+
+@pytest.mark.parametrize(("tail", "body"), [("keep-files", {"keep": True}), ("reopen", {"reason": "Open notice"})])
+def test_a_hold_or_reopen_that_starts_during_the_delete_waits_and_finds_the_files_gone(shop, tail, body):
+    """While the task holds the year's locks a hold or a reopen cannot be written; it goes through once the delete is
+    recorded, and the page then says the files were deleted."""
+    pg, b, store, keys = shop
+    ready(pg, b, store)
+    seen = {}
+
+    class Slow:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+        def delete(self, business_id, key):
+            if "request" not in seen:  # the customer acts while the first file is being deleted
+                seen["request"] = pool.submit(post, pg, b, f"/{FY}/{tail}", body)
+                try:
+                    seen["request"].result(timeout=1)
+                    seen["waited"] = False
+                except TimeoutError:
+                    seen["waited"] = True
+            self.inner.delete(business_id, key)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        out, _ = run(Slow(store), date(2028, 1, 30))
+        r = seen["request"].result(timeout=30)
+    assert seen["waited"] is True and out["deleted"] == 2 and out["failed"] == 0
+    assert r.status_code == 200 and stored(store, keys) == [False, False, True]
+    files = r.json()["files"]
+    assert (files["count"], files["deleted"], files["deleted_on"]) == (0, 2, "2028-01-30")
+    kinds = scalar(pg.owner, "select string_agg(kind, ',' order by at, id) from filing.annual_file_events"
+                             " where business_id = :b and kind in ('deleted', 'hold_on')", b=b)  # fmt: skip
+    assert kinds == ("deleted,hold_on" if tail == "keep-files" else "deleted")
+
+
+def test_a_delete_that_was_never_recorded_is_repaired_on_the_next_run(shop):
+    """The files went from storage but the run failed before it recorded that: the next run marks the upload row."""
+    pg, b, store, keys = shop
+    ready(pg, b, store)
+    for key in keys[:2]:
+        store.delete(b, key)
+    out, _ = run(store, date(2028, 1, 31))
+    assert (out["deleted"], out["failed"]) == (0, 0)
+    assert scalar(pg.owner, "select count(*) from imports.uploads where business_id = :b and raw_deleted_at is not null", b=b) == 1
