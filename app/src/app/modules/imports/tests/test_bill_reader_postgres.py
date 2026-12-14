@@ -177,3 +177,33 @@ def test_another_business_cannot_see_an_ai_draft(ai):
     _, (d,) = read(shop_, "bill.jpg", JPEG, "image/jpeg")
     other = new_business(pg, "zara")
     assert get(pg, f"/api/v1/b/{other}/purchase-drafts/{d['id']}", "zara").status_code == 404
+
+
+def test_two_jobs_at_the_last_free_read_reserve_exactly_one(ai):
+    """#728: the reservation is taken before the paid call and is atomic, so a burst of parallel jobs cannot all pass
+    the check. Two threads race for a platform cap of 1; exactly one gets it, and the count stays at 1."""
+    import threading
+    from datetime import UTC, datetime
+
+    from app.modules.imports.purchases import reserve_daily_ai_read
+
+    shop_, _ = ai
+    pg = shop_[0]
+    day = datetime(2026, 12, 15, tzinfo=UTC)
+    start, results = threading.Barrier(2), []
+
+    def race(user):
+        start.wait()
+        results.append(reserve_daily_ai_read(user, day, user_cap=5, platform_cap=1))
+
+    threads = [threading.Thread(target=race, args=(str(uuid.uuid4()),)) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    assert sorted(results, key=str) == sorted([None, "platform_reads_used"], key=str)
+    counts = dict(pg.owner.connect().execute(text(
+        "select bucket, count from platform.rate_counters where bucket like 'ai\\_bill\\_read:%' and window_start = :w"),
+        {"w": day}).all())
+    assert counts["ai_bill_read:platform"] == 1
+    assert sorted(v for k, v in counts.items() if k.startswith("ai_bill_read:user:")) == [1]  # the loser's is rolled back

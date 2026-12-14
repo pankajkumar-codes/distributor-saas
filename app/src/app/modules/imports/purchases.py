@@ -31,6 +31,7 @@ from platform_common.clock import get_clock
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
+from platform_common.uow import side_session_factory as uow_side_factory
 
 from .bill_reader import get_bill_reader, media_of
 from .pdf import PdfRefused
@@ -329,42 +330,61 @@ def _read_pdf(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
 
 
 # Spend caps on the paid reader (#728). Every call to the model is counted, whatever it returned, because every call is
-# paid for: per business per month (`purchase_files.ai_read_at`), per person per day across all their businesses, and for
-# the whole platform per day (both in `platform.rate_counters`, daily windows, kept 48 hours). A file past any cap, or a
-# PDF with more pages than `ai_max_pages`, is not sent and gets the blank draft to type in, as before.
+# paid for, and the count is taken BEFORE the call so parallel jobs cannot all pass the check and overshoot:
+# - per business per month: `purchase_files.ai_read_at`, checked and set under a transaction advisory lock on the
+#   business, so one business's AI reads run one at a time;
+# - per person per day across all their businesses, and for the whole platform per day: `platform.rate_counters` rows
+#   (UTC day windows, kept 48 hours), reserved by a conditional upsert in a short transaction on the side connection
+#   that commits before the call (`uow.side_session_factory`), so the shared rows are never locked during a call.
+# A file past any cap, or a PDF with more pages than `ai_max_pages`, is not sent and gets the blank draft to type in.
+# A reservation is not given back when the call fails or the job retries: that call (or the attempt) may be paid for.
 _AI_USER_BUCKET = "ai_bill_read:user:{}"  # an opaque user id, never an email (the worker holds no HMAC key)
 _AI_PLATFORM_BUCKET = "ai_bill_read:platform"
-_COUNT = text("select coalesce((select count from platform.rate_counters where bucket = :b and window_start = :w), 0)")
-_ADD = text("insert into platform.rate_counters (bucket, window_start, count) values (:b, :w, 1)"
-            " on conflict (bucket, window_start) do update set count = platform.rate_counters.count + 1")
+_RESERVE = text(
+    "insert into platform.rate_counters (bucket, window_start, count) values (:b, :w, 1)"
+    " on conflict (bucket, window_start) do update set count = platform.rate_counters.count + 1"
+    " where platform.rate_counters.count < :cap returning count")
+
+
+class _CapReached(Exception):
+    pass
 
 
 def _ai_day_start(now: datetime) -> datetime:
     return datetime(now.year, now.month, now.day, tzinfo=UTC)  # a UTC day, as rate.hit's daily window would be
 
 
-def _ai_cap_reached(uow: UnitOfWork, file_id: uuid.UUID, uploader: str, today, day: datetime) -> str | None:
+def reserve_daily_ai_read(uploader: str, day: datetime, user_cap: int, platform_cap: int) -> str | None:
+    """One read reserved against the person's and the platform's daily caps, committed at once; or the cap that is
+    reached (nothing reserved then). Atomic per row: two jobs at the last free read cannot both get it."""
+    try:
+        with uow_side_factory()() as s, s.begin():
+            for bucket, cap, code in ((_AI_USER_BUCKET.format(uploader), user_cap, "daily_reads_used"),
+                                      (_AI_PLATFORM_BUCKET, platform_cap, "platform_reads_used")):
+                if cap <= 0 or s.execute(_RESERVE, {"b": bucket, "w": day, "cap": cap}).first() is None:
+                    raise _CapReached(code)  # rolls back the person's reservation too
+    except _CapReached as reached:
+        return str(reached)
+    return None
+
+
+def _ai_reserve(uow: UnitOfWork, file_id: uuid.UUID, today) -> str | None:
     tx = uow.tx
+    tx.execute(text("select pg_advisory_xact_lock(hashtextextended('ai_bill_read:' || cast(:b as text), 0))"),
+               {"b": _business(uow)})
     used = tx.execute(
         text("select count(*) from imports.purchase_files where business_id = :b and ai_read_at >= :m and id <> :f"),
         {"b": _business(uow), "m": today.replace(day=1), "f": file_id}).scalar_one()
     if used >= int(value_on(tx, "imports.purchase.ai_reads_per_month", today)):
         return "monthly_reads_used"
-    if tx.execute(_COUNT, {"b": _AI_USER_BUCKET.format(uploader), "w": day}).scalar_one() >= int(
-            value_on(tx, "imports.purchase.ai_reads_per_user_per_day", today)):
-        return "daily_reads_used"
-    if tx.execute(_COUNT, {"b": _AI_PLATFORM_BUCKET, "w": day}).scalar_one() >= int(
-            value_on(tx, "imports.purchase.ai_reads_platform_per_day", today)):
-        return "platform_reads_used"
-    return None
-
-
-def _ai_count(uow: UnitOfWork, file_id: uuid.UUID, uploader: str, day: datetime) -> None:
-    """After the call, so the shared platform row is locked only for the rest of this short job, not during the call.
-    A crash between the call and the commit loses the count; the queue's receive limit bounds the retries."""
-    _set(uow, file_id, ai_read_at=get_clock().now())
-    for bucket in (_AI_USER_BUCKET.format(uploader), _AI_PLATFORM_BUCKET):
-        uow.tx.execute(_ADD, {"b": bucket, "w": day})
+    uploader = str(tx.execute(text("select created_by from imports.purchase_files where id = :f and business_id = :b"),
+                              {"f": file_id, "b": _business(uow)}).scalar_one())
+    reached = reserve_daily_ai_read(uploader, _ai_day_start(get_clock().now()),
+                                    int(value_on(tx, "imports.purchase.ai_reads_per_user_per_day", today)),
+                                    int(value_on(tx, "imports.purchase.ai_reads_platform_per_day", today)))
+    if reached is None:
+        _set(uow, file_id, ai_read_at=get_clock().now())
+    return reached
 
 
 def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pages: int = 0):
@@ -381,16 +401,12 @@ def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pa
         return (), "none"
     media = media_of(content)
     outcome = None
-    uploader = day = None
     if media is None:
         outcome = "file_kind_not_read"
     elif media == "pdf" and pages > int(value_on(uow.tx, "imports.purchase.ai_max_pages", today)):
         outcome = "too_many_pages"
     elif not practice:
-        uploader = str(uow.tx.execute(text("select created_by from imports.purchase_files where id = :f and business_id = :b"),
-                                      {"f": file_id, "b": _business(uow)}).scalar_one())
-        day = _ai_day_start(get_clock().now())
-        outcome = _ai_cap_reached(uow, file_id, uploader, today, day)
+        outcome = _ai_reserve(uow, file_id, today)
     if outcome is None:
         try:
             result = reader.read(content, media, pdf_limits(uow.tx, today))
@@ -399,9 +415,6 @@ def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pa
             outcome = "nothing_read"
         except PdfRefused as refused:
             outcome = refused.code  # a fixed code, never a value read
-        finally:
-            if not practice:
-                _ai_count(uow, file_id, uploader, day)
     audit.record(uow, "imports.purchase_ai_read_skipped", "purchase_file", file_id,
                  data={"file_id": str(file_id), "reader": reader.id, "outcome": outcome})
     return (), "none"

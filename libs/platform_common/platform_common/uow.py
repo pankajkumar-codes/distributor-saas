@@ -86,6 +86,28 @@ def _session_factory() -> sessionmaker:
     return _factory
 
 
+_side_factory: sessionmaker | None = None
+
+
+def set_side_session_factory(factory: sessionmaker | None) -> None:
+    """Tests point the side connection at their database; None restores the default."""
+    global _side_factory
+    _side_factory = factory
+
+
+def side_session_factory() -> sessionmaker:
+    """A second connection, for a short transaction that must commit while a unit of work is still open (#728: a spend
+    reservation made before a paid call). The unit of work's own pool has one connection on Lambda, so this one comes
+    from a separate engine, opened only when first used. Keep these transactions short and never touch a row the open
+    unit of work has locked: the two connections would wait on each other."""
+    global _side_factory
+    if _side_factory is None:
+        from .db import side_session_factory as made
+
+        _side_factory = made()
+    return _side_factory
+
+
 def is_open() -> bool:
     """True inside a unit of work. Code that opens its own transaction (rate.hit) checks it."""
     return _open.get()

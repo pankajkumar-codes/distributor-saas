@@ -85,6 +85,19 @@ def engine_options(url: str) -> dict:
     return {}
 
 
+@lru_cache(maxsize=1)
+def side_engine() -> Engine:
+    """A separate engine (its own one-connection pool on Lambda) for `uow.side_session_factory` (#728)."""
+    url = os.environ.get("DATABASE_URL")
+    if url:
+        return create_engine(url, hide_parameters=True, **engine_options(url))
+    return _iam_engine()
+
+
+def side_session_factory() -> sessionmaker:
+    return sessionmaker(bind=side_engine(), expire_on_commit=False)
+
+
 def session_factory(schema_translate_map: dict | None = None) -> sessionmaker:
     eng = engine()
     if schema_translate_map is not None:
