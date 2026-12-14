@@ -37,6 +37,31 @@
   status: provisional
   note: "Second switch, read after sales.finalize.enabled. While false, a business set to live numbering is refused (live_numbering_unavailable) and no document is assigned to a return. Turn on with a later row only after the CA answers (CA-1)."
 
+# Production switch-on (#690, D-154): Pankaj approved issuing invoices in production on 2026-12-14 ("Make it On").
+# The rows above stay as the history: off before 2026-12-14, on from it.
+
+- key: sales.finalize.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/690
+  source_title: "Pankaj's approval 2026-12-14 to turn invoice issuing on in production (D-154); numbering format D-114, CA expert CA-1 (e)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Issuing is on: POST /drafts/{id}/finalize issues the document, and credit notes, debit notes and cancel come on with it. Each business stays in practice numbering (PR-) until its owner turns live numbers on in Settings."
+
+- key: sales.finalize.live
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/690
+  source_title: "Pankaj's approval 2026-12-14 to turn invoice issuing on in production (D-154), after live numbering in the demo (D-121)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "An owner may now turn live numbers (INV/YY-MM/NNNNNN, D-114) on per business in Settings > Invoice numbering; that is one-way and audited. Live B2B stays refused while the e-invoicing answer is Not sure (D-113)."
+
 - key: sales.numbering_scope
   value: "gstin_kind_fy"
   type: enum

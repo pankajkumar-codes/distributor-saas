@@ -1,4 +1,5 @@
-"""Finalize ships off, and the only way to turn it on outside a test is the demo flag (D-010, D-044, CA-1).
+"""Finalize was off until Pankaj approved production; it is on from 2026-12-14 by a dated refdata row (D-154,
+#690), never by deployed config. The demo flag from the time it shipped off still works (D-010, D-044, D-121).
 
 Read as text and YAML, like test_infra_secrets: no database needed."""
 
@@ -11,10 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 KEY = "sales.finalize.enabled"
 
 
-def test_the_shipped_default_is_off():
+def test_it_is_on_from_the_approval_date_and_the_off_row_is_kept():
     rows = yaml.safe_load((ROOT / "refdata/values/sales.yaml").read_text())
-    values = [r["value"] for r in rows if r["key"] == KEY]
-    assert values == ["false"], "finalize must ship off until the CA confirms the numbering scope"
+    history = [(str(r["valid_from"]), r["value"]) for r in rows if r["key"] == KEY]
+    assert history == [("2026-11-09", "false"), ("2026-12-14", "true")], "one dated row turns it on; history stays"
 
 
 def test_the_demo_turns_it_on_only_with_the_flag():
@@ -29,7 +30,7 @@ def test_the_demo_turns_it_on_only_with_the_flag():
     assert KEY not in compose and "FINALIZE" not in compose.upper()
 
 
-def test_no_deployed_config_can_turn_it_on():
+def test_no_deployed_config_sets_the_switch():
     scanned = [*(ROOT / "infra").rglob("*"), *(ROOT / ".github").rglob("*"), *(ROOT / "refdata").rglob("*.yaml")]
     hits = [
         str(p.relative_to(ROOT))

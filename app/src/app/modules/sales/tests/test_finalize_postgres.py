@@ -75,6 +75,7 @@ def counts(pg):
 
 def test_switch_off_is_a_404_and_issues_no_number(shop):
     pg, biz, _ = shop
+    switch(pg, False)  # shipped on since 2026-12-14 (D-154); off is still a 404
     d = ready_draft(pg, biz)
     before = counts(pg)
     r = fin(pg, biz, d)
@@ -83,9 +84,22 @@ def test_switch_off_is_a_404_and_issues_no_number(shop):
     assert scalar(pg.owner, "select status from sales.drafts where id = :d", d=d["id"]) == "open"
 
 
-def test_switch_shipped_off(shop):
+def test_switch_ships_on_from_the_approval_date(shop):
+    """D-154 (#690): off before 2026-12-14, on from it, for both switches; the off rows stay as history."""
     pg, _, _ = shop
-    assert scalar(pg.owner, "select value from refdata.values where key = 'sales.finalize.enabled'") == "false"
+    with pg.owner.connect() as c:
+        rows = c.execute(
+            text(
+                "select key, valid_from::text, value from refdata.values"
+                " where key in ('sales.finalize.enabled', 'sales.finalize.live') order by key, valid_from"
+            )
+        ).all()
+    assert [tuple(r) for r in rows] == [
+        ("sales.finalize.enabled", "2026-11-09", "false"),
+        ("sales.finalize.enabled", "2026-12-14", "true"),
+        ("sales.finalize.live", "2026-11-09", "false"),
+        ("sales.finalize.live", "2026-12-14", "true"),
+    ]
 
 
 def test_finalize_issues_a_practice_document_and_freezes_the_draft(shop):
@@ -227,8 +241,10 @@ def test_stale_version_is_refused(shop):
     assert r.status_code == 409 and counts(pg) == (0, 0, 0, 0)
 
 
-def test_live_numbering_is_refused_until_f2(shop):
+def test_live_numbering_is_refused_while_the_live_switch_is_off(shop):
     pg, biz, _ = shop
+    with pg.owner.connect() as c:  # shipped on since 2026-12-14 (D-154); off still refuses a live business
+        c.execute(text("update refdata.values set value = 'false' where key = 'sales.finalize.live'"))
     switch(pg, True)
     d = ready_draft(pg, biz)
     with pg.owner.connect() as c:

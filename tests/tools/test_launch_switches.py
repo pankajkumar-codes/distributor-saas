@@ -1,9 +1,9 @@
 """The production switches for the test launch (D-131), read as text and YAML like test_demo_finalize_switch: no
 database or AWS needed.
 
-Live invoice numbers, the paid PDF reader and the GSTIN lookup ship off, and nothing in the deployed stack sets a
-demo, debug or fake-provider switch. Turning any of them on in production is a separate approved change, not a
-side effect of deploying."""
+The paid PDF reader and the GSTIN lookup ship off, and nothing in the deployed stack sets a demo, debug or
+fake-provider switch. Turning any of them on in production is a separate approved change, not a side effect of
+deploying. Invoice issuing and live numbers are on from 2026-12-14 by such a change (D-154, #690)."""
 
 import re
 from pathlib import Path
@@ -20,9 +20,13 @@ def _refdata(area: str, key: str) -> list[str]:
     return [r["value"] for r in rows if r["key"] == key]
 
 
-def test_live_numbering_ships_off():
-    """Pankaj approves live numbering separately (D-121); a deploy never turns it on."""
-    assert _refdata("sales", "sales.finalize.live") == ["false"]
+def test_live_numbering_is_on_only_from_the_date_pankaj_approved_it():
+    """Pankaj approved production on 2026-12-14 (D-154, #690): a dated row, with the off row kept as history.
+    Nothing in the deployed stack sets the switch another way."""
+    rows = yaml.safe_load((ROOT / "refdata/values/sales.yaml").read_text())
+    history = [(str(r["valid_from"]), r["value"]) for r in rows if r["key"] == "sales.finalize.live"]
+    assert history == [("2026-11-09", "false"), ("2026-12-14", "true")]
+    assert "sales.finalize" not in INFRA and "sales.finalize" not in DEPLOY
 
 
 def test_the_paid_pdf_reader_ships_off():
