@@ -456,6 +456,27 @@
         "title": "AmountsOut",
         "type": "object"
       },
+      "AnnualFiledIn": {
+        "additionalProperties": false,
+        "properties": {
+          "arn": {
+            "maxLength": 64,
+            "title": "Arn",
+            "type": "string"
+          },
+          "filed_on": {
+            "format": "date",
+            "title": "Filed On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filed_on",
+          "arn"
+        ],
+        "title": "AnnualFiledIn",
+        "type": "object"
+      },
       "AuditExportIn": {
         "description": "The screen's filters; the period follows the list's rules (both ends included,\n`to` defaults to today, 1 to AUDIT_MAX_DAYS days, none in the future).",
         "properties": {
@@ -4752,7 +4773,7 @@
           },
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/LineOut"
+              "$ref": "#/components/schemas/app__modules__sales__api__LineOut"
             },
             "title": "Lines",
             "type": "array"
@@ -5199,6 +5220,89 @@
           "error"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "EventOut": {
+        "properties": {
+          "arn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arn"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "filed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed On"
+          },
+          "kind": {
+            "enum": [
+              "turnover_declared",
+              "filed",
+              "not_required",
+              "reopened"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turnover_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up_to_limit",
+                  "above_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnover Band"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "turnover_band",
+          "filed_on",
+          "arn",
+          "reason",
+          "at"
+        ],
+        "title": "EventOut",
         "type": "object"
       },
       "EwayIn": {
@@ -7069,6 +7173,59 @@
         "title": "HsnB2cPage",
         "type": "object"
       },
+      "HsnOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "hsn": {
+            "title": "Hsn",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "taxable_value": {
+            "title": "Taxable Value",
+            "type": "string"
+          },
+          "uqc": {
+            "title": "Uqc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hsn",
+          "uqc",
+          "rate",
+          "quantity",
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess"
+        ],
+        "title": "HsnOut",
+        "type": "object"
+      },
       "ImportOut": {
         "properties": {
           "apply_changes": {
@@ -7845,63 +8002,6 @@
         "title": "LineIn",
         "type": "object"
       },
-      "LineOut": {
-        "properties": {
-          "discount_kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discount Kind"
-          },
-          "discount_value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discount Value"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "line_no": {
-            "title": "Line No",
-            "type": "integer"
-          },
-          "product_id": {
-            "title": "Product Id",
-            "type": "string"
-          },
-          "quantity": {
-            "title": "Quantity",
-            "type": "string"
-          },
-          "unit_price": {
-            "title": "Unit Price",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "line_no",
-          "product_id",
-          "quantity",
-          "unit_price",
-          "discount_kind",
-          "discount_value"
-        ],
-        "title": "LineOut",
-        "type": "object"
-      },
       "LogoImageOut": {
         "properties": {
           "content_type": {
@@ -8409,6 +8509,52 @@
         "title": "MonthCoverageOut",
         "type": "object"
       },
+      "MonthOut": {
+        "properties": {
+          "gstr1": {
+            "enum": [
+              "filed",
+              "not_filed",
+              "not_in_kartaa",
+              "upcoming"
+            ],
+            "title": "Gstr1",
+            "type": "string"
+          },
+          "gstr3b": {
+            "enum": [
+              "filed",
+              "not_filed",
+              "not_in_kartaa",
+              "upcoming"
+            ],
+            "title": "Gstr3B",
+            "type": "string"
+          },
+          "iff_filed": {
+            "title": "Iff Filed",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "label",
+          "gstr1",
+          "gstr3b",
+          "iff_filed"
+        ],
+        "title": "MonthOut",
+        "type": "object"
+      },
       "MovementOut": {
         "properties": {
           "created_at": {
@@ -8864,6 +9010,24 @@
         "title": "NonesOut",
         "type": "object"
       },
+      "NotBuiltOut": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "tables": {
+            "title": "Tables",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tables",
+          "reason"
+        ],
+        "title": "NotBuiltOut",
+        "type": "object"
+      },
       "NotComparedOut": {
         "properties": {
           "document": {
@@ -9164,6 +9328,59 @@
           "warnings"
         ],
         "title": "OperatorGstinOut",
+        "type": "object"
+      },
+      "OutcomeOut": {
+        "properties": {
+          "arn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arn"
+          },
+          "filed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filed On"
+          },
+          "kind": {
+            "enum": [
+              "filed",
+              "not_required"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "returns_not_counted": {
+            "title": "Returns Not Counted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "filed_on",
+          "arn",
+          "recorded_at",
+          "returns_not_counted"
+        ],
+        "title": "OutcomeOut",
         "type": "object"
       },
       "OutwardOut": {
@@ -13401,6 +13618,21 @@
         "title": "RegistrationOut",
         "type": "object"
       },
+      "ReopenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReopenIn",
+        "type": "object"
+      },
       "ResetVerifyBody": {
         "properties": {
           "code": {
@@ -15041,6 +15273,24 @@
         "title": "TurnoverBandOut",
         "type": "object"
       },
+      "TurnoverIn": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "enum": [
+              "up_to_limit",
+              "above_limit"
+            ],
+            "title": "Band",
+            "type": "string"
+          }
+        },
+        "required": [
+          "band"
+        ],
+        "title": "TurnoverIn",
+        "type": "object"
+      },
       "UnitOut": {
         "properties": {
           "code": {
@@ -15316,13 +15566,18 @@
         "title": "WindowOut",
         "type": "object"
       },
-      "WorksheetOut": {
+      "YearDetailOut": {
         "properties": {
-          "available": {
-            "title": "Available",
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "due_date_confirmed": {
+            "title": "Due Date Confirmed",
             "type": "boolean"
           },
-          "build_blocked_by": {
+          "due_date_source_url": {
             "anyOf": [
               {
                 "type": "string"
@@ -15331,83 +15586,238 @@
                 "type": "null"
               }
             ],
-            "title": "Build Blocked By"
+            "title": "Due Date Source Url"
           },
-          "built": {
-            "title": "Built",
-            "type": "boolean"
-          },
-          "can_build": {
-            "title": "Can Build",
-            "type": "boolean"
-          },
-          "entries": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Entries",
-            "type": "object"
-          },
-          "entries_seq": {
+          "exempt_limit": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Entries Seq"
+            "title": "Exempt Limit"
           },
-          "label": {
-            "default": "Worksheet, not a filing",
-            "title": "Label",
-            "type": "string"
-          },
-          "net_itc": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Net Itc",
-            "type": "object"
-          },
-          "note": {
-            "default": "Numbers to check and enter on the GST portal.",
-            "title": "Note",
-            "type": "string"
-          },
-          "offset_note": {
-            "default": "Offset and payment are done on the GST portal.",
-            "title": "Offset Note",
-            "type": "string"
-          },
-          "out_of_date": {
-            "title": "Out Of Date",
+          "exempt_limit_confirmed": {
+            "title": "Exempt Limit Confirmed",
             "type": "boolean"
           },
-          "outward": {
+          "exempt_limit_source_url": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutwardOut"
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exempt Limit Source Url"
+          },
+          "fy": {
+            "title": "Fy",
+            "type": "string"
+          },
+          "gstin": {
+            "title": "Gstin",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "not_counted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Counted",
+            "type": "array"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeOut"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "returns_expected": {
+            "title": "Returns Expected",
+            "type": "integer"
+          },
+          "returns_filed": {
+            "title": "Returns Filed",
+            "type": "integer"
+          },
+          "turnover_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up_to_limit",
+                  "above_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnover Band"
+          },
+          "worksheet": {
+            "$ref": "#/components/schemas/app__modules__filing__api_annual__WorksheetOut"
+          },
+          "year_end": {
+            "format": "date",
+            "title": "Year End",
+            "type": "string"
+          },
+          "year_over": {
+            "title": "Year Over",
+            "type": "boolean"
+          },
+          "year_start": {
+            "format": "date",
+            "title": "Year Start",
+            "type": "string"
           }
         },
         "required": [
-          "available",
-          "built",
-          "out_of_date",
-          "can_build",
-          "build_blocked_by",
-          "outward",
-          "entries",
-          "entries_seq",
-          "net_itc"
+          "fy",
+          "year_start",
+          "year_end",
+          "year_over",
+          "due_date",
+          "due_date_confirmed",
+          "due_date_source_url",
+          "returns_filed",
+          "returns_expected",
+          "outcome",
+          "gstin",
+          "exempt_limit",
+          "exempt_limit_confirmed",
+          "exempt_limit_source_url",
+          "turnover_band",
+          "months",
+          "not_counted",
+          "worksheet",
+          "history"
         ],
-        "title": "WorksheetOut",
+        "title": "YearDetailOut",
+        "type": "object"
+      },
+      "YearOut": {
+        "properties": {
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "due_date_confirmed": {
+            "title": "Due Date Confirmed",
+            "type": "boolean"
+          },
+          "due_date_source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date Source Url"
+          },
+          "fy": {
+            "title": "Fy",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "returns_expected": {
+            "title": "Returns Expected",
+            "type": "integer"
+          },
+          "returns_filed": {
+            "title": "Returns Filed",
+            "type": "integer"
+          },
+          "year_end": {
+            "format": "date",
+            "title": "Year End",
+            "type": "string"
+          },
+          "year_over": {
+            "title": "Year Over",
+            "type": "boolean"
+          },
+          "year_start": {
+            "format": "date",
+            "title": "Year Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fy",
+          "year_start",
+          "year_end",
+          "year_over",
+          "due_date",
+          "due_date_confirmed",
+          "due_date_source_url",
+          "returns_filed",
+          "returns_expected",
+          "outcome"
+        ],
+        "title": "YearOut",
+        "type": "object"
+      },
+      "YearsOut": {
+        "properties": {
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/YearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "gstin",
+          "years"
+        ],
+        "title": "YearsOut",
         "type": "object"
       },
       "app__modules__catalog__api_imports__ConfirmIn": {
@@ -15539,6 +15949,234 @@
           "totals"
         ],
         "title": "SectionOut",
+        "type": "object"
+      },
+      "app__modules__filing__api_annual__LineOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "returns": {
+            "title": "Returns",
+            "type": "integer"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "GSTR1",
+              "GSTR3B"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "taxable_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxable Value"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "source",
+          "returns",
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess"
+        ],
+        "title": "LineOut",
+        "type": "object"
+      },
+      "app__modules__filing__api_annual__WorksheetOut": {
+        "properties": {
+          "builder_version": {
+            "title": "Builder Version",
+            "type": "string"
+          },
+          "gstr1_counted": {
+            "title": "Gstr1 Counted",
+            "type": "integer"
+          },
+          "gstr3b_counted": {
+            "title": "Gstr3B Counted",
+            "type": "integer"
+          },
+          "gstr3b_without_worksheet": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gstr3B Without Worksheet",
+            "type": "array"
+          },
+          "held_taxable_value": {
+            "title": "Held Taxable Value",
+            "type": "string"
+          },
+          "hsn": {
+            "items": {
+              "$ref": "#/components/schemas/HsnOut"
+            },
+            "title": "Hsn",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__filing__api_annual__LineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "mapping_status": {
+            "enum": [
+              "provisional",
+              "expert_confirmed",
+              "ca_confirmed"
+            ],
+            "title": "Mapping Status",
+            "type": "string"
+          },
+          "not_built": {
+            "items": {
+              "$ref": "#/components/schemas/NotBuiltOut"
+            },
+            "title": "Not Built",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mapping_status",
+          "builder_version",
+          "lines",
+          "hsn",
+          "held_taxable_value",
+          "gstr1_counted",
+          "gstr3b_counted",
+          "gstr3b_without_worksheet",
+          "not_built"
+        ],
+        "title": "WorksheetOut",
+        "type": "object"
+      },
+      "app__modules__filing__api_worksheet__WorksheetOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "build_blocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Blocked By"
+          },
+          "built": {
+            "title": "Built",
+            "type": "boolean"
+          },
+          "can_build": {
+            "title": "Can Build",
+            "type": "boolean"
+          },
+          "entries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Entries",
+            "type": "object"
+          },
+          "entries_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries Seq"
+          },
+          "label": {
+            "default": "Worksheet, not a filing",
+            "title": "Label",
+            "type": "string"
+          },
+          "net_itc": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Net Itc",
+            "type": "object"
+          },
+          "note": {
+            "default": "Numbers to check and enter on the GST portal.",
+            "title": "Note",
+            "type": "string"
+          },
+          "offset_note": {
+            "default": "Offset and payment are done on the GST portal.",
+            "title": "Offset Note",
+            "type": "string"
+          },
+          "out_of_date": {
+            "title": "Out Of Date",
+            "type": "boolean"
+          },
+          "outward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutwardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "built",
+          "out_of_date",
+          "can_build",
+          "build_blocked_by",
+          "outward",
+          "entries",
+          "entries_seq",
+          "net_itc"
+        ],
+        "title": "WorksheetOut",
         "type": "object"
       },
       "app__modules__identity__api_team__ReasonIn": {
@@ -15777,6 +16415,63 @@
           "raw_available"
         ],
         "title": "UploadOut",
+        "type": "object"
+      },
+      "app__modules__sales__api__LineOut": {
+        "properties": {
+          "discount_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Kind"
+          },
+          "discount_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Value"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "line_no",
+          "product_id",
+          "quantity",
+          "unit_price",
+          "discount_kind",
+          "discount_value"
+        ],
+        "title": "LineOut",
         "type": "object"
       }
     }
@@ -16354,6 +17049,339 @@
         "summary": "New Business",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns": {
+      "get": {
+        "description": "The financial years with their due dates, how many of the year's returns are filed in Kartaa, and the outcome.",
+        "operationId": "list_years_api_v1_b__business_id__annual_returns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Years",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}": {
+      "get": {
+        "description": "One year: the turnover question, the twelve months, the worksheet from the filed returns, and the history.",
+        "operationId": "get_year_api_v1_b__business_id__annual_returns__fy__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Year",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/filed": {
+      "post": {
+        "description": "The business filed GSTR-9 on the portal. 409 `year_not_over` or `outcome_recorded`; the date must be after the\nyear ends and not in the future. Returns of the year not marked filed in Kartaa do not stop it: they are counted.",
+        "operationId": "mark_filed_api_v1_b__business_id__annual_returns__fy__filed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnualFiledIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Filed",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/not-required": {
+      "post": {
+        "description": "The business need not file: only on its standing answer that turnover was up to the limit (409\n`turnover_not_declared` otherwise).",
+        "operationId": "mark_not_required_api_v1_b__business_id__annual_returns__fy__not_required_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Not Required",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/reopen": {
+      "post": {
+        "description": "Undo the recorded outcome, with a reason. Both records stay in the history. 409 `no_outcome`.",
+        "operationId": "reopen_api_v1_b__business_id__annual_returns__fy__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/turnover": {
+      "post": {
+        "description": "The owner's own answer: total turnover up to the exemption limit, or above it. 409 `year_not_over`,\n`no_exemption` (no limit on file for the year) or `outcome_recorded`. The same answer again writes nothing.",
+        "operationId": "declare_turnover_api_v1_b__business_id__annual_returns__fy__turnover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Declare Turnover",
+        "tags": [
+          "annual-return"
         ]
       }
     },
@@ -24591,7 +25619,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorksheetOut"
+                  "$ref": "#/components/schemas/app__modules__filing__api_worksheet__WorksheetOut"
                 }
               }
             },

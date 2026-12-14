@@ -511,3 +511,11 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **Team approval before erasure**: Pankaj asked for a confirm step by email or call, a retention offer and an exit survey. Whether erasure waits for a person on our side or runs on day 30 is his choice (DPDP limits delaying an erasure request).
 - **Upload purge still off**: `retention.purge_uploads.enabled` is false in production, so the privacy draft's 90-day deletion of raw uploads is not running (question with Pankaj in the legal thread).
 
+
+## Annual return, GSTR-9 (#706, `docs/ANNUAL_RETURN.md`)
+
+- **OQ-AR-1 (human CA, before paid launch):** the GSTR-9 table mapping (Tables 4A, 4B, 4I, 4J, 6A, 7, 9 payable, 17). The GST CA expert agreed it on 2026-12-14, but the GSTR-9 form and its instructions are not in the documents on file, so it stays provisional (`annual.MAPPING_STATUS`).
+- **OQ-AR-2 (Pankaj or a human CA):** the text of Notification 15/2025-Central Tax (GSTR-9 not required up to Rs 2 crore, from FY 2024-25) and 16/2025-Central Tax (table changes). Both are known from tax-firm summaries only; `annual.gstr9.exempt_turnover_limit` is provisional and the screen says it is not checked. The CBIC notification site could not be read from the build environment.
+- **OQ-AR-3 (GST CA expert):** which GSTR-9 tables are optional for the year being prepared. Not in the documents on file, so no table is labelled optional.
+- **OQ-AR-4:** the GSTR-9 offline tool's JSON or Excel layout. Not in the portal pack or on the public pages reached; v1 makes no file. Above 500 Table 17 rows the portal needs that tool.
+- **OQ-AR-5 (answered, Pankaj 2026-12-14):** uploaded files for a year are deleted 30 days after the annual return due date, only once the customer has recorded the year's outcome; files with no outcome stay under the two-year rule (#704). Built in a later part.
