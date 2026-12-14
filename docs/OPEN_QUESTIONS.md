@@ -506,11 +506,14 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 
 ## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
 - **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
-- **Erasure of invoices and filed returns after closing** (see "Snapshot retention and erasure" above): Pankaj to choose between erasing on day 30 and keeping them 72 months; the terms draft says Kartaa is not the record keeper.
+- **Erasure of invoices and filed returns after closing: decided** (Pankaj, 2026-12-14 10:44 UTC): everything is erased on day 30 (part 3). The terms and privacy drafts must say so plainly (owner keeps their own 72-month records).
 - **Team approval before erasure: decided** (Pankaj, 2026-12-14): erasure runs at the end of the window by itself; the team emails or calls during it (D-157).
 - **Size of the ZIP:** now capped at `account.data_export.max_bytes` (300 MB, `too_large`); splitting by financial year is still open.
 - **Free month credit:** stored only. The payments milestone must apply `identity.retention_credits` when paid plans start, and decide whether a credit survives an undo-then-close.
-- **Phone numbers of closing owners** are kept in `identity.closure_requests` until erasure (part 3 removes them with the business).
+- **Phone numbers of closing owners** are kept in `identity.closure_requests` until erasure; the erase clears the phone and comment and keeps the survey reasons and dates.
+- **Database backups after an erase:** RDS automated backups keep the erased rows until they age out (the backup window, `DB_BACKUP_DAYS`). Restoring a backup would bring an erased business back; RUNBOOK's restore steps must re-run the erase for every `identity.closure_requests` row with `erased_at` set. Whether the privacy policy names the backup window is Pankaj's/the lawyer's call.
+- **S3 old versions after an erase:** kept until each area's noncurrent-version lifecycle (at most 30 days); the worker has no right to delete old versions.
+- **Erase schedule:** `account-closures` ships disabled like `due-reminders`; it must be enabled in the same change as `account.closure.enabled`.
 - **Upload purge**: the bucket deletes raw uploads by age (730 days since D-158, #704); the database marker rule `retention.purge_uploads.enabled` is still false. See OQ-LOG-3.
 
 

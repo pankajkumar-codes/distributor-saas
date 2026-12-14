@@ -56,6 +56,17 @@
   status: provisional
   note: "Days between closing and erasure. Pankaj 2026-12-14: erasure runs at the end without a team approval; the window is the team's time to email or call."
 
+- key: account.closure.remind_days
+  value: "7"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Pankaj 2026-12-14 (issue #699): emails at closing, 7 days before the erase, and when it is done"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Days before the erase date that the daily worker task emails the owner once. Pankaj 2026-12-14 10:44 UTC: on day 30 everything is erased, invoices and filed returns included."
+
 - key: account.closure.export_max_age_days
   value: "7"
   type: integer

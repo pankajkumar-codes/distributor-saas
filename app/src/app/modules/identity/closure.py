@@ -85,3 +85,38 @@ def undo(uow: UnitOfWork, now: datetime) -> ClosureRequest:
     ), {"at": now, "u": uow.principal.user_id, "i": req.id})
     uow.tx.execute(text("select identity.auth_set_closing(:b, false)"), {"b": b})
     return req
+
+
+# Part 3: the daily worker task. ------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DueClosure:
+    request_id: uuid.UUID
+    business_id: uuid.UUID
+    owner_id: uuid.UUID
+    erase_after: datetime
+    reminded: bool
+
+
+def due(tx, remind_days: int) -> list[DueClosure]:
+    """Open closures whose erase date is `remind_days` days away or has passed, across businesses, as IDs and times
+    only (identity.auth_closures_due, the task's one read across businesses). Everything else runs per business."""
+    rows = tx.execute(text(
+        "select request_id, business_id, owner_id, erase_after, reminded from identity.auth_closures_due(:d)"
+    ), {"d": timedelta(days=remind_days)})
+    return [DueClosure(r.request_id, r.business_id, r.owner_id, r.erase_after, r.reminded) for r in rows]
+
+
+def mark_reminded(uow: UnitOfWork, request_id: uuid.UUID, now: datetime) -> bool:
+    """Claims the reminder for this request in the business's own unit of work; False if it was already sent."""
+    return uow.tx.execute(text(
+        "update identity.closure_requests set reminded_at = :at"
+        " where id = :i and reminded_at is null and undone_at is null and erased_at is null"
+    ), {"at": now, "i": request_id}).rowcount == 1
+
+
+def erase(tx, business_id: uuid.UUID) -> dict[str, int]:
+    """Deletes every row of a business whose closing is due (identity.erase_closed_business), in the caller's
+    transaction; rows deleted per table. The function itself refuses a business that is not due."""
+    return tx.execute(text("select identity.erase_closed_business(:b)"), {"b": business_id}).scalar_one()

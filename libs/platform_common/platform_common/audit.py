@@ -67,6 +67,8 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "business.closing_started": frozenset({"reasons", "call_me", "offer_shown", "erase_after"}),
     "business.closing_undone": frozenset(),
     "business.retention_offer_accepted": frozenset({"months"}),
+    # Day 30 (issue #699 part 3): rows deleted per table and files deleted; written by the worker in the erase itself.
+    "business.erased": frozenset({"rows", "files"}),
     # Reason-required actions (permissions.yaml); their data keys come with their slices.
     **{action: frozenset() for action in REASON_REQUIRED},
     # Catalog (LLD-3 §9): IDs, product codes, changed field names and GST rate values only.

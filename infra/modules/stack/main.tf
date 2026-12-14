@@ -260,7 +260,7 @@ locals {
   # (D-042, worker_render_statements below).
   app_areas = [for a in module.storage.areas : a if a != "render-input"]
   object_statements = [
-    # No DeleteObject: nothing in the app deletes a file yet; lifecycle rules expire uploads.
+    # No DeleteObject here: the API deletes no file; lifecycle rules expire uploads. Only the worker erases (below).
     { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject"], Resource = [for a in local.app_areas : "${module.storage.bucket_arn}/${a}/b/*"] },
     # Without ListBucket a missing key reads as 403, not 404 (S3ObjectStore.head).
     { Effect = "Allow", Action = ["s3:ListBucket"], Resource = [module.storage.bucket_arn], Condition = { StringLike = { "s3:prefix" = [for a in local.app_areas : "${a}/b/*"] } } },
@@ -274,6 +274,12 @@ locals {
   worker_render_statements = [
     { Effect = "Allow", Action = ["s3:PutObject"], Resource = ["${module.storage.bucket_arn}/render-input/b/*"] },
     { Effect = "Allow", Action = ["sqs:SendMessage"], Resource = [module.render.arn] },
+  ]
+  # Erasing a closed business on day 30 (issue #699 part 3): the worker deletes every object under each app area's
+  # <area>/b/<business>/ (S3ObjectStore.delete_business). Only the worker; the API still deletes nothing. No
+  # DeleteObjectVersion: an old version stays until its area's lifecycle rule expires it.
+  worker_erase_statements = [
+    { Effect = "Allow", Action = ["s3:DeleteObject"], Resource = [for a in local.app_areas : "${module.storage.bucket_arn}/${a}/b/*"] },
   ]
 }
 
@@ -353,7 +359,7 @@ module "worker" {
   db_resource_id       = local.db.resource_id
   environment          = local.worker_env
   sqs_trigger          = { arn = module.jobs.arn, batch_size = 1 }
-  policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements)
+  policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements, local.worker_erase_statements)
 }
 
 # Outside the VPC, no database, SES only (HLD §4). The handler comes with SqsMailer.
@@ -506,6 +512,9 @@ locals {
     # Due-date reminder emails (#616, D-143): off, like purge and retention. Switch it on in the same
     # change as a later refdata row filing.due_reminders.enabled = "true", once Pankaj approves.
     due-reminders = { expression = "cron(30 3 * * ? *)", target = "worker", task = "due_reminders", enabled = false } # 09:00 IST
+    # Closed businesses (#699 part 3): the 7-day reminder and the day-30 erase. Off, like due-reminders; switch it on in
+    # the same change as refdata account.closure.enabled = "true", or a closing would never be erased.
+    account-closures = { expression = "cron(30 4 * * ? *)", target = "worker", task = "account_closures", enabled = false } # 10:00 IST
   }
 }
 

@@ -29,6 +29,11 @@ PARAMS = {
                                   "reasons": "Too expensive", "comment": "none", "offer": "not shown",
                                   "erase_on": "13-01-2027"},
     "closure_undone_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS"},
+    "closure_reminder": {"business_name": "Vashi Essentials", "erase_on": "13-01-2027",
+                         "link": "https://app.example.in/b/x/settings/data"},
+    "closure_erased": {"business_name": "Vashi Essentials"},
+    "closure_erased_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS", "rows": "1234",
+                               "files": "12"},
 }
 CODE_TEMPLATES = sorted(t for t, p in PARAMS.items() if "code" in p)
 

@@ -24,7 +24,8 @@ begin
             ('retention_owner', false),  -- owns retention.* definer functions (RM4-1)
             ('platform_ops', false),     -- owns outbox/jobs definer functions (RM4-2; LLD-5, LLD-6 reuse it)
             ('identity_auth', false),    -- owns identity.auth_* definer functions (LLD-1 L1-3)
-            ('share_ops', false)         -- owns sales.open_share (LLD-4 L4-7)
+            ('share_ops', false),        -- owns sales.open_share (LLD-4 L4-7)
+            ('erasure_owner', false)     -- owns identity.erase_closed_business (issue #699 part 3)
         ) as t(name, login)
     loop
         if not exists (select from pg_roles where rolname = r.name) then
@@ -55,6 +56,8 @@ begin
     execute format('grant platform_ops to %I with set true, inherit false', current_user);
     -- retention_owner owns the retention.* definer functions (LLD-0 §4.4 [RM4-1]); same reason.
     execute format('grant retention_owner to %I with set true, inherit false', current_user);
+    -- erasure_owner owns identity.erase_closed_business (issue #699 part 3); same reason.
+    execute format('grant erasure_owner to %I with set true, inherit false', current_user);
 
     -- Read-only units of work SET LOCAL ROLE app_ro (L0-7); app_rw doesn't inherit its grants.
     grant app_ro to app_rw with set true, inherit false;
