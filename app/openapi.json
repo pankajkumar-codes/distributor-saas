@@ -578,6 +578,56 @@
         "title": "AnnualFiledIn",
         "type": "object"
       },
+      "AnnualFilesOut": {
+        "description": "The year's uploaded files and what will happen to them (docs/ANNUAL_RETURN.md section 8).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "delete_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete On"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "deleted_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted On"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "keep",
+          "delete_on",
+          "deleted",
+          "deleted_on"
+        ],
+        "title": "AnnualFilesOut",
+        "type": "object"
+      },
       "AnnualHsnOut": {
         "properties": {
           "cess": {
@@ -629,6 +679,20 @@
           "cess"
         ],
         "title": "AnnualHsnOut",
+        "type": "object"
+      },
+      "AnnualKeepFilesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "keep": {
+            "title": "Keep",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keep"
+        ],
+        "title": "AnnualKeepFilesIn",
         "type": "object"
       },
       "AnnualLineOut": {
@@ -963,6 +1027,16 @@
             ],
             "title": "Exempt Limit Source Url"
           },
+          "files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualFilesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fy": {
             "title": "Fy",
             "type": "string"
@@ -1062,7 +1136,8 @@
           "months",
           "not_counted",
           "worksheet",
-          "history"
+          "history",
+          "files"
         ],
         "title": "AnnualYearDetailOut",
         "type": "object"
@@ -6325,6 +6400,11 @@
             "title": "Amazon Returns",
             "type": "boolean"
           },
+          "annual_files": {
+            "default": false,
+            "title": "Annual Files",
+            "type": "boolean"
+          },
           "annual_return": {
             "default": false,
             "title": "Annual Return",
@@ -9524,6 +9604,7 @@
             "default": {
               "account_closure": false,
               "amazon_returns": false,
+              "annual_files": false,
               "annual_return": false,
               "bill_reader": false,
               "client_workspace": false,
@@ -17490,6 +17571,68 @@
           }
         },
         "summary": "Mark Filed",
+        "tags": [
+          "annual-return"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/annual-returns/{fy}/keep-files": {
+      "post": {
+        "description": "Ask Kartaa to keep the year's uploaded files, or allow deletion again (which starts the wait and the warning\nemails afresh). 404 while deleting files after the annual return is switched off.",
+        "operationId": "keep_files_api_v1_b__business_id__annual_returns__fy__keep_files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fy",
+            "required": true,
+            "schema": {
+              "title": "Fy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnualKeepFilesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualYearDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Files",
         "tags": [
           "annual-return"
         ]

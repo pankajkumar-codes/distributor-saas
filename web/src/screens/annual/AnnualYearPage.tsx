@@ -18,6 +18,7 @@ import {
   useAnnualExcel,
   useAnnualYear,
   useDeclareTurnover,
+  useKeepAnnualFiles,
   useMarkAnnualFiled,
   useMarkNotRequired,
   useReopenAnnual,
@@ -97,6 +98,7 @@ export function AnnualYearPage() {
             <Months y={y} />
             <Worksheet businessId={businessId} y={y} />
             <Outcome businessId={businessId} y={y} canRecord={canLockReturns(business.role)} canReopen={canUnlockReturns(business.role)} />
+            {y.files && <Files businessId={businessId} y={y} files={y.files} canChange={canLockReturns(business.role)} />}
           </>
         )}
       </main>
@@ -443,6 +445,66 @@ function Outcome({ businessId, y, canRecord, canReopen }: { businessId: string; 
         <p className="hint" style={{ marginTop: 16 }}>
           Keep your own copies of bills and reports for 72 months after the due date. That duty is yours under the GST law whether or not you file.
         </p>
+      </div>
+    </section>
+  );
+}
+
+const fileCount = (n: number) => (n === 1 ? "1 file" : `${n} files`);
+
+/**
+ * The year's uploaded files (docs/ANNUAL_RETURN.md section 8): how many Kartaa stores, when they will be deleted, and the
+ * "keep my files" choice. Shown only while the server sends `files` (deleting after the annual return is switched on).
+ */
+function Files({ businessId, y, files, canChange }: { businessId: string; y: YearDetail; files: NonNullable<YearDetail["files"]>; canChange: boolean }) {
+  const keep = useKeepAnnualFiles(businessId, y.fy);
+  const n = fileCount(files.count);
+  return (
+    <section className="panel" aria-labelledby="ar-files">
+      <div className="panel-h">
+        <h2 id="ar-files">Files you uploaded in {y.fy}</h2>
+      </div>
+      <div className="pad">
+        {files.deleted > 0 && files.deleted_on && (
+          <p>
+            Kartaa deleted {fileCount(files.deleted)} of this year on {formatDate(files.deleted_on)}. Your returns and figures were not changed.
+          </p>
+        )}
+        {files.count === 0 && <p>Kartaa stores no uploaded files for this year.</p>}
+        {files.count > 0 && files.keep && (
+          <Banner tone="info">
+            <strong>Kartaa is keeping {n} for this year, as you asked.</strong> A file is still removed two years after it was uploaded, so keep your own copies.
+          </Banner>
+        )}
+        {files.count > 0 && !files.keep && files.delete_on && (
+          <Banner tone="warn">
+            <strong>
+              Kartaa will delete {n} on {formatDate(files.delete_on)}.
+            </strong>{" "}
+            These are the files uploaded in this year. Your invoices, returns and figures stay. The owners get an email first, and a last one 7 days before. Download any
+            file you still need.
+          </Banner>
+        )}
+        {files.count > 0 && !files.keep && !files.delete_on && (
+          <p>
+            Kartaa stores {n} for this year. They are deleted only after you record this year's annual return in step 4, and not before 30 days after its due date.
+            Until then a file is kept for two years from the day it was uploaded.
+          </p>
+        )}
+        {keep.error && <Banner tone="error">{errorText(keep.error)}</Banner>}
+        {canChange && files.count > 0 && !files.keep && (
+          <Button variant="secondary" busy={keep.isPending} onClick={() => keep.mutate(true)}>
+            Keep my files
+          </Button>
+        )}
+        {canChange && files.keep && (
+          <>
+            <Button variant="secondary" busy={keep.isPending} onClick={() => keep.mutate(false)}>
+              Allow Kartaa to delete them
+            </Button>
+            <p className="hint">If you allow it, the 30 days and both emails start again from that day.</p>
+          </>
+        )}
       </div>
     </section>
   );

@@ -67,6 +67,12 @@ export const useReopenAnnual = (businessId: string, fy: string) =>
     call(() => api.POST("/api/v1/b/{business_id}/annual-returns/{fy}/reopen", { params: { path: path(businessId, fy) }, body: { reason } })),
   );
 
+/** Keep the year's uploaded files (true), or allow Kartaa to delete them after the annual return (false). */
+export const useKeepAnnualFiles = (businessId: string, fy: string) =>
+  useYearWrite<boolean>(businessId, fy, (keep) =>
+    call(() => api.POST("/api/v1/b/{business_id}/annual-returns/{fy}/keep-files", { params: { path: path(businessId, fy) }, body: { keep } })),
+  );
+
 /** GET …/excel: a 60-second link to the worksheet as an Excel file, opened as a download. */
 export function useAnnualExcel(businessId: string, fy: string) {
   return useMutation<components["schemas"]["AnnualExcelOut"], ApiError, void>({

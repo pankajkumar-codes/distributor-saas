@@ -183,6 +183,26 @@ _TEMPLATES: dict[str, _Email] = {
         note="To stop these emails, turn them off in Settings > Email reminders: $settings_link",
         reason="You got this email because you own $business_name in Kartaa.",
     ),
+    # Uploaded files go after the annual return (issue #706, docs/ANNUAL_RETURN.md section 8), to each owner, a first
+    # and a final warning. "fy": "FY 2026-27"; "files": "12 files"; "delete_on": 30-01-2028.
+    "annual_files_delete": _Email(
+        subject="Your uploaded files for $fy will be deleted on $delete_on",
+        preheader="$business_name: download any file you still need before $delete_on, or ask Kartaa to keep them.",
+        heading="Uploaded files for $fy will be deleted on $delete_on",
+        intro=(
+            "$business_name: the annual return (GSTR-9) for $fy is recorded in Kartaa. On $delete_on Kartaa deletes the "
+            "$files that were uploaded in that year.",
+            "Your invoices, your returns and the figures Kartaa read from those files stay. Only the uploaded files go.",
+        ),
+        button=("See the year or keep the files", "$link"),
+        outro=(
+            "Download any file you still need before then. GST law asks you to keep your records for 72 months, so "
+            "keep your own copies.",
+            "Want Kartaa to keep them for now? Open the year and choose Keep my files.",
+        ),
+        note="If the annual return was recorded by mistake, reopen it in Kartaa and nothing is deleted.",
+        reason="You got this email because you own $business_name in Kartaa.",
+    ),
     # Closing a business (issue #699, docs/ACCOUNT_CLOSURE.md). To the owner who closed it; "erase_on": 13-01-2027.
     "closure_started": _Email(
         subject="$business_name will be closed on Kartaa on $erase_on",

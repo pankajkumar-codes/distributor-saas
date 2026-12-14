@@ -5,6 +5,7 @@ from ..data_export import export_files, export_tables
 from ..build import CaFlag, ReturnBuild, build_return
 from ..client_status import ClientStatus, DueReturn, client_status
 from ..reminders import run as run_due_reminders
+from ..annual_files import run as run_annual_file_cleanup
 from ..checks import Finding, run_checks
 from ..periods import (
     DocumentRef,
@@ -33,6 +34,7 @@ __all__ = [
     "DueReturn",
     "client_status",
     "run_due_reminders",
+    "run_annual_file_cleanup",
     "FREE_INVOICES",
     "GST_NOTE",
     "INVOICING",

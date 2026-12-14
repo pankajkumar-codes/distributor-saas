@@ -46,7 +46,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
     held_taxable_value: "2200.00", gstr1_counted: 2, gstr3b_counted: 1, gstr3b_without_worksheet: ["Dec 2026"],
     not_built: [{ tables: "5", reason: "Exempt, nil-rated and non-GST supplies." }],
   },
-  history: [], ...over,
+  history: [], files: null, ...over,
 });
 const ok = (body: unknown) => ({ status: 200, body });
 
@@ -183,6 +183,33 @@ describe("Annual return (GSTR-9)", () => {
     expect(screen.queryByRole("button", { name: "Save my answer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mark as filed" })).toBeNull();
     expect(screen.getAllByText(/once the year is over/).length).toBe(2);
+  });
+
+  it("shows nothing about files while the server sends none", async () => {
+    server.reply(`${B}/annual-returns/2026-27`, ok(detail()));
+    open("/b/b-1/annual-returns/2026-27");
+    await screen.findByRole("heading", { name: "4. Record what you did" });
+    expect(screen.queryByRole("heading", { name: /Files you uploaded/ })).toBeNull();
+  });
+
+  it("says when the year's files go, and keeps them when asked", async () => {
+    const files = { count: 12, keep: false, delete_on: "2028-01-30", deleted: 0, deleted_on: null };
+    server.reply(`${B}/annual-returns/2026-27`, ok(detail({ files })));
+    server.reply(`POST ${B}/annual-returns/2026-27/keep-files`, ok(detail({ files: { ...files, keep: true, delete_on: null } })));
+    open("/b/b-1/annual-returns/2026-27");
+    await screen.findByRole("heading", { name: "Files you uploaded in 2026-27" });
+    expect(screen.getByText("Kartaa will delete 12 files on 30-Jan-2028.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep my files" }));
+    expect(await screen.findByText("Kartaa is keeping 12 files for this year, as you asked.")).toBeInTheDocument();
+    expect(server.sent.find((x) => x.path.endsWith("/keep-files"))?.body).toEqual({ keep: true });
+    expect(screen.getByRole("button", { name: "Allow Kartaa to delete them" })).toBeInTheDocument();
+  });
+
+  it("says files wait for the annual return and shows what was deleted", async () => {
+    server.reply(`${B}/annual-returns/2026-27`, ok(detail({ files: { count: 1, keep: false, delete_on: null, deleted: 3, deleted_on: "2028-01-30" } })));
+    open("/b/b-1/annual-returns/2026-27");
+    expect(await screen.findByText(/Kartaa stores 1 file for this year\. They are deleted only after you record/)).toBeInTheDocument();
+    expect(screen.getByText(/Kartaa deleted 3 files of this year on 30-Jan-2028/)).toBeInTheDocument();
   });
 
   it("is the no-access page for the billing role", async () => {

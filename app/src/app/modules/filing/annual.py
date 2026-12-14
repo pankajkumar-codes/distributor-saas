@@ -462,11 +462,16 @@ def years(tx: Session, gstin: str, today: date) -> list[str]:
     return out
 
 
+def lock_year(tx: Session, gstin: str, fy: str) -> None:
+    """The lock every writer of a year's records takes, for callers outside this module (the file cleanup task)."""
+    _lock(tx, gstin, fy)
+
+
 def known_year(tx: Session, gstin: str, fy: str, today: date) -> bool:
     return is_fy(fy) and fy in years(tx, gstin, today)
 
 
 __all__ = ["BUILDER_VERSION", "LINES", "MAPPING_STATUS", "NOT_BUILT", "Due", "Event", "HsnRow", "Line", "Month", "State",
-           "Sums", "Worksheet", "build", "declare_turnover", "due_date", "enabled", "exempt_limit", "known_year", "months",
+           "Sums", "Worksheet", "build", "declare_turnover", "due_date", "enabled", "exempt_limit", "known_year", "lock_year", "months",
            "not_counted", "record_filed", "record_not_required", "reopen", "require_enabled", "returns_of", "state", "state_of",
            "year_of", "years"]  # fmt: skip

@@ -17,6 +17,7 @@ export const FEATURES_OFF: Features = {
   data_export: false,
   account_closure: false,
   annual_return: false,
+  annual_files: false,
 };
 
 /**

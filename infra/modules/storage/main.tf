@@ -98,6 +98,8 @@ resource "aws_s3_bucket_versioning" "objects" {
   }
 }
 
+# A year's raw uploads may go earlier, when the worker deletes them after that year's annual return (#706,
+# D-162); the old version then lasts one more day under the same rule.
 # Raw uploads go 730 days after upload (TD-18, D-158), and their old version a day later, so
 # nothing of them outlives day 731. Render inputs go after a day, and their old version a
 # day after that. The other areas keep files and drop old versions.

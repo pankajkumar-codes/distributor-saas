@@ -24,6 +24,23 @@ def test_purge_and_retention_schedules_are_disabled_and_target_the_retention_fun
         assert re.search(r"enabled\s*=\s*false", body), f"{key} must stay disabled"
 
 
+def test_the_annual_file_cleanup_runs_daily_on_the_worker_and_its_switch_ships_on():
+    """#706: Pankaj asked for the deletion of uploaded files to stay switched on, after the annual return. The schedule
+    and its own switch are on; the feature it depends on (filing.gstr9.enabled) ships off, so the task does nothing
+    until he turns that on."""
+    import yaml
+
+    body = _schedule("annual-file-cleanup")
+    assert re.search(r'target\s*=\s*"worker"', body) and re.search(r'task\s*=\s*"annual_file_cleanup"', body)
+    assert re.search(r"enabled\s*=\s*true", body)
+    rows = yaml.safe_load((ROOT / "refdata" / "values" / "annual.yaml").read_text())
+    value = {r["key"]: r["value"] for r in rows}
+    assert value["annual.uploads.delete.enabled"] == "true" and value["filing.gstr9.enabled"] == "false"
+    assert (value["annual.uploads.delete.grace_days"], value["annual.uploads.delete.final_warning_days"]) == ("30", "7")
+    worker = (ROOT / "app" / "src" / "app" / "worker.py").read_text()
+    assert 'event.get("task") == "annual_file_cleanup"' in worker
+
+
 def test_only_the_retention_function_connects_as_app_retention():
     tf = "\n".join(p.read_text() for p in (ROOT / "infra").rglob("*.tf"))
     users = re.findall(r'db_user\s*=\s*"(app_retention)"', tf)

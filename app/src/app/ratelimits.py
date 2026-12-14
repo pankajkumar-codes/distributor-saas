@@ -137,6 +137,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/annual-returns/{{fy}}/filed"): "write",
     ("POST", f"{P}/annual-returns/{{fy}}/not-required"): "write",
     ("POST", f"{P}/annual-returns/{{fy}}/reopen"): "write",
+    ("POST", f"{P}/annual-returns/{{fy}}/keep-files"): "write",  # keep or release the year's uploaded files (#706)
     ("POST", f"{P}/returns/{{instance_id}}/completed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/filed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/submitted"): "write",

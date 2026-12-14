@@ -268,6 +268,16 @@ export const HELP_GROUPS: HelpGroup[] = [
           "We email you when you close, 7 days before the erase and once it is done. Copies in our backups are deleted as those backups expire, within 35 days.",
         ],
       },
+      {
+        id: "files-after-annual-return",
+        q: "When are my uploaded files deleted after the annual return?",
+        show: (f) => f.annual_files,
+        a: [
+          "Once you record a year's annual return (GSTR-9) in Kartaa, as filed or as not required, the files uploaded in that year are deleted 30 days after the return's due date, or 30 days after you record it if that is later.",
+          "Every owner gets an email when the date is set and again 7 days before. On the year's page you can choose Keep my files, and nothing is deleted until you allow it. If you reopen the annual return, nothing is deleted either.",
+          "Only the uploaded files go. Your invoices, returns and the figures we read from the files stay. A year with no annual return recorded follows the two-year rule above. GST law asks you to keep your own records for 72 months, so download what you need first.",
+        ],
+      },
     ],
   },
 ];

@@ -13,6 +13,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from platform_common.storage import LocalObjectStore, set_store
+
 from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, seed_member
 from .test_periods_postgres import choose, lock
 from .test_snapshots_postgres import write
@@ -58,7 +60,7 @@ def seed_worksheet(pg, b, inst, entries):
 
 
 @pytest.fixture()
-def year(pg):
+def year(pg, tmp_path):
     """Alice's monthly business in April 2027, with October 2026 filed (GSTR-1 and GSTR-3B), November's GSTR-1 filed and
     its GSTR-3B filed with no worksheet, and the switch on."""
     from platform_common.clock import IST
@@ -76,9 +78,11 @@ def year(pg):
     lock(pg, b, r[("GSTR3B", "2026-10")])
     lock(pg, b, r[("GSTR3B", "2026-11")])
     switch(pg, True)
+    set_store(LocalObjectStore(tmp_path / "objects"))  # the year page counts the year's uploaded files
     try:
         yield pg, b
     finally:
+        set_store(None)
         switch(pg, False)
 
 
@@ -302,8 +306,6 @@ def test_the_worksheet_downloads_as_an_excel_file_of_the_same_figures(year, tmp_
     from io import BytesIO
 
     from openpyxl import load_workbook
-
-    from platform_common.storage import LocalObjectStore, set_store
 
     pg, b = year
     assert pg.client.get("/api/v1/me/businesses", headers=as_user("alice")).json()["features"]["annual_return"] is True

@@ -30,6 +30,7 @@ def export_tables(tx) -> list[Table]:
         d("filing.worksheet_versions", "built_at, id"),
         d("filing.worksheet_entries", "changed_at, id"),
         d("filing.annual_return_events", "gstin, fy, seq"),
+        d("filing.annual_file_events", "gstin, fy, at, id"),
     ]
 
 

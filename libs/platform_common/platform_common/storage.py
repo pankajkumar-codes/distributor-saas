@@ -27,7 +27,7 @@ import os
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote
@@ -92,6 +92,13 @@ class ObjectInfo:
     content_type: str | None
 
 
+@dataclass(frozen=True)
+class StoredObject:
+    key: str
+    modified: datetime  # timezone-aware: when the object was last written
+    size: int
+
+
 class ObjectStore(Protocol):
     def presign_post(self, business_id: uuid.UUID, key: str, *, max_bytes: int,
                      content_type: str | None = None) -> PresignedPost: ...
@@ -105,6 +112,8 @@ class ObjectStore(Protocol):
     def put(self, business_id: uuid.UUID, key: str, data: bytes, content_type: str) -> None: ...
 
     def delete(self, business_id: uuid.UUID, key: str) -> None: ...
+
+    def list_objects(self, business_id: uuid.UUID, area: str) -> list[StoredObject]: ...
 
     def delete_business(self, business_id: uuid.UUID) -> int:
         """Deletes every object of one business in every app area (issue #699, erasing a closed business) and
@@ -244,6 +253,18 @@ class LocalObjectStore:
                     p.unlink()
             folder.rmdir()
         return n
+
+    def list_objects(self, business_id, area) -> list[StoredObject]:
+        if area not in AREAS:
+            raise ValueError(f"unknown storage area {area!r}")
+        base = self.root / area / "b" / str(business_id)
+        out = []
+        for p in sorted(base.rglob("*")) if base.is_dir() else ():
+            if p.is_file() and not p.name.endswith(".meta.json"):
+                st = p.stat()
+                out.append(StoredObject(p.relative_to(self.root).as_posix(),
+                                        datetime.fromtimestamp(st.st_mtime, timezone.utc), st.st_size))
+        return out
 
     # files ---------------------------------------------------------------------------
 

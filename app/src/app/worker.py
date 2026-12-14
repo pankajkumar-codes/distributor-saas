@@ -21,6 +21,7 @@ from app.modules.identity.api_team import app_origin
 from app.modules.identity.providers import mailer
 from platform_common import jobs, outbox
 from platform_common.clock import get_clock
+from platform_common.storage import get_store
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -59,4 +60,7 @@ def handler(event, context):
     if event.get("task") == "account_closures":  # daily, 10:00 IST (issue #699): reminders and day-30 erasure
         clock = get_clock()
         return account_closure.run_daily(mailer(), clock.now(), clock.today(), f"account-closures-{uuid.uuid4()}")
+    if event.get("task") == "annual_file_cleanup":  # daily, 09:30 IST (issue #706); does nothing while its switches are off
+        return filing.run_annual_file_cleanup(mailer(), get_store(), get_clock().today(), app_origin(),
+                                              f"annual-file-cleanup-{uuid.uuid4()}")
     raise ValueError(f"unknown worker event {sorted(event)!r}")

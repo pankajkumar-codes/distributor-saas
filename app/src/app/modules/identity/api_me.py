@@ -53,6 +53,7 @@ class Features(BaseModel):
     data_export: bool = False  # account.data_export.enabled (#699): the "Download all your data" card
     account_closure: bool = False  # account.closure.enabled (#699): Close this business
     annual_return: bool = False  # filing.gstr9.enabled (#706): the Annual return (GSTR-9) screens
+    annual_files: bool = False  # and annual.uploads.delete.enabled: a year's uploads go after its annual return
 
 
 # Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
@@ -71,6 +72,7 @@ FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
     "data_export": ("account.data_export.enabled",),
     "account_closure": ("account.data_export.enabled", "account.closure.enabled"),
     "annual_return": ("filing.gstr9.enabled",),
+    "annual_files": ("filing.gstr9.enabled", "annual.uploads.delete.enabled"),
 }
 
 

@@ -37,7 +37,8 @@ def features(pg, sub="alice"):
 
 def test_shipped_values(pg):
     """As shipped, Amazon returns are on (from 2026-12-08, #630) and so are live invoices (from 2026-12-14, #690,
-    D-154); every other switch is off, so Help shows the real-invoice answer and none of the switched-off ones."""
+    D-154); every other feature is off, so Help shows the real-invoice answer and none of the switched-off ones. The
+    switch annual.uploads.delete.enabled ships on too (#706), but annual_files stays off with filing.gstr9.enabled."""
     new_business(pg, "alice")
     assert features(pg) == {name: name in ("amazon_returns", "live_invoices") for name in FEATURE_SWITCHES}
 
@@ -46,7 +47,9 @@ def test_shipped_values(pg):
 def test_each_follows_its_own_switches_only(pg, name):
     new_business(pg, "alice")
     # start from everything off (Amazon and live invoices ship on), then turn on only this feature's switches
-    shipped_on = (*FEATURE_SWITCHES["amazon_returns"], *FEATURE_SWITCHES["live_invoices"])
+    # annual.uploads.delete.enabled also ships on (#706, D-162): alone it shows nothing, because annual_files needs
+    # filing.gstr9.enabled too
+    shipped_on = (*FEATURE_SWITCHES["amazon_returns"], *FEATURE_SWITCHES["live_invoices"], "annual.uploads.delete.enabled")
     set_values(pg, {**{key: False for key in shipped_on},
                     **{key: True for key in FEATURE_SWITCHES[name]}})  # fmt: skip
     got = features(pg)
