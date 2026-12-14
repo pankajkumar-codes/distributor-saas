@@ -2,10 +2,13 @@
 
 A static page, separate from the app bundle. For the test launch it is served with the app from S3 + CloudFront at `https://kartaa.co.in` (D-148, `docs/RUNBOOK.md`); not deployed yet.
 
-- `index.template.html` and `styles.css`: the page. Light or dark follows the device; phone and desktop layouts. No scripts, no third-party fonts or analytics, no tenant data.
+- `index.template.html` and `styles.css`: the page, in Look C (#685, D-153): grid paper, teal, Fraunces headings, and motion that shows what the product does. Light only; phone and desktop layouts. No third-party fonts, scripts or analytics, no tenant data.
+- `site.js`: the page's one script, our own file on the same origin. It runs the three-step demo, leans the hero scene toward the mouse and keeps the two "Pause motion" boxes in step. It makes no network call and stores nothing. Without it the page still reads in full (all three demo panels show).
+- Motion rules: every moving element has the class `mo`; "Pause motion" stops them all (WCAG 2.2.2, anything that moves for more than 5 seconds); `prefers-reduced-motion: reduce` turns all motion off and leaves every element in its finished state.
+- Claims: the page says only what is switched on in production. `invoice_issuing` in `site.config.json` is `"off"` while issuing numbered invoices is switched off (`sales.finalize.enabled` / `.live`), which prints the draft wording; set it to `"on"` in the same change that switches issuing on. The two wordings are in `build.mjs` (`wording`). No prices, no GST rate, no "ready to upload", no user counts, quotes or logos.
 - `site.config.json`: the one place for sign-up and sign-in addresses and every placeholder (support contact, legal entity, privacy and terms links, hosting wording). An empty value is left off the page; the build check fails if TODO text reaches the page (#658).
-- `shots/`: three screenshots of the product with made-up data (the GSTR-1 screen, Home, a new invoice), 1600 px wide. Retake them from the local demo when those screens change, and keep the words "made-up data" beside them.
-- `build.mjs`: `node landing/build.mjs --check` writes `landing/dist/` (ignored by git) and fails if the output has a script, a third-party URL, an unfilled placeholder, or a picture that is missing or has no description. The two fonts are copied from `web/node_modules` (run `npm ci` in `web/` first).
+- `shots/`: three screenshots of the product with made-up data. The Look C page does not show them (it draws the demo instead); they are still built and served at `/shots/` so nothing that links to them breaks. Removing them is a separate clean-up.
+- `build.mjs`: `node landing/build.mjs --check` writes `landing/dist/` (ignored by git) and fails if the output has any script other than `site.js`, an inline script, style or event handler, a third-party URL, an unfilled placeholder, invoice issuing wording while `invoice_issuing` is off, a price or a percentage, no pause control, or a picture that is missing or has no description. The three fonts (Geist, Geist Mono, Fraunces) are copied from `web/node_modules` (run `npm ci` in `web/` first).
 
 Sign up and Sign in go to `/signup` and `/signin` on the same host. If the page is hosted apart from the app, set the full app address in `site.config.json`.
 
@@ -19,9 +22,9 @@ One CloudFront distribution (D-148) serves both the landing page and the app fro
 | --- | --- |
 | `/`, visitor (no `kartaa_in=1` cookie) | `_landing/index.html` (this site) |
 | `/`, signed in (`kartaa_in=1`) | `index.html` (the app, which sends the person to their home) |
-| `/styles.css`, `/fonts/*`, `/shots/*` | `_landing/styles.css`, `_landing/fonts/*`, `_landing/shots/*` |
+| `/styles.css`, `/site.js`, `/fonts/*`, `/shots/*` | `_landing/styles.css`, `_landing/site.js`, `_landing/fonts/*`, `_landing/shots/*` |
 | `/signin`, `/signup`, `/b/...` and other routes | `index.html` (the app) |
 | `/assets/*`, `/favicon.svg` | the app's own files |
 | any path on `www.kartaa.co.in` or the cloudfront.net name | a 301 to the same path on `kartaa.co.in` |
 
-The Sign in and Sign up buttons on the page link to `/signin` and `/signup`. The deploy workflow builds this site (`node landing/build.mjs --check`) and syncs it to `_landing/` in the bucket with `no-cache`, so a person who just signed in and types the address again gets the app, not a cached landing page. The `kartaa_in` cookie holds no identity or token and grants nothing; it only picks which static page is returned (the app checks the real session itself). The production Content-Security-Policy (`default-src 'self'`) blocks inline styles and scripts, so `--check` rejects them. `node infra/modules/cdn/routing.test.mjs` runs the routing function on sample requests. Not yet tried on a real distribution: nothing is deployed.
+The Sign in and Sign up buttons on the page link to `/signin` and `/signup`. The deploy workflow builds this site (`node landing/build.mjs --check`) and syncs it to `_landing/` in the bucket with `no-cache`, so a person who just signed in and types the address again gets the app, not a cached landing page. The `kartaa_in` cookie holds no identity or token and grants nothing; it only picks which static page is returned (the app checks the real session itself). The production Content-Security-Policy (`default-src 'self'`) blocks inline styles and inline scripts, so `--check` rejects them; a script file on the same origin is allowed by it, and `site.js` is the only one. The script changes the hero's tilt through the element's style object, which that policy allows. `node infra/modules/cdn/routing.test.mjs` runs the routing function on sample requests. Not yet tried on a real distribution: nothing is deployed.
