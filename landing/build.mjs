@@ -40,6 +40,8 @@ const values = {
 // `sales.finalize.enabled` and `.live`): [today, launch]. The page may only claim what is switched on, so
 // site.config.json says which one to print (`invoice_issuing`: "off" or "on"), and --check below fails if
 // issuing words reach the page while it is "off". Wording approved with the claims review of 2026-12-13 (#685).
+// The launch wording says what is true as shipped (#690 review): a business issues practice invoices until its
+// owner turns on live numbering in Settings; only live invoices carry INV/ numbers and count in GSTR-1.
 const issuing = config.invoice_issuing === "on";
 if (!["on", "off"].includes(config.invoice_issuing)) throw new Error('site.config.json: invoice_issuing must be "on" or "off"');
 const wording = {
@@ -60,23 +62,23 @@ const wording = {
   t_demo1_tab: ["Draft invoice", "Create invoice"],
   t_demo1_caption: [
     "Pick a customer and products. The GST is worked out in a draft. Issuing opens soon.",
-    "Pick a customer and products. The GST is worked out, then you issue the invoice.",
+    "Pick a customer and products. The GST is worked out, then you issue the invoice. Shown with live numbering turned on.",
   ],
   t_demo1_label: [
     "Illustration with made-up data: an invoice is filled in, the GST is worked out, and it is saved as a draft",
-    "Illustration with made-up data: an invoice is filled in, the GST is worked out, and the invoice is issued with its own number",
+    "Illustration with made-up data: an invoice is filled in, the GST is worked out, and the invoice is issued with a live number, as it is after you turn on live numbering in Settings",
   ],
   t_demo1_stamp: ["Draft", "INV/26-11/000001"],
   t_demo1_button: ["Save draft", "Issue invoice"],
-  t_demo1_done: ["Draft saved", "Issued, counted in GSTR-1"],
+  t_demo1_done: ["Draft saved", "Live invoice, counted in GSTR-1"],
   t_pillar1_body: [
     "Pick the customer and the products. Kartaa works out the GST from the GSTIN and place of supply and shows a preview. Today it is saved as a draft. Issuing opens soon.",
-    "Pick the customer and the products. Kartaa works out the GST from the GSTIN and place of supply, shows a preview, and you issue the invoice with its own number.",
+    "Pick the customer and the products. Kartaa works out the GST from the GSTIN and place of supply, shows a preview, and you issue the invoice. You start with practice invoices and turn on live numbering in Settings when you are ready.",
   ],
-  t_pillar1_bullet3: ["Issuing numbered invoices opens soon", "Each issued invoice gets its own number"],
+  t_pillar1_bullet3: ["Issuing numbered invoices opens soon", "Live invoice numbers once you turn them on"],
   t_invoices_body: [
     "Choose a customer, add products, and the GST is worked out as you go. The preview shows how the invoice will look. Today you can save invoices as drafts. Issuing numbered invoices opens soon. Until then, add your invoices with our Excel template.",
-    "Invoices are a big part of Kartaa. Choose a customer, add products, and the GST is worked out as you go. Check the preview, then issue the invoice with its own number. Issued invoices go into your sales return (GSTR-1), so you do not type them again.",
+    "Invoices are a big part of Kartaa. Choose a customer, add products, and the GST is worked out as you go. Check the preview, then issue the invoice. You start with practice invoices. Once you turn on live numbering in Settings, each invoice gets its own number and goes into your sales return (GSTR-1), so you do not type it again.",
   ],
   t_inv_point2_title: ["Preview as you go", "Preview before you issue"],
   t_inv_point2_body: [
@@ -86,12 +88,12 @@ const wording = {
   t_inv_point3_title: ["Products and customers saved", "A number for every invoice"],
   t_inv_point3_body: [
     "Keep your products and customers in Kartaa and pick them when you make a draft.",
-    "Each issued invoice gets its own number, like INV/26-11/000001.",
+    "After you turn on live numbering, each issued invoice gets its own number, like INV/26-11/000001.",
   ],
   t_inv_point4_title: ["Issuing opens soon", "Straight into your GST return"],
   t_inv_point4_body: [
     "Numbered invoices are not switched on yet. For now, add your invoices with our Excel template.",
-    "Issued invoices are counted in your sales return (GSTR-1). You do not type them again.",
+    "Invoices issued with live numbers are counted in your sales return (GSTR-1). You do not type them again.",
   ],
   t_how2_body: [
     "Upload your marketplace reports, add your own invoices with our Excel template, and add your purchase bills.",
@@ -99,7 +101,7 @@ const wording = {
   ],
   t_faq_invoices: [
     "Partly, for now. You can make draft invoices, see the GST worked out and check the preview. Issuing numbered invoices is not switched on yet and opens soon. Until then, add the invoices you make elsewhere with our Excel template.",
-    "Yes. Choose the customer and the products, and Kartaa works out the GST from the GSTIN and place of supply. Check the preview, then issue the invoice with its own number. Issued invoices go into your sales return (GSTR-1).",
+    "Yes. Choose the customer and the products, and Kartaa works out the GST from the GSTIN and place of supply. Check the preview, then issue the invoice. You start with practice invoices, which are not counted in your returns. When you turn on live numbering in Settings, each invoice gets its own number and goes into your sales return (GSTR-1). Live numbering cannot be turned off again.",
   ],
   t_footer_tagline: ["GST return preparation for small sellers in India.", "GST invoices and GST return preparation for small sellers in India."],
 };

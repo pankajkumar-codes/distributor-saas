@@ -82,8 +82,11 @@ test("the landing page states no price and no rate, and says invoices are issued
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/₹\s?\d{3,}\s*(per|a)\s*(month|quarter)/i);
   expect(text).not.toMatch(/\b18\s?%/);
-  expect(text).toMatch(/Each issued invoice gets its own number/);
-  expect(text).toMatch(/issue the invoice with its own number/);
+  expect(text).toMatch(/then issue the invoice\./);
+  // Numbers and GSTR-1 are promised only for live numbering, which each owner turns on (practice is the default).
+  expect(text).toMatch(/You start with practice invoices/);
+  expect(text).toMatch(/After you turn on live numbering, each issued invoice gets its own number/);
+  expect(text).not.toMatch(/Each issued invoice gets its own number|Issued invoices go into your sales return|Issued, counted in GSTR-1/);
   expect(text).not.toMatch(/opens soon|Invoices open soon|not switched on yet|ready to upload/i);
   // Contrast is measured on the still page: while a part fades in, its colour is briefly between two values.
   await page.emulateMedia({ reducedMotion: "reduce" });
