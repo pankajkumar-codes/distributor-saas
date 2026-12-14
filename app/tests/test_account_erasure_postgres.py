@@ -7,12 +7,14 @@ Here, not in a module's tests, because the task lives in app.account, which no m
 Made-up data. Skipped unless PG_ADMIN_URL points at a disposable server.
 """
 
+import threading
 import uuid
 
 import pytest
 from sqlalchemy import text
 
 from app.account import closure
+from app.modules.identity import interface as identity
 from app.modules.filing.tests.test_periods_postgres import choose
 from app.modules.filing.tests.test_snapshots_postgres import write
 from app.modules.sales.tests.conftest import PG_ADMIN_URL
@@ -173,6 +175,57 @@ def test_a_failed_file_delete_leaves_the_database_for_tomorrow(closing):
     assert _counts(pg, biz) == before
     monkeypatch.undo()
     assert _run(mail)["erased"] == 1
+
+
+def test_an_undo_during_the_erase_waits_and_then_finds_nothing_to_undo(closing):
+    """Staff on #708: the erase holds the closing lock from its re-check through files and rows, so an undo that
+    arrives meanwhile waits, and never gets back a business whose files are gone."""
+    pg, biz, _, jobs_q, mail, monkeypatch = closing
+    _closed(pg, biz, jobs_q)
+    _set_erase_after(pg, biz, "-1 minute")
+    store, seen = get_store(), {}
+    real = store.delete_business
+    undo = threading.Thread(target=lambda: seen.setdefault(
+        "undo", pg.client.delete(f"/api/v1/b/{biz}/closure", headers=h("alice"))))
+
+    def delete_while_undo_waits(b):
+        undo.start()
+        undo.join(timeout=1.5)
+        seen["undo_waited"] = undo.is_alive()
+        return real(b)
+
+    monkeypatch.setattr(store, "delete_business", delete_while_undo_waits)
+    assert _run(mail)["erased"] == 1
+    undo.join(timeout=30)
+    assert seen["undo_waited"] is True
+    assert seen["undo"].status_code in (404, 409)  # the business is gone; nothing was undone
+    with pg.owner.connect() as c:
+        assert c.execute(text("select status from identity.businesses where id = :b"), {"b": biz}).scalar_one() == "closed"
+
+
+def test_an_undo_after_the_list_is_read_keeps_every_file_and_row(closing):
+    """The other order: the owner undoes after the task read its list but before it reached this business."""
+    pg, biz, _, jobs_q, mail, monkeypatch = closing
+    _closed(pg, biz, jobs_q)
+    _set_erase_after(pg, biz, "-1 minute")
+    before, files = _counts(pg, biz), _files(biz)
+    real = identity.closure.due
+
+    def due_then_undo(tx, days):
+        listed = real(tx, days)
+        got = []  # in its own thread: this one is inside the task's unit of work
+        t = threading.Thread(target=lambda: got.append(
+            pg.client.delete(f"/api/v1/b/{biz}/closure", headers=h("alice")).status_code))
+        t.start()
+        t.join(timeout=30)
+        assert got == [204]
+        return listed
+
+    monkeypatch.setattr(identity.closure, "due", due_then_undo)
+    assert _run(mail) == {"enabled": True, "due": 1, "reminded": 0, "erased": 0, "failed": 0}
+    assert _files(biz) == files
+    after = _counts(pg, biz)
+    assert after["sales.documents"] == before["sales.documents"] == 1 and after["identity.memberships"] == 3
 
 
 def test_the_database_refuses_a_business_that_is_not_due(closing):

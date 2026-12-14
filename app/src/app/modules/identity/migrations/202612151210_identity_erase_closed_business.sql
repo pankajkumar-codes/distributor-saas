@@ -1,4 +1,4 @@
--- Erasing a closed business on day 30 (issue #699 part 3, D-157). Pankaj 2026-12-14: the erase runs on day 30 with
+-- Erasing a closed business on day 30 (issue #699 part 3, D-160). Pankaj 2026-12-14: the erase runs on day 30 with
 -- no approval from our team, and everything goes, invoices and filed returns included (not kept 72 months).
 --
 -- identity.erase_closed_business(b) deletes every row of business b in one transaction, or nothing:

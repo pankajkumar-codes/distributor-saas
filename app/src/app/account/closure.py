@@ -188,22 +188,31 @@ def _remind(mail: Mailer, due: identity.closure.DueClosure, now: datetime, reque
         return 1
 
 
-def _erase(mail: Mailer, due: identity.closure.DueClosure, request_id: str) -> None:
+def _erase(mail: Mailer, due: identity.closure.DueClosure, now: datetime, request_id: str) -> bool:
+    """False when the business is no longer due (undone since the list was read)."""
     b = due.business_id
     with unit_of_work(_as_owner(due, request_id)) as uow:  # what the emails need, read before it goes
         email = identity.own_email(uow.tx)
         name = business.display_name(uow.tx) or "Your business"
         profile = business.get_profile(uow.tx)
         gstin = profile.gstin if profile and profile.gstin else "no GSTIN"
-    # Files first: if S3 fails, nothing in the database is gone and tomorrow's run starts again.
-    files = get_store().delete_business(b)
     with unit_of_work(Principal(user_sub=None, request_id=request_id, business_id=b)) as uow:
+        # Undo takes the same lock (Staff on #708): it waits until this commits and then finds nothing to undo, or
+        # it went first and the check below sees the closing undone. Nothing is deleted before this check.
+        identity.closure.lock(uow)
+        req = identity.closure.open_request(uow)
+        if req is None or req.id != due.request_id or req.erase_after > now:
+            return False
+        # Files, then rows, under the lock. If S3 fails the transaction rolls back with every row in place; if the
+        # rows fail after the files went, the business stays closing and the next run finishes it.
+        files = get_store().delete_business(b)
         rows = sum(identity.closure.erase(uow.tx, b).values())
         audit.record(uow, "business.erased", "business", b, data={"rows": rows, "files": files})
         if email:
             send_after_commit(uow, mail, "closure_erased", email, {"business_name": name})
         send_after_commit(uow, mail, "closure_erased_support", SUPPORT_EMAIL, {
             "business_name": name, "gstin": gstin, "rows": str(rows), "files": str(files)})
+    return True
 
 
 def run_daily(mail: Mailer, now: datetime, today, request_id: str) -> dict:
@@ -218,8 +227,7 @@ def run_daily(mail: Mailer, now: datetime, today, request_id: str) -> dict:
         step = "erase" if d.erase_after <= now else "remind"
         try:
             if step == "erase":
-                _erase(mail, d, f"{request_id}-{uuid.uuid4()}")
-                erased += 1
+                erased += _erase(mail, d, now, f"{request_id}-{uuid.uuid4()}")
             elif not d.reminded:
                 reminded += _remind(mail, d, now, f"{request_id}-{uuid.uuid4()}")
         except Exception:

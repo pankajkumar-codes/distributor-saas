@@ -1,4 +1,4 @@
--- Erasing a closed business on day 30 (issue #699 part 3, D-157; Pankaj 2026-12-14: everything goes, invoices
+-- Erasing a closed business on day 30 (issue #699 part 3, D-160; Pankaj 2026-12-14: everything goes, invoices
 -- and filed returns included). identity.erase_closed_business, owned by erasure_owner, deletes every row of
 -- one business whose owner asked to close it and whose 30 days have passed; it checks that itself and then sets
 -- erasure.business to that business's id for its own transaction. Here business lets erasure_owner see and delete
