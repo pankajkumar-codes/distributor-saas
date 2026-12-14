@@ -4,8 +4,9 @@
 |---|---|---|
 | `@fontsource-variable/geist` (Geist) | 5.3.0 | SIL Open Font License 1.1 (`OFL-1.1` in the package metadata) |
 | `@fontsource-variable/geist-mono` (Geist Mono) | 5.3.0 | SIL Open Font License 1.1 (`OFL-1.1` in the package metadata) |
+| `@fontsource-variable/fraunces` (Fraunces) | 5.3.2 | SIL Open Font License 1.1 (`OFL-1.1` in the package metadata) |
 
-Both are bundled by Vite from npm (and copied into the landing page by `landing/build.mjs`) and served from the app's own origin. Fraunces and Hanken Grotesk were removed with mocks v16 (D-105). The OFL allows bundling and redistribution with the application; the fonts are not sold on their own. Each package ships its own licence file in `node_modules`.
+All three are bundled by Vite from npm (and copied into the landing page by `landing/build.mjs`) and served from the app's own origin. Fraunces and Hanken Grotesk were removed with mocks v16 (D-105); Fraunces came back for headings with Look C (D-153). The OFL allows bundling and redistribution with the application; the fonts are not sold on their own. Each package ships its own licence file in `node_modules`.
 
 # Python libraries with a note
 

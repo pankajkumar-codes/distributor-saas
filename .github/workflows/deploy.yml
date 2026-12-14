@@ -98,7 +98,7 @@ jobs:
           VITE_API_ORIGIN: https://api.${{ env.SITE_DOMAIN }}
         run: npm ci && npm run build
       # The landing page is built after `npm ci` in web/ (it takes its two fonts from there) and is checked:
-      # no scripts, no inline styles, no third-party URLs (landing/README.md), and no placeholder text (#658;
+      # only its own script file, no inline styles, no third-party URLs (landing/README.md), and no placeholder text (#658;
       # npm run build above already ran the same placeholder check on web/dist).
       - name: Build the landing page
         run: |
@@ -181,7 +181,7 @@ jobs:
           aws s3 sync landing/dist "s3://$bucket/_landing" --exclude "fonts/*" --delete --cache-control "no-cache"
           aws s3 sync landing/dist/fonts "s3://$bucket/_landing/fonts" --delete --cache-control "public, max-age=86400"
           aws cloudfront create-invalidation --distribution-id "$dist" \
-            --paths /index.html /_landing/index.html /_landing/styles.css
+            --paths /index.html /_landing/index.html /_landing/styles.css /_landing/site.js
 
       # The live names, as a customer reaches them. A failure here says the deploy is up but not reachable: check the
       # name servers at the registrar (docs/RUNBOOK.md, "Smoke check").
