@@ -1,5 +1,6 @@
 // Builds the landing page into landing/dist: index.html from the template and site.config.json, the stylesheet,
-// the favicon, the product screenshots and the two self-hosted fonts. No dependencies; the fonts come from web/node_modules (npm ci in web/).
+// the page's one script (site.js), the favicon, the product screenshots and the three self-hosted fonts.
+// No dependencies; the fonts come from web/node_modules (npm ci in web/).
 // Usage: node landing/build.mjs   (add --check to also fail on anything third-party in the output)
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,6 +36,75 @@ const values = {
   hosting_line: isTodo(config.hosting_line) ? "" : esc(config.hosting_line),
 };
 
+// Text that depends on whether issuing numbered invoices is switched on in production (refdata
+// `sales.finalize.enabled` and `.live`): [today, launch]. The page may only claim what is switched on, so
+// site.config.json says which one to print (`invoice_issuing`: "off" or "on"), and --check below fails if
+// issuing words reach the page while it is "off". Wording approved with the claims review of 2026-12-13 (#685).
+const issuing = config.invoice_issuing === "on";
+if (!["on", "off"].includes(config.invoice_issuing)) throw new Error('site.config.json: invoice_issuing must be "on" or "off"');
+const wording = {
+  t_title: ["Kartaa: marketplace sales and GST returns in one place", "Kartaa: GST invoices, marketplace sales and GST returns in one place"],
+  t_description: [
+    "Kartaa is a web app for small GST-registered sellers in India. Upload your Amazon, Flipkart and Meesho sales reports and your own invoices. Kartaa prepares your GST returns for you to review and file.",
+    "Kartaa is a web app for small GST-registered sellers in India. Make GST invoices, upload your Amazon, Flipkart and Meesho sales reports, and Kartaa prepares your GST returns for you to review and file.",
+  ],
+  t_hero_eyebrow: ["GST invoices and GST returns for small sellers in India", "GST invoices and GST returns for small sellers in India"],
+  t_hero_h1: [
+    'Marketplace sales and GST returns <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>. Invoices open soon.',
+    'GST invoices, marketplace sales and GST returns, <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>',
+  ],
+  t_hero_sub: [
+    "Kartaa is a web app for small GST-registered sellers. Upload your Amazon, Flipkart and Meesho sales reports and your own invoices. Kartaa prepares your GST returns for you to review and file.",
+    "Kartaa is a web app for small GST-registered sellers. Make GST invoices, upload your Amazon, Flipkart and Meesho sales reports, and Kartaa prepares your GST returns for you to review and file.",
+  ],
+  t_demo1_tab: ["Draft invoice", "Create invoice"],
+  t_demo1_caption: [
+    "Pick a customer and products. The GST is worked out in a draft. Issuing opens soon.",
+    "Pick a customer and products. The GST is worked out, then you issue the invoice.",
+  ],
+  t_demo1_label: [
+    "Illustration with made-up data: an invoice is filled in, the GST is worked out, and it is saved as a draft",
+    "Illustration with made-up data: an invoice is filled in, the GST is worked out, and the invoice is issued with its own number",
+  ],
+  t_demo1_stamp: ["Draft", "INV/26-11/000001"],
+  t_demo1_button: ["Save draft", "Issue invoice"],
+  t_demo1_done: ["Draft saved", "Issued, counted in GSTR-1"],
+  t_pillar1_body: [
+    "Pick the customer and the products. Kartaa works out the GST from the GSTIN and place of supply and shows a preview. Today it is saved as a draft. Issuing opens soon.",
+    "Pick the customer and the products. Kartaa works out the GST from the GSTIN and place of supply, shows a preview, and you issue the invoice with its own number.",
+  ],
+  t_pillar1_bullet3: ["Issuing numbered invoices opens soon", "Each issued invoice gets its own number"],
+  t_invoices_body: [
+    "Choose a customer, add products, and the GST is worked out as you go. The preview shows how the invoice will look. Today you can save invoices as drafts. Issuing numbered invoices opens soon. Until then, add your invoices with our Excel template.",
+    "Invoices are a big part of Kartaa. Choose a customer, add products, and the GST is worked out as you go. Check the preview, then issue the invoice with its own number. Issued invoices go into your sales return (GSTR-1), so you do not type them again.",
+  ],
+  t_inv_point2_title: ["Preview as you go", "Preview before you issue"],
+  t_inv_point2_body: [
+    "See how the invoice will look, with every amount, while you build the draft.",
+    "See how the invoice will look, with every amount, before you issue it.",
+  ],
+  t_inv_point3_title: ["Products and customers saved", "A number for every invoice"],
+  t_inv_point3_body: [
+    "Keep your products and customers in Kartaa and pick them when you make a draft.",
+    "Each issued invoice gets its own number, like INV/26-11/000001.",
+  ],
+  t_inv_point4_title: ["Issuing opens soon", "Straight into your GST return"],
+  t_inv_point4_body: [
+    "Numbered invoices are not switched on yet. For now, add your invoices with our Excel template.",
+    "Issued invoices are counted in your sales return (GSTR-1). You do not type them again.",
+  ],
+  t_how2_body: [
+    "Upload your marketplace reports, add your own invoices with our Excel template, and add your purchase bills.",
+    "Make invoices in Kartaa, upload your marketplace reports and add your purchase bills. Other sales go in with our Excel template.",
+  ],
+  t_faq_invoices: [
+    "Partly, for now. You can make draft invoices, see the GST worked out and check the preview. Issuing numbered invoices is not switched on yet and opens soon. Until then, add the invoices you make elsewhere with our Excel template.",
+    "Yes. Choose the customer and the products, and Kartaa works out the GST from the GSTIN and place of supply. Check the preview, then issue the invoice with its own number. Issued invoices go into your sales return (GSTR-1).",
+  ],
+  t_footer_tagline: ["GST return preparation for small sellers in India.", "GST invoices and GST return preparation for small sellers in India."],
+};
+for (const [k, pair] of Object.entries(wording)) values[k] = pair[issuing ? 1 : 0];
+
 let html = readFileSync(join(here, "index.template.html"), "utf8");
 html = html.replace(/\{\{(\w+)\}\}/g, (_, k) => {
   if (!(k in values)) throw new Error(`Unknown placeholder {{${k}}} in the template`);
@@ -45,11 +115,13 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "fonts"), { recursive: true });
 writeFileSync(join(out, "index.html"), html);
 copyFileSync(join(here, "styles.css"), join(out, "styles.css"));
+// The page's one script: the demo steps, the hero's tilt and the pause control (#685). Our own file, same origin.
+copyFileSync(join(here, "site.js"), join(out, "site.js"));
 copyFileSync(join(here, "favicon.svg"), join(out, "favicon.svg"));
 // Screenshots of the product with made-up data (landing/shots/), served at /shots/ on every host.
 cpSync(join(here, "shots"), join(out, "shots"), { recursive: true });
 const fonts = join(here, "..", "web", "node_modules", "@fontsource-variable");
-for (const [pkg, file] of [["geist", "geist-latin-wght-normal.woff2"], ["geist-mono", "geist-mono-latin-wght-normal.woff2"]]) {
+for (const [pkg, file] of [["geist", "geist-latin-wght-normal.woff2"], ["geist-mono", "geist-mono-latin-wght-normal.woff2"], ["fraunces", "fraunces-latin-opsz-normal.woff2"]]) {
   const src = join(fonts, pkg, "files", file);
   if (!existsSync(src)) throw new Error(`Missing ${src}: run npm ci in web/ first`);
   copyFileSync(src, join(out, "fonts", file));
@@ -57,8 +129,23 @@ for (const [pkg, file] of [["geist", "geist-latin-wght-normal.woff2"], ["geist-m
 
 if (process.argv.includes("--check")) {
   const problems = [];
-  const all = html + readFileSync(join(out, "styles.css"), "utf8");
-  if (/<script\b/i.test(html)) problems.push("a script tag");
+  const js = readFileSync(join(out, "site.js"), "utf8");
+  const all = html + readFileSync(join(out, "styles.css"), "utf8") + js;
+  // Scripts: only our own file, loaded by name from the same origin. No inline script, no second file, nothing
+  // third-party (the production Content-Security-Policy, default-src 'self', would block those anyway).
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  if (scripts.length !== 1 || !/^<script src="site\.js" defer>$/.test(scripts[0][0].slice(0, scripts[0][0].indexOf(">") + 1)) || scripts[0][1].trim())
+    problems.push('a script other than <script src="site.js" defer></script> (only our own same-origin file may load)');
+  if (/\beval\s*\(|new Function\b|innerHTML|document\.write|\bfetch\s*\(|XMLHttpRequest|sendBeacon|document\.cookie|localStorage|sessionStorage|setAttribute\(\s*["']style/.test(js))
+    problems.push("site.js doing more than moving the page (no network calls, storage, cookies, eval or injected markup)");
+  // Motion that plays for more than five seconds needs a way to pause it (WCAG 2.2.2), and it must stop for
+  // people who ask their device for less motion.
+  if (!/<input type="checkbox" data-pause>Pause motion/.test(html)) problems.push("no Pause motion control");
+  if (!/prefers-reduced-motion:\s*reduce/.test(readFileSync(join(out, "styles.css"), "utf8")) || !/prefers-reduced-motion/.test(js)) problems.push("no reduced-motion rule in styles.css and site.js");
+  // Claims: nothing about issuing invoices while issuing is switched off; never a price, a GST rate or "ready to upload".
+  const text = html.replace(/<[^>]+>/g, " ");
+  if (!issuing && /issue the invoice|issue invoice|issued invoice|INV\/\d\d-\d\d\/|gets its own number|before you issue/i.test(text)) problems.push("invoice issuing wording while invoice_issuing is off");
+  if (/₹\s?\d{3,}\s*(per|a)\s*(month|quarter)|\b\d{1,2}\s?%|ready to upload/i.test(text)) problems.push("a price, a percentage or 'ready to upload'");
   if (/https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(all)) problems.push("an absolute http(s) URL (third-party fonts, scripts or links)");
   if (/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i.test(html)) problems.push("inline style or event-handler code (the production Content-Security-Policy blocks it)");
   if (/\{\{/.test(html)) problems.push("an unfilled placeholder");
@@ -71,11 +158,11 @@ if (process.argv.includes("--check")) {
   const levels = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
   if (levels[0] !== 1 || levels.slice(1).some((l, i) => l - levels[i] > 1)) problems.push("heading levels that skip (e.g. h2 followed by h4)");
   if (!html.includes(">Skip to main content</a>")) problems.push('a skip link that does not read "Skip to main content" (the app uses the same words)');
-  if (!/<details class="menu">[\s\S]*href="#pricing"/.test(html)) problems.push("no phone menu with the section links");
+  if (!/<details class="menu">[\s\S]*href="#faq"/.test(html)) problems.push("no phone menu with the section links");
   if (problems.length) {
     console.error("landing check failed: " + problems.join("; "));
     process.exit(1);
   }
-  console.log("landing check passed: no scripts, no third-party URLs, no unfilled placeholders, no TODO text");
+  console.log("landing check passed: only our own script, no third-party URLs, no unfilled placeholders, no TODO text, pause and reduced-motion present");
 }
 console.log(`landing built into ${out}`);
