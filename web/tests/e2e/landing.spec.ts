@@ -67,7 +67,7 @@ test("the three-step demo, the pause control and reduced motion", async ({ page 
   const moving = await page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => getComputedStyle(el).animationName !== "none").length);
   expect(moving).toBe(0);
   // Every heading and the hero's words are there without any animation having run.
-  for (const text of ["GST invoices and GST returns for small sellers in India", "Three things Kartaa does for you", "Built so you can check everything", "Before you sign up"]) {
+  for (const text of ["GST returns for small sellers in India", "Three things Kartaa does for you", "Built so you can check everything", "Before you sign up"]) {
     const el = page.getByText(text, { exact: true });
     await el.scrollIntoViewIfNeeded();
     await expect(el).toBeVisible();
