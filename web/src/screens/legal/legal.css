@@ -1,0 +1,14 @@
+/* The public legal pages (#718). Reading text: a narrow measure and room between sections. */
+.legal h2 { font-size: 18px; margin: 24px 0 6px; }
+.legal p, .legal li, .legal dd, .legal dt { max-width: 46rem; line-height: 1.55; }
+.legal p { margin: 6px 0; }
+.legal ul { margin: 6px 0; padding-left: 22px; }
+.legal li { margin: 0 0 6px; }
+.legal dl { margin: 6px 0; }
+.legal dl > div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.legal dl > div:last-child { border-bottom: 0; }
+.legal dt { font-weight: 500; }
+.legal dd { margin: 0; color: var(--muted); }
+.legal a { color: var(--accent); }
+.help-back { text-align: center; margin: 16px 0 0; }
+.note-legal a, .auth-foot a, .side-foot a { color: inherit; }

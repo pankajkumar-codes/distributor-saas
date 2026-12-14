@@ -144,6 +144,9 @@ if (process.argv.includes("--check")) {
   // people who ask their device for less motion.
   if (!/<input type="checkbox" data-pause>Pause motion/.test(html)) problems.push("no Pause motion control");
   if (!/prefers-reduced-motion:\s*reduce/.test(readFileSync(join(out, "styles.css"), "utf8")) || !/prefers-reduced-motion/.test(js)) problems.push("no reduced-motion rule in styles.css and site.js");
+  // #718: the footer links to the privacy policy and the terms, and names who runs Kartaa.
+  if (!/<a href="\/privacy">Privacy policy<\/a>/.test(html) || !/<a href="\/terms">Terms of use<\/a>/.test(html)) problems.push("no Privacy policy or Terms of use link");
+  if (isTodo(config.legal_entity)) problems.push("no legal_entity in site.config.json");
   // Legal check (#710): the page says Kartaa makes no e-invoices and is not connected with the marketplaces it names.
   if (!/Does Kartaa make e-invoices\?/.test(html)) problems.push("no e-invoice question");
   if (!/not affiliated with Amazon, Flipkart or Meesho/.test(html)) problems.push("no marketplace non-affiliation line");
