@@ -122,8 +122,9 @@ resource "aws_lambda_permission" "api" {
 }
 
 resource "aws_cloudwatch_log_group" "access" {
-  name              = "/aws/apigateway/${var.name}"
-  retention_in_days = 30
+  name = "/aws/apigateway/${var.name}"
+  # One year (D-155, #697): CERT-In asks for 180 days of logs and the DPDP Rules for one year.
+  retention_in_days = 365
 }
 
 resource "aws_apigatewayv2_stage" "default" {

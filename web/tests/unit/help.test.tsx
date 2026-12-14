@@ -149,6 +149,13 @@ describe("visibleGroups", () => {
     expect(answer!.link?.to).toBe("/uploads");
   });
 
+  it("says how long records and security logs are kept (#697)", () => {
+    const answer = HELP_GROUPS.flatMap((g) => g.answers).find((a) => a.id === "data-kept-how-long");
+    expect(answer?.show).toBeUndefined();
+    expect(answer?.a.join(" ")).toContain("for as long as your account is open");
+    expect(answer?.a.join(" ")).toContain("security logs for one year");
+  });
+
   it("gives every answer a unique id", () => {
     const ids = HELP_GROUPS.flatMap((g) => g.answers.map((a) => a.id));
     expect(new Set(ids).size).toBe(ids.length);

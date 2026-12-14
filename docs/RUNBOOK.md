@@ -140,7 +140,12 @@ Alarms email `BUDGET_ALERT_EMAILS` through the SNS topic `distsaas-prod-alarms`:
 | `*-retention-errors` | A retention run failed | The retention log names the rule |
 | Budget | Spend forecast above 80% or actual above 100% of USD 60 | Billing > Cost Explorer by service |
 
-Logs: CloudWatch > Log groups > `/aws/lambda/distsaas-prod-<function>`.
+Logs: CloudWatch > Log groups > `/aws/lambda/distsaas-prod-<function>`, and `/aws/apigateway/distsaas-prod` for the
+API access log. Both are kept for **365 days** in Mumbai (D-155, #697). Do not shorten this: CERT-In's directions of
+28 April 2022 ask for 180 days of logs and the DPDP Rules 2025 for one year. Only storage grows with the period, at
+about USD 0.03 per GB a month: under Rs 20 a month at test-launch size and about Rs 350 a month at 1,000 active
+businesses (estimates from third-party price guides, not a bill). Database logs and the AWS account's activity trail
+are not kept beyond AWS's defaults yet (`docs/OPEN_QUESTIONS.md`).
 
 ## Incidents
 
@@ -152,8 +157,11 @@ Owner for the test launch: Pankaj. Support contact: `support@kartaa.co.in` (on t
    throttle to 0) and keep every log.
 3. **Tell the invited businesses** by email what happened and what they should do.
 4. **Report:** Indian rules may require reporting a cyber incident or a personal-data breach within hours
-   (CERT-In directions, the DPDP Act). Confirm the obligations with a lawyer before launch; this runbook does not
-   decide them.
+   (CERT-In directions, the DPDP Act). The periods found in the legal check of 2026-12-13, from law-firm summaries
+   and not yet confirmed by a lawyer: CERT-In within **6 hours** of noticing a listed incident; under the DPDP Rules
+   (from about 13 May 2027) tell each affected user and the Data Protection Board without delay, with a detailed
+   report to the Board within **72 hours**. Confirm the obligations with a lawyer before launch; this runbook does
+   not decide them.
 5. **Write it up** within a week: what happened, why, and the fix. File a GitHub issue for each follow-up.
 
 ## Secrets
