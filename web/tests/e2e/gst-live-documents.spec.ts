@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { noSeriousAxeFindings, signUp } from "./helpers";
 
@@ -58,6 +58,38 @@ async function issueInvoice(page: Page, businessId: string, qty: string): Promis
   await expect(page.getByRole("heading", { name: "Invoice issued" })).toBeVisible({ timeout: 15_000 });
   const number = (await page.getByText(/^INV\/\d{2}-\d{2}\/\d{6}$/).first().textContent())!.trim();
   return number;
+}
+
+/**
+ * Pages Your GST filing's deadlines until `link` (a row's button) shows, then clicks it (#674, #687). The page opens on
+ * the return to work on, which depends on today's date: before the 11th that is last month's period with Next enabled,
+ * after it the invoices' own month on the last page with Next disabled. So this waits for the screen and its rows, goes
+ * back to the first page, then forward, and fails at once with a reason if Next runs out, instead of pressing a
+ * disabled button until the test times out. The same steps work whatever day the test runs on.
+ */
+async function openDeadlineRow(page: Page, link: Locator) {
+  await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/filing$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Your GST filing" })).toBeVisible();
+  await expect(page.getByRole("table").getByRole("link").first()).toBeVisible(); // the rows, not just the screen
+  const pager = page.getByRole("navigation", { name: "Pages of periods" });
+  if (await pager.isVisible()) {
+    const previous = pager.getByRole("button", { name: "Previous" });
+    const next = pager.getByRole("button", { name: "Next" });
+    const where = pager.locator("[aria-live]");
+    const turn = async (button: Locator) => {
+      const before = await where.textContent();
+      await button.click();
+      await expect(where).not.toHaveText(before ?? ""); // the new page is on screen before the next look
+    };
+    for (let i = 0; i < 12 && (await previous.isEnabled()); i++) await turn(previous);
+    await expect(previous).toBeDisabled();
+    for (let i = 0; i < 12 && !(await link.isVisible()); i++) {
+      await expect(next, "the row is on no page of Your GST filing").toBeEnabled({ timeout: 5_000 });
+      await turn(next);
+    }
+  }
+  await expect(link).toBeVisible();
+  await link.click();
 }
 
 test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the GSTR-3B worksheet", async ({ page }, info) => {
@@ -121,10 +153,7 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
   const month = inv1.slice(4, 9); // YY-MM
   const label = new Date(`20${month.slice(0, 2)}-${month.slice(3)}-01`).toLocaleString("en-IN", { month: "short", year: "numeric" });
   // The page opens on the return to work on (#674), which can be the month before the invoices: page to theirs.
-  const open = page.getByRole("link", { name: new RegExp(`^Open GSTR-1 for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }).first();
-  await expect(page.getByRole("table")).toBeVisible();
-  for (let i = 0; i < 6 && !(await open.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click();
-  await open.click();
+  await openDeadlineRow(page, page.getByRole("link", { name: new RegExp(`^Open GSTR-1 for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }));
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-1, / })).toBeVisible();
   await noSeriousAxeFindings(page);
 
@@ -169,10 +198,7 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
 
   // GSTR-3B worksheet: 3.1(a) has the same net taxable value and tax.
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Your GST filing" }).click();
-  const sheet = page.getByRole("link", { name: new RegExp(`^Open the GSTR-3B worksheet for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) });
-  await expect(page.getByRole("table")).toBeVisible();
-  for (let i = 0; i < 6 && !(await sheet.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click(); // #674, as above
-  await sheet.click();
+  await openDeadlineRow(page, page.getByRole("link", { name: new RegExp(`^Open the GSTR-3B worksheet for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }));
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-3B worksheet/ })).toBeVisible();
   await page.getByRole("button", { name: "Build the worksheet" }).click();
   const outward = page.getByRole("row", { name: /^\(a\) Outward taxable supplies/ });
