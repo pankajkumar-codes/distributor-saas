@@ -1,11 +1,11 @@
 {
-  "_note": "Every changeable value on the landing page lives here. An empty value (or one still starting with TODO) is left off the page entirely, and the build check fails if TODO text reaches the page (#658). legal_entity shows after '© 2026 Kartaa'; privacy_url and terms_url show as footer links once the pages exist. invoice_issuing says whether issuing numbered invoices is switched on in production (sales.finalize.enabled and .live): 'off' prints the draft wording, 'on' the issuing wording; change it only when the switch changes.",
+  "_note": "Every changeable value on the landing page lives here. An empty value (or one still starting with TODO) is left off the page entirely, and the build check fails if TODO text reaches the page (#658). legal_entity shows after '© 2026 Kartaa'; privacy_url and terms_url are the footer links to the app's /privacy and /terms pages (#718). legal_entity is the stand-in Pankaj gave for the invited test launch; the final name goes here and in web/src/screens/legal/legalContent.ts before the public launch (OQ-LEGAL-1). invoice_issuing says whether issuing numbered invoices is switched on in production (sales.finalize.enabled and .live): 'off' prints the draft wording, 'on' the issuing wording; change it only when the switch changes.",
   "invoice_issuing": "on",
   "signup_url": "/signup",
   "signin_url": "/signin",
   "support_contact": "support@kartaa.co.in",
-  "legal_entity": "",
-  "privacy_url": "",
-  "terms_url": "",
+  "legal_entity": "3YP Solutions",
+  "privacy_url": "/privacy",
+  "terms_url": "/terms",
   "hosting_line": "Your GST and invoice data is stored in India, on Amazon Web Services."
 }

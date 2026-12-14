@@ -109,7 +109,7 @@ export function StepRail({ step }: { step?: number }) {
 
 /**
  * The frame of every signed-out page (Look C, #685): a grid-paper side panel and the page's own content beside
- * it, with the India-only line and a Help link (#615) under it. The side panel says "welcome" with a small flow
+ * it, with the India-only line, a Help link (#615) and the Privacy and Terms links (#718) under it. The side panel says "welcome" with a small flow
  * drawing (sign-in, reset, invitations), lists the four sign-up steps (`side="steps"` with `step`), or shrinks to
  * a rail (`side="rail"`). On a phone only the brand row of the panel shows. `wide` is the 720px column.
  */
@@ -174,6 +174,10 @@ export function AuthPage({
               <Link to="/help">Help</Link>
             </>
           )}
+          {" · "}
+          <Link to="/privacy">Privacy</Link>
+          {" · "}
+          <Link to="/terms">Terms</Link>
         </p>
       </main>
     </div>
