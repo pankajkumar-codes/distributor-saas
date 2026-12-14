@@ -1,17 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-import { signUp } from "./helpers";
+import { noSeriousAxeFindings, signUp } from "./helpers";
 
 // http://localhost:5173/ is the Kartaa landing page for a visitor with no session; its buttons lead into the app.
 test("/ shows the landing page; Sign in and Sign up lead to /signin and /signup", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/localhost:5173\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: /One GST return from every sale/ })).toBeVisible();
-  // The product screenshots are served from the landing build at /shots/ (#611).
-  for (const img of await page.locator("main img").all()) {
-    await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  }
+  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toBeVisible();
+  // Look C (#685): the page's own script and its three fonts load from the landing build, and nothing is blocked or missing.
+  expect((await page.request.get("/site.js")).headers()["content-type"]).toContain("javascript");
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Fraunces Variable"'))).toBe(true);
+  await expect(page.locator("html")).toHaveClass(/\bjs\b/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.getByRole("link", { name: "Sign in" }).first().click();
   await expect(page).toHaveURL(/\/signin$/);
@@ -32,10 +32,60 @@ test("a signed-in person at / goes to the app, and the landing page is back afte
   await signUp(page, `e2e-landing-${info.project.name}-${Date.now()}@example.com`);
   await page.goto("/");
   await expect(page).toHaveURL(/\/(onboarding\/business|b\/[^/]+\/home|businesses)$/);
-  await expect(page.getByRole("heading", { level: 1, name: /One GST return from every sale/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: /One GST return from every sale/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toBeVisible();
+});
+
+// Look C (#685). The demo shows one step at a time and a click picks a step; "Pause motion" stops every moving part
+// (WCAG 2.2.2), and a device that asks for less motion gets a still page with nothing missing.
+test("the three-step demo, the pause control and reduced motion", async ({ page }) => {
+  await page.goto("/");
+  const tabs = page.locator(".demo-tab");
+  await expect(tabs).toHaveCount(3);
+  await expect(page.locator("#demo-1")).toBeVisible();
+  await expect(page.locator("#demo-3")).toBeHidden();
+  await tabs.nth(2).click();
+  await expect(tabs.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#demo-3")).toBeVisible();
+  await expect(page.locator("#demo-1")).toBeHidden();
+
+  // Either box pauses everything, and the two boxes stay in step.
+  await page.locator("#demo [data-pause]").check();
+  await expect(page.locator("#scene [data-pause]")).toBeChecked();
+  const running = await page.evaluate(() =>
+    [...document.querySelectorAll(".mo")].filter((el) => getComputedStyle(el).animationName !== "none" && getComputedStyle(el).animationPlayState !== "paused").length,
+  );
+  expect(running).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  const moving = await page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => getComputedStyle(el).animationName !== "none").length);
+  expect(moving).toBe(0);
+  // Every heading and the hero's words are there without any animation having run.
+  for (const text of ["GST invoices and GST returns for small sellers in India", "Three things Kartaa does for you", "Built so you can check everything", "Before you sign up"]) {
+    const el = page.getByText(text, { exact: true });
+    await el.scrollIntoViewIfNeeded();
+    await expect(el).toBeVisible();
+    expect(await el.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
+  }
+  await expect(page.locator("[data-pause]").first()).toBeHidden(); // nothing left to pause
+});
+
+// The page claims only what is switched on in production: no prices, no GST rate, nothing about issuing invoices
+// while landing/site.config.json says invoice_issuing is "off" (the build check enforces the same on the HTML).
+test("the landing page states no price, no rate and no invoice issuing", async ({ page }) => {
+  await page.goto("/");
+  const text = await page.locator("body").innerText();
+  expect(text).not.toMatch(/₹\s?\d{3,}\s*(per|a)\s*(month|quarter)/i);
+  expect(text).not.toMatch(/\b18\s?%/);
+  expect(text).not.toMatch(/issue the invoice|INV\/\d\d-\d\d\//i);
+  expect(text).toMatch(/Issuing numbered invoices opens soon/);
+  // Contrast is measured on the still page: while a part fades in, its colour is briefly between two values.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await noSeriousAxeFindings(page);
 });

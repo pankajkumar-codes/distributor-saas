@@ -15,6 +15,8 @@ const cases = [
   ["/", { kartaa_in: "0" }, "/_landing/index.html"],
   ["/", { kartaa_in: "1" }, "/index.html"],
   ["/styles.css", {}, "/_landing/styles.css"],
+  ["/site.js", {}, "/_landing/site.js"],
+  ["/site.js", { kartaa_in: "1" }, "/_landing/site.js"],
   ["/fonts/geist-latin-wght-normal.woff2", {}, "/_landing/fonts/geist-latin-wght-normal.woff2"],
   ["/shots/home.png", {}, "/_landing/shots/home.png"],
   ["/shots/home.png", { kartaa_in: "1" }, "/_landing/shots/home.png"],
