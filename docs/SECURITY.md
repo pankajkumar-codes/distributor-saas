@@ -25,6 +25,7 @@
 - Structured logs that omit secrets and unnecessary personal/financial data.
 - Audit logs for sensitive operations.
 - Application and API access logs kept for one year in Mumbai (D-155, #697): CERT-In asks for 180 days and the DPDP Rules 2025 for one year.
+- A written incident procedure (`docs/RUNBOOK.md`, "Incidents", #710): record, contain, keep evidence, work out the reach, report and tell the affected businesses, with the 6-hour and 72-hour periods found in the legal check. A lawyer has not confirmed those periods yet.
 - Encryption in transit and managed encryption at rest where available.
 - Backup protection, access control, retention, and restoration testing.
 - Least-privilege production roles and restricted operational access.
