@@ -137,7 +137,7 @@ class AnnualKeepFilesIn(BaseModel):
 class AnnualYearDetailOut(AnnualYearOut):
     gstin: str
     exempt_limit: Decimal | None  # None: no turnover exemption is on file for this year
-    exempt_limit_confirmed: bool  # false: read from summaries, not checked against the notification
+    exempt_limit_confirmed: bool  # true: read from the notification by the GST CA expert
     exempt_limit_source_url: str | None
     turnover_band: Literal["up_to_limit", "above_limit"] | None  # the owner's standing answer
     months: list[AnnualMonthOut]
