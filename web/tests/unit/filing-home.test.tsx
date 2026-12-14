@@ -146,6 +146,27 @@ describe("Filing home", () => {
     expect(within(screen.getByRole("table")).getAllByText("Nov 2026")).toHaveLength(2);
   });
 
+  it("after the 11th it opens on the last page, and Previous still reaches every earlier worksheet (#687)", async () => {
+    const m = (ym: string, label: string, g1: string, g3: string) => [
+      row({ form: "GSTR1", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: g1, created_on: "2026-12-14" }),
+      row({ form: "GSTR3B", period: ym, period_label: label, period_start: `${ym}-01`, period_end: `${ym}-28`, due_date: g3, created_on: "2026-12-14" }),
+    ];
+    const year = [...m("2026-10", "Oct 2026", "2026-11-11", "2026-11-20"), ...m("2026-11", "Nov 2026", "2026-12-11", "2026-12-20"), ...m("2026-12", "Dec 2026", "2027-01-11", "2027-01-20")];
+    server.reply(NOW, ok(year, "monthly"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T00:41:00Z")); // 06:11 in India, when CI first failed
+    onTestFinished(() => void vi.useRealTimers());
+    open();
+    expect(await screen.findByText("3–3 of 3 periods")).toBeInTheDocument(); // December's GSTR-1 is due next
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Open the GSTR-3B worksheet for Dec 2026" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText("1–2 of 3 periods")).toBeInTheDocument();
+    for (const label of ["Oct 2026", "Nov 2026"]) {
+      expect(screen.getByRole("link", { name: `Open the GSTR-3B worksheet for ${label}` })).toHaveAttribute("href", expect.stringMatching(/\/worksheet$/));
+    }
+  });
+
   it("shows the date even when not confirmed yet, and for no date says to check the portal with an https source link only (D-106)", async () => {
     server.reply(
       NOW,
