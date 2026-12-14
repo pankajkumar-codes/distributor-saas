@@ -16,8 +16,9 @@ def _header_params():
 def test_every_such_header_is_required_except_the_documented_optional_ones():
     optional = {(m, path, p["name"]) for m, path, p in _header_params() if not p["required"]}
     assert FIRST_BAND in optional
-    assert {k[2].lower() for k in optional - {FIRST_BAND}} == {"idempotency-key"}  # purchase confirm and discard
-    assert len(optional) == 3
+    assert {k[2].lower() for k in optional - {FIRST_BAND}} == {"idempotency-key"}
+    # purchase confirm and discard, and own AI invoice confirm and set aside (#732), which retry safely without one
+    assert len(optional) == 5
 
 
 def test_creating_a_product_declares_the_key_required():
