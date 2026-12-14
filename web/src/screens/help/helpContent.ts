@@ -75,7 +75,8 @@ export const HELP_GROUPS: HelpGroup[] = [
         q: "When is my return due?",
         a: [
           "Your GST filing shows the due date of each return, worked out from how often you file and the state of your GSTIN.",
-          "The government sometimes extends a date. When a date is close, check the GST portal as well.",
+          "The government sometimes extends a date. Kartaa shows an extension once it has read the notification, for example GSTR-3B for September 2025 moved to 25 October 2025. When a date is close, check the GST portal as well.",
+          "Some extensions cover only some districts, which Kartaa can't show. GSTR-3B for July 2025 was due on 27 August 2025 in Mumbai City, Mumbai Suburban, Thane, Raigad and Palghar only (Notification 12/2025-Central Tax).",
         ],
         link: { label: "Your GST filing", to: "/filing" },
       },
@@ -152,6 +153,14 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       {
+        id: "other-state-warehouse",
+        q: "I registered in another state using a marketplace's warehouse. How do I add that GSTIN?",
+        a: [
+          "From 1 November 2026 a marketplace seller can register in another state using the marketplace's warehouse there (rule 14B). Each registration has its own GSTIN and files its own returns.",
+          "Add each GSTIN as its own business in Kartaa, then upload that state's marketplace reports to it.",
+        ],
+      },
+      {
         id: "who-uploads",
         q: "Who can upload files?",
         a: ["Only an owner or admin can upload files and decide held rows. Add people in Settings under Your team."],
@@ -179,7 +188,10 @@ export const HELP_GROUPS: HelpGroup[] = [
       {
         id: "change-invoice",
         q: "Can I change an invoice after it is made?",
-        a: ["No. An issued invoice is locked. Open it and choose Adjust invoice to make a credit note or a debit note, or to cancel it."],
+        a: [
+          "No. An issued invoice is locked. Open it and choose Adjust invoice to make a credit note or a debit note, or to cancel it.",
+          "A discount you give after the sale can go on a credit note for invoices dated from 1 November 2026. For a buyer with a GSTIN, your tax goes down only after the buyer reverses the matching input tax credit.",
+        ],
       },
       {
         id: "payments",
