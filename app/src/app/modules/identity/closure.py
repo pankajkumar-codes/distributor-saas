@@ -33,6 +33,12 @@ def open_request(uow: UnitOfWork) -> ClosureRequest | None:
     return None if r is None else ClosureRequest(r.id, r.requested_at, r.erase_after, list(r.reasons), r.call_me)
 
 
+def lock(uow: UnitOfWork) -> None:
+    """Serialises closing, undoing and taking the offer for one business until the transaction ends."""
+    uow.tx.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+                   {"k": f"closure:{uow.principal.business_id}"})
+
+
 def offers_since(uow: UnitOfWork, since: datetime) -> int:
     """Retention credits this business was given at or after `since`."""
     return uow.tx.execute(text(
@@ -54,7 +60,7 @@ def start(uow: UnitOfWork, now: datetime, window_days: int, reasons: list[str], 
     """Writes the request and turns the business to `closing`, in the caller's transaction."""
     b = uow.principal.business_id
     # Serialise two closes of one business; the partial unique index is the backstop.
-    uow.tx.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"closure:{b}"})
+    lock(uow)
     if open_request(uow) is not None:
         raise Conflict("already_closing", "this business is already closing")
     rid, erase_after = uuid7(), now + timedelta(days=window_days)
@@ -70,7 +76,7 @@ def start(uow: UnitOfWork, now: datetime, window_days: int, reasons: list[str], 
 
 def undo(uow: UnitOfWork, now: datetime) -> ClosureRequest:
     b = uow.principal.business_id
-    uow.tx.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"closure:{b}"})
+    lock(uow)
     req = open_request(uow)
     if req is None:
         raise Conflict("not_closing", "this business is not closing")

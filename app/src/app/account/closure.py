@@ -77,6 +77,8 @@ def state(uow: UnitOfWork, now: datetime, today) -> dict:
 
 
 def accept_offer(uow: UnitOfWork, now: datetime, today) -> dict:
+    # Two accepts at once must not both count one earlier month and grant a third (Staff on #703).
+    identity.closure.lock(uow)
     if identity.closure.open_request(uow) is not None:
         raise Conflict("already_closing", "undo the closing first")
     if not _offer_available(uow, now, today):

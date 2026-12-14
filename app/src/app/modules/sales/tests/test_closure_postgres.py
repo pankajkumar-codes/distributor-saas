@@ -4,15 +4,19 @@ read only while closing, owners only, undo, mails to the owner and support, and 
 Made-up data. Skipped unless PG_ADMIN_URL points at a disposable server.
 """
 
+import threading
 import uuid
 
 import pytest
 from sqlalchemy import text
 
+from app.account import closure
 from app.modules.identity import interface as identity
 from platform_common import jobs
+from platform_common.clock import get_clock
 from platform_common.errors import Conflict
 from platform_common.mailer import FakeMailer
+from platform_common.uow import Principal, unit_of_work
 
 from .conftest import PG_ADMIN_URL
 from .test_data_export_postgres import _export_switch, _start, shop  # noqa: F401 (shop is a fixture)
@@ -149,6 +153,53 @@ def test_the_offer_is_capped_at_two_in_twelve_months(closing):
                              " where business_id = :b"), {"b": biz}).rowcount
     assert n == 2 and old == 2
     assert _state(pg, biz).json()["offer_available"] is True
+
+
+def test_two_offers_at_once_still_stop_at_two(closing):
+    """Staff on #703: two accepts that overlap must not both count one earlier month. Over HTTP one session's
+    requests already queue on its session row, so this runs two transactions directly. Each waits at the count
+    for the other; without the lock both get there, see one month, and a third is granted."""
+    pg, biz, _, _, _, monkeypatch = closing
+    assert pg.client.post(f"/api/v1/b/{biz}/closure/offer",
+                          headers={**h("alice"), "idempotency-key": str(uuid.uuid4())}).status_code == 200
+    with pg.owner.connect() as c:
+        alice = c.execute(text("select id from identity.users where cognito_sub = 'alice'")).scalar_one()
+    real, meet = identity.closure.offers_since, threading.Barrier(2)
+
+    def slow_count(uow, since):
+        try:
+            meet.wait(timeout=2)  # with the lock the other one never arrives: go on alone
+        except threading.BrokenBarrierError:
+            pass
+        return real(uow, since)
+
+    monkeypatch.setattr(identity.closure, "offers_since", slow_count)
+    got: list = []
+
+    def take():
+        try:
+            run_one()
+        except Exception as e:  # anything else fails the comparison below, with its name
+            got.append(repr(e))
+
+    def run_one():
+        who = Principal(user_sub="alice", request_id=str(uuid.uuid4()), user_id=alice,
+                        business_id=uuid.UUID(str(biz)), role="owner")
+        try:
+            with unit_of_work(who) as uow:
+                got.append(closure.accept_offer(uow, get_clock().now(), get_clock().today()))
+        except Conflict as e:
+            got.append(e.code)
+
+    both = [threading.Thread(target=take) for _ in range(2)]
+    for t in both:
+        t.start()
+    for t in both:
+        t.join(timeout=30)
+    assert sorted(map(str, got)) == ["offer_not_available", "{'months': 1}"]
+    with pg.owner.connect() as c:
+        n = c.execute(text("select count(*) from identity.retention_credits where business_id = :b"), {"b": biz}).scalar()
+    assert n == 2
 
 
 def test_closing_needs_a_fresh_sign_in(closing):
