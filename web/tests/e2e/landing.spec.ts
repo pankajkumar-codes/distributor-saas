@@ -43,6 +43,7 @@ test("a signed-in person at / goes to the app, and the landing page is back afte
 // Look C (#685). The demo shows one step at a time and a click picks a step; "Pause motion" stops every moving part
 // (WCAG 2.2.2), and a device that asks for less motion gets a still page with nothing missing.
 test("the three-step demo, the pause control and reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" }); // the suite runs with reduced motion; this test starts with motion on
   await page.goto("/");
   const tabs = page.locator(".demo-tab");
   await expect(tabs).toHaveCount(3);
@@ -88,8 +89,6 @@ test("the landing page states no price and no rate, and says invoices are issued
   expect(text).toMatch(/After you turn on live numbering, each issued invoice gets its own number/);
   expect(text).not.toMatch(/Each issued invoice gets its own number|Issued invoices go into your sales return|Issued, counted in GSTR-1/);
   expect(text).not.toMatch(/opens soon|Invoices open soon|not switched on yet|ready to upload/i);
-  // Contrast is measured on the still page: while a part fades in, its colour is briefly between two values.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
+  // Contrast is measured on the still page (the suite runs with reduced motion): while a part fades in, its colour is briefly between two values.
   await noSeriousAxeFindings(page);
 });
