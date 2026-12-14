@@ -1,13 +1,14 @@
-/* Design tokens from mocks v16 (Direction A, "Ledger"): white paper, ink, one teal action colour (was biro blue; teal from the logo, #594),
-   sharp 4/6/8 px corners, Geist for words and Geist Mono for figures. Ledger is a light design only. */
+/* Design tokens. Layout, fields and wording are from mocks v16 ("Ledger"); the look is Look C (#685, D-153): white with faint
+   grid paper, one teal action colour, rounded 8/10/16 px corners, Fraunces for page headings, Geist for words and
+   Geist Mono for figures. A light design only. */
 :root {
   color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
-  --sunk: #fafafa;
-  --panel: #f4f4f4;
-  --line: rgba(17, 17, 17, 0.12);
-  --line2: rgba(17, 17, 17, 0.2);
+  --sunk: #f7fbfa;
+  --panel: #eef5f3;
+  --line: #d5e5e2;
+  --line2: #b9d2cd;
   --control: #85888c; /* edge of inputs and buttons: 3:1 on white (WCAG 1.4.11); --line stays for cards and rules */
   --ink: #111111;
   --muted: #5b5b5b;
@@ -24,12 +25,12 @@
   --warn-soft: #fff3df;
   --bad: #b3261e;
   --bad-soft: #fdecea;
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 16px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --side-w: 244px;
-  --display: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: var(--serif);
   --body: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, monospace;
   --serif: "Fraunces Variable", Georgia, "Times New Roman", serif; /* Look C headings (#685) */
@@ -45,7 +46,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 button, input, select { font: inherit; color: inherit; }
 a { color: var(--accent); text-underline-offset: 2px; }
 .page { max-width: 28rem; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-family: var(--display); font-weight: 500; font-size: 25px; line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 12px; text-wrap: balance; }
+h1 { font-family: var(--display); font-weight: 500; font-size: 25px; line-height: 1.15; letter-spacing: -0.012em; margin: 0 0 12px; text-wrap: balance; }
 h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 20px 0 10px; text-wrap: balance; }
 @media (max-width: 700px) { h1 { font-size: 24px; } .btn, .btn-secondary { min-height: 44px; } .field input, .field select, .otp input { font-size: 16px; } /* iOS Safari zooms a focused field under 16px */ }
 .step { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 4px; }
@@ -78,7 +79,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ba
 .btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--control); min-height: 40px; padding: 0 14px; font-size: 14px; }
 .btn-secondary:not(:disabled):hover { background: var(--panel); }
-.btn-link { background: none; border: 0; color: var(--accent); padding: 0; min-height: 36px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(26, 75, 224, 0.3); text-underline-offset: 3px; }
+.btn-link { background: none; border: 0; color: var(--accent); padding: 0; min-height: 36px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(15, 95, 87, 0.3); text-underline-offset: 3px; }
 .btn-link:hover { transform: none !important; text-decoration-color: var(--accent); }
 .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
 .otp { border: 0; padding: 0; margin: 0 0 8px; display: flex; gap: 8px; }
@@ -401,7 +402,7 @@ table.products td select { max-width: 100%; }
 .practice { font-size: 12px; color: var(--warn); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .practice::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d98a00; }
 .search { position: relative; flex: 1; max-width: 460px; height: 36px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line2); border-radius: var(--r-md); padding: 0 12px; color: var(--muted); background: var(--sunk); }
-.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15, 95, 87, 0.16); }
 .search svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 14px; color: var(--ink); }
 .search input::placeholder { color: var(--muted); }
@@ -605,7 +606,7 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
 
 /* New invoice (mocks v16): one laptop screen. Left: buyer, date, items, Create; right: the invoice paper. Only the items box scrolls. */
 .inp { width: 100%; height: 36px; padding: 0 12px; background: var(--bg); color: var(--ink); border: 1px solid var(--control); border-radius: var(--r-md); font: inherit; font-size: 14px; }
-.inp:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
+.inp:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(15, 95, 87, 0.16); }
 .inp.date-default { color: var(--muted); }
 .flabel { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; padding: 0; }
 .sp { flex: 1; }
@@ -671,7 +672,7 @@ table.items td:first-child, table.items th:first-child { padding-left: 12px; }
 table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .items .qty { width: 56px; height: 30px; border: 1px solid var(--control); border-radius: var(--r-sm); text-align: right; padding: 0 6px; font-family: var(--mono); font-size: 13px; }
 .items .rate { width: 80px; }
-.items .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
+.items .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(15, 95, 87, 0.16); }
 .items .mrp { color: var(--muted); white-space: nowrap; padding-top: 12px; }
 .items td.num { padding-top: 12px; white-space: nowrap; }
 .pname { font-weight: 500; }
@@ -814,7 +815,7 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 /* Adjust invoice (mocks v17, R.adjust; #456) */
 .adjgrid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 .adjgrid .qty { width: 96px; height: 30px; border: 1px solid var(--control); border-radius: var(--r-sm); text-align: right; padding: 0 6px; font-family: var(--mono); font-size: 13px; }
-.adjgrid .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(26, 75, 224, 0.15); }
+.adjgrid .qty:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(15, 95, 87, 0.16); }
 .adjpick > fieldset { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
 .adjpick legend { flex-basis: 100%; }
 .adjpick .opt { margin: 0; border-width: 1px; border-radius: var(--r-md); }
@@ -931,7 +932,6 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth > .page-auth { align-self: center; width: 100%; max-width: 30rem; padding: 24px 32px; }
 .auth > .page-auth-wide { max-width: 45rem; }
 .auth .auth-card { border: 0; padding: 0; background: none; }
-.auth h1, .onboard h1 { font-family: var(--serif); font-weight: 500; letter-spacing: -0.012em; }
 .auth .auth-card > h1 { font-size: 32px; margin-bottom: 10px; }
 .auth .field input, .auth .field select { border-radius: 10px; }
 .auth .btn, .auth .btn-secondary, .onboard .btn, .onboard .btn-secondary { border-radius: 10px; }
@@ -968,4 +968,32 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   .auth-rail { position: static; width: auto; flex-direction: row; justify-content: flex-start; gap: 0; padding: 8px 16px; border-right: 0; border-bottom: 1px solid #d5e5e2; }
   .auth-rail ol { display: none; } /* the bar under "Step 3 of 4" already shows the step on a phone */
   .auth-rail:has(+ .top) { display: none; } /* onboarding: the top bar already carries the brand */
+}
+
+/* Look C in the signed-in app (#685, D-153). Only the look: grid paper behind the page, a white sidebar with pill
+   links, a see-through top bar, a pill search box, soft teal shadows under panels, pill chips, and panels that rise
+   in once. No layout, field or wording changes; sizes that the one-screen rule depends on are untouched. */
+body:has(.top) { background-color: #fff; background-image: linear-gradient(#eef4f3 1px, transparent 1px), linear-gradient(90deg, #eef4f3 1px, transparent 1px); background-size: 28px 28px; }
+.side { background: #fff; }
+.side .grp { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-h); }
+.side-link { border-radius: 999px; padding: 0 12px; }
+.side-link[aria-current="page"] { background: #e6f2f0; color: var(--accent-h); box-shadow: none; }
+.side-link[aria-current="page"] svg { stroke: var(--accent); }
+.top { background: rgba(255, 255, 255, 0.92); }
+.search { border-radius: 999px; background: #fff; }
+.panel { box-shadow: 0 14px 30px rgba(15, 95, 87, 0.07); }
+.paper { border-radius: 14px; }
+.eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-h); }
+.eyebrow a { color: var(--accent-h); }
+.chip { border-radius: 999px; }
+h1 .muted { color: var(--accent); }
+.btn-primary:not(:disabled):hover { box-shadow: 0 8px 18px rgba(15, 95, 87, 0.25); }
+/* The mock moves a panel up 14px as it fades in. A panel that starts lower makes a full page scroll for half a second,
+   which breaks the one-screen rule, so here it fades and grows into place without moving. */
+@keyframes look-c-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  main .panel, main .paperwrap { animation: look-c-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  main .panel:nth-of-type(2) { animation-delay: 0.07s; }
+  main .panel:nth-of-type(3) { animation-delay: 0.14s; }
+  main .panel:nth-of-type(4) { animation-delay: 0.21s; }
 }
