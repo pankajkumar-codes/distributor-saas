@@ -43,10 +43,14 @@ export function PaymentsPanel({ businessId, documentId, business, buyer, mayReco
           <p className="hint">Cancelled: nothing is due on this invoice.</p>
         ) : (
           <>
-            <div className="kv">
-              <span>Invoice total</span>
-              <span className="num">{formatRupees(m.total)}</span>
-            </div>
+            {/* #716: the invoice total is in Totals just above, so it is repeated only as the base for notes; with
+                nothing received the Received row is left out too, so the issued page still fits a laptop screen */}
+            {(nonzero(m.debited) || nonzero(m.credited)) && (
+              <div className="kv">
+                <span>Invoice total</span>
+                <span className="num">{formatRupees(m.total)}</span>
+              </div>
+            )}
             {nonzero(m.debited) && (
               <div className="kv">
                 <span>Debit notes</span>
@@ -59,10 +63,12 @@ export function PaymentsPanel({ businessId, documentId, business, buyer, mayReco
                 <span className="num">−{formatRupees(m.credited)}</span>
               </div>
             )}
-            <div className="kv">
-              <span>Received</span>
-              <span className="num">−{formatRupees(m.received)}</span>
-            </div>
+            {nonzero(m.received) && (
+              <div className="kv">
+                <span>Received</span>
+                <span className="num">−{formatRupees(m.received)}</span>
+              </div>
+            )}
             <div className="kv total">
               <span>{m.status === "overpaid" ? "Received more than due" : "Balance due"}</span>
               <span className="num">{formatRupees(m.balance.replace(/^-/, ""))}</span>

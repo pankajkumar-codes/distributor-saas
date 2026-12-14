@@ -11,3 +11,17 @@
   last_checked: 2026-12-06
   status: provisional
   note: "While false every payments route is a 404, GET /payments/settings says enabled false, finalize snapshots no UPI details and PDFs print no QR. The demo turns it on with ./demo.sh --payments (demo/enable-payments.sql). Turn on elsewhere with a later row once Pankaj approves."
+
+# Production switch-on (#715): Pankaj asked on 2026-12-14 to turn on every built feature that was still off.
+# The off rows above stay as the history.
+
+- key: payments.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Payments received, money owed, WhatsApp reminder links and the UPI QR are open. Only invoices issued after a UPI ID is saved print the QR."

@@ -213,7 +213,8 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
                 </span>
               </div>
               <Kv k="Seller GSTIN">{doc.gstin}</Kv>
-              {doc.due_date && <Kv k="Due date">{formatDate(doc.due_date)}</Kv>}
+              {/* #716: with the Payments panel on the right the due date is there, so the issued page fits a laptop */}
+              {doc.due_date && !(payments && !isNote) && <Kv k="Due date">{formatDate(doc.due_date)}</Kv>}
             </div>
           </section>
           <section className="panel" aria-labelledby="items">

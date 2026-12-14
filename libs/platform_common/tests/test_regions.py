@@ -58,7 +58,9 @@ def test_a_model_that_runs_where_the_client_is_pinned_or_a_foundation_model_in_i
         "eu.anthropic.claude-test-v1:0",
         "apac.anthropic.claude-test-v1:0",  # spans several Asia-Pacific regions, not only India
         "global.anthropic.claude-test-v1:0",
-        "in.anthropic.claude-test-v1:0",  # unverified: refused until it is read from the console and approved
+        "in.anthropic.claude-test-v1:0",  # an India id not on INDIA_PROFILES: refused until it is reviewed and added
+        "global.anthropic.claude-haiku-4-5-20251001-v1:0",  # the allowed model through the global profile
+        "apac.anthropic.claude-haiku-4-5-20251001-v1:0",
         "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-test-v1:0",
         "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-test-v1:0",
         "arn:aws:bedrock:::foundation-model/anthropic.claude-test-v1:0",
@@ -79,3 +81,13 @@ def test_a_model_that_runs_where_the_client_is_pinned_or_a_foundation_model_in_i
 )
 def test_a_profile_that_could_leave_india_or_is_not_recognised_is_refused(model):
     assert not bedrock_model_in_india(model)
+
+
+def test_only_the_reviewed_india_profile_is_allowed_by_id():
+    """#715: the AI bill reader's India in-country profile routes only between Mumbai and Hyderabad."""
+    from platform_common.regions import INDIA_PROFILES
+
+    assert INDIA_PROFILES == {"in.anthropic.claude-haiku-4-5-20251001-v1:0"}
+    assert bedrock_model_in_india("in.anthropic.claude-haiku-4-5-20251001-v1:0")
+    assert bedrock_model_in_india(" in.anthropic.claude-haiku-4-5-20251001-v1:0 ")
+    assert not bedrock_model_in_india("arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.anthropic.claude-haiku-4-5-20251001-v1:0")

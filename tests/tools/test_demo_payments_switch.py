@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parents[2]
 KEY = "payments.enabled"
 
 
-def test_the_shipped_default_is_off():
+def test_it_shipped_off_and_is_on_only_from_the_date_pankaj_approved_it():
+    """Pankaj turned it on in production on 2026-12-14 (#715): a dated "true" row, the "false" row kept as history."""
     rows = yaml.safe_load((ROOT / "refdata/values/payments.yaml").read_text())
-    assert [r["value"] for r in rows if r["key"] == KEY] == ["false"], "payments ship off until Pankaj turns them on"
+    assert [(str(r["valid_from"]), r["value"]) for r in rows if r["key"] == KEY] == [("2026-12-06", "false"), ("2026-12-15", "true")]
 
 
 def test_the_demo_turns_it_on_only_with_the_flag():

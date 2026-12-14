@@ -99,6 +99,11 @@ variable "permissions_boundary_arn" {
   type        = string
   default     = null
 }
+variable "bill_reader_profile" {
+  description = "The AI bill reader's Bedrock model id (#595, D-134, #715): the India in-country inference profile, which must also be on the allowlist in platform_common/regions.py. Empty leaves the reader unconfigured and adds no bedrock-runtime endpoint."
+  type        = string
+  default     = ""
+}
 variable "emulator" {
   description = "Practice apply against the local AWS emulator only (infra/envs/emulator, docs/AWS_EMULATOR.md). True leaves out RDS (the emulator's is SQLite, not PostgreSQL) and CloudFront, and does not invoke the migrator (the emulator cannot run our Lambda code). Never true for staging or prod."
   type        = bool
@@ -122,6 +127,9 @@ locals {
 module "network" {
   source = "../network"
   name   = local.name
+  # The AI bill reader (#715) calls Bedrock from the worker inside the VPC: one more interface endpoint, about
+  # USD 8-10 a month in one AZ, only where a reader profile is set.
+  interface_endpoints = concat(["sqs", "ssm", "cognito-idp"], var.bill_reader_profile == "" ? [] : ["bedrock-runtime"])
 }
 
 # These three became optional for the emulator run; the moves keep the addresses an
@@ -255,7 +263,9 @@ locals {
   # Jobs sign nothing today, so the worker gets no keys and no Parameter Store access.
   # RENDER_QUEUE_URL: the worker asks the PDF renderer for documents (D-042).
   # APP_ORIGIN: the link in the due-date reminder emails (#616).
-  worker_env = merge(local.db_env, local.queue_env, local.after_migrations, { RENDER_QUEUE_URL = module.render.url, APP_ORIGIN = var.web_origins[0] })
+  # The AI bill reader's India profile goes on the worker only (#595, #715); left out when none is set.
+  worker_env = merge(local.db_env, local.queue_env, local.after_migrations, { RENDER_QUEUE_URL = module.render.url, APP_ORIGIN = var.web_origins[0] },
+  var.bill_reader_profile == "" ? {} : { BILL_READER_PROFILE = var.bill_reader_profile })
   # Every area but render-input, which the worker writes and only the renderer reads
   # (D-042, worker_render_statements below).
   app_areas = [for a in module.storage.areas : a if a != "render-input"]
@@ -278,6 +288,18 @@ locals {
   # Erasing a closed business on day 30 (issue #699 part 3): the worker deletes every object under each app area's
   # <area>/b/<business>/ (S3ObjectStore.delete_business). Only the worker; the API still deletes nothing. No
   # DeleteObjectVersion: an old version stays until its area's lifecycle rule expires it.
+  # The AI bill reader (#715): only the India profile and the Claude model it routes to in Mumbai and Hyderabad. The
+  # function role's india-only guard and the boundary refuse any other region whatever this says.
+  worker_bedrock_statements = var.bill_reader_profile == "" ? [] : [
+    {
+      Effect = "Allow"
+      Action = ["bedrock:InvokeModel"]
+      Resource = concat(
+        ["arn:aws:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:inference-profile/${var.bill_reader_profile}"],
+        [for r in ["ap-south-1", "ap-south-2"] : "arn:aws:bedrock:${r}::foundation-model/${trimprefix(var.bill_reader_profile, "in.")}"],
+      )
+    },
+  ]
   worker_erase_statements = [
     { Effect = "Allow", Action = ["s3:DeleteObject"], Resource = [for a in local.app_areas : "${module.storage.bucket_arn}/${a}/b/*"] },
   ]
@@ -360,7 +382,7 @@ module "worker" {
   db_resource_id       = local.db.resource_id
   environment          = local.worker_env
   sqs_trigger          = { arn = module.jobs.arn, batch_size = 1 }
-  policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements, local.worker_erase_statements)
+  policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements, local.worker_erase_statements, local.worker_bedrock_statements)
 }
 
 # Outside the VPC, no database, SES only (HLD §4). The handler comes with SqsMailer.
@@ -510,12 +532,12 @@ locals {
     sweep-outbox = { expression = "rate(1 minute)", target = "worker", task = "sweep_outbox", enabled = true }
     purge        = { expression = "rate(1 hour)", target = "retention", task = "purge_operational", enabled = false }
     retention    = { expression = "cron(0 21 * * ? *)", target = "retention", task = "retention", enabled = false } # 02:30 IST
-    # Due-date reminder emails (#616, D-143): off, like purge and retention. Switch it on in the same
-    # change as a later refdata row filing.due_reminders.enabled = "true", once Pankaj approves.
-    due-reminders = { expression = "cron(30 3 * * ? *)", target = "worker", task = "due_reminders", enabled = false } # 09:00 IST
-    # Closed businesses (#699 part 3): the 7-day reminder and the day-30 erase. Off, like due-reminders; switch it on in
-    # the same change as refdata account.closure.enabled = "true", or a closing would never be erased.
-    account-closures = { expression = "cron(30 4 * * ? *)", target = "worker", task = "account_closures", enabled = false } # 10:00 IST
+    # Due-date reminder emails (#616, D-143): on from #715 (Pankaj 2026-12-14), in the same change as the refdata row
+    # filing.due_reminders.enabled = "true" dated 2026-12-15. Refdata "false" stops the task at once.
+    due-reminders = { expression = "cron(30 3 * * ? *)", target = "worker", task = "due_reminders", enabled = true } # 09:00 IST
+    # Closed businesses (#699 part 3): the 7-day reminder and the day-30 erase. On from #715, in the same change as
+    # refdata account.closure.enabled = "true", so a closing is always erased on day 30.
+    account-closures = { expression = "cron(30 4 * * ? *)", target = "worker", task = "account_closures", enabled = true } # 10:00 IST
     # Uploaded files go after the annual return (#706): on, as Pankaj asked on 2026-12-14 ("keep the deletion of
     # uploaded files switched on"). The task does nothing while refdata filing.gstr9.enabled is false, because no
     # annual return can be recorded then; refdata annual.uploads.delete.enabled = "false" stops it at once.

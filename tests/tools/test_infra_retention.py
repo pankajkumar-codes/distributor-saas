@@ -26,16 +26,17 @@ def test_purge_and_retention_schedules_are_disabled_and_target_the_retention_fun
 
 def test_the_annual_file_cleanup_runs_daily_on_the_worker_and_its_switch_ships_on():
     """#706: Pankaj asked for the deletion of uploaded files to stay switched on, after the annual return. The schedule
-    and its own switch are on; the feature it depends on (filing.gstr9.enabled) ships off, so the task does nothing
-    until he turns that on."""
+    and its own switch are on; the feature it depends on (filing.gstr9.enabled) shipped off and is on from #715."""
     import yaml
 
     body = _schedule("annual-file-cleanup")
     assert re.search(r'target\s*=\s*"worker"', body) and re.search(r'task\s*=\s*"annual_file_cleanup"', body)
     assert re.search(r"enabled\s*=\s*true", body)
     rows = yaml.safe_load((ROOT / "refdata" / "values" / "annual.yaml").read_text())
-    value = {r["key"]: r["value"] for r in rows}
-    assert value["annual.uploads.delete.enabled"] == "true" and value["filing.gstr9.enabled"] == "false"
+    value = {r["key"]: r["value"] for r in rows}  # the last row of a key wins: the latest dated one
+    assert value["annual.uploads.delete.enabled"] == "true" and value["filing.gstr9.enabled"] == "true"
+    history = [(str(r["valid_from"]), r["value"]) for r in rows if r["key"] == "filing.gstr9.enabled"]
+    assert history == [("2026-12-14", "false"), ("2026-12-15", "true")]
     assert (value["annual.uploads.delete.grace_days"], value["annual.uploads.delete.final_warning_days"]) == ("30", "7")
     worker = (ROOT / "app" / "src" / "app" / "worker.py").read_text()
     assert 'event.get("task") == "annual_file_cleanup"' in worker
@@ -71,3 +72,17 @@ def test_raw_upload_keep_days_in_refdata_equals_the_bucket_lifecycle():
     for tf in (ROOT / "infra").rglob("*"):
         if tf.is_file() and tf.suffix in (".tf", ".example", ".tfvars") and tf != ROOT / "infra" / "modules" / "storage" / "main.tf":
             assert "upload_retention_days" not in tf.read_text(), f"{tf} overrides upload_retention_days"
+
+
+def test_due_reminders_and_account_closures_run_daily_on_the_worker_with_their_switches_on():
+    """#715: each schedule is enabled in the same change as its refdata switch, so a closing is always erased on
+    day 30 and reminders go out only while refdata allows them."""
+    import yaml
+
+    for key, task, area, switch in (("due-reminders", "due_reminders", "filing", "filing.due_reminders.enabled"),
+                                    ("account-closures", "account_closures", "account", "account.closure.enabled")):
+        body = _schedule(key)
+        assert re.search(r'target\s*=\s*"worker"', body) and re.search(rf'task\s*=\s*"{task}"', body), key
+        assert re.search(r"enabled\s*=\s*true", body), key
+        rows = yaml.safe_load((ROOT / "refdata" / "values" / f"{area}.yaml").read_text())
+        assert [r["value"] for r in rows if r["key"] == switch][-1] == "true", switch

@@ -24,6 +24,9 @@ _MODEL_ID = re.compile(r"^([a-z0-9-]+)\.[A-Za-z0-9][A-Za-z0-9._:-]*$")
 # Only a foundation-model ARN is accepted. An inference-profile ARN is refused whatever its region: a system profile
 # can be a geography one (apac., global.) that routes out of India, and an application profile can wrap one, so a
 # profile needs its own review and an allowlist entry here before it is used.
+# Inference profiles reviewed and allowed by id (#715): AWS's India geographic profiles route a request only between
+# Mumbai (ap-south-1) and Hyderabad (ap-south-2). Add one here only after reading its routing in the Bedrock console.
+INDIA_PROFILES = frozenset({"in.anthropic.claude-haiku-4-5-20251001-v1:0"})
 _BEDROCK_ARN = re.compile(r"^arn:aws:bedrock:([a-z0-9-]*)::foundation-model/([A-Za-z0-9][A-Za-z0-9._:-]*)$")
 
 
@@ -60,11 +63,13 @@ def check_endpoints(env: Mapping[str, str] | None = None) -> None:
 
 
 def bedrock_model_in_india(model_id: str) -> bool:
-    """True for a plain model id (it runs in the region of the pinned client) or for the ARN of a foundation model in
-    an Indian region. False for a geography-prefixed or global inference profile id, any inference-profile ARN
-    (system or application) until it is allowlisted, an ARN in another region or with no region, and anything not
-    recognised."""
+    """True for a plain model id (it runs in the region of the pinned client), for the ARN of a foundation model in
+    an Indian region, or for an India profile on INDIA_PROFILES. False for any other geography-prefixed or global
+    inference profile id, any inference-profile ARN (system or application), an ARN in another region or with no
+    region, and anything not recognised."""
     model_id = (model_id or "").strip()
+    if model_id in INDIA_PROFILES:
+        return True
     arn = _BEDROCK_ARN.match(model_id)
     if arn:
         return arn.group(1) in INDIA_REGIONS and bedrock_model_in_india(arn.group(2))

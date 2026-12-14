@@ -60,3 +60,17 @@
   last_checked: 2026-12-07
   status: provisional
   note: "While false the daily worker task due_reminders reads nothing and sends nothing. The EventBridge schedule due-reminders also ships disabled; enable it in the same change as the true row. The demo turns it on with ./demo.sh --due-reminders."
+
+# Production switch-on (#715): Pankaj asked on 2026-12-14 to turn on every built feature that was still off.
+# The off rows above stay as the history.
+
+- key: filing.due_reminders.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The daily task due_reminders sends reminder emails; the EventBridge schedule due-reminders is enabled in the same change. While SES is in its sandbox only verified addresses receive them."

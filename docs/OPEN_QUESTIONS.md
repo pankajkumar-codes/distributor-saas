@@ -458,13 +458,13 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
 ## AI reading of purchase photos and scans (2026-12-07, D-134, #595)
 - **OQ-AI-1 (Pankaj): answered 2026-12-07.** Claude Haiku on Bedrock, India-only profile.
-- **OQ-AI-2 (Pankaj, at switch-on):** turn on `imports.purchase.ai_reader_enabled` after launch; approves the spend (about Rs 0.70 a bill plus about USD 8 to 10 a month for the endpoint).
-- **OQ-AI-3 (build, needs the live AWS account):** the India profile id from the Bedrock console (allowlist in `platform_common/regions.py`), its exact price, the Converse size limits, the `bedrock-runtime` endpoint and IAM in Terraform.
+- **OQ-AI-2 (Pankaj, at switch-on):** turn on `imports.purchase.ai_reader_enabled` after launch; approves the spend (about Rs 0.70 a bill plus about USD 8 to 10 a month for the endpoint). **Answered 2026-12-14 (#715, D-164):** Pankaj asked for it on; the refdata switch is `"true"` from 2026-12-15, and it reads nothing until a deployed worker sets `BILL_READER_PROFILE` (part 2 of #715, OQ-AI-3).
+- **OQ-AI-3 (build, needs the live AWS account):** the India profile id from the Bedrock console (allowlist in `platform_common/regions.py`), its exact price, the Converse size limits, the `bedrock-runtime` endpoint and IAM in Terraform. **Built 2026-12-14 (#715):** `in.anthropic.claude-haiku-4-5-20251001-v1:0` is on `INDIA_PROFILES` in `platform_common/regions.py` (id from AWS's India announcement and a public `list-inference-profiles` listing; Pankaj confirms it in the console), prod sets `bill_reader_profile`, which adds the `bedrock-runtime` interface endpoint, `BILL_READER_PROFILE` on the worker and `bedrock:InvokeModel` on that profile and its Mumbai/Hyderabad model only. Pankaj enables Claude Haiku 4.5 in the Bedrock console (Mumbai) once before deploying; until then a photo gives the blank draft. Exact price and Converse limits still to read.
 - **OQ-AI-4 (Pankaj):** a few real supplier bill photos to check reading quality before switch-on (never committed).
 - **OQ-AI-5 (product):** own sales invoice scans (R1-M6) still held as `pdf_unclear`; the same reader could fill them later.
 
 ## Client view for accountants (2026-12-06, D-135, `docs/CA_WORKSPACE.md`)
-- **OQ-CAW-1 (Pankaj, after testing):** turn the client view on in production (a refdata row `workspace.clients.enabled` = true). Try it first with `./demo.sh --ca-workspace`.
+- **OQ-CAW-1 (Pankaj, after testing):** turn the client view on in production (a refdata row `workspace.clients.enabled` = true). Try it first with `./demo.sh --ca-workspace`. **Answered 2026-12-14 (#715, D-164):** Pankaj turned it on in production; dated refdata row `"true"` from 2026-12-15.
 - **OQ-CAW-2 (PO, later):** pricing for an accountant who looks after many clients (today each business pays its own plan; the CA pays nothing). Not built.
 - **OQ-CAW-3 (PO, later):** a CA firm with several staff sharing one client list, bulk actions (export every client's GSTR-1), and due-date reminders by mail or WhatsApp (research feature 8).
 
@@ -476,7 +476,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **Turning it on (Pankaj):** after testing in the demo (`./demo.sh --gstr2b`), a later-dated row of `purchases.gstr2b.enabled` with `"true"`.
 
 ## Payments received and reminders (2026-12-06, #599, D-137, `docs/PAYMENTS.md`)
-- **OQ-PAY-1 (Pankaj):** turn `payments.enabled` on outside the demo once he has tested it (`./demo.sh --finalize --payments`).
+- **OQ-PAY-1 (Pankaj):** turn `payments.enabled` on outside the demo once he has tested it (`./demo.sh --finalize --payments`). **Answered 2026-12-14 (#715, D-164):** Pankaj turned it on in production; dated refdata row `"true"` from 2026-12-15.
 - **OQ-PAY-2 (Pankaj, paid):** automatic or scheduled WhatsApp reminders need the WhatsApp Business API through a provider (paid, an external service); not built.
 - **OQ-PAY-3 (PO, later):** advance or unallocated payments, one payment across several invoices, and saving a customer's WhatsApp number.
 - **OQ-PAY-4 (CA, later):** TDS deducted by the buyer (s.194Q / 194C) shown against an invoice's balance; not modelled.
@@ -484,10 +484,10 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 
 ## Invoice signature (2026-12-06, #601, D-138)
 - **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)
-- **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo.
+- **OQ-SIG-2 (Pankaj, when he switches it on):** turn `invoice.signature.enabled` on in production with a refdata row after trying it in the demo. **Answered 2026-12-14 (#715, D-164):** Pankaj turned it on in production; dated refdata row `"true"` from 2026-12-15.
 
 ## Invoice logo (2026-12-07, #613, D-142)
-- **OQ-LOGO-1 (Pankaj, when he switches it on):** turn `invoice.logo.enabled` on in production with a refdata row after trying it in the demo.
+- **OQ-LOGO-1 (Pankaj, when he switches it on):** turn `invoice.logo.enabled` on in production with a refdata row after trying it in the demo. **Answered 2026-12-14 (#715, D-164):** Pankaj turned it on in production; dated refdata row `"true"` from 2026-12-15.
 - **OQ-LOGO-2 (PO, later):** show the logo on the draft preview too, so a seller sees it before finalizing. Left out to keep the preview template unchanged.
 
 ## Marketplace payouts (2026-12-08, #647, D-150, `docs/PAYOUTS.md`)

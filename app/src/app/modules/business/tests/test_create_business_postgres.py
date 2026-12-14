@@ -62,9 +62,13 @@ def test_creating_a_business_makes_the_caller_its_owner_with_a_profile(pg):
         assert [tuple(a) for a in audit] == [("business.create", alice, uuid.UUID(bid), {"registration_kind": "gstin"})]
 
     r = pg.client.get("/api/v1/me/businesses", headers=as_user("alice"))
-    assert r.json() == {"businesses": [
+    body = r.json()
+    # The switch values change by date (#715) and are tested in app/tests/test_help_features_postgres.py.
+    assert set(body.pop("features")) == {"client_workspace", "live_invoices", "payments", "gstr2b", "signature", "bill_reader", "amazon_returns",
+                                         "due_reminders", "data_export", "account_closure", "annual_return", "annual_files"}
+    assert body == {"businesses": [
         {"business_id": bid, "display_name": "Vashi Essentials", "gstin": GSTIN, "role": "owner", "closing": False}
-    ], "is_support": False, "features": {"client_workspace": False, "live_invoices": True, "payments": False, "gstr2b": False, "signature": False, "bill_reader": False, "amazon_returns": True, "due_reminders": False, "data_export": False, "account_closure": False, "annual_return": False, "annual_files": False}}
+    ], "is_support": False}
 
 
 def test_a_retry_with_the_same_key_returns_the_first_answer_and_creates_nothing(pg):
