@@ -100,7 +100,7 @@ def _rules(tx: Session, on: date, gstin: str | None = None) -> Rules:
         unregistered_address_threshold=value_on(tx, "invoice.unregistered_address_threshold", on),
         eway_threshold=value_on(tx, "eway.consignment_value_threshold", on),
         rsp_hsn_prefixes=_rsp_prefixes(tx, on),
-        warn_rate_six=bool(value_on(tx, "gst.rate_six.warn", on)),
+        warn_rate=value_on(tx, "gst.rate_warn.rate", on) if value_on(tx, "gst.rate_warn.enabled", on) else None,
     )
 
 

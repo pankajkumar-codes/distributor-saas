@@ -179,7 +179,7 @@
 
 # #727: an invoice line at 6% (the no-ITC brick option of 02/2022-CT(Rate)) warns from 22 Sep 2025, when
 # 14/2025-CT(Rate) put the same bricks and tiles at 12% with no 6% option. Read on the invoice date.
-- key: gst.rate_six.warn
+- key: gst.rate_warn.enabled
   value: "false"
   type: boolean
   kind: tax
@@ -190,7 +190,7 @@
   status: provisional
   note: "No warning before 22 Sep 2025."
 
-- key: gst.rate_six.warn
+- key: gst.rate_warn.enabled
   value: "true"
   type: boolean
   kind: tax
@@ -199,4 +199,15 @@
   source_title: "14/2025-Central Tax (Rate), in force 22-09-2025: CGST 6% (12%) on the same bricks and tiles, with no no-ITC option; no rescission of 02/2022 on file (GST CA expert, JUDGEMENT)"
   last_checked: 2026-12-14
   status: provisional
-  note: "A warning only; 6 stays on gst.allowed_rates until a human CA answers OQ-NT-4."
+  note: "A warning only, on lines at gst.rate_warn.rate; 6 stays on gst.allowed_rates until a human CA answers OQ-NT-4."
+
+- key: gst.rate_warn.rate
+  value: "6"
+  type: decimal
+  kind: tax
+  valid_from: 2025-09-22
+  source_url: team/program-lead/ca-rate-notifications-review-v1.md
+  source_title: "02/2022-CT(Rate) 6% (no-ITC bricks and tiles) versus 14/2025-Central Tax (Rate), in force 22-09-2025, which puts the same goods at 12% (GST CA expert, JUDGEMENT)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The total rate an invoice line warns about while gst.rate_warn.enabled is true (OQ-NT-4)."

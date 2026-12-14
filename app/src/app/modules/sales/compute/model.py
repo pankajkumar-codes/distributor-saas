@@ -61,7 +61,7 @@ class Rules:
     eway_threshold: Decimal  # eway.consignment_value_threshold
     # CGST rule 31D (#723): HSN prefixes valued on the retail sale price (invoice.rsp_valuation.*); empty before 2026-02-01
     rsp_hsn_prefixes: tuple[str, ...] = ()
-    warn_rate_six: bool = False  # gst.rate_six.warn (#727): a 6% line is checked from 22 Sep 2025
+    warn_rate: Decimal | None = None  # gst.rate_warn.* (#727): a line at this rate warns (6% from 22 Sep 2025)
 
 
 @dataclass(frozen=True)

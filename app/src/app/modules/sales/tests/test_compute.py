@@ -698,7 +698,7 @@ def test_no_rule_31d_warning_before_it_applies():
 # -- 6% after 22 Sep 2025 (#727) ----------------------------------------------------------------------
 def test_a_six_percent_line_warns_only_when_the_rule_says_so():
     six = [line("1", "100.00", "6", hsn="69041000")]
-    on = Rules(**{**RULES.__dict__, "warn_rate_six": True})
+    on = Rules(**{**RULES.__dict__, "warn_rate": D("6")})
     assert [w.code for w in run(six, registered(MH), rules=on).warnings] == ["rate_six_check"]
     assert run(six, registered(MH)).warnings == ()
     assert [w.code for w in run([line("1", "100.00", "12", hsn="69041000")], registered(MH), rules=on).warnings] == []
