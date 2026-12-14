@@ -157,6 +157,10 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "return.table13_confirmed": frozenset({"version", "rows", "counted"}),
     # A GSTR-3B worksheet (R1-M8b): its version, and for entries the save number and the field names that changed. The
     # amounts live in the insert-only worksheet tables, never in an audit row.
+    "annual_return.turnover_declared": frozenset({"fy", "seq", "turnover_band"}),
+    "annual_return.filed": frozenset({"fy", "seq", "returns_not_counted"}),
+    "annual_return.not_required": frozenset({"fy", "seq", "turnover_band", "returns_not_counted"}),
+    "annual_return.reopened": frozenset({"fy", "seq"}),
     "worksheet.built": frozenset({"version"}),
     "worksheet.entered": frozenset({"seq", "previous_seq", "fields"}),
 }

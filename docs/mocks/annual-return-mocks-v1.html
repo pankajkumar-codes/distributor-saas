@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annual return (GSTR-9) mocks v1</title>
+<style>
+  :root { --teal:#0f5f57; --teal-soft:#e7f1ef; --ink:#17201e; --muted:#5d6b68; --line:#dfe6e4; --warn:#8a5a00; --warn-bg:#fff6e0; --bad:#a3271f; --bad-bg:#fdecea; --ok:#1d6b3a; --ok-bg:#e8f5ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:#fff; }
+  .note { max-width:1040px; margin:24px auto 0; padding:0 20px; color:var(--muted); }
+  .screen { max-width:1040px; margin:20px auto 40px; padding:24px; border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 24px rgba(15,95,87,.07); }
+  .tag { font:600 12px/1 ui-monospace, monospace; color:var(--teal); letter-spacing:.06em; text-transform:uppercase; }
+  h1, h2, h3 { font-family:Georgia, 'Times New Roman', serif; font-weight:600; margin:0; }
+  h1 { font-size:28px; margin-top:6px; } h2 { font-size:20px; margin:28px 0 10px; } h3 { font-size:16px; }
+  p { margin:6px 0; } .muted { color:var(--muted); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px; flex:1 1 280px; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; font-weight:600; }
+  .ok { background:var(--ok-bg); color:var(--ok); } .warn { background:var(--warn-bg); color:var(--warn); } .bad { background:var(--bad-bg); color:var(--bad); } .plain { background:#eef1f0; color:var(--muted); }
+  .btn { display:inline-block; padding:9px 16px; border-radius:8px; border:1px solid var(--teal); background:var(--teal); color:#fff; font-weight:600; }
+  .btn.ghost { background:#fff; color:var(--teal); }
+  .choice { display:block; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:8px 0; }
+  .choice.on { border-color:var(--teal); background:var(--teal-soft); }
+  .banner { border-radius:10px; padding:12px 14px; margin:12px 0; }
+  table { width:100%; border-collapse:collapse; margin-top:6px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12.5px; color:var(--muted); font-weight:600; }
+  td.n, th.n { text-align:right; font-family:ui-monospace, monospace; white-space:nowrap; }
+  .months { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }
+  .m { border:1px solid var(--line); border-radius:8px; padding:8px; font-size:13px; }
+  .m b { display:block; }
+  .field { display:block; margin:10px 0; } .field span { display:block; font-size:13px; color:var(--muted); }
+  .input { border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:260px; display:inline-block; color:var(--muted); }
+  @media (max-width:700px) { .months { grid-template-columns:repeat(3, 1fr); } .screen { padding:16px; } }
+</style>
+</head>
+<body>
+<p class="note">Annual return (GSTR-9) mocks v1, 2026-12-14, issue #706. Figures are made up. The contract is the fields, wording and order; the look follows Look C.</p>
+
+<section class="screen" id="s1">
+  <div class="tag">Screen 1 · GST Filing › Annual return</div>
+  <h1>Annual return (GSTR-9)</h1>
+  <p class="muted">One return a year for each GSTIN, due 31 December after the financial year. Kartaa adds up the year from the returns you filed here. You file it yourself on the GST portal.</p>
+  <table>
+    <tr><th>Financial year</th><th>Due date</th><th>Monthly returns filed in Kartaa</th><th>Annual return</th><th></th></tr>
+    <tr><td>2026-27</td><td>31 Dec 2027</td><td>8 of 12 months so far</td><td><span class="pill plain">Year not over</span></td><td><span class="btn ghost">Open</span></td></tr>
+    <tr><td>2025-26</td><td>31 Dec 2026 <span class="pill warn">17 days left</span></td><td>Not in Kartaa</td><td><span class="pill plain">Nothing recorded</span></td><td><span class="btn ghost">Open</span></td></tr>
+  </table>
+  <p class="muted">GSTR-9A (composition) and GSTR-9C are not supported. If you were under composition for part of the year you also need GSTR-9A.</p>
+</section>
+
+<section class="screen" id="s2">
+  <div class="tag">Screen 2 · A year, step 1</div>
+  <h1>Annual return for 2026-27</h1>
+  <p class="muted">GSTIN 19ABCDE1234F1Z5 · Due 31 Dec 2027</p>
+  <h2>1. Do you need to file?</h2>
+  <p>The government has said that a business whose total turnover in the year was up to Rs 2 crore need not file GSTR-9. <span class="pill warn">We have not checked this against the notification</span> Check the current notification or ask your CA.</p>
+  <p class="muted">Total turnover means all sales of every GSTIN on your PAN, across India, including exempt sales and exports, without the GST.</p>
+  <div class="card" style="margin:10px 0">
+    <h3>What Kartaa holds for this GSTIN</h3>
+    <p>Taxable value in the returns you filed here: <b>Rs 38,42,150.00</b> over 8 months.</p>
+    <p class="muted">Kartaa cannot see your other GSTINs, exempt sales, or months you filed elsewhere.</p>
+  </div>
+  <label class="choice on"><b>My total turnover was up to Rs 2 crore.</b><br><span class="muted">You may not need to file. You can record "Not required" below and still use the worksheet if you choose to file.</span></label>
+  <label class="choice"><b>My total turnover was above Rs 2 crore.</b><br><span class="muted">You need to file GSTR-9. Use the worksheet below.</span></label>
+  <label class="choice"><b>I am not sure.</b><br><span class="muted">Ask your CA. Nothing is recorded.</span></label>
+  <div class="row"><span class="btn">Save my answer</span></div>
+</section>
+
+<section class="screen" id="s3">
+  <div class="tag">Screen 2 · A year, steps 2 and 3</div>
+  <h2 style="margin-top:6px">2. Are the year's returns filed?</h2>
+  <p class="muted">The portal lets you file GSTR-9 only after every GSTR-1 and GSTR-3B of the year is filed. Only returns marked filed in Kartaa are counted below.</p>
+  <div class="months">
+    <div class="m"><b>Apr 2026</b><span class="pill plain">Not in Kartaa</span></div>
+    <div class="m"><b>May 2026</b><span class="pill plain">Not in Kartaa</span></div>
+    <div class="m"><b>Jun 2026</b>GSTR-1 <span class="pill ok">Filed</span><br>GSTR-3B <span class="pill ok">Filed</span></div>
+    <div class="m"><b>Jul 2026</b>GSTR-1 <span class="pill ok">Filed</span><br>GSTR-3B <span class="pill ok">Filed</span></div>
+    <div class="m"><b>Aug 2026</b>GSTR-1 <span class="pill ok">Filed</span><br>GSTR-3B <span class="pill warn">Not filed</span></div>
+    <div class="m"><b>Sep 2026</b>GSTR-1 <span class="pill ok">Filed</span><br>GSTR-3B <span class="pill ok">Filed</span></div>
+  </div>
+  <div class="banner warn">3 months are not counted: Apr 2026 and May 2026 are not in Kartaa; Aug 2026 GSTR-3B is not marked filed. Their figures are left out, not estimated. Add them from the portal.</div>
+
+  <h2>3. Worksheet</h2>
+  <p>The portal fills most of GSTR-9 for you from your filed returns. Compare these figures with the portal's. A difference means a month was filed differently from what Kartaa holds. <span class="pill warn">Table mapping not yet confirmed by a CA</span></p>
+  <table>
+    <tr><th>GSTR-9 table</th><th class="n">Taxable value</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">Cess</th><th>From</th></tr>
+    <tr><td><b>4A</b> Sales to consumers (B2C)</td><td class="n">31,10,400.00</td><td class="n">1,20,300.00</td><td class="n">98,400.00</td><td class="n">98,400.00</td><td class="n">0.00</td><td>GSTR-1, 6 months</td></tr>
+    <tr><td><b>4B</b> Sales to registered buyers (B2B)</td><td class="n">7,80,000.00</td><td class="n">40,000.00</td><td class="n">50,200.00</td><td class="n">50,200.00</td><td class="n">0.00</td><td>GSTR-1, 6 months</td></tr>
+    <tr><td><b>4I</b> Credit notes to registered buyers</td><td class="n">48,250.00</td><td class="n">0.00</td><td class="n">4,342.50</td><td class="n">4,342.50</td><td class="n">0.00</td><td>GSTR-1, 2 months</td></tr>
+    <tr><td><b>4J</b> Debit notes to registered buyers</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td><td>None</td></tr>
+    <tr><td><b>6A</b> Input tax credit taken in GSTR-3B</td><td class="n"></td><td class="n">61,200.00</td><td class="n">72,150.00</td><td class="n">72,150.00</td><td class="n">0.00</td><td>GSTR-3B, 5 months</td></tr>
+    <tr><td><b>7</b> Input tax credit reversed (total)</td><td class="n"></td><td class="n">0.00</td><td class="n">1,200.00</td><td class="n">1,200.00</td><td class="n">0.00</td><td>GSTR-3B, 5 months</td></tr>
+    <tr><td><b>9</b> Tax payable</td><td class="n"></td><td class="n">1,48,900.00</td><td class="n">1,31,400.00</td><td class="n">1,31,400.00</td><td class="n">0.00</td><td>GSTR-3B, 5 months</td></tr>
+  </table>
+  <h3 style="margin-top:20px">Table 17: HSN summary of your sales</h3>
+  <p class="muted">The portal does not fill this table and will not compute your return without it. Type these rows on the portal.</p>
+  <table>
+    <tr><th>HSN</th><th>Unit</th><th class="n">Rate</th><th class="n">Quantity</th><th class="n">Taxable value</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">Cess</th></tr>
+    <tr><td>3304</td><td>PCS</td><td class="n">18%</td><td class="n">4,210</td><td class="n">22,40,150.00</td><td class="n">96,200.00</td><td class="n">1,05,400.00</td><td class="n">1,05,400.00</td><td class="n">0.00</td></tr>
+    <tr><td>3401</td><td>PCS</td><td class="n">5%</td><td class="n">9,880</td><td class="n">16,02,000.00</td><td class="n">64,100.00</td><td class="n">8,000.00</td><td class="n">8,000.00</td><td class="n">0.00</td></tr>
+  </table>
+  <h3 style="margin-top:20px">Fill these on the portal</h3>
+  <p class="muted">Kartaa does not hold these. Table 4C to 4G, 4K, 4L (exports, SEZ, advances, reverse charge, amendments) · Table 5 (exempt, nil-rated, non-GST) · Table 6B to 6M (credit split) · Table 8 (credit as per GSTR-2B) · Table 9 paid · Tables 10 to 16 · Table 18 (HSN of purchases).</p>
+  <div class="row" style="margin-top:14px"><span class="btn ghost">Download Excel</span></div>
+</section>
+
+<section class="screen" id="s4">
+  <div class="tag">Screen 2 · A year, step 4</div>
+  <h2 style="margin-top:6px">4. Record what you did</h2>
+  <div class="row">
+    <div class="card">
+      <h3>I filed GSTR-9</h3>
+      <label class="field"><span>Date you filed</span><span class="input">dd-mm-yyyy</span></label>
+      <label class="field"><span>ARN the portal gave you</span><span class="input">AA1912270000000</span></label>
+      <div class="banner warn">3 months of this year are not marked filed in Kartaa. You can still record this.</div>
+      <span class="btn">Mark as filed</span>
+    </div>
+    <div class="card">
+      <h3>I do not need to file</h3>
+      <p>Shown when your answer in step 1 is "up to Rs 2 crore".</p>
+      <p class="muted">You confirm that your total turnover for 2026-27 was up to Rs 2 crore. This is your statement; Kartaa has not checked it.</p>
+      <span class="btn">Record "Not required"</span>
+    </div>
+  </div>
+  <h3 style="margin-top:22px">After recording</h3>
+  <div class="banner ok"><b>Filed on 12 Nov 2027</b> · ARN AA1911270012345 · recorded by Asha on 12 Nov 2027. <u>Reopen</u> (asks for a reason; the history is kept).</div>
+  <div class="banner ok"><b>Not required</b> · turnover up to Rs 2 crore, stated by Asha on 3 May 2027. <u>Reopen</u></div>
+  <p class="muted">Keep your own copies of bills and reports for 72 months after the due date; that duty is yours under the GST law whether or not you file.</p>
+</section>
+</body>
+</html>

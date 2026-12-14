@@ -226,6 +226,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/annual-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Years
+         * @description The financial years with their due dates, how many of the year's returns are filed in Kartaa, and the outcome.
+         */
+        get: operations["list_years_api_v1_b__business_id__annual_returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/annual-returns/{fy}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Year
+         * @description One year: the turnover question, the twelve months, the worksheet from the filed returns, and the history.
+         */
+        get: operations["get_year_api_v1_b__business_id__annual_returns__fy__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/filed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Filed
+         * @description The business filed GSTR-9 on the portal. 409 `year_not_over` or `outcome_recorded`; the date must be after the
+         *     year ends and not in the future. Returns of the year not marked filed in Kartaa do not stop it: they are counted.
+         */
+        post: operations["mark_filed_api_v1_b__business_id__annual_returns__fy__filed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/not-required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Not Required
+         * @description The business need not file: only on its standing answer that turnover was up to the limit (409
+         *     `turnover_not_declared` otherwise).
+         */
+        post: operations["mark_not_required_api_v1_b__business_id__annual_returns__fy__not_required_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen
+         * @description Undo the recorded outcome, with a reason. Both records stay in the history. 409 `no_outcome`.
+         */
+        post: operations["reopen_api_v1_b__business_id__annual_returns__fy__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/turnover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare Turnover
+         * @description The owner's own answer: total turnover up to the exemption limit, or above it. 409 `year_not_over`,
+         *     `no_exemption` (no limit on file for the year) or `outcome_recorded`. The same answer again writes nothing.
+         */
+        post: operations["declare_turnover_api_v1_b__business_id__annual_returns__fy__turnover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/audit-log": {
         parameters: {
             query?: never;
@@ -3621,6 +3744,255 @@ export interface components {
             sgst: string;
             /** Taxable Value */
             taxable_value: string;
+        };
+        /** AnnualEventOut */
+        AnnualEventOut: {
+            /** Arn */
+            arn: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Filed On */
+            filed_on: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "turnover_declared" | "filed" | "not_required" | "reopened";
+            /** Reason */
+            reason: string | null;
+            /** Seq */
+            seq: number;
+            /** Turnover Band */
+            turnover_band: ("up_to_limit" | "above_limit") | null;
+        };
+        /** AnnualFiledIn */
+        AnnualFiledIn: {
+            /** Arn */
+            arn: string;
+            /**
+             * Filed On
+             * Format: date
+             */
+            filed_on: string;
+        };
+        /** AnnualHsnOut */
+        AnnualHsnOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Hsn */
+            hsn: string;
+            /** Igst */
+            igst: string;
+            /** Quantity */
+            quantity: string;
+            /** Rate */
+            rate: string;
+            /** Sgst */
+            sgst: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Uqc */
+            uqc: string;
+        };
+        /** AnnualLineOut */
+        AnnualLineOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Code */
+            code: string;
+            /** Igst */
+            igst: string;
+            /** Label */
+            label: string;
+            /** Returns */
+            returns: number;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "GSTR1" | "GSTR3B";
+            /** Taxable Value */
+            taxable_value: string | null;
+        };
+        /** AnnualMonthOut */
+        AnnualMonthOut: {
+            /**
+             * Gstr1
+             * @enum {string}
+             */
+            gstr1: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
+            /**
+             * Gstr3B
+             * @enum {string}
+             */
+            gstr3b: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
+            /** Iff Filed */
+            iff_filed: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+        };
+        /** AnnualNotBuiltOut */
+        AnnualNotBuiltOut: {
+            /** Reason */
+            reason: string;
+            /** Tables */
+            tables: string;
+        };
+        /** AnnualOutcomeOut */
+        AnnualOutcomeOut: {
+            /** Arn */
+            arn: string | null;
+            /** Filed On */
+            filed_on: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "filed" | "not_required";
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Returns Not Counted */
+            returns_not_counted: number;
+        };
+        /** AnnualReopenIn */
+        AnnualReopenIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** AnnualTurnoverIn */
+        AnnualTurnoverIn: {
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "up_to_limit" | "above_limit";
+        };
+        /** AnnualWorksheetOut */
+        AnnualWorksheetOut: {
+            /** Builder Version */
+            builder_version: string;
+            /** Gstr1 Counted */
+            gstr1_counted: number;
+            /** Gstr3B Counted */
+            gstr3b_counted: number;
+            /** Gstr3B Without Worksheet */
+            gstr3b_without_worksheet: string[];
+            /** Held Taxable Value */
+            held_taxable_value: string;
+            /** Hsn */
+            hsn: components["schemas"]["AnnualHsnOut"][];
+            /** Lines */
+            lines: components["schemas"]["AnnualLineOut"][];
+            /**
+             * Mapping Status
+             * @enum {string}
+             */
+            mapping_status: "provisional" | "expert_confirmed" | "ca_confirmed";
+            /** Not Built */
+            not_built: components["schemas"]["AnnualNotBuiltOut"][];
+        };
+        /** AnnualYearDetailOut */
+        AnnualYearDetailOut: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Due Date Confirmed */
+            due_date_confirmed: boolean;
+            /** Due Date Source Url */
+            due_date_source_url: string | null;
+            /** Exempt Limit */
+            exempt_limit: string | null;
+            /** Exempt Limit Confirmed */
+            exempt_limit_confirmed: boolean;
+            /** Exempt Limit Source Url */
+            exempt_limit_source_url: string | null;
+            /** Fy */
+            fy: string;
+            /** Gstin */
+            gstin: string;
+            /** History */
+            history: components["schemas"]["AnnualEventOut"][];
+            /** Months */
+            months: components["schemas"]["AnnualMonthOut"][];
+            /** Not Counted */
+            not_counted: string[];
+            outcome: components["schemas"]["AnnualOutcomeOut"] | null;
+            /** Returns Expected */
+            returns_expected: number;
+            /** Returns Filed */
+            returns_filed: number;
+            /** Turnover Band */
+            turnover_band: ("up_to_limit" | "above_limit") | null;
+            worksheet: components["schemas"]["AnnualWorksheetOut"];
+            /**
+             * Year End
+             * Format: date
+             */
+            year_end: string;
+            /** Year Over */
+            year_over: boolean;
+            /**
+             * Year Start
+             * Format: date
+             */
+            year_start: string;
+        };
+        /** AnnualYearOut */
+        AnnualYearOut: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Due Date Confirmed */
+            due_date_confirmed: boolean;
+            /** Due Date Source Url */
+            due_date_source_url: string | null;
+            /** Fy */
+            fy: string;
+            outcome: components["schemas"]["AnnualOutcomeOut"] | null;
+            /** Returns Expected */
+            returns_expected: number;
+            /** Returns Filed */
+            returns_filed: number;
+            /**
+             * Year End
+             * Format: date
+             */
+            year_end: string;
+            /** Year Over */
+            year_over: boolean;
+            /**
+             * Year Start
+             * Format: date
+             */
+            year_start: string;
+        };
+        /** AnnualYearsOut */
+        AnnualYearsOut: {
+            /** Gstin */
+            gstin: string | null;
+            /** Years */
+            years: components["schemas"]["AnnualYearOut"][];
         };
         /**
          * AuditExportIn
@@ -9350,6 +9722,209 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewBusinessOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_years_api_v1_b__business_id__annual_returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_year_api_v1_b__business_id__annual_returns__fy__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_filed_api_v1_b__business_id__annual_returns__fy__filed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualFiledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_not_required_api_v1_b__business_id__annual_returns__fy__not_required_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_api_v1_b__business_id__annual_returns__fy__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualReopenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declare_turnover_api_v1_b__business_id__annual_returns__fy__turnover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualTurnoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */

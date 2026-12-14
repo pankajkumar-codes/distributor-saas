@@ -471,3 +471,12 @@
 - path: app/src/app/modules/imports/payouts_amazon.py
   value: "40"
   reason: "length of an Amazon payout row's key, cut from a SHA-256 hex digest to fit sub_order varchar(40); schema, not a tax rule"
+- path: app/src/app/modules/filing/annual.py
+  value: "500"
+  reason: "longest reason kept when an annual return record is reopened; a text limit, not a tax rule"
+- path: app/src/app/modules/filing/api_annual.py
+  value: "64"
+  reason: "longest ARN the request accepts before the service checks it against the column width; not a tax rule"
+- path: app/src/app/modules/filing/api_annual.py
+  value: "2000"
+  reason: "longest reopen reason the request accepts before the service checks it; a text limit, not a tax rule"
