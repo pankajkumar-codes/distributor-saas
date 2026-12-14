@@ -480,3 +480,21 @@
 - path: app/src/app/modules/filing/api_annual.py
   value: "2000"
   reason: "longest reopen reason the request accepts before the service checks it; a text limit, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "60"
+  reason: "width of the label column in the annual return Excel file; layout, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "18"
+  reason: "width of the amount columns in the annual return Excel file; layout, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "2"
+  reason: "first amount column of the annual return Excel sheet; layout, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "3"
+  reason: "column of the Excel sheet (first tax column, rate column); layout, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "4"
+  reason: "quantity column of the Table 17 rows in the Excel sheet; layout, not a tax rule"
+- path: app/src/app/modules/filing/annual_excel.py
+  value: "5"
+  reason: "first amount column of the Table 17 rows in the Excel sheet; layout, not a tax rule"

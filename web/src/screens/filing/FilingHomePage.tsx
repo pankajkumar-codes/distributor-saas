@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { errorText } from "../../api/errors";
 import { formatDate, previousFy, todayIst } from "../../format/dates";
 import { canLockReturns, canPrepareReturns, canViewReturns, canViewUploads } from "../../auth/roles";
+import { useFeatures } from "../../auth/useFeatures";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -142,6 +143,7 @@ function startPage(groups: ReturnRow[][], rows: ReturnRow[], today: string): num
 export function FilingHomePage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
+  const features = useFeatures();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   // No `fy`: the server picks the current year, so "today" comes from it alone. Last year's is named from the one it answers with.
   const may = Boolean(business && canViewReturns(business.role)); // the list needs returns.view
@@ -195,11 +197,18 @@ export function FilingHomePage() {
           title="Your GST filing"
           lead="We prepare your files and a step-by-step guide. You file on the GST portal yourself."
           actions={
-            !notSet && (
-              <Link className="btn btn-secondary" to={`/b/${businessId}/settings`}>
-                Change how often you file
-              </Link>
-            )
+            <>
+              {features.annual_return && prepare && (
+                <Link className="btn btn-secondary" to={`/b/${businessId}/annual-returns`}>
+                  Annual return (GSTR-9)
+                </Link>
+              )}
+              {!notSet && (
+                <Link className="btn btn-secondary" to={`/b/${businessId}/settings`}>
+                  Change how often you file
+                </Link>
+              )}
+            </>
           }
         />
         {now.isPending && business && <p aria-busy="true">Loading…</p>}

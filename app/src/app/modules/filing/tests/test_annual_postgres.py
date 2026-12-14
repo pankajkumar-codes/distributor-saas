@@ -105,6 +105,8 @@ def line(detail, c):
 def test_every_route_is_a_404_while_the_switch_is_off(year):
     pg, b = year
     switch(pg, False)
+    assert get(pg, b, f"/{FY}/excel").status_code == 404
+    assert pg.client.get("/api/v1/me/businesses", headers=as_user("alice")).json()["features"]["annual_return"] is False
     assert scalar(pg.owner, "select value from refdata.values where key = 'filing.gstr9.enabled'") == "false"
     assert get(pg, b).status_code == 404
     assert get(pg, b, f"/{FY}").status_code == 404
@@ -294,3 +296,35 @@ def test_two_writers_at_once_give_one_outcome_and_unbroken_numbers(year):
         assert set(ex.map(answer, range(1, 9))) == {200}
     seqs = scalar(pg.owner, "select array_agg(seq order by seq) from filing.annual_return_events")
     assert seqs == list(range(1, len(seqs) + 1)) and len(seqs) >= 3
+
+
+def test_the_worksheet_downloads_as_an_excel_file_of_the_same_figures(year, tmp_path):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from platform_common.storage import LocalObjectStore, set_store
+
+    pg, b = year
+    assert pg.client.get("/api/v1/me/businesses", headers=as_user("alice")).json()["features"]["annual_return"] is True
+    store = LocalObjectStore(tmp_path)
+    set_store(store)
+    try:
+        r = get(pg, b, f"/{FY}/excel")
+        assert r.status_code == 200, r.text
+        assert r.json()["name"] == "GSTR9_worksheet_19AAPFU0939F1ZS_2026-27.xlsx" and r.json()["url"]
+        assert get(pg, b, f"/{FY}/excel", sub="bob").status_code == 404
+        files = [p for p in tmp_path.rglob("*") if p.is_file() and p.read_bytes()[:2] == b"PK"]
+        assert len(files) == 1 and str(b) in str(files[0])
+        ws = load_workbook(BytesIO(files[0].read_bytes())).active
+        cells = {c.value: c for row in ws.iter_rows() for c in row if isinstance(c.value, str)}
+        assert any(v.startswith("Annual return (GSTR-9) worksheet") for v in cells)
+        assert any("not been confirmed by a CA" in v for v in cells)
+        assert "Not counted: Apr 2026 is not in Kartaa." in cells
+        b2b = next(c for v, c in cells.items() if v.startswith("4B "))
+        assert [ws.cell(row=b2b.row, column=n).value for n in (2, 4, 5)] == [2000, 180, 180]
+        itc = next(c for v, c in cells.items() if v.startswith("6A "))
+        assert (ws.cell(row=itc.row, column=2).value, ws.cell(row=itc.row, column=3).value) == (None, 50)
+        assert all(c.data_type != "f" for row in ws.iter_rows() for c in row)  # never a formula
+    finally:
+        set_store(None)

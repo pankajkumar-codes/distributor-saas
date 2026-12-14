@@ -47,7 +47,7 @@ In v1, per GSTIN and financial year (April to March):
    portal's pre-filled ones; a difference means a month was filed differently from Kartaa's books.
 4. **Record the outcome**: filed (date and ARN) or not required (the turnover answer). Recorded once per year,
    audited, and changed only by a new dated record with a reason (rule 9: no silent change).
-5. Download the worksheet as Excel (part 2).
+5. Download the worksheet as Excel: the same figures, numbers and text only, with what was left out listed at the top.
 
 Not in v1: a file for the GSTR-9 offline tool (no published layout is on file), typed cells for Tables 5 to 16,
 GSTR-9A, GSTR-9C, late fee, filing on the portal, and any change to GSTR-1 or GSTR-3B.
