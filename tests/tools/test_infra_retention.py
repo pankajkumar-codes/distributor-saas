@@ -39,12 +39,17 @@ def test_raw_upload_keep_days_in_refdata_equals_the_bucket_lifecycle():
     offers a file that is gone, or says a file is gone while it is still kept (TD-18, R1-M3).
     Change both together, and the CA's answer on the period moves both."""
     refdata = (ROOT / "refdata" / "values" / "imports.yaml").read_text()
-    m = re.search(r'- key: imports\.upload\.keep_days\n\s+value: "(\d+)"', refdata)
-    assert m, "refdata imports.upload.keep_days not found"
+    # Dated rows: the one with the latest valid_from is in force (D-158 added 730 after the first 90).
+    rows = re.findall(r'- key: imports\.upload\.keep_days\n\s+value: "(\d+)"\n(?:\s+\S.*\n)*?\s+valid_from: (\d{4}-\d{2}-\d{2})', refdata)
+    assert rows, "refdata imports.upload.keep_days not found"
+    in_force = max(rows, key=lambda r: r[1])[0]
     storage = (ROOT / "infra" / "modules" / "storage" / "main.tf").read_text()
     t = re.search(r'variable "upload_retention_days" \{.*?default\s*=\s*(\d+)', storage, re.S)
     assert t, "upload_retention_days default not found"
-    assert m.group(1) == t.group(1), "refdata imports.upload.keep_days and Terraform upload_retention_days differ"
+    assert in_force == t.group(1), "refdata imports.upload.keep_days and Terraform upload_retention_days differ"
+    # No file may go before the annual return due date for its year: uploaded 1 April at the earliest, GSTR-9 due
+    # 31 December of the next year (rule 80(1)), 640 days later at most (#704).
+    assert int(in_force) >= 640 + 90, "uploads must outlive the annual return due date by at least 90 days"
     # A tfvars example or env that overrides the variable would let them drift without this test seeing it.
     for tf in (ROOT / "infra").rglob("*"):
         if tf.is_file() and tf.suffix in (".tf", ".example", ".tfvars") and tf != ROOT / "infra" / "modules" / "storage" / "main.tf":

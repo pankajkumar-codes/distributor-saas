@@ -219,8 +219,8 @@ Every row in `refdata/` is `provisional`. Before go-live:
   - **Period (PO):** `sales.draft_keep_days` = 180 is LLD-4's proposal, provisional.
   - **Which clock (PO):** "open longer than N days" is built as N days since the draft's **last save** (`updated_at`), so a draft still being worked on is never deleted; counting from creation would delete drafts edited last week. Opening or previewing a draft is not a save and does not reset the clock. Drafts are not GST records, so there is no statutory floor.
   - **Telling the user:** nothing warns before a draft goes. A "drafts older than N days are deleted" note on the drafts list is the designer's call.
-- `retention.purge_uploads()` is built (R1-M3, TD-18) and ships **disabled** (`retention.purge_uploads.enabled`); the daily run calls it after `purge_drafts`. It expires stale pending uploads (`imports.upload.pending_minutes`, 60) and marks raw files gone after `imports.upload.keep_days` (90); the object is deleted by the bucket lifecycle (Terraform `upload_retention_days`, 90). Still open:
-  - **Period (PO/CA):** 90 days is TD-18's figure and the CA may change it; if so change the refdata row and the Terraform variable together.
+- `retention.purge_uploads()` is built (R1-M3, TD-18) and ships **disabled** (`retention.purge_uploads.enabled`); the daily run calls it after `purge_drafts`. It expires stale pending uploads (`imports.upload.pending_minutes`, 60) and marks raw files gone after `imports.upload.keep_days` (730 since D-158; 90 before); the object is deleted by the bucket lifecycle (Terraform `upload_retention_days`, 730). Still open:
+  - **Period (Pankaj, 2026-12-14, D-158):** files go only after the annual GST return. 730 days from upload is the interim rule; the GSTR-9 build replaces it with a rule tied to the annual return. Change the refdata row and the Terraform variable together.
   - **Records vs raw files:** import rows and decisions are kept after the raw file goes (they are not statutory GST records; whether they need their own limit is for the CA sheet).
 - A job whose last SQS message is lost while `failed_retryable` stays there; the outbox sweep only resends unsent rows. The DLQ alarm covers exhausted messages, not this. A "stuck jobs" sweep can come with the alarms (TD-24).
 - The real-S3 policy checks (limit + 1 byte, other key, after 5 minutes, other KMS key) are QA's staging checks (HLD §6.5); the local store only mirrors them.
@@ -502,7 +502,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 
 - **OQ-LOG-1 (Lawyer):** confirm the two periods D-155 relies on (CERT-In 180 days; DPDP Rules 2025 rule 6, one year) and whether rule 8(3) asks for more than logs.
 - **OQ-LOG-2 (Staff, then Pankaj for the cost):** CERT-In asks for logs of all systems. Database (PostgreSQL) logs and the AWS account activity trail (CloudTrail) are kept only for AWS's defaults. Scope and price keeping them for the same period.
-- **OQ-LOG-3 (Pankaj):** the privacy draft says uploaded files are deleted after 90 days, but `retention.purge_uploads.enabled` and the retention schedules ship switched off, so nothing is deleted in production today. Either switch the rule on (an irreversible delete, his approval) or change the draft.
+- **OQ-LOG-3 (answered 2026-12-14, D-158):** the bucket lifecycle deletes uploaded files by age whether or not `retention.purge_uploads.enabled` is on; only the database marker is off. Pankaj chose to delete files only after the annual GST return, so the age is 730 days (#704). The marker rule and the retention schedules stay off: no file reaches that age before December 2028, and the GSTR-9 build is to replace the fixed age.
 
 ## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
 - **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
@@ -511,5 +511,5 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **Size of the ZIP:** now capped at `account.data_export.max_bytes` (300 MB, `too_large`); splitting by financial year is still open.
 - **Free month credit:** stored only. The payments milestone must apply `identity.retention_credits` when paid plans start, and decide whether a credit survives an undo-then-close.
 - **Phone numbers of closing owners** are kept in `identity.closure_requests` until erasure (part 3 removes them with the business).
-- **Upload purge still off**: `retention.purge_uploads.enabled` is false in production, so the privacy draft's 90-day deletion of raw uploads is not running (question with Pankaj in the legal thread).
+- **Upload purge**: the bucket deletes raw uploads by age (730 days since D-158, #704); the database marker rule `retention.purge_uploads.enabled` is still false. See OQ-LOG-3.
 
