@@ -82,6 +82,11 @@ def test_the_ai_bill_reader_is_on_in_prod_with_the_india_profile_on_the_worker_o
     assert "bill_reader_profile" not in emulator, "the emulator gets no reader and no bedrock-runtime endpoint"
 
 
+def test_ai_reading_of_own_sales_invoices_is_on_only_from_the_date_pankaj_approved_it():
+    """#732 shipped it off; Pankaj asked for every available feature on (#735). It reads with the same India profile."""
+    assert _history("imports", "imports.own_invoices.ai_reader_enabled") == [("2017-07-01", "false"), (SWITCHED_ON, "true")]
+
+
 def test_no_demo_debug_or_fake_switch_in_the_deployed_stack():
     for name in ("DEMO_READERS", "DEMO_AUTH_STATE_FILE", "GSTIN_LOOKUP_PROVIDER", "DEBUG"):
         assert not re.search(rf"\b{name}\b", INFRA), f"{name} must not be set by Terraform for a deployed environment"

@@ -1801,3 +1801,16 @@
   source_title: "#732: mapped as the seller confirmed it, exactly like the Excel template (R1-M7 decision 2); tax arithmetic and rates are never decided here"
   last_checked: 2026-12-14
   status: provisional
+
+# Production switch-on (#735): Pankaj asked on 2026-12-14 to turn on every available feature; the "false" row above
+# stays as the history. Reads use the bill reader's India profile, wired in prod by #717.
+- key: imports.own_invoices.ai_reader_enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/735
+  source_title: "Pankaj 2026-12-14: make all available features on"
+  last_checked: 2026-12-15
+  status: provisional
+  note: "The Photos and scans of your invoices card is shown on Upload your reports; each invoice the AI reads is checked and confirmed by the seller before it reaches GSTR-1."
