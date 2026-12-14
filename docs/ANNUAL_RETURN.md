@@ -17,11 +17,14 @@ today adds up twelve months by hand, and a seller who need not file has no way t
 | Records are kept 72 months from the annual return due date; the duty is the registered person's | CGST s.35, s.36; same answer | Expert confirmed |
 | Every GSTR-1/IFF and GSTR-3B of the year must be filed before GSTR-9 can be filed; the return is per GSTIN | Portal FAQ on GSTR-9, Q9, Q15, Q16 (`team/gst-portal-expert/GSTR9-annual-return.md`) | Portal expert, from the tutorial pack |
 | The portal pre-fills Tables 4 and 5 (editable) and 6A, 8A and 9 (locked, except Table 9 tax payable). Table 17 (HSN of outward supplies) is typed by the taxpayer and the portal will not compute liabilities without it. A filed GSTR-9 cannot be revised | Portal FAQ Q19-21, Q32, Q46; manual 13, 14.11, A.12 | Portal expert, from the tutorial pack |
-| Aggregate turnover up to Rs 2 crore need not file GSTR-9, from FY 2024-25 | Notification 15/2025-Central Tax, read from tax-firm summaries only | **Unverified** |
+| Aggregate turnover of the year up to Rs 2 crore (for the whole PAN) need not file GSTR-9 for that year, from FY 2024-25 | Notification 15/2025-Central Tax (17 Sep 2025); GST CA expert, `team/program-lead/ca-notifications-2025-26-review-v1.md` | Expert confirmed (#719) |
+| The form changed from FY 2024-25: rows 6A1, 6A2, 7A1, 7A2, 8H1; Table 9 has penalty and other rows and a difference column; Table 7 is entered row by row; Tables 10 to 13 cover items reported in next year's April to October returns filed by 30 November, and 12 and 13 must be filled | Notification 13/2025-Central Tax; same review | Expert confirmed (#719) |
+| The notes that make Tables 5D to 5F, 5H to 5K, 6B to 6D, 15, 16, 17 and 18 optional are extended to FY 2025-26 onwards | Notification 05/2026-Central Tax; same review | Year list confirmed; what each note allows is **not on file**, so no table is called optional and Table 17 stays required |
 | GSTR-9A is for composition taxpayers; GSTR-9C applies above Rs 5 crore | Portal FAQ Q2, Q3; threshold from summaries | 9C threshold **unverified** |
 
 Nothing unverified is stated to a customer as a fact. The exemption is shown as "the government has said ... check the
-current notification or ask your CA", and the turnover answer is the customer's own.
+current notification or ask your CA", without the "not checked" chip now that the notification is read, and the
+turnover answer is the customer's own.
 
 ## 3. Who it is for
 
@@ -62,12 +65,14 @@ GSTR-9A, GSTR-9C, late fee, filing on the portal, and any change to GSTR-1 or GS
 | 4I, 4J | credit notes and debit notes to registered buyers (CDNR) | |
 | 4K, 4L | none | amendments |
 | 5 | none | exempt, nil-rated, non-GST |
-| 6A | sum of GSTR-3B Table 4A as entered in Kartaa | |
+| 6A | sum of GSTR-3B Table 4A as entered in Kartaa; the total to compare with 6A1 + 6A2 on the portal | the 6A1 / 6A2 split |
 | 6B to 6M | none | inputs / capital goods / services split |
-| 7 | sum of GSTR-3B Table 4B, total only | split by rule |
-| 8A | none | from GSTR-2B on the portal |
-| 9 payable | sum of GSTR-3B Table 3.1(a) + (b) + (d) tax by head | paid in cash and through ITC |
-| 10 to 16 | none | next-year corrections, refunds, demands |
+| 7 | sum of GSTR-3B Table 4B, total only | the rows 7A to 7H, with 7A1 (rule 37A) and 7A2 (rule 38); the portal needs them row by row |
+| 8A | none | from GSTR-2B on the portal; row 8H1 is new |
+| 9 payable | sum of GSTR-3B Table 3.1(a) + (b) + (d) tax by head | paid in cash and through ITC, interest, late fee, penalty, other, and the difference column |
+| 10, 11 | none | supplies of the year, or tax added or reduced, reported in next year's April to October GSTR-1 / IFF filed by 30 November |
+| 12, 13 | none | ITC of the year reversed (12) or taken (13) in next year's April to October GSTR-3B filed by 30 November; both must be filled |
+| 14 to 16 | none | tax paid on those corrections, refunds, demands, other details |
 | 17 | GSTR-1 Table 12 rows of the year, per HSN, UQC and rate | |
 | 18 | none | HSN of inward supplies |
 
@@ -77,6 +82,12 @@ total, Table 9 payable as 3.1(a) + (b) + (d), and Table 17 from Table 12 are rig
 differences, not the source of the return; no table is labelled "optional" (not in the documents). The GSTR-9 form
 and its instructions are not in the expert's documents, so the points resting on form wording are from memory: the
 mapping stays **provisional** until the form text or a human CA confirms it.
+
+GST CA expert, 2026-12-14, after reading the 2025-26 notifications
+(`team/program-lead/ca-notifications-2025-26-review-v1.md`, #719): the rows above marked with 6A1 / 6A2, 7A1 / 7A2,
+8H1, the Table 9 additions and Tables 10 to 13 follow Notification 13/2025-Central Tax, for FY 2024-25 onwards. The
+worksheet wording follows that form (`BUILDER_VERSION` ar-2); no figure changed. Kartaa holds next year's GSTR-1 and
+GSTR-3B worksheets, so Tables 10 to 13 could be worked out later; for now the seller types them on the portal.
 
 The worksheet prints each mapping's status beside the table. When the expert confirms a mapping, only its status
 changes; when the expert corrects one, the builder version changes with it.
@@ -95,7 +106,7 @@ changes; when the expert corrects one, the builder version changes with it.
 - Due date: `annual.gstr9.due_month_day` (31 December after the year), or an extension row
   `annual.gstr9.due.extension.fyYYYY_YY` (all states) or the same with `.state_CODE` (one state wins). None is
   shipped: we do not invent extensions.
-- Exemption limit: `annual.gstr9.exempt_turnover_limit`, provisional (unverified), valid from FY 2024-25.
+- Exemption limit: `annual.gstr9.exempt_turnover_limit`, expert confirmed from Notification 15/2025-Central Tax (#719), valid from FY 2024-25.
 - The turnover answer and an outcome can be recorded once the year has ended. "Filed" needs the filing date (not before 1 April after the
   year, not in the future) and the ARN (not empty; format not checked, the portal pack does not document it).
 - Marking "filed" while some months are not marked filed in Kartaa is allowed with a warning, because those months
@@ -153,7 +164,7 @@ the law makes them keep their own records for 72 months, exempt or not, so they 
 ## 10. Open questions
 
 - OQ-AR-1: every mapping in §5 (GST CA expert, then a human CA before paid launch).
-- OQ-AR-2: Notification 15/2025-CT and 16/2025-CT text (exemption, FY 2024-25 table changes) from the official source.
-- OQ-AR-3: which tables are optional for the year being prepared.
+- OQ-AR-2: answered on 2026-12-14 (#719). Notification 15/2025-CT (exemption) and 13/2025-CT (FY 2024-25 table changes) were read by the GST CA expert.
+- OQ-AR-3: which tables are optional for the year being prepared. Notification 05/2026-CT gives the table list for FY 2025-26 onwards; what each note allows is still not on file.
 - OQ-AR-4: the GSTR-9 offline tool layout, if a file is wanted later.
 - OQ-AR-5: answered by Pankaj on 2026-12-14 (§8).

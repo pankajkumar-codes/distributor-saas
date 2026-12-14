@@ -179,7 +179,7 @@ def test_the_worksheet_adds_only_filed_returns_and_lists_what_is_left_out(year):
     assert months["Apr 2026"] == ("not_in_kartaa", "not_in_kartaa")
     assert months["Oct 2026"] == ("filed", "filed") and months["Dec 2026"] == ("not_filed", "not_filed")
     assert "Apr 2026 is not in Kartaa" in d["not_counted"] and "Dec 2026 GSTR-1 is not marked filed" in d["not_counted"]
-    assert (d["exempt_limit"], d["exempt_limit_confirmed"], d["turnover_band"]) == ("20000000", False, None)
+    assert (d["exempt_limit"], d["exempt_limit_confirmed"], d["turnover_band"]) == ("20000000", True, None)
 
 
 def test_an_unlocked_return_stops_counting(year):
