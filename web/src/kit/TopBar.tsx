@@ -130,7 +130,9 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
               );
             })}
           </nav>
-          <p className="side-foot">© {new Date().getFullYear()} Kartaa</p>
+          <p className="side-foot">
+            © {new Date().getFullYear()} Kartaa · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+          </p>
         </aside>
       )}
       <header className={base ? "top top-app" : "top"}>

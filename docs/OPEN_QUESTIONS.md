@@ -528,6 +528,14 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AR-6 (Pankaj, when he turns GSTR-9 on):** the hold cannot keep a file past the bucket's two-year age rule (D-158). If a seller with an open notice needs longer, the age rule needs an exception for held years, which is not built.
 - **OQ-AR-7 (ops, first staging or production run):** `annual_file_cleanup` lists and deletes objects in S3; it is tested against the local object store and a stand-in S3 client only, not against a real bucket.
 
+
+## Legal pages (#718, `docs/LEGAL_PAGES.md`)
+
+- **OQ-LEGAL-1 (Pankaj, BLOCKS THE PUBLIC LAUNCH):** the operator details on `/privacy`, `/terms` and the landing footer are stand-ins he gave on 2026-12-14 for the invited test launch ("just a placeholder details for now. Should be finalised before actual launch"): operator name and address (3YP Solutions, Sohna), Grievance Officer (Pankaj Kumar, Founder), courts (Sohna, Haryana). Before Kartaa opens beyond invited customers he gives the final ones (they depend on the legal entity he chooses with a CA) and `OPERATOR` in `web/src/screens/legal/legalContent.ts` and `legal_entity` in `landing/site.config.json` are changed together. Remind him when a go-live date is set.
+- **OQ-LEGAL-2 (human lawyer, before the paid launch):** review both pages. Points written without a lawyer: the liability limit (fees of the last 3 months, or Rs 1,000), "if we close a business, the same 30 days to download", erasing invoices on day 30 at the customer's instruction while the customer still owes CGST section 36 record keeping, whether courts at Sohna can be named as exclusive, the DPDP Act wording, and whether sign-up needs a recorded consent (today it is a sentence with links; nothing is stored beyond the sign-up itself).
+- **OQ-LEGAL-3 (Pankaj, before paid plans):** prices, GST on our fees (only after the operator has a GSTIN), the payment provider, and the refund rules are deliberately not on the terms page. It promises 30 days' email notice of prices and payment and refund terms. They are added, with the provider named in the privacy policy, in the change that starts paid plans.
+- **OQ-LEGAL-4:** the pages are the app's own routes, so a page that leans on a switch (list in `docs/LEGAL_PAGES.md`) must be edited in the same change that turns that switch off or on.
+
 ## GST notifications 2025-26 (#720 to #723, D-166)
 
 - **OQ-NT-1 (human CA):** does a credit note issued on or after 1 Nov 2026 for a discount on a sale made before that date reduce value under the new s.15(3)(b)? Finance Act 2026 has no transition clause in the extract on file, so Kartaa offers the discount reason only on invoices dated from 1 Nov 2026 (`credit_note.discount_reason.enabled`, provisional).
