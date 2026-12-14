@@ -6,6 +6,7 @@ routes, the table, its constraints and insert-only guard, the audit rows and row
 
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import pytest
@@ -272,3 +273,24 @@ def test_the_records_cannot_be_edited_or_removed(year):
         with pytest.raises(DBAPIError), pg.owner.begin() as c:
             c.execute(text(sql))
     assert scalar(pg.owner, "select arn from filing.annual_return_events") == "AA1"
+
+
+def test_two_writers_at_once_give_one_outcome_and_unbroken_numbers(year):
+    pg, b = year
+
+    def file_it(i):
+        return post(pg, b, f"/{FY}/filed", {"filed_on": "2027-04-10", "arn": f"AA190427000001{i}"}).status_code
+
+    with ThreadPoolExecutor(4) as ex:
+        assert sorted(ex.map(file_it, range(4))) == [200, 409, 409, 409]
+    assert scalar(pg.owner, "select array_agg(seq order by seq) from filing.annual_return_events") == [1]
+
+    def answer(i):
+        return post(pg, b, "/2026-27/reopen" if i == 0 else f"/{FY}/turnover", {"reason": "again"} if i == 0 else
+                    {"band": "above_limit" if i % 2 else "up_to_limit"}).status_code  # fmt: skip
+
+    assert answer(0) == 200
+    with ThreadPoolExecutor(4) as ex:
+        assert set(ex.map(answer, range(1, 9))) == {200}
+    seqs = scalar(pg.owner, "select array_agg(seq order by seq) from filing.annual_return_events")
+    assert seqs == list(range(1, len(seqs) + 1)) and len(seqs) >= 3

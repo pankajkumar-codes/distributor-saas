@@ -70,6 +70,9 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "support.revoke": ("Ended support access", "support"),
     "audit.export": ("Exported the audit log", "team_settings"),
     "business.data_export": ("Downloaded all the business's data", "team_settings"),
+    "business.closing_started": ("Asked to close the business", "team_settings"),
+    "business.closing_undone": ("Undid closing the business", "team_settings"),
+    "business.retention_offer_accepted": ("Accepted a free month to stay", "team_settings"),
     # Catalog (LLD-3 §9). Products sit with invoices: the filter groups are the four
     # LLD-2 §7 names, and products are what invoices are made of.
     "product.created": ("Added a product", "invoices"),

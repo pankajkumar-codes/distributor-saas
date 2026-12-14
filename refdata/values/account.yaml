@@ -33,3 +33,68 @@
   last_checked: 2026-12-14
   status: provisional
   note: "Bounds one export's work; the README says how many PDFs are still to come, and the next export picks them up."
+
+- key: account.closure.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Pankaj 2026-12-14: close account in Settings, with exit survey, retention offer and a 30-day window"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "While false the closure routes answer 404 and Settings shows no Close card. Needs account.data_export.enabled too (closing needs a recent download). The demo turns both on with ./demo.sh --account."
+
+- key: account.closure.window_days
+  value: "30"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Privacy policy draft v3 (issue #699): after you close your account you have 30 days to download your data"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Days between closing and erasure. Pankaj 2026-12-14: erasure runs at the end without a team approval; the window is the team's time to email or call."
+
+- key: account.closure.export_max_age_days
+  value: "7"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: team/docs/lld-6.md
+  source_title: "LLD-6 §5.2: closing needs an export finished within the last 7 days"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: account.offer.months
+  value: "1"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Pankaj 2026-12-14: offer like 1 month free filing to an owner who tries to delete the account"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Stored as a retention credit while Kartaa is free for now (D-074); the payments milestone applies it."
+
+- key: account.offer.max_per_year
+  value: "2"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Pankaj 2026-12-14: capped at 2 free filings in a year if the user tries to delete the account within a year"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Counted over the last 365 days per business. At the cap the closing page shows no offer."
+
+- key: account.data_export.max_bytes
+  value: "300000000"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Staff review of PR #702: bound the ZIP by the worker's memory (1,024 MB) and /tmp (512 MB)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "A bigger ZIP fails with too_large and the screen says to contact support; splitting by financial year is the next step if real businesses reach it."

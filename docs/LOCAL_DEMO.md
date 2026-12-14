@@ -145,6 +145,13 @@ Off in the product until Pankaj turns it on (#699, D-156, `docs/ACCOUNT_CLOSURE.
 the switch in this throwaway database and nowhere else. The demo renders PDFs locally, so prepare again after a
 minute to see them in `sales/pdf/`.
 
+The same switch turns on **Close this business** (#699 part 2, D-157) at the bottom of **Settings > Your data**:
+download first, tick a reason, optionally take the free month (the page then stops), tick "Call me" with a number,
+type the business name, close. The business is then read only for its owner and hidden from other members; **Undo
+closing** opens it again. If you signed in more than 10 minutes ago, the page asks you to sign in again first. The
+emails (to you and to support) are in the demo's mail
+file (`./demo.sh codes`). Nothing is erased yet: that is part 3.
+
 ### Trying payments received, money owed and reminders
 
 Payments are **off in the product** until Pankaj turns them on after testing (#599, D-137, `docs/PAYMENTS.md`). To try

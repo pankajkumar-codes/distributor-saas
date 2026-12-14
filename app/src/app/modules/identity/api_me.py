@@ -35,6 +35,7 @@ class MyBusiness(BaseModel):
     display_name: str
     gstin: str | None
     role: Literal["owner", "admin", "billing", "ca"]
+    closing: bool = False  # issue #699: the owner asked to close it; read only until erased or undone
 
 
 class Features(BaseModel):
@@ -50,6 +51,7 @@ class Features(BaseModel):
     amazon_returns: bool = False  # every Amazon MTR profile's treatment_confirmed: Amazon rows can go into a return
     due_reminders: bool = False  # filing.due_reminders.enabled (D-143): shows the owner's on/off setting (#622)
     data_export: bool = False  # account.data_export.enabled (#699): the "Download all your data" card
+    account_closure: bool = False  # account.closure.enabled (#699): Close this business
 
 
 # Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
@@ -66,6 +68,7 @@ FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
     ),
     "due_reminders": ("filing.due_reminders.enabled",),
     "data_export": ("account.data_export.enabled",),
+    "account_closure": ("account.data_export.enabled", "account.closure.enabled"),
 }
 
 
@@ -267,7 +270,8 @@ def my_businesses(uow: MeUoW, clock: Annotated[Clock, Depends(get_clock)]) -> My
     uow.become_read_only()
     return MyBusinessesOut(
         businesses=[
-            MyBusiness(business_id=str(m.business_id), display_name=m.display_name, gstin=m.gstin, role=m.role)
+            MyBusiness(business_id=str(m.business_id), display_name=m.display_name, gstin=m.gstin, role=m.role,
+                       closing=m.closing)
             for m in list_my_businesses(uow.tx, uow.principal.user_id)
         ],
         is_support=is_support,

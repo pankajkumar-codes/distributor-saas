@@ -63,6 +63,10 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "audit.export": frozenset({"kind", "actor", "from", "to"}),
     # "Download all your data" (issue #699): who asked and when is the row itself; no figures.
     "business.data_export": frozenset(),
+    # Closing a business (issue #699): survey codes and choices, never the comment or the phone number.
+    "business.closing_started": frozenset({"reasons", "call_me", "offer_shown", "erase_after"}),
+    "business.closing_undone": frozenset(),
+    "business.retention_offer_accepted": frozenset({"months"}),
     # Reason-required actions (permissions.yaml); their data keys come with their slices.
     **{action: frozenset() for action in REASON_REQUIRED},
     # Catalog (LLD-3 §9): IDs, product codes, changed field names and GST rate values only.

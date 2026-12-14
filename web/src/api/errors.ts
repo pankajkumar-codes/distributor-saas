@@ -119,6 +119,15 @@ const BY_CODE: Record<string, string> = {
   already_submitted: "This IFF is already marked submitted.",
   not_submitted: "This IFF is not marked submitted.",
   no_file: "No file was kept for this return.",
+  // Closing a business (issue #699)
+  business_closing: "This business is closing, so nothing can be changed. Undo the closing in Settings › Your data to make changes.",
+  export_required: "Download all your data first. The download must be from the last 7 days.",
+  name_mismatch: "Type the business name exactly as it is shown.",
+  reasons_required: "Choose at least one reason.",
+  phone_required: "Give a phone number to call, or untick the call option.",
+  already_closing: "This business is already closing.",
+  not_closing: "This business is not closing.",
+  offer_not_available: "This business has already had the most free months for this year.",
 };
 
 export const SLOW_SERVER = "The server is taking too long to answer. Try again in a moment.";
