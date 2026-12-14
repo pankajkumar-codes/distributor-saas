@@ -58,7 +58,7 @@ def rate_on(rows: list[RateRow], on: date, warning_days: int) -> RateOn | None:
 
 
 def allowed_rates(tx: Session, on: date) -> frozenset[Decimal]:
-    """The GST rates a taxable product's rate row may carry on `on` (refdata gst.rate_values,
+    """The GST rates a taxable product's rate row may carry on `on` (refdata gst.allowed_rates,
     L3-4). The list only catches typos; it never says which rate fits a product."""
     return frozenset(gst_rates(tx, on))
 

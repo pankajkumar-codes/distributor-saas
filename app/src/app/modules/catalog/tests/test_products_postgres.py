@@ -82,7 +82,9 @@ def test_create_and_read_a_product_with_its_first_rate(shop):
     [
         ("18", "2025-10-01", 201, None),
         ("12", "2025-09-21", 201, None),  # the old regime
-        ("12", "2025-09-22", 422, "rate_not_allowed"),
+        ("12", "2025-09-22", 201, None),  # bricks and tiles, 14/2025-CT(Rate) (#727)
+        ("12", "2026-02-01", 201, None),
+        ("6", "2026-02-01", 201, None),  # kept, with an invoice warning (OQ-NT-4)
         ("40", "2025-09-21", 422, "rate_not_allowed"),
         ("28", "2026-01-31", 201, None),
         ("28", "2026-02-01", 422, "rate_not_allowed"),
@@ -609,7 +611,7 @@ def test_the_rate_picker_lists_the_loaded_rates_as_strings(shop):  # refdata GET
     assert r.status_code == 200, r.text
     with pg.owner.connect() as c:
         loaded = c.execute(text(
-            "select value from refdata.values where key = 'gst.rate_values' and valid_from <= :d"
+            "select value from refdata.values where key = 'gst.allowed_rates' and valid_from <= :d"
             " and (valid_to is null or :d < valid_to)"), {"d": TODAY}).scalar_one()
     body = r.json()
     assert body["on"] == TODAY.isoformat()

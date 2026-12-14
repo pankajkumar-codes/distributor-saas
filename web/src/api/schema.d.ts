@@ -3569,7 +3569,7 @@ export interface paths {
         /**
          * Get Gst Rates
          * @description The GST rates a product's rate may take on `on` (default: today in India), exactly
-         *     as loaded from refdata gst.rate_values, ascending. For the rate picker: it lists the
+         *     as loaded from refdata gst.allowed_rates, ascending. For the rate picker: it lists the
          *     rates, never suggests one (GC-P3). Empty before GST began.
          */
         get: operations["get_gst_rates_api_v1_refdata_gst_rates_get"];

@@ -6,10 +6,10 @@ them; they belong to nobody. Names say "(made up)" so nobody mistakes them for a
 
 HSN codes, GST rates and units are picked to give a spread of cases to test, not as tax advice: which
 HSN or rate fits a real product is the business's and its CA's call. Every rate is one refdata lists
-as a GST rate from RATE_FROM (gst.rate_values; 12% and 28% are no longer on that list).
+as a GST rate from RATE_FROM (gst.allowed_rates; 28% is no longer on that list).
 """
 
-RATE_FROM = "2026-02-01"  # the start of the current gst.rate_values row, so every rate below is accepted
+RATE_FROM = "2026-02-01"  # the start of the current gst.allowed_rates row, so every rate below is accepted
 
 # Each one tests a different place-of-supply / registration case. Codes are refdata state codes.
 CUSTOMERS = [
