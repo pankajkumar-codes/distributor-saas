@@ -8,7 +8,9 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: "http://localhost:5173", trace: "retain-on-failure" },
+  // Look C fades cards in (#685). The suite asks for reduced motion, so a check never reads a half-faded page; the
+  // specs that test motion itself (landing, look-c-auth) switch it back on with page.emulateMedia.
+  use: { baseURL: "http://localhost:5173", trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
   projects: [
     { name: "phone-360", use: { browserName: "chromium", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true } },
     { name: "desktop-1280", use: { browserName: "chromium", viewport: { width: 1280, height: 800 } } },

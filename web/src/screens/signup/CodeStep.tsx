@@ -91,7 +91,7 @@ export function CodeStep({ email, sentAt, password, onResent, onBack, onPassword
   const left = Math.min(CODE_TTL_MS, sentAt + CODE_TTL_MS - now);
 
   return (
-    <AuthPage>
+    <AuthPage side="steps" step={2}>
       <StepProgress step={2} title="Check your email" />
       <form onSubmit={submit} noValidate>
         <div className="card stack">

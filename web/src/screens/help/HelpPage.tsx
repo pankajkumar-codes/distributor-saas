@@ -111,7 +111,7 @@ export function HelpPage() {
   const { businessId } = useParams();
   if (!businessId) {
     return (
-      <AuthPage wide>
+      <AuthPage wide side="rail">
         <Body base={null} />
         <p className="help-back">
           <Link to="/">Back to Kartaa</Link>
