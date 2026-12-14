@@ -12,7 +12,7 @@ The two jobs run on the worker Lambda (1024 MB, 900 s). Peak memory is about the
 proportional to row counts, because classification reads only each table's header rows (an xlsx's shared-strings
 part is still read whole, so memory is bounded by the 100 MB cap, not by the header).
 Staging puts each file to the store before its row is written; if a later file fails, the rows roll back and the objects
-already put stay under keys no row points at until the bucket's upload expiry (730 days, D-157).
+already put stay under keys no row points at until the bucket's upload expiry (730 days, D-158).
 
 Every query filters `business_id` explicitly as well as relying on row-level security.
 """

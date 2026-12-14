@@ -373,7 +373,7 @@
   last_checked: 2026-11-13
   status: provisional
 
-# Two years, not 90 days (#704, D-157): Pankaj, 2026-12-14, "the files should be [deleted] after annual GST filing".
+# Two years, not 90 days (#704, D-158): Pankaj, 2026-12-14, "the files should be [deleted] after annual GST filing".
 # The row above stays as the history. The bucket lifecycle (Terraform upload_retention_days) must carry the same number.
 - key: imports.upload.keep_days
   value: "730"

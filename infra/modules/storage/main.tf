@@ -23,7 +23,7 @@ variable "noncurrent_version_days" {
   default     = 30
 }
 variable "upload_retention_days" {
-  description = "TD-18, D-157 (#704): raw uploads are deleted this many days after upload. 730, so that no file goes before the annual GST return due date for its year (31 December after the financial year, at most 640 days after upload). Must equal the refdata imports.upload.keep_days row in force, which marks the file gone in the database; tests/tools/test_infra_retention.py checks it."
+  description = "TD-18, D-158 (#704): raw uploads are deleted this many days after upload. 730, so that no file goes before the annual GST return due date for its year (31 December after the financial year, at most 640 days after upload). Must equal the refdata imports.upload.keep_days row in force, which marks the file gone in the database; tests/tools/test_infra_retention.py checks it."
   type        = number
   default     = 730
 }
@@ -98,7 +98,7 @@ resource "aws_s3_bucket_versioning" "objects" {
   }
 }
 
-# Raw uploads go 730 days after upload (TD-18, D-157), and their old version a day later, so
+# Raw uploads go 730 days after upload (TD-18, D-158), and their old version a day later, so
 # nothing of them outlives day 731. Render inputs go after a day, and their old version a
 # day after that. The other areas keep files and drop old versions.
 resource "aws_s3_bucket_lifecycle_configuration" "objects" {

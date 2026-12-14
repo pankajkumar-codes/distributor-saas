@@ -39,7 +39,7 @@ def test_raw_upload_keep_days_in_refdata_equals_the_bucket_lifecycle():
     offers a file that is gone, or says a file is gone while it is still kept (TD-18, R1-M3).
     Change both together, and the CA's answer on the period moves both."""
     refdata = (ROOT / "refdata" / "values" / "imports.yaml").read_text()
-    # Dated rows: the one with the latest valid_from is in force (D-157 added 730 after the first 90).
+    # Dated rows: the one with the latest valid_from is in force (D-158 added 730 after the first 90).
     rows = re.findall(r'- key: imports\.upload\.keep_days\n\s+value: "(\d+)"\n(?:\s+\S.*\n)*?\s+valid_from: (\d{4}-\d{2}-\d{2})', refdata)
     assert rows, "refdata imports.upload.keep_days not found"
     in_force = max(rows, key=lambda r: r[1])[0]
