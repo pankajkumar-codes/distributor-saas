@@ -138,6 +138,35 @@ forbidden_modules =
 ignore_imports =
     app.modules.*.tests.** -> app.api
 
+; Account actions (issue #699) compose modules through their interfaces only, like Home.
+[importlinter:contract:account-uses-interfaces]
+name = app.account imports modules only through their interface packages
+type = forbidden
+source_modules =
+    app.account
+forbidden_modules =
+    app.modules.identity
+    app.modules.business
+    app.modules.imports
+    app.modules.filing
+    app.modules.sales
+    app.modules.catalog
+    app.api
+    app.worker
+allow_indirect_imports = True
+ignore_imports =
+    app.account.** -> app.modules.*.interface
+
+[importlinter:contract:account-is-a-leaf]
+name = No module imports app.account
+type = forbidden
+source_modules =
+    app.modules
+forbidden_modules =
+    app.account
+ignore_imports =
+    app.modules.*.tests.** -> app.api
+
 [importlinter:contract:platform-common-standalone]
 name = platform_common imports nothing from the app or the migrator
 type = forbidden

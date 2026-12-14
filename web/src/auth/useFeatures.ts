@@ -14,6 +14,7 @@ export const FEATURES_OFF: Features = {
   bill_reader: false,
   amazon_returns: false,
   due_reminders: false,
+  data_export: false,
 };
 
 /**

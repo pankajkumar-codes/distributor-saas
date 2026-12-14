@@ -503,3 +503,11 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-LOG-1 (Lawyer):** confirm the two periods D-155 relies on (CERT-In 180 days; DPDP Rules 2025 rule 6, one year) and whether rule 8(3) asks for more than logs.
 - **OQ-LOG-2 (Staff, then Pankaj for the cost):** CERT-In asks for logs of all systems. Database (PostgreSQL) logs and the AWS account activity trail (CloudTrail) are kept only for AWS's defaults. Scope and price keeping them for the same period.
 - **OQ-LOG-3 (Pankaj):** the privacy draft says uploaded files are deleted after 90 days, but `retention.purge_uploads.enabled` and the retention schedules ship switched off, so nothing is deleted in production today. Either switch the rule on (an irreversible delete, his approval) or change the draft.
+
+## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
+- **Size of one export.** The ZIP is built in the worker's memory in one job. A business with many thousands of documents and bills may need the export split by financial year (LLD-6 §5.1 proposed 5,000 documents per part). Measure with real data before switching it on for large tenants.
+- **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
+- **Erasure of invoices and filed returns after closing** (see "Snapshot retention and erasure" above): Pankaj to choose between erasing on day 30 and keeping them 72 months; the terms draft says Kartaa is not the record keeper.
+- **Team approval before erasure**: Pankaj asked for a confirm step by email or call, a retention offer and an exit survey. Whether erasure waits for a person on our side or runs on day 30 is his choice (DPDP limits delaying an erasure request).
+- **Upload purge still off**: `retention.purge_uploads.enabled` is false in production, so the privacy draft's 90-day deletion of raw uploads is not running (question with Pankaj in the legal thread).
+

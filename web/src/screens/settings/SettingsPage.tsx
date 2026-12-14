@@ -17,6 +17,7 @@ import { TopBar } from "../../kit/TopBar";
 import { BAND_OPTIONS } from "../onboarding/BusinessPage";
 import { TEAM_MANAGERS } from "../team/TeamPage";
 import { AUDIT_VIEWERS } from "./AuditPage";
+import { DATA_EXPORTERS } from "./DataPage";
 import { CompanyPage, EDITORS } from "./CompanyPage";
 import { FilingPage, FREQUENCY_LABEL } from "./FilingPage";
 import { PlatformsSection } from "./PlatformsSection";
@@ -176,6 +177,11 @@ export function SettingsPage() {
         {AUDIT_VIEWERS.has(business.role) && (
           <li>
             <Link to={`${base}/audit`}>Audit log</Link>
+          </li>
+        )}
+        {member && features.data_export && DATA_EXPORTERS.has(business.role) && (
+          <li>
+            <Link to={`${base}/data`}>Your data</Link>
           </li>
         )}
         {member && (

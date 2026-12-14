@@ -7,6 +7,7 @@
   .\demo.ps1 -Finalize  start with finalize and live numbering available (an owner turns live on in Settings)
   .\demo.ps1 -CaWorkspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
   .\demo.ps1 -Gstr2b    start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
+  .\demo.ps1 -Account   start with Settings > Your data (download all your data, #699) on
   .\demo.ps1 -Payments  start with payments received, money owed, reminders and the UPI QR on (#599); combine with -Finalize
   .\demo.ps1 -Signature  start with the optional invoice signature on (Settings > Invoice signature); combine with -Finalize
   .\demo.ps1 -Logo     start with the optional invoice logo on (Settings > Invoice logo); combine with -Finalize
@@ -34,7 +35,8 @@ param(
     [switch]$Payments,
     [switch]$Signature,
     [switch]$Logo,
-    [switch]$Payouts
+    [switch]$Payouts,
+    [switch]$Account
 )
 
 Set-Location -Path $PSScriptRoot
@@ -120,6 +122,11 @@ switch ($Command.ToLower()) {
             if ($LASTEXITCODE -ne 0) { Stop-Here "Switching payout files on failed." "Run '.\demo.ps1 stop' and start again without -Payouts." }
             Say "Reading Meesho payment files is on in this demo only (#647)." Yellow
             Say "There is no screen yet: the next part adds the Payouts page. The API is under /api/v1/b/{id}/payouts." Yellow
+        }
+        if ($Account) {
+            Get-Content -Raw "demo\enable-account.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
+            if ($LASTEXITCODE -ne 0) { Stop-Here "Switching Your data on failed." "Run '.\demo.ps1 stop' and start again without -Account." }
+            Say "Download all your data is on in this demo only: Settings > Your data (owner)." Yellow
         }
         if ($Payments) {
             Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null

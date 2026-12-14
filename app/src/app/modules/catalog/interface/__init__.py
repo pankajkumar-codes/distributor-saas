@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.modules.refdata import value_on
 from platform_common.errors import Conflict, Deny
 
+from ..data_export import export_tables
 from ..inventory import (
     ConfirmedPurchaseLine,
     NewCatalogItem,
@@ -32,6 +33,7 @@ from ..rates import RateRow, rate_on
 _MINE = "business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 
 __all__ = [
+    "export_tables",
     "code_in_use",
     "Address",
     "ConfirmedPurchaseLine",

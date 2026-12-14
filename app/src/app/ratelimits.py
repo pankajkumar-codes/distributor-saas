@@ -52,6 +52,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/returns/{{instance_id}}/worksheet/pdf"): "render",
     # export (two are GETs that build the file on the spot)
     ("POST", f"{P}/audit-log/exports"): "export",
+    ("POST", f"{P}/data-exports"): "export",  # issue #699: the whole business in one ZIP
     ("POST", f"{P}/period-files"): "export",
     ("POST", f"{P}/returns/{{instance_id}}/exports"): "export",
     ("GET", f"{P}/returns/{{instance_id}}/worksheet/excel"): "export",

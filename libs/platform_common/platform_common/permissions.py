@@ -53,6 +53,7 @@ class Permission(str, enum.Enum):
     AUDIT_VIEW = "audit.view"
     SUPPORT_GRANT = "support.grant"
     JOBS_VIEW = "jobs.view"
+    BUSINESS_EXPORT = "business.export"
 
 
 def validate(data: dict) -> dict:

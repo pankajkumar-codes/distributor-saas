@@ -5,6 +5,7 @@
 #   ./demo.sh --finalize start with finalize and live numbering available (an owner turns live on in Settings)
 #   ./demo.sh --ca-workspace  start with the client view for accountants on, and a made-up accountant (ca@example.com)
 #   ./demo.sh --gstr2b   start with GSTR-2B matching switched on (Purchase invoices > Match with GSTR-2B; #597)
+#   ./demo.sh --account  start with Settings > Your data (download all your data, #699) on
 #   ./demo.sh --payments start with payments received, money owed, reminders and the UPI QR on (#599); combine with --finalize
 #   ./demo.sh --signature  start with the optional invoice signature on (Settings > Invoice signature); combine with --finalize
 #   ./demo.sh --logo     start with the optional invoice logo on (Settings > Invoice logo); combine with --finalize
@@ -61,6 +62,7 @@ CA_WORKSPACE=0
 SIGNATURE=0
 LOGO=0
 PAYOUTS=0
+ACCOUNT=0
 for arg in "$@"; do
   [ "$arg" = "--finalize" ] && FINALIZE=1
   [ "$arg" = "--payments" ] && PAYMENTS=1
@@ -69,9 +71,10 @@ for arg in "$@"; do
   [ "$arg" = "--signature" ] && SIGNATURE=1
   [ "$arg" = "--logo" ] && LOGO=1
   [ "$arg" = "--payouts" ] && PAYOUTS=1
+  [ "$arg" = "--account" ] && ACCOUNT=1
 done
 cmd="${1:-start}"
-case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature|--logo|--payouts) cmd=start ;; esac
+case "$cmd" in --finalize|--payments|--gstr2b|--ca-workspace|--signature|--logo|--payouts|--account) cmd=start ;; esac
 
 case "$cmd" in
   start)
@@ -104,6 +107,11 @@ case "$cmd" in
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payouts.sql >/dev/null \
         || die "Switching payout files on failed." "Run './demo.sh stop' and start again without --payouts, or send demo-logs.txt."
       printf '\nReading Meesho payment files is on in this demo only (#647).\nThere is no screen yet: the next part adds the Payouts page. The API is under /api/v1/b/{id}/payouts.\n'
+    fi
+    if [ "$ACCOUNT" = 1 ]; then
+      dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-account.sql >/dev/null \
+        || die "Switching Your data on failed." "Run './demo.sh stop' and start again without --account, or send demo-logs.txt."
+      printf '\nDownload all your data is on in this demo only: Settings > Your data (owner).\n'
     fi
     if [ "$PAYMENTS" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payments.sql >/dev/null \

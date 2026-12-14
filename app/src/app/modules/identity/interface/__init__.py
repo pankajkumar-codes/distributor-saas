@@ -23,6 +23,7 @@ from platform_common.auth import Caller, debug_env
 from platform_common.errors import Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import Principal, UnitOfWork
+from ..data_export import export_tables as export_tables  # issue #699
 
 # LLD-1 L1-6: the access token's origin_jti, with event_id as the fallback.
 SESSION_KEY_CLAIMS = ("origin_jti", "event_id")

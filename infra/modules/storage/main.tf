@@ -42,6 +42,9 @@ locals {
     # The audit log's CSV exports (LLD-2 §7): member names and reasons, kept a day. The
     # download link lives 60 seconds; a user who needs the file again exports again (EM, #108).
     "audit-exports" = { expire_days = 1, noncurrent_days = 1 }
+    # "Download all your data" ZIPs (issue #699): every record of a business. Kept 7 days, the
+    # same number as refdata account.data_export.keep_days; the owner exports again after that.
+    "data-exports" = { expire_days = 7, noncurrent_days = 1 }
   }
 }
 
