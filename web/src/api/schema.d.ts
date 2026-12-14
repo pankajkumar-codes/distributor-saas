@@ -4891,7 +4891,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "goods_returned" | "value_too_high" | "deficient";
+            reason: "goods_returned" | "value_too_high" | "deficient" | "discount";
             /** Stock Treatment */
             stock_treatment?: ("restock" | "write_off") | null;
         };
@@ -4921,6 +4921,11 @@ export interface components {
         };
         /** CreditStateOut */
         CreditStateOut: {
+            /**
+             * Buyer Registered
+             * @default false
+             */
+            buyer_registered: boolean;
             /**
              * Cancelled
              * @default false

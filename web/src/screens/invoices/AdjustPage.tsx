@@ -30,7 +30,7 @@ type Stock = "restock" | "write_off";
 /**
  * Adjust invoice (mocks v17, R.adjust; #456): a credit note, a debit note (DebitForm) or a cancel (CancelForm) against
  * an issued invoice. Goods returned are credited by
- * quantity, a price that was too high or deficient goods by taxable value; never more than is left on a line. The
+ * quantity, a price that was too high, deficient goods or a discount given after the sale (#720) by taxable value; never more than is left on a line. The
  * invoice itself never changes. The server works out every amount, the tax from the invoice's own rates and the
  * closing note takes the exact remainder, so the page shows only what is left and the note it made.
  */
@@ -224,9 +224,20 @@ export function AdjustPage() {
                   />
                   <Field label="Last date" value={formatDate(s.last_date)} disabled hint="Or your GSTR-9 date, if earlier" />
                 </div>
-                <Banner tone="warn">
-                  Your tax goes down only if {doc.data?.counterparty_name ?? "the buyer"} reverses the matching input tax credit. We can't check that.
-                </Banner>
+                {/* s.34(2) proviso (#720): limb (i) for a registered buyer, limb (ii) for anyone else. A hint, never a block. */}
+                {s.buyer_registered ? (
+                  <Banner tone="warn">
+                    Your tax goes down only if {doc.data?.counterparty_name ?? "the buyer"} reverses the matching input tax credit. We can't check that.
+                  </Banner>
+                ) : (
+                  <Banner tone="warn">Only reduce tax you actually gave back to the buyer. We can't check that.</Banner>
+                )}
+                {reason === "discount" && (
+                  <p className="hint">
+                    A discount given after the sale lowers the value from 1 November 2026 (Finance Act 2026).
+                    {s.buyer_registered ? " For a registered buyer, the tax comes off your return only after the buyer reverses the matching input tax credit." : ""}
+                  </p>
+                )}
               </section>
             </div>
             {docError && <Banner tone="error">{docError}</Banner>}
