@@ -23,6 +23,7 @@ import { UploadsPage } from "./screens/uploads/UploadsPage";
 import { HeldRowsPage } from "./screens/uploads/HeldRowsPage";
 import { CrosscheckPage } from "./screens/uploads/CrosscheckPage";
 import { HelpPage } from "./screens/help/HelpPage";
+import { LegalPage } from "./screens/legal/LegalPage";
 import { HomePage } from "./screens/home/HomePage";
 import { BusinessPage } from "./screens/onboarding/BusinessPage";
 import { CustomerPage } from "./screens/customers/CustomerPage";
@@ -67,6 +68,8 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <PageTitle title="Create your account"><SignupPage /></PageTitle> },
   { path: "/signin", element: <PageTitle title="Sign in"><SigninPage /></PageTitle> },
   { path: "/help", element: <PageTitle title="Help"><HelpPage /></PageTitle> }, // #615: open to anyone, signed in or not
+  { path: "/privacy", element: <PageTitle title="Privacy policy"><LegalPage which="privacy" /></PageTitle> }, // #718: open to anyone
+  { path: "/terms", element: <PageTitle title="Terms of use"><LegalPage which="terms" /></PageTitle> },
   { path: "/reset", element: <PageTitle title="Reset your password"><ResetPage /></PageTitle> },
   { path: "/onboarding/business", element: <PageTitle title="Set up your business"><RequireAuth><BusinessPage /></RequireAuth></PageTitle> },
   { path: "/businesses", element: <PageTitle title="Your businesses"><RequireAuth><BusinessesPage /></RequireAuth></PageTitle> },

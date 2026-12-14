@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
@@ -68,6 +69,9 @@ export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
         <p className="note">
           We email you a 6-digit code to confirm the address. If this email already has an account, you see this same
           message.
+        </p>
+        <p className="note note-legal">
+          By creating an account you agree to our <Link to="/terms">Terms of use</Link> and <Link to="/privacy">Privacy policy</Link>.
         </p>
         </div>
         <div className="actions actions-end">
