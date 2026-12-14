@@ -40,7 +40,7 @@ export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
   const passwordError = missing.password ?? (error?.field === "password" ? errorText(error) : undefined);
 
   return (
-    <AuthPage wide>
+    <AuthPage side="steps" step={1}>
       <StepProgress step={1} title="Create your account" />
       <form onSubmit={submit} noValidate>
         <div className="card stack">

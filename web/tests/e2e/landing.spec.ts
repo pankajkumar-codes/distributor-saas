@@ -43,6 +43,7 @@ test("a signed-in person at / goes to the app, and the landing page is back afte
 // Look C (#685). The demo shows one step at a time and a click picks a step; "Pause motion" stops every moving part
 // (WCAG 2.2.2), and a device that asks for less motion gets a still page with nothing missing.
 test("the three-step demo, the pause control and reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" }); // the suite runs with reduced motion; this test starts with motion on
   await page.goto("/");
   const tabs = page.locator(".demo-tab");
   await expect(tabs).toHaveCount(3);
@@ -66,7 +67,7 @@ test("the three-step demo, the pause control and reduced motion", async ({ page 
   const moving = await page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => getComputedStyle(el).animationName !== "none").length);
   expect(moving).toBe(0);
   // Every heading and the hero's words are there without any animation having run.
-  for (const text of ["GST invoices and GST returns for small sellers in India", "Three things Kartaa does for you", "Built so you can check everything", "Before you sign up"]) {
+  for (const text of ["GST returns for small sellers in India", "Three things Kartaa does for you", "Built so you can check everything", "Before you sign up"]) {
     const el = page.getByText(text, { exact: true });
     await el.scrollIntoViewIfNeeded();
     await expect(el).toBeVisible();
@@ -84,8 +85,6 @@ test("the landing page states no price, no rate and no invoice issuing", async (
   expect(text).not.toMatch(/\b18\s?%/);
   expect(text).not.toMatch(/issue the invoice|INV\/\d\d-\d\d\//i);
   expect(text).toMatch(/Issuing numbered invoices opens soon/);
-  // Contrast is measured on the still page: while a part fades in, its colour is briefly between two values.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
+  // Contrast is measured on the still page (the suite runs with reduced motion): while a part fades in, its colour is briefly between two values.
   await noSeriousAxeFindings(page);
 });

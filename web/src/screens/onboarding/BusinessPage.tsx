@@ -10,6 +10,7 @@ import { fyIst, previousFy, quarterStartIst } from "../../format/dates";
 import { checkGstin, gstinMessage } from "../../format/gstin";
 import { BusinessTypeField, type BusinessType } from "../../kit/BusinessTypeField";
 import { Banner } from "../../kit/Banner";
+import { StepRail } from "../../kit/AuthPage";
 import { StepProgress } from "../../kit/StepProgress";
 import { Button } from "../../kit/Button";
 import { CheckboxGroup } from "../../kit/CheckboxGroup";
@@ -339,8 +340,9 @@ export function BusinessPage() {
     const id = create.data.business_id;
     return (
       <>
+        <StepRail step={3} />
         <TopBar />
-        <main className="page">
+        <main className="page onboard">
           <p className="step">Step 3 of 4</p>
           <h1>Your business and GST</h1>
           {choose.isError ? (
@@ -367,6 +369,7 @@ export function BusinessPage() {
 
   return (
     <>
+      <StepRail step={step} />
       <TopBar />
       <main className="page page-auth-wide onboard">
         <StepProgress step={step} title={step === 3 ? "Your business and GST" : "How you sell and file"} />

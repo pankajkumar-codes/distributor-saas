@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/geist-mono/wght.css";
+import "@fontsource-variable/fraunces/opsz.css";
 import { App } from "./App";
 import "./styles.css";
 

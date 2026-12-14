@@ -48,7 +48,7 @@ const wording = {
     "Kartaa is a web app for small GST-registered sellers in India. Upload your Amazon, Flipkart and Meesho sales reports and your own invoices. Kartaa prepares your GST returns for you to review and file.",
     "Kartaa is a web app for small GST-registered sellers in India. Make GST invoices, upload your Amazon, Flipkart and Meesho sales reports, and Kartaa prepares your GST returns for you to review and file.",
   ],
-  t_hero_eyebrow: ["GST invoices and GST returns for small sellers in India", "GST invoices and GST returns for small sellers in India"],
+  t_hero_eyebrow: ["GST returns for small sellers in India", "GST invoices and GST returns for small sellers in India"],
   t_hero_h1: [
     'Marketplace sales and GST returns <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>. Invoices open soon.',
     'GST invoices, marketplace sales and GST returns, <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>',
