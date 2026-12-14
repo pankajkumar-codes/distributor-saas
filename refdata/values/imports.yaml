@@ -373,6 +373,19 @@
   last_checked: 2026-11-13
   status: provisional
 
+# Two years, not 90 days (#704, D-157): Pankaj, 2026-12-14, "the files should be [deleted] after annual GST filing".
+# The row above stays as the history. The bucket lifecycle (Terraform upload_retention_days) must carry the same number.
+- key: imports.upload.keep_days
+  value: "730"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/704
+  source_title: "Pankaj 2026-12-14: uploaded files are deleted only after the annual GST return. Rule 80(1) puts GSTR-9 on 31 December following the financial year (GST CA expert, team/program-lead/ca-annual-return-due-date-answer-v1.md)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Interim until GSTR-9 preparation is built. A file is uploaded on 1 April of its financial year at the earliest and that year's annual return is due at most 640 days later, so 730 days from upload is always at least 90 days after the due date; the extensions seen so far (10 January, 28 February) fit inside that. If a later extension goes past 31 March, raise this row and the Terraform variable together."
+
 - key: imports.profile.amazon_mtr_b2c_v1.verified
   value: "false"
   type: boolean

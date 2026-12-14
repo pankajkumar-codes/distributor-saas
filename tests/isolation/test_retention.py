@@ -458,15 +458,16 @@ def _run_uploads(c, dry_run=False, max_rows=5000):
 
 
 def _plant_uploads(c):
-    """Per business: a stale pending (expires), a fresh pending, a 100-day-old parsed and a
-    10-day-old parsed. The stale pending is 2 hours old, so only it expires; the 100-day one
+    """Per business: a stale pending (expires), a fresh pending, an 800-day-old parsed and a
+    10-day-old parsed. The stale pending is 2 hours old, so only it expires; the 800-day one (past the 730 of D-157)
     gets its raw marker."""
     for _ in range(2):
         biz, u = uuid.uuid4(), uuid.uuid4()
         for tag, status, age in (
             ("stale-pending", "pending", "2 hours"),
             ("fresh-pending", "pending", "5 minutes"),
-            ("old-parsed", "parsed", "100 days"),
+            ("old-parsed", "parsed", "800 days"),
+            ("under-two-years", "parsed", "700 days"),
             ("recent-parsed", "parsed", "10 days"),
         ):
             c.execute(
@@ -514,9 +515,12 @@ def test_uploads_expire_stale_pending_and_mark_old_raw(tx):
         ("recent-parsed", "parsed", False),
         ("stale-pending", "expired", False),
         ("stale-pending", "expired", False),
+        # 700 days is under the 730 in force (D-157, #704): no file goes before the annual return date.
+        ("under-two-years", "parsed", False),
+        ("under-two-years", "parsed", False),
     ]
     # Nothing is deleted: the rows stay.
-    assert tx.execute("select count(*) from imports.uploads").fetchone()[0] == 8
+    assert tx.execute("select count(*) from imports.uploads").fetchone()[0] == 10
     assert tx.execute("select current_setting('retention.active', true)").fetchone()[0] == "off"
     run = tx.execute("select rule, dry_run, counts from platform.retention_runs").fetchall()
     assert run == [("purge_uploads", False, out["counts"])]

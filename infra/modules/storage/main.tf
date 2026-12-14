@@ -23,9 +23,9 @@ variable "noncurrent_version_days" {
   default     = 30
 }
 variable "upload_retention_days" {
-  description = "TD-18: raw uploads are deleted this many days after upload (90, a setting the CA may change). Must equal refdata imports.upload.keep_days, which marks the file gone in the database; tests/tools/test_infra_retention.py checks it."
+  description = "TD-18, D-157 (#704): raw uploads are deleted this many days after upload. 730, so that no file goes before the annual GST return due date for its year (31 December after the financial year, at most 640 days after upload). Must equal the refdata imports.upload.keep_days row in force, which marks the file gone in the database; tests/tools/test_infra_retention.py checks it."
   type        = number
-  default     = 90
+  default     = 730
 }
 
 locals {
@@ -98,8 +98,8 @@ resource "aws_s3_bucket_versioning" "objects" {
   }
 }
 
-# Raw uploads go 90 days after upload (TD-18), and their old version a day later, so
-# nothing of them outlives day 91. Render inputs go after a day, and their old version a
+# Raw uploads go 730 days after upload (TD-18, D-157), and their old version a day later, so
+# nothing of them outlives day 731. Render inputs go after a day, and their old version a
 # day after that. The other areas keep files and drop old versions.
 resource "aws_s3_bucket_lifecycle_configuration" "objects" {
   bucket     = aws_s3_bucket.objects.id
@@ -128,7 +128,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "objects" {
     }
   }
 
-  # An expired upload leaves a delete marker; once its old version is gone (day 91) the
+  # An expired upload leaves a delete marker; once its old version is gone (day 731) the
   # marker hides nothing, and only this flag lets S3 remove it. It can't share an
   # expiration block with `days`, so it is a rule of its own.
   rule {
