@@ -163,7 +163,8 @@ export function SignaturePage() {
         <h1>Invoice signature</h1>
         <p className="lead">
           Optional. Your signature prints above "Authorised Signatory" on invoices, credit notes and debit notes you issue from
-          now on. Documents already issued keep what they had. Without one, the space stays blank for a hand signature.
+          now on. Documents already issued keep what they had. Without one, the space stays blank for a hand signature. It is a picture of
+          your signature, not a digital signature.
         </p>
         {signature.isError && <Banner tone="error">We couldn't load this. {errorText(signature.error)}</Banner>}
 

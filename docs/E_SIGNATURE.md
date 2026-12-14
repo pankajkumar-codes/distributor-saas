@@ -61,6 +61,9 @@ Errors (422): `signature_missing`, `signature_unreadable`, `signature_type`, `si
 
 ## Not in scope
 
-- A digital signature (DSC) under the IT Act, or an e-sign service. See OQ-SIG-1.
+- A digital signature (DSC) under the IT Act, or an e-sign service. See OQ-SIG-1. Settings › Invoice signature and Help both say
+  "It is a picture of your signature, not a digital signature" (#710). With no picture the block prints as before,
+  with a blank space for a hand signature; no "computer generated, no signature needed" line is printed, because
+  that is the claim OQ-SIG-1 leaves open.
 - A signature per user or per document, or a company seal (D-112 deferred list). The logo is its own feature
   (`docs/INVOICE_LOGO.md`, D-142).

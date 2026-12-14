@@ -151,18 +151,51 @@ are not kept beyond AWS's defaults yet (`docs/OPEN_QUESTIONS.md`).
 
 Owner for the test launch: Pankaj. Support contact: `support@kartaa.co.in` (on the landing page and the Help page; needs the mailbox in "First deploy" step 10).
 
-1. **Acknowledge** the alarm or report; note the time.
-2. **Stop the harm:** roll back the web files or revert the backend change. If data is exposed or tampered with,
-   make the app unreachable first (CloudFront > the distribution > Disable, and in API Gateway set the stage's
-   throttle to 0) and keep every log.
-3. **Tell the invited businesses** by email what happened and what they should do.
-4. **Report:** Indian rules may require reporting a cyber incident or a personal-data breach within hours
-   (CERT-In directions, the DPDP Act). The periods found in the legal check of 2026-12-13, from law-firm summaries
-   and not yet confirmed by a lawyer: CERT-In within **6 hours** of noticing a listed incident; under the DPDP Rules
-   (from about 13 May 2027) tell each affected user and the Data Protection Board without delay, with a detailed
-   report to the Board within **72 hours**. Confirm the obligations with a lawyer before launch; this runbook does
-   not decide them.
-5. **Write it up** within a week: what happened, why, and the fix. File a GitHub issue for each follow-up.
+This is the written procedure the legal check of 2026-12-13 asked for (#710). The reporting periods and duties in
+it come from law-firm summaries of the rules, not from a lawyer's advice to Kartaa; a lawyer must confirm them
+before the paid launch (`docs/OPEN_QUESTIONS.md`, OQ-LOG-1). Nothing here decides a legal obligation.
+
+**What counts.** Any of: someone reached data or a system they had no right to; data was shown to the wrong
+business, changed, lost or published; malicious code or a stolen credential; the site defaced; an attack that
+takes the service down; a credential or key exposed (in a log, a commit, a screenshot). A plain outage with no
+sign of an attacker and no data shown, changed or lost is an outage: do steps 1, 2, 3 and 8 only.
+
+**The clock.** It starts when you first notice or are told, not when you are sure. Write that time down first.
+
+1. **Open a record at once.** A private note (not a public GitHub issue while details are sensitive) with: the
+   time you noticed, in IST; who told you; what you saw; every action after that with its time. Keep it going
+   to the end. This record is what every report is written from.
+2. **Stop the harm.** Roll back the web files or revert the backend change ("Rollback" above). If data is
+   exposed or tampered with, make the app unreachable first (CloudFront > the distribution > Disable, and in API
+   Gateway set the stage's throttle to 0). If a credential or key leaked, treat it as
+   used: replace it before anything else ("Secrets" below says where each one lives; no written rotation steps
+   exist yet, so file that as a follow-up in step 8).
+3. **Keep the evidence.** Do not delete or shorten any log group, do not empty a bucket, do not destroy the
+   database; take a manual RDS snapshot before any repair that writes data. Logs are kept 365 days (D-155), so
+   nothing expires during an investigation. Note the request ids, business ids and times involved; do not copy
+   customer data into the record.
+4. **Work out the reach.** Which businesses, which kinds of data (sign-in emails, GSTINs, invoices, customer
+   names and addresses, uploaded files), from when to when, and whether data left the system or was only at risk.
+   The API access log (`/aws/apigateway/distsaas-prod`) and the audit records (`platform.audit_log`) answer
+   most of this. Say "not known yet" where it is not known.
+5. **Report to CERT-In within 6 hours of noticing**, if the incident is of a kind in Annexure I of CERT-In's
+   directions of 28 April 2022 (the list under "What counts" covers the kinds that fit Kartaa). The 6 hours run
+   from step 1's time, and a first report may be partial. Send what is known: what happened, when it was
+   noticed, the systems affected, what has been done, and a contact person. The directions name
+   `incident@cert-in.org.in` and a reporting form on `cert-in.org.in`; open that site and use the address, phone
+   number and form shown there on the day, because they can change. Record the time the report was sent.
+6. **Tell the affected businesses**, by email from the support address, in plain words: what happened, which of
+   their data was involved, what we have done, what they should do (for example change their password, check
+   recent invoices), and whom to contact. Do this without waiting for the full write-up. From about 13 May 2027
+   the DPDP Rules 2025 make this a duty for a personal-data breach, together with telling the Data Protection
+   Board without delay and sending the Board a detailed report within **72 hours** of becoming aware.
+7. **Call a lawyer** the same day for any incident that reached step 5 or 6. Whether a report was due, and what
+   else is owed (for example under a contract), is their call.
+8. **Write it up within a week:** the timeline from the record, the cause, the reach, the fix, and what stops it
+   happening again. File a GitHub issue for each follow-up. Keep the record and the reports sent.
+
+Once a year, and after any change to the hosting, read this section through and check that the contact details
+on `cert-in.org.in` and the alarm email subscriptions still work.
 
 ## Secrets
 
