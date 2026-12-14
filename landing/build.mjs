@@ -144,6 +144,9 @@ if (process.argv.includes("--check")) {
   // people who ask their device for less motion.
   if (!/<input type="checkbox" data-pause>Pause motion/.test(html)) problems.push("no Pause motion control");
   if (!/prefers-reduced-motion:\s*reduce/.test(readFileSync(join(out, "styles.css"), "utf8")) || !/prefers-reduced-motion/.test(js)) problems.push("no reduced-motion rule in styles.css and site.js");
+  // Legal check (#710): the page says Kartaa makes no e-invoices and is not connected with the marketplaces it names.
+  if (!/Does Kartaa make e-invoices\?/.test(html)) problems.push("no e-invoice question");
+  if (!/not affiliated with Amazon, Flipkart or Meesho/.test(html)) problems.push("no marketplace non-affiliation line");
   // Claims: nothing about issuing invoices while issuing is switched off; never a price, a GST rate or "ready to upload".
   const text = html.replace(/<[^>]+>/g, " ");
   if (!issuing && /issue the invoice|issue invoice|issued invoice|INV\/\d\d-\d\d\/|gets its own number|before you issue/i.test(text)) problems.push("invoice issuing wording while invoice_issuing is off");

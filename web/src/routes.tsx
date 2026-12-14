@@ -14,6 +14,8 @@ import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
 import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
+import { AnnualReturnsPage } from "./screens/annual/AnnualReturnsPage";
+import { AnnualYearPage } from "./screens/annual/AnnualYearPage";
 import { Gstr2bPage } from "./screens/gstr2b/Gstr2bPage";
 import { FilePeriodPage } from "./screens/periodfiles/FilePeriodPage";
 import { PeriodFilesPage } from "./screens/periodfiles/PeriodFilesPage";
@@ -73,6 +75,8 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/help", element: <PageTitle title="Help"><RequireAuth><HelpPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/home", element: <PageTitle title="Home"><RequireAuth><HomePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing", element: <PageTitle title="Your GST filing"><RequireAuth><FilingHomePage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/annual-returns", element: <PageTitle title="Annual return (GSTR-9)"><RequireAuth><AnnualReturnsPage /></RequireAuth></PageTitle> }, // #706, off until the switch is on
+  { path: "/b/:businessId/annual-returns/:fy", element: <PageTitle title="Annual return"><RequireAuth><AnnualYearPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing/:instanceId/worksheet", element: <PageTitle title="GSTR-3B worksheet"><RequireAuth><WorksheetPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing/:instanceId", element: <PageTitle title="Your return"><RequireAuth><ReturnPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing/:instanceId/portal-guide", element: <PageTitle title="Upload GSTR-1 on the GST portal"><RequireAuth><PortalGuidePage /></RequireAuth></PageTitle> },

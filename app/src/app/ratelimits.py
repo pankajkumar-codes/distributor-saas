@@ -56,6 +56,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/period-files"): "export",
     ("POST", f"{P}/returns/{{instance_id}}/exports"): "export",
     ("GET", f"{P}/returns/{{instance_id}}/worksheet/excel"): "export",
+    ("GET", f"{P}/annual-returns/{{fy}}/excel"): "export",  # the GSTR-9 worksheet file (#706)
     ("GET", f"{P}/returns/{{instance_id}}/lock-file"): "export",
     # upload
     ("POST", f"{P}/uploads"): "upload",

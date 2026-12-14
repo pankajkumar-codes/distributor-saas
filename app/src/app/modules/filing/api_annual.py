@@ -7,6 +7,7 @@ business with no GSTIN is a 404. The figures are a check beside the portal's own
 `mapping_status` says so on every worksheet.
 """
 
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -19,15 +20,17 @@ from app.modules.refdata import provenance_on
 from platform_common.clock import Clock, get_clock
 from platform_common.errors import Deny
 from platform_common.permissions import Permission, require
+from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW
 
-from . import annual
+from . import annual, annual_excel
 
 router = APIRouter(prefix="/b/{business_id}/annual-returns", tags=["annual-return"])
 PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
 LOCK = [Depends(require(Permission.RETURNS_LOCK))]
 UNLOCK = [Depends(require(Permission.RETURNS_UNLOCK))]
 Today = Annotated[Clock, Depends(get_clock)]
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MonthStatus = Literal["filed", "not_filed", "not_in_kartaa", "upcoming"]
 
 
@@ -236,6 +239,31 @@ def get_year(fy: str, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """One year: the turnover question, the twelve months, the worksheet from the filed returns, and the history."""
     today = clock.today()
     return _detail(uow, _year(uow, fy, today), fy, today)
+
+
+class AnnualExcelOut(BaseModel):
+    url: str  # a link that works for 60 seconds
+    name: str
+
+
+@router.get("/{fy}/excel", dependencies=PREPARE)
+def worksheet_excel(fy: str, uow: BusinessUoW, clock: Today) -> AnnualExcelOut:
+    """The year's worksheet as it is now, as an Excel file stored with the exports and given as a 60-second link."""
+    today = clock.today()
+    gstin = _year(uow, fy, today)
+    insts = annual.returns_of(uow.tx, gstin, fy)
+    data = annual_excel.render(annual_excel.AnnualSheet(
+        gstin=gstin, fy=fy, generated_at=f"{clock.now():%d %b %Y %H:%M} UTC", mapping_status=annual.MAPPING_STATUS,
+        worksheet=annual.build(uow.tx, insts), not_counted=tuple(annual.not_counted(annual.months(insts, fy, today))),
+    ))  # fmt: skip
+    business = uow.principal.business_id
+    # One object per GSTIN and year, replaced by each download: the file is a view of the records, not a record.
+    key = key_for(business, "exports", uuid.uuid5(uuid.NAMESPACE_URL, f"kartaa:annual-return:{gstin}:{fy}"),
+                  "gstr9-worksheet.xlsx")  # fmt: skip
+    store = get_store()
+    store.put(business, key, data, XLSX)
+    name = f"GSTR9_worksheet_{gstin}_{fy}.xlsx"
+    return AnnualExcelOut(url=store.presign_get(business, key, download_name=name), name=name)
 
 
 @router.post("/{fy}/turnover", dependencies=LOCK)
