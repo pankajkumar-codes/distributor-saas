@@ -3629,7 +3629,8 @@
             "enum": [
               "goods_returned",
               "value_too_high",
-              "deficient"
+              "deficient",
+              "discount"
             ],
             "title": "Reason",
             "type": "string"
@@ -3714,6 +3715,11 @@
       },
       "CreditStateOut": {
         "properties": {
+          "buyer_registered": {
+            "default": false,
+            "title": "Buyer Registered",
+            "type": "boolean"
+          },
           "cancelled": {
             "default": false,
             "title": "Cancelled",

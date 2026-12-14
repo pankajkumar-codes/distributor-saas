@@ -23,7 +23,7 @@
 #   YYYY_MM: the month the period ENDS (a quarter: its last month, e.g. p2026_12 for Oct-Dec 2026)
 #   value: the extended due date as "YYYY-MM-DD", type text, kind tax, valid_from the
 #          notification date (or 2021-01-01), and the notification as the source.
-# None is shipped: we do not invent extensions.
+# Only extensions read from a notification's text are shipped (#722, at the end of this file); we do not invent them.
 
 - key: due.gstr1.monthly.day
   value: "11"
@@ -208,3 +208,561 @@
   confirmed_by: "GST CA expert thread, ca-golive-queue-answers-v1.md"
   confirmed_on: 2026-11-28
   note: "A credit note whose own date's return is not open rolls forward to the return covering today if that is open; otherwise it is refused (PeriodLocked). The last date is 30 November after the FY or the annual return date, whichever is earlier (ca-cancel-credit-note-answer-v2.md); the app checks it on the note date."
+
+# Government due-date extensions, 2025 and 2026 (#722), from the notification texts in the owner's
+# GST Notifications.zip (never committed), read by the GST CA expert (ca-notifications-2025-26-review-v1.md, note C).
+# The July 2025 GSTR-3B extension for five Maharashtra districts (12/2025-CT) is per district, so it has no row;
+# in-app Help says so.
+
+- key: due.extension.gstr1.monthly.p2024_12
+  value: "2025-01-13"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 01/2025-Central Tax dated 10 Jan 2025 (proviso to Notf 83/2020-CT): GSTR-1 for December 2024 till 13 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+
+- key: due.extension.gstr1.quarterly.p2024_12
+  value: "2025-01-15"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 01/2025-Central Tax dated 10 Jan 2025 (proviso to Notf 83/2020-CT): GSTR-1 for October to December 2024 (QRMP) till 15 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+
+- key: due.extension.gstr3b.monthly.p2024_12
+  value: "2025-01-22"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (i): GSTR-3B for December 2024 till 22 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_37
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_22
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_30
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_24
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_29
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_32
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_23
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_27
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_33
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_36
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_35
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_26
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_25
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_31
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_34
+  value: "2025-01-24"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 1: GSTR-3B for October to December 2024 till 24 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 1 state (due.gstr3b.quarterly.category_1.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_12
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_18
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_10
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_06
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_02
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_20
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_14
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_17
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_15
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_13
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_21
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_03
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_08
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_11
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_16
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_09
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_05
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_19
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_04
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_07
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_01
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.quarterly.p2024_12.state_38
+  value: "2025-01-26"
+  type: text
+  kind: tax
+  valid_from: 2025-01-10
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 02/2025-Central Tax dated 10 Jan 2025 (s.39(6)), (ii) Table row 2: GSTR-3B for October to December 2024 till 26 January 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+  note: "Category 2 state (due.gstr3b.quarterly.category_2.states), one row per state."
+
+- key: due.extension.gstr3b.monthly.p2025_09
+  value: "2025-10-25"
+  type: text
+  kind: tax
+  valid_from: 2025-10-18
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 17/2025-Central Tax dated 18 Oct 2025 (s.39(6)), (i): GSTR-3B for September 2025 till 25 October 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+
+- key: due.extension.gstr3b.quarterly.p2025_09
+  value: "2025-10-25"
+  type: text
+  kind: tax
+  valid_from: 2025-10-18
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 17/2025-Central Tax dated 18 Oct 2025 (s.39(6)), (ii): GSTR-3B for July to September 2025 till 25 October 2025"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14
+
+- key: due.extension.gstr3b.monthly.p2026_03
+  value: "2026-04-21"
+  type: text
+  kind: tax
+  valid_from: 2026-04-20
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 01/2026-Central Tax dated 21 Apr 2026, in effect from 20 Apr 2026 (s.39(6)): GSTR-3B for March 2026 till 21 April 2026, monthly filers (rule 61(1)(i))"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, notifications review v1 note C (#722), from the notification text"
+  confirmed_on: 2026-12-14

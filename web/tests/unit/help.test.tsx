@@ -89,8 +89,8 @@ describe("the Help page", () => {
     ]) {
       expect(shown).not.toContain(hidden);
     }
-    // A group with nothing left to show is dropped.
-    expect(screen.queryByRole("heading", { level: 3, name: "Purchases" })).toBeNull();
+    // The reverse-charge e-invoice answer (#721) needs no switch, so Purchases stays with only that answer.
+    expect(shown).toContain("I buy from suppliers without a GSTIN and pay tax under reverse charge. Does that need an e-invoice?");
   });
 
   it("shows a switched-on feature's answer, and drops the answers it makes untrue", async () => {

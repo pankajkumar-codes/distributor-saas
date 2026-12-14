@@ -457,3 +457,29 @@ def test_another_business_never_sees_or_locks_these_instances(biz):  # tenant is
                 ),
                 {"i": uuid.uuid4(), "b": b, "g": GSTIN},
             )
+
+
+def test_the_shipped_2025_and_2026_extensions_move_their_due_dates(biz):
+    """#722: the extension rows read from Notifications 01/2025, 02/2025, 17/2025 and 01/2026-Central Tax."""
+    pg, b, alice = biz
+
+    def spec(form, freq, start, end):
+        return _Spec(form, freq, start, end, f"due.{form.lower()}.{freq}" + ("" if form == "GSTR3B" and freq ==
+                                                                              "quarterly" else ".day"))
+
+    oct_dec_24 = (date(2024, 10, 1), date(2024, 12, 31))
+    dec_24 = (date(2024, 12, 1), date(2024, 12, 31))
+    cases = [
+        (spec("GSTR1", "monthly", *dec_24), "19AAPFU0939F1ZS", date(2025, 1, 13)),
+        (spec("GSTR1", "quarterly", *oct_dec_24), "19AAPFU0939F1ZS", date(2025, 1, 15)),
+        (spec("GSTR3B", "monthly", *dec_24), "19AAPFU0939F1ZS", date(2025, 1, 22)),
+        (spec("GSTR3B", "quarterly", *oct_dec_24), "27AAPFU0939F1ZV", date(2025, 1, 24)),  # Category 1
+        (spec("GSTR3B", "quarterly", *oct_dec_24), "19AAPFU0939F1ZS", date(2025, 1, 26)),  # Category 2
+        (spec("GSTR3B", "monthly", date(2025, 9, 1), date(2025, 9, 30)), "19AAPFU0939F1ZS", date(2025, 10, 25)),
+        (spec("GSTR3B", "quarterly", date(2025, 7, 1), date(2025, 9, 30)), "27AAPFU0939F1ZV", date(2025, 10, 25)),
+        (spec("GSTR3B", "monthly", date(2026, 3, 1), date(2026, 3, 31)), "19AAPFU0939F1ZS", date(2026, 4, 21)),
+        (spec("GSTR3B", "monthly", date(2026, 4, 1), date(2026, 4, 30)), "19AAPFU0939F1ZS", date(2026, 5, 20)),  # none
+    ]
+    got = tx_for(pg, b, alice, lambda tx: [due_date(tx, s, g) for s, g, _ in cases])
+    assert [d.date for d in got] == [want for _, _, want in cases]
+    assert all(d.confirmed for d in got)

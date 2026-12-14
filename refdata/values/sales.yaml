@@ -166,3 +166,26 @@
   confirmed_by: "GST CA expert thread, cancel and credit note answer v1 §5 (SETTLED: s.34(2), Finance Act 2022; issue #456)"
   confirmed_on: 2026-11-26
   note: "MM-DD in the year after the original invoice's FY ends. The annual-return limb is checked separately: the app does not yet record a filed GSTR-9, so the note screen says so."
+
+# #720: a credit note for a discount given after the sale. Read on the INVOICE date (the supply), not the note date.
+- key: credit_note.discount_reason.enabled
+  value: "false"
+  type: boolean
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Before Finance Act 2026: s.34(1) had no discount ground, and s.15(3)(b) needed an agreement at or before the supply (CA notifications review v1, item 1)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Off for sales made before 1 Nov 2026: the old agreement-before-the-sale test still decides, which Kartaa cannot check, so the reason is not offered."
+
+- key: credit_note.discount_reason.enabled
+  value: "true"
+  type: boolean
+  kind: tax
+  valid_from: 2026-11-01
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Finance Act 2026 ss.153-154 (s.15(3)(b) rewritten; discount added to s.34(1)), in force 1 Nov 2026 by Notification 03/2026-Central Tax dated 26 Oct 2026"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Applying it to supplies made on or after 1 Nov 2026 is the CA expert's cautious reading (JUDGEMENT, note A); whether a post-1-Nov note on an earlier sale qualifies is open for a human CA. The value reduces only once a registered buyer reverses the ITC (s.15(3)(b), s.34(2) proviso)."

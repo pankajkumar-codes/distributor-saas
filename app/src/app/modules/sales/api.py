@@ -398,7 +398,7 @@ class DocumentOut(BaseModel):
     doc_number: str
     doc_date: date
     original_document_id: str | None  # a credit or debit note's invoice
-    # A note's reason: goods_returned, value_too_high or deficient (credit); value_too_low or more_goods (debit)
+    # A note's reason: goods_returned, value_too_high, deficient or discount (credit); value_too_low or more_goods (debit)
     reason_code: str | None
     fy: str
     gstin: str
@@ -666,7 +666,9 @@ class CreditStateOut(BaseModel):
     notes: list[CreditNoteRef]
     remaining_total: str
     last_date: date  # s.34(2): 30 November after the invoice's FY; the annual-return limb is not checked
-    reasons: dict[str, str]  # code -> label, the s.34(1) grounds only
+    reasons: dict[str, str]  # code -> label, the s.34(1) grounds this invoice takes (discount only from 1 Nov 2026)
+    # s.34(2) proviso (#720): a registered buyer must reverse the ITC; for anyone else the tax must not be passed on
+    buyer_registered: bool = False
     debit_reasons: dict[str, str] = {}  # code -> label, the s.34(3) grounds a debit note takes
 
 
@@ -674,12 +676,12 @@ class CreditLineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     original_line_id: str
     quantity: str | None = None  # goods returned
-    taxable: str | None = None  # value too high, deficient
+    taxable: str | None = None  # value too high, deficient, discount
 
 
 class CreditNoteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: Literal["goods_returned", "value_too_high", "deficient"]
+    reason: Literal["goods_returned", "value_too_high", "deficient", "discount"]
     stock_treatment: Literal["restock", "write_off"] | None = None
     doc_date: date | None = None
     lines: list[CreditLineIn] = Field(max_length=drafts.MAX_LINES)
@@ -712,8 +714,8 @@ def _credit_state(s: notes.CreditState) -> dict:
                    "remaining_taxable": _m(ln.remaining_taxable),
                    "remaining_tax": _m(sum((ln.remaining_tax(c) for c in ln.taxes), Decimal()))} for ln in s.lines],
         "notes": [{**n, "id": str(n["id"]), "doc_total": _m(n["doc_total"])} for n in s.notes],
-        "remaining_total": _m(s.remaining_total), "last_date": s.last_date, "reasons": notes.REASONS,
-        "debit_reasons": notes.DEBIT_REASONS,
+        "remaining_total": _m(s.remaining_total), "last_date": s.last_date, "reasons": s.reasons,
+        "buyer_registered": s.buyer_registered, "debit_reasons": notes.DEBIT_REASONS,
     }
 
 
