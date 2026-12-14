@@ -73,8 +73,13 @@ variable "region_guard" {
   default     = true
 }
 variable "log_retention_days" {
-  type    = number
-  default = 30
+  description = "Days this function's log group is kept. One year by default (D-155, #697): CERT-In asks for 180 days of logs and the DPDP Rules for one year, so anything under 180 is refused."
+  type        = number
+  default     = 365
+  validation {
+    condition     = var.log_retention_days >= 180
+    error_message = "Keep logs for at least 180 days (CERT-In directions of 28 April 2022); 365 is the default (D-155)."
+  }
 }
 
 data "aws_region" "current" {}
