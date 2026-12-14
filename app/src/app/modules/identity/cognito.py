@@ -139,6 +139,14 @@ class CognitoAuthProvider:
     def global_sign_out(self, sub: str) -> None:
         self._call("admin_user_global_sign_out", UserPoolId=self._pool, Username=sub)
 
+    def delete_user(self, sub: str) -> None:
+        try:
+            self._c.admin_delete_user(UserPoolId=self._pool, Username=sub)
+        except self._c.exceptions.ClientError as e:
+            if _code(e) == "UserNotFoundException":
+                return  # already gone: a retry after a lost reply
+            raise _refusal("admin_delete_user", e, "not_authorized") from None
+
     def associate_totp(self, access_token: str) -> str:
         return self._call("associate_software_token", AccessToken=access_token)["SecretCode"]
 

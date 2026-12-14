@@ -9,7 +9,7 @@ everything, close the account, erase the data. This document tracks what is buil
 | 1 | Download all your data (this PR) | Built, switched off (`account.data_export.enabled`) |
 | 2 | Close account: exit survey, retention offer, read only with Undo, emails to the owner and support | Built, switched off (`account.closure.enabled`) |
 | 3 | Reminder 7 days before, and erasure of everything at the end of the window | Built, switched off (`account.closure.enabled` and the `account-closures` schedule) |
-| 4 | Delete my login for a team member | Not started |
+| 4 | Delete my login for a team member | Built, switched off (same two switches as closing) |
 
 ## Part 1: Download all your data
 
@@ -119,3 +119,29 @@ fails when a new table with a `business_id` is not in the function's list.
 
 To switch it on: refdata `account.closure.enabled` = "true" **and** `enabled = true` for `account-closures` in
 `infra/modules/stack/main.tf`, in the same change. With only the switch on, closings would never be erased.
+
+## Part 4: Delete my login
+
+For a team member who is leaving (admin, billing, CA): Settings › Two-step sign-in › "Leaving the team?" ›
+`/b/:id/settings/delete-login`, shown and served only while `account.data_export.enabled` and
+`account.closure.enabled` are both on (404 otherwise). `POST /me/delete-login` with the person's own email typed in:
+
+1. a sign-in within `auth.stepup_minutes` (409 `reauth_required`), and the typed email must match (422
+   `email_mismatch`; case and spaces ignored);
+2. `identity.auth_delete_my_login()` (owner `identity_auth`, bound to the caller's `app.user_sub` and `app.user_id`,
+   no arguments) refuses support users and anyone who owns an `active` or `closing` business (409 `owns_business`:
+   the page tells an owner to close the business first). Otherwise, in one transaction:
+   - every non-owner membership is deactivated ("login deleted") and loses its copied email, name and sub;
+   - every live session is revoked (reason `closure`);
+   - the `identity.users` row stays, because invoices, audit rows and other records name it, but its email becomes
+     `deleted-<id>@deleted.invalid`, the name is cleared, `cognito_sub` becomes `deleted:<id>`, two-step sign-in and
+     reminder emails are off;
+3. a user-level audit row `auth.login_deleted` (no email in it);
+4. the Cognito user is deleted (`AdminDeleteUser`, added to the API role) before the commit, so if Cognito refuses,
+   nothing above is kept and the person can try again;
+5. after the commit, a `login_deleted` email to the old address; the page clears the tab and the sign-in page says
+   the login is deleted.
+
+The businesses keep everything their members made. An owner of a closed business (already erased, or closed by
+part 3) may delete their login. Signing up again with the same email later makes a new, empty login. Tests:
+`app/src/app/modules/identity/tests/test_delete_login_postgres.py`, `web/tests/unit/delete-login.test.tsx`.

@@ -25,7 +25,7 @@ from . import demo_hint
 from .api_auth import clear_refresh_cookie, error_responses
 from .interface import create_business, list_my_businesses
 from .providers import auth_provider, mailer
-from .service import account, sessions, totp
+from .service import account, delete_login, sessions, totp
 
 router = APIRouter(tags=["me"])
 
@@ -257,6 +257,28 @@ def totp_remove(
     """§5.9. 409 reauth_required unless the caller signed in within auth.stepup_minutes."""
     totp.remove(uow, current_caller(request), idp, mail, clock.now(), clock.today())
     return Response(status_code=204)
+
+
+class DeleteLoginBody(BaseModel):
+    confirm_email: str = Field(max_length=254)
+
+
+@router.post("/me/delete-login", status_code=204, responses=error_responses(404, 409, 422))
+def delete_my_login(
+    body: DeleteLoginBody,
+    request: Request,
+    uow: MeUoW,
+    idp: Annotated[AuthProvider, Depends(auth_provider)],
+    mail: Annotated[Mailer, Depends(mailer)],
+    clock: Annotated[Clock, Depends(get_clock)],
+):
+    """Delete my login (issue #699 part 4). 409 owns_business while the caller owns an open business, 409
+    reauth_required unless they signed in within auth.stepup_minutes. Every session ends: the SPA goes to sign-in."""
+    delete_login.delete_my_login(uow, current_caller(request), idp, mail, clock.now(), clock.today(),
+                                 body.confirm_email)
+    done = Response(status_code=204)
+    clear_refresh_cookie(done)
+    return done
 
 
 @router.get("/me/businesses")

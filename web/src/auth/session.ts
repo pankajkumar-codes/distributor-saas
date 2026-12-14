@@ -85,6 +85,7 @@ export function onSessionChange(listener: Listener): () => void {
 export function startSession(accessToken: string, expiresIn: number, change: Change = "new") {
   hadSession = true;
   timedOut = false;
+  loginDeleted = false;
   signOutUnconfirmed = false;
   signOutEnded = false;
   if (retryTimer) clearTimeout(retryTimer);
@@ -187,15 +188,16 @@ const SIGNOUT_TIMEOUT_MS = 2_000;
 let signOutUnconfirmed = false;
 let signOutEnded = false; // the one background retry found the server session ended
 let retried = false; // the one background retry has been made
+let loginDeleted = false; // the person deleted their own login (Settings > Delete my login, issue #699 part 4)
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 const RETRY_AFTER_MS = 5_000;
 const noticeListeners = new Set<() => void>();
 const noticeChanged = () => noticeListeners.forEach((l) => l());
 
 /** What the sign-in page says about the last sign-out: nothing, "we could not end it", or "it has now ended". */
-export type SignOutNotice = "none" | "timed_out" | "not_ended" | "still_not_ended" | "ended_later";
+export type SignOutNotice = "none" | "login_deleted" | "timed_out" | "not_ended" | "still_not_ended" | "ended_later";
 export const signOutNotice = (): SignOutNotice =>
-  timedOut ? "timed_out" : signOutUnconfirmed ? (retried ? "still_not_ended" : "not_ended") : signOutEnded ? "ended_later" : "none";
+  loginDeleted ? "login_deleted" : timedOut ? "timed_out" : signOutUnconfirmed ? (retried ? "still_not_ended" : "not_ended") : signOutEnded ? "ended_later" : "none";
 export function onSignOutNotice(listener: () => void): () => void {
   noticeListeners.add(listener);
   return () => noticeListeners.delete(listener);
@@ -228,8 +230,9 @@ async function askSignOut(token: string | null): Promise<boolean> {
  * When the server did not confirm, the sign-in page says so, and the request is made once
  * more in the background a few seconds later (cookie only: this tab has no token any more).
  */
-export async function signOut({ rememberPage = true }: { rememberPage?: boolean } = {}) {
+export async function signOut({ rememberPage = true, deleted = false }: { rememberPage?: boolean; deleted?: boolean } = {}) {
   leftOnPurpose = !rememberPage;
+  loginDeleted = deleted;
   hadSession = false;
   timedOut = false;
   const token = tokenStore.get();
@@ -269,6 +272,7 @@ export function resetSessionForTests() {
   leftOnPurpose = false;
   hadSession = false;
   timedOut = false;
+  loginDeleted = false;
   signOutUnconfirmed = false;
   signOutEnded = false;
   if (retryTimer) clearTimeout(retryTimer);

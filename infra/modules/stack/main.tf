@@ -314,6 +314,7 @@ module "api_function" {
         "cognito-idp:AdminSetUserMFAPreference",
         "cognito-idp:AdminUserGlobalSignOut",
         "cognito-idp:AdminDeleteSoftwareToken",
+        "cognito-idp:AdminDeleteUser", # Delete my login (#699 part 4)
       ]
       Resource = [module.auth.user_pool_arn]
     },

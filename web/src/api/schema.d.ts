@@ -3324,6 +3324,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/delete-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete My Login
+         * @description Delete my login (issue #699 part 4). 409 owns_business while the caller owns an open business, 409
+         *     reauth_required unless they signed in within auth.stepup_minutes. Every session ends: the SPA goes to sign-in.
+         */
+        post: operations["delete_my_login_api_v1_me_delete_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/due-reminders": {
         parameters: {
             query?: never;
@@ -5050,6 +5071,11 @@ export interface components {
         DefaultUnitIn: {
             /** Value */
             value: string;
+        };
+        /** DeleteLoginBody */
+        DeleteLoginBody: {
+            /** Confirm Email */
+            confirm_email: string;
         };
         /** DocRefOut */
         DocRefOut: {
@@ -16099,6 +16125,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientsOut"];
+                };
+            };
+        };
+    };
+    delete_my_login_api_v1_me_delete_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteLoginBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

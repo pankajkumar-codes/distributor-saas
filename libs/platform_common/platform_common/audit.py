@@ -30,6 +30,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     # account's own, and names the support user who removed its TOTP (LLD-2 §6.3).
     "auth.totp_removed_by_support": frozenset({"support_user_id"}),
     "auth.signout": frozenset(),
+    "auth.login_deleted": frozenset(),  # Settings > Delete my login (issue #699 part 4); no email kept
     "auth.signout_all": frozenset({"sessions"}),
     # One active session per user: the person said yes to ending the other one (sessions = how many ended), or no.
     "auth.session_replaced": frozenset({"sessions"}),

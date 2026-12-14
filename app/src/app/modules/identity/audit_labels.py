@@ -23,6 +23,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "auth.due_reminders_off": ("Turned off GST due-date reminder emails", "team_settings"),
     "auth.totp_removed_by_support": ("Support turned off two-step sign-in", "support"),
     "auth.signout_all": ("Signed out everywhere", "team_settings"),
+    "auth.login_deleted": ("Deleted their login", "team_settings"),
     "auth.session_replaced": ("Signed in here and ended the other session", "team_settings"),
     "auth.signin_declined": ("Kept the other session and did not sign in", "team_settings"),
     "business.create": ("Created the business", "team_settings"),

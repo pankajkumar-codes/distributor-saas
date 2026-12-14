@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import { signOut } from "../../auth/session";
+import { useFeatures } from "../../auth/useFeatures";
 import { TOTP_PROMPTED, useMe } from "../../auth/useMe";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { APP_NAME } from "../../brand";
@@ -41,6 +42,7 @@ export function SecurityPage() {
   const businesses = useMyBusinesses();
   const business = businessId ? businesses.data?.find((b) => b.business_id === businessId) : undefined;
   const me = useMe();
+  const features = useFeatures();
   const client = useQueryClient();
   const navigate = useNavigate();
   const here = useLocation().pathname;
@@ -242,6 +244,14 @@ export function SecurityPage() {
                 </Button>
               </div>
             </form>
+          </section>
+        )}
+
+        {business && features.account_closure && (
+          <section className="card" aria-labelledby="delete-login">
+            <h2 id="delete-login">Leaving the team?</h2>
+            <p>You can delete your Kartaa login. The business keeps the records you worked on.</p>
+            <Link to={`/b/${business.business_id}/settings/delete-login`}>Delete my login</Link>
           </section>
         )}
       </main>
