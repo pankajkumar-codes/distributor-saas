@@ -668,3 +668,28 @@ def test_a_rate_from_the_mrp_can_end_a_paisa_off_the_mrp_and_the_round_off_line_
     on = Rules(**{**RULES.__dict__, "round_off_line": True})
     rounded = run([line("1", "84.75", "18", n=1, mrp=D("100.00"))], registered(MH), rules=on)
     assert (rounded.round_off, rounded.doc_total) == (D("-0.01"), D("100.00"))
+
+
+# -- CGST rule 31D: pan masala and tobacco on the retail sale price (#723) -----------------------------
+RSP = Rules(**{**RULES.__dict__, "rsp_hsn_prefixes": ("21069020", "2401", "2402", "2403", "240411", "240419")})
+
+
+def rsp_codes(lines, rules=RSP, **kw):
+    return [w.code for w in run(lines, registered(MH), rules=rules, **kw).warnings if w.code == "rsp_valuation"]
+
+
+@pytest.mark.parametrize("hsn, warned", [("24022010", True), ("21069020", True), ("2403", True), ("24041100", True),
+                                         ("21069099", False), ("24049100", False), ("3401", False)])
+def test_a_discounted_tobacco_or_pan_masala_line_warns_on_the_retail_sale_price(hsn, warned):
+    assert rsp_codes([line("1", "100.00", "40", hsn=hsn, mrp=D("140.00"), pct="10")]) == (["rsp_valuation"] if warned else [])
+
+
+def test_the_price_from_mrp_without_discount_does_not_warn_but_a_lower_price_or_invoice_discount_does():
+    at_mrp = line("1", "100.00", "40", hsn="24022010", mrp=D("140.00"))  # 140 / 1.40 = 100.00
+    assert rsp_codes([at_mrp]) == []
+    assert rsp_codes([line("1", "99.99", "40", hsn="24022010", mrp=D("140.00"))]) == ["rsp_valuation"]
+    assert rsp_codes([at_mrp], invoice_discount=D("5.00")) == ["rsp_valuation"]
+
+
+def test_no_rule_31d_warning_before_it_applies():
+    assert rsp_codes([line("1", "100.00", "40", hsn="24022010", mrp=D("140.00"), pct="10")], rules=RULES) == []

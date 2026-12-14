@@ -12,7 +12,7 @@ golden tests drive this function directly. Every amount is Decimal and is rounde
 where LLD-4 says, with the rounding mode from refdata.
 """
 
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from platform_common.errors import Invalid
 from platform_common.money import AMOUNT_LIMIT, PAISE, round_to_paise
@@ -243,6 +243,16 @@ def _taxes(taxable: Decimal, rate: Decimal, inter: bool, utgst: bool, r) -> tupl
 
 
 # -- Checks (§3.4) -----------------------------------------------------------------------
+def _below_rsp(line: LineIn, inp: ComputeInput) -> bool:
+    """A discount on the line or the invoice, or a price below MRP / (1 + GST%) (D-107's default rate)."""
+    if line.discount_value or inp.invoice_discount:
+        return True
+    p = line.product
+    if p is None or p.mrp is None or p.rate is None or line.unit_price is None:
+        return False
+    return line.unit_price < (p.mrp * 100 / (100 + p.rate)).quantize(PAISE, ROUND_HALF_UP)
+
+
 def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> Decimal | None:
     """Blocks and warnings for one line; returns the rate to tax it at, or None."""
     n, at = line.line_no, f"lines.{i}"
@@ -337,6 +347,17 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
     if not p.rate_confirmed:
         checks.warn(
             "rate_unconfirmed", "This product's GST rate isn't confirmed with your CA yet.", f"{at}.product_id", n
+        )
+    if hsn and any(hsn.startswith(prefix) for prefix in inp.rules.rsp_hsn_prefixes) and _below_rsp(line, inp):
+        # CGST rule 31D (#723): the value is the retail sale price less GST, whatever the price or discount. A warning,
+        # not a block: biris (inside 2403) and tobacco leaves (inside 2401) are not covered and HSN can't always tell.
+        checks.warn(
+            "rsp_valuation",
+            "Pan masala and tobacco are taxed on the retail sale price from 1 Feb 2026 (CGST rule 31D): the taxable"
+            " value is the MRP less GST. A discount or a lower price doesn't lower it. Biris and tobacco leaves are"
+            " not covered.",
+            f"{at}.unit_price",
+            n,
         )
     if p.rate_changed_within_warning_window:
         checks.warn(

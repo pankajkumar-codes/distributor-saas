@@ -173,3 +173,38 @@
   last_checked: 2026-12-14
   status: provisional
   note: "The logo page is in Settings and finalize records the logo on documents issued from now on."
+
+# CGST rule 31D (#723): pan masala and tobacco valued on the retail sale price less GST, from 1 Feb 2026. The compute
+# warns when such a line is discounted or priced below MRP / (1 + GST%). Read on the invoice date.
+- key: invoice.rsp_valuation.enabled
+  value: "false"
+  type: boolean
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Before CGST rule 31D (in force 1 Feb 2026), no goods were valued on the retail sale price under the GST rules"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Off: no rule-31D warning on invoices dated before 1 Feb 2026."
+
+- key: invoice.rsp_valuation.enabled
+  value: "true"
+  type: boolean
+  kind: tax
+  valid_from: 2026-02-01
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "CGST rule 31D inserted by Notification 20/2025-Central Tax dated 31 Dec 2025 (CGST (Fifth Amendment) Rules 2025), in force 1 Feb 2026; Notification 19/2025-CT under s.15(5)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Value = retail sale price less tax, tax = RSP x rate / (100 + rate). The warning only; Kartaa's default rate from MRP (D-107) already gives this value."
+
+- key: invoice.rsp_valuation.hsn_prefixes
+  value: "21069020,2401,2402,2403,240411,240419"
+  type: text
+  kind: tax
+  valid_from: 2026-02-01
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "CGST rule 31D(1) Table (Notification 20/2025-CT): 2106 90 20 pan masala; 2401 (other than tobacco leaves); 2402; 2403 (other than biris); 2404 11 00; 2404 19 00"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "HSN prefixes, comma-separated, without spaces. Biris (in 2403) and tobacco leaves (in 2401) are excluded by the rule but share these prefixes, so the check is a warning, never a block."

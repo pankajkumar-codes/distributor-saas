@@ -99,7 +99,15 @@ def _rules(tx: Session, on: date, gstin: str | None = None) -> Rules:
         b2cl_threshold=value_on(tx, "gstr1.b2cl_threshold", b2cl_on),
         unregistered_address_threshold=value_on(tx, "invoice.unregistered_address_threshold", on),
         eway_threshold=value_on(tx, "eway.consignment_value_threshold", on),
+        rsp_hsn_prefixes=_rsp_prefixes(tx, on),
     )
+
+
+def _rsp_prefixes(tx: Session, on: date) -> tuple[str, ...]:
+    """CGST rule 31D (#723): the HSN prefixes valued on the retail sale price on `on`, none before it applies."""
+    if not value_on(tx, "invoice.rsp_valuation.enabled", on):
+        return ()
+    return tuple(p.replace(" ", "") for p in value_on(tx, "invoice.rsp_valuation.hsn_prefixes", on).split(",") if p.strip())
 
 
 def _state(address: dict | None) -> str | None:

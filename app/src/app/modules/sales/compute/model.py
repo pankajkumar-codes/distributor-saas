@@ -59,6 +59,8 @@ class Rules:
     b2cl_threshold: Decimal  # gstr1.b2cl_threshold
     unregistered_address_threshold: Decimal  # invoice.unregistered_address_threshold
     eway_threshold: Decimal  # eway.consignment_value_threshold
+    # CGST rule 31D (#723): HSN prefixes valued on the retail sale price (invoice.rsp_valuation.*); empty before 2026-02-01
+    rsp_hsn_prefixes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
