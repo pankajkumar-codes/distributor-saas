@@ -1465,7 +1465,7 @@
   status: provisional
 
 - key: imports.purchase.ai_reads_platform_per_day
-  value: "500"
+  value: "100"
   type: integer
   kind: product
   valid_from: 2026-12-14

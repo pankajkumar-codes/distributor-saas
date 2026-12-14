@@ -62,7 +62,7 @@ def ai(shop):  # noqa: F811
 
 
 CAPS = {"imports.purchase.ai_reads_per_month": "300", "imports.purchase.ai_reads_per_user_per_day": "100",
-        "imports.purchase.ai_reads_platform_per_day": "500", "imports.purchase.ai_max_pages": "5"}
+        "imports.purchase.ai_reads_platform_per_day": "100", "imports.purchase.ai_max_pages": "5"}
 
 
 def outcomes(pg):
