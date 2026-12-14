@@ -12,8 +12,16 @@ anything is erased; and erasure runs by itself at the end of the window (his dec
     undo    while closing: the business is active again, nothing is erased; mails the owner and support@
 
 While closing, only owners can sign in (identity.resolve_principal), and only to read, download and undo
-(permissions.WHILE_CLOSING). The reminder 7 days before and the erasure itself are part 3 of the issue.
+(permissions.WHILE_CLOSING).
+
+    run_daily   the worker's daily task (part 3): 7 days before the erase date, one reminder to the owner; once the
+                date has passed, every file of the business in S3, then every row (identity.erase_closed_business,
+                one transaction), then an email to the owner and to support@. Pankaj 2026-12-14: no approval step,
+                and invoices and filed returns go too. A failure leaves that business for the next day's run.
 """
+
+import logging
+import uuid
 
 from datetime import datetime, timedelta
 
@@ -25,10 +33,13 @@ from platform_common.auth import Caller
 from platform_common.clock import IST
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.mail_templates import SUPPORT_EMAIL, origin
-from platform_common.mailer import send_after_commit
-from platform_common.uow import UnitOfWork
+from platform_common.mailer import Mailer, send_after_commit
+from platform_common.storage import get_store
+from platform_common.uow import Principal, UnitOfWork, unit_of_work
 
 from . import export
+
+log = logging.getLogger("app.account.closure")
 
 ENABLED = "account.closure.enabled"
 REASONS: dict[str, str] = {
@@ -154,3 +165,65 @@ def undo(uow: UnitOfWork, now: datetime) -> None:
 def require_enabled(uow: UnitOfWork, today) -> None:
     if not enabled(uow.tx, today):
         raise Deny("not_found")
+
+
+# Part 3: the daily task. --------------------------------------------------------------------------------------------
+
+
+def _as_owner(due: identity.closure.DueClosure, request_id: str) -> Principal:
+    return Principal(user_sub=None, request_id=request_id, user_id=due.owner_id, business_id=due.business_id,
+                     role="owner")
+
+
+def _remind(mail: Mailer, due: identity.closure.DueClosure, now: datetime, request_id: str) -> int:
+    with unit_of_work(_as_owner(due, request_id)) as uow:
+        if not identity.closure.mark_reminded(uow, due.request_id, now):
+            return 0
+        email = identity.own_email(uow.tx)
+        if email:
+            send_after_commit(uow, mail, "closure_reminder", email, {
+                "business_name": business.display_name(uow.tx) or "Your business",
+                "erase_on": _ist_date(due.erase_after),
+                "link": f"{origin()}/b/{due.business_id}/settings/data"})
+        return 1
+
+
+def _erase(mail: Mailer, due: identity.closure.DueClosure, request_id: str) -> None:
+    b = due.business_id
+    with unit_of_work(_as_owner(due, request_id)) as uow:  # what the emails need, read before it goes
+        email = identity.own_email(uow.tx)
+        name = business.display_name(uow.tx) or "Your business"
+        profile = business.get_profile(uow.tx)
+        gstin = profile.gstin if profile and profile.gstin else "no GSTIN"
+    # Files first: if S3 fails, nothing in the database is gone and tomorrow's run starts again.
+    files = get_store().delete_business(b)
+    with unit_of_work(Principal(user_sub=None, request_id=request_id, business_id=b)) as uow:
+        rows = sum(identity.closure.erase(uow.tx, b).values())
+        audit.record(uow, "business.erased", "business", b, data={"rows": rows, "files": files})
+        if email:
+            send_after_commit(uow, mail, "closure_erased", email, {"business_name": name})
+        send_after_commit(uow, mail, "closure_erased_support", SUPPORT_EMAIL, {
+            "business_name": name, "gstin": gstin, "rows": str(rows), "files": str(files)})
+
+
+def run_daily(mail: Mailer, now: datetime, today, request_id: str) -> dict:
+    """The worker's `account_closures` task (once a day). Off, and reads nothing else, while the switch is off.
+    Logs carry IDs and counts only."""
+    with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
+        if not enabled(uow.tx, today):
+            return {"enabled": False}
+        due = identity.closure.due(uow.tx, _int(uow, "account.closure.remind_days", today))
+    reminded = erased = failed = 0
+    for d in due:
+        step = "erase" if d.erase_after <= now else "remind"
+        try:
+            if step == "erase":
+                _erase(mail, d, f"{request_id}-{uuid.uuid4()}")
+                erased += 1
+            elif not d.reminded:
+                reminded += _remind(mail, d, now, f"{request_id}-{uuid.uuid4()}")
+        except Exception:
+            log.exception("account closures: %s of business %s failed", step, d.business_id)
+            failed += 1
+    log.info("account closures: %d due, %d reminded, %d erased, %d failed", len(due), reminded, erased, failed)
+    return {"enabled": True, "due": len(due), "reminded": reminded, "erased": erased, "failed": failed}

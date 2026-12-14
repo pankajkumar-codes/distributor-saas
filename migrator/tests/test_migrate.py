@@ -95,6 +95,7 @@ DESIGN_ROLES = {
     "platform_ops": False,
     "identity_auth": False,
     "share_ops": False,
+    "erasure_owner": False,
 }
 
 

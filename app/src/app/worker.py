@@ -1,7 +1,8 @@
 """The worker Lambda (TD-3, LLD-0 §3.7): the jobs queue, and the outbox sweep.
 
 `handler` takes either an SQS batch, whose `job.run` messages it hands to
-platform_common.jobs, or an EventBridge event: the 1-minute outbox sweep, or the daily due-date reminders (#616). A
+platform_common.jobs, or an EventBridge event: the 1-minute outbox sweep, the daily due-date reminders (#616), or the daily
+account closures (#699: the 7-day reminder and the day-30 erase). A
 message that should be retried is reported in the partial batch response, so only that
 message comes back; SQS moves it to the DLQ after five receives.
 
@@ -14,6 +15,7 @@ import logging
 import uuid
 
 import app.api  # noqa: F401 (registers modules, their job handlers, the resolver and the runtime)
+from app.account import closure as account_closure
 from app.modules.filing import interface as filing
 from app.modules.identity.api_team import app_origin
 from app.modules.identity.providers import mailer
@@ -54,4 +56,7 @@ def handler(event, context):
         return {"resent": outbox.sweep()}
     if event.get("task") == "due_reminders":  # daily, 09:00 IST (issue #616); off until its refdata switch is on
         return filing.run_due_reminders(mailer(), get_clock().today(), app_origin(), f"due-reminders-{uuid.uuid4()}")
+    if event.get("task") == "account_closures":  # daily, 10:00 IST (issue #699): reminders and day-30 erasure
+        clock = get_clock()
+        return account_closure.run_daily(mailer(), clock.now(), clock.today(), f"account-closures-{uuid.uuid4()}")
     raise ValueError(f"unknown worker event {sorted(event)!r}")

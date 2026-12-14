@@ -8,7 +8,7 @@ everything, close the account, erase the data. This document tracks what is buil
 |---|---|---|
 | 1 | Download all your data (this PR) | Built, switched off (`account.data_export.enabled`) |
 | 2 | Close account: exit survey, retention offer, read only with Undo, emails to the owner and support | Built, switched off (`account.closure.enabled`) |
-| 3 | Reminder 7 days before, and erasure at the end of the window | Waiting on Pankaj: erase invoices and filed returns, or keep 72 months |
+| 3 | Reminder 7 days before, and erasure of everything at the end of the window | Built, switched off (`account.closure.enabled` and the `account-closures` schedule) |
 | 4 | Delete my login for a team member | Not started |
 
 ## Part 1: Download all your data
@@ -78,7 +78,43 @@ How it is built:
   `account.offer.max_per_year` in the last 365 days. Nothing charges or discounts yet (D-074).
 
 Not done here: background jobs queued before the closing still finish; the business is not marked closing on every
-screen (writes explain it with `business_closing`); part 3 sends the 7-day reminder and erases.
+screen (writes explain it with `business_closing`).
 
-Open for Pankaj: whether invoices and filed returns are erased at the end of the window or kept 72 months (LLD-6's
-design).
+## Part 3: the reminder and the erase
+
+Pankaj, 2026-12-14 10:44 UTC (decision card): on day 30 **everything** is erased, invoices and filed returns
+included; nothing is kept 72 months (this replaces LLD-6 §5's design). The owner is told three times to keep their
+download: at closing, 7 days before, and in the emails' 72-month line.
+
+The worker's daily task `account_closures` (EventBridge `account-closures`, 10:00 IST, `app.account.closure.run_daily`):
+
+1. Reads open closures due for a reminder or the erase through `identity.auth_closures_due` (IDs and times only;
+   the task's one read across businesses). Nothing at all while `account.closure.enabled` is false.
+2. `account.closure.remind_days` (7) days before `erase_after`: one `closure_reminder` email to the owner who asked,
+   claimed with `closure_requests.reminded_at` so a second run sends nothing.
+3. Once `erase_after` has passed:
+   - every object of the business in S3 under each app area's `<area>/b/<business>/` (the worker role gets
+     `s3:DeleteObject` there; render-input expires by itself in a day). The bucket is versioned: a deleted object's
+     old version stays until its area's lifecycle rule removes it, at most 30 days (no `DeleteObjectVersion` right);
+   - then, in one transaction, `identity.erase_closed_business(b)`: every row of the business in 72 tables, children
+     before parents, through the insert-only guards (a delete is let through only for `erasure_owner` and only for the
+     business named in `erasure.business`, which the function sets after checking the closure is due);
+   - a `business.erased` audit row (rows and files deleted, counts only) and emails `closure_erased` to the owner and
+     `closure_erased_support` to support@, after commit.
+   If S3 fails nothing in the database is touched and the next day's run tries again; a failure is logged by
+   business ID only and the others go on.
+
+Kept after the erase, none of it customer, invoice or return data: the `identity.businesses` row (status `closed`,
+`closed_at`, the name cleared), the closure request (survey reasons and dates; the comment and phone cleared,
+`erased_at` set), and the audit rows of the closing itself (`business.closing_started`, `closing_undone`,
+`retention_offer_accepted`, `erased`). Logins stay: the owner and members can still sign in to any other business
+(part 4 is "Delete my login"). Database backups (RDS automated backups) keep a copy until they age out.
+
+Who can erase: `identity.erase_closed_business` is owned by the new NOLOGIN role `erasure_owner` and executable by
+`app_rw`. It refuses (`P0002`, "not due for erasure") any business without an open, not undone, not erased request
+whose `erase_after` has passed, or that is not `closing`, so even the API role can only erase what an owner asked to
+erase 30 days earlier. `app_rw` has no DELETE on any of those tables. `app/tests/test_account_erasure_postgres.py`
+fails when a new table with a `business_id` is not in the function's list.
+
+To switch it on: refdata `account.closure.enabled` = "true" **and** `enabled = true` for `account-closures` in
+`infra/modules/stack/main.tf`, in the same change. With only the switch on, closings would never be erased.

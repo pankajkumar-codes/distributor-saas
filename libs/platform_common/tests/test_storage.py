@@ -8,7 +8,15 @@ import pytest
 
 from platform_common.clock import FrozenClock
 from platform_common.errors import Deny
-from platform_common.storage import LocalObjectStore, UploadRefused, check_key, content_disposition, key_for
+from platform_common.storage import (
+    AREAS,
+    LocalObjectStore,
+    UploadRefused,
+    business_prefixes,
+    check_key,
+    content_disposition,
+    key_for,
+)
 
 A, B = uuid.uuid4(), uuid.uuid4()
 
@@ -114,6 +122,26 @@ def test_delete_removes_the_object(store):
     assert store.head(A, key) is None
     with pytest.raises(KeyError):
         store.get_bytes(A, key)
+
+
+def test_deleting_a_business_removes_its_objects_in_every_area_and_nothing_else(store):
+    """Issue #699 part 3: erasing a closed business."""
+    mine = [key_for(A, area, uuid.uuid4()) for area in ("uploads", "documents", "branding", "data-exports")]
+    mine.append(key_for(A, "documents", uuid.uuid4(), "clean.png"))
+    theirs = key_for(B, "uploads", uuid.uuid4())
+    for k in mine:
+        store.put(A, k, b"x", "application/octet-stream")
+    store.put(B, theirs, b"y", "text/csv")
+    assert store.delete_business(A) == 5
+    assert all(store.head(A, k) is None for k in mine)
+    assert store.get_bytes(B, theirs) == b"y"
+    assert store.delete_business(A) == 0  # nothing left: a second run is harmless
+
+
+def test_business_prefixes_cover_every_app_area_but_render_input():
+    prefixes = business_prefixes(A)
+    assert all(p.endswith(f"/b/{A}/") for p in prefixes)
+    assert {p.split("/")[0] for p in prefixes} == AREAS - {"render-input"}
 
 
 def test_download_names_keep_unicode_and_cannot_break_the_header():

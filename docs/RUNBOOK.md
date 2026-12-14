@@ -126,6 +126,16 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
 - **Restore drill:** not run yet. Do one in the first week after launch: restore to `distsaas-prod-drill`, confirm
   it reaches "Available" and holds yesterday's rows (connect from a Lambda in the VPC or the RDS query editor),
   then delete it the same hour (it bills hourly). Record the date and the time it took here.
+- **Erased businesses and restores (#699, D-160):** a restored database or an S3 old version can bring back a business
+  its owner asked to erase. Before pointing the app at a restored instance or copying rows back, list
+  `select business_id, erased_at from identity.closure_requests where erased_at is not null` on the **live**
+  database and erase each of those again on the restored copy (set the request's `erased_at` back to null there and
+  run the worker's `account_closures` task, or call `identity.erase_closed_business`). Never restore an erased
+  business's files from an S3 old version.
+- **Closed-business erase (#699):** the worker task `account_closures` (schedule `account-closures`, 10:00 IST) logs
+  "account closures: N due, N reminded, N erased, N failed". A failed business is retried the next day; the log line
+  before it names the business ID and whether the reminder or the erase failed. The schedule ships disabled: enable
+  it in the same change as refdata `account.closure.enabled`.
 
 ## Monitoring and alarms
 

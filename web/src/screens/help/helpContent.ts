@@ -256,6 +256,17 @@ export const HELP_GROUPS: HelpGroup[] = [
           "We also keep a record of sign-ins and other security logs for one year, so a problem can be looked into later.",
         ],
       },
+      {
+        id: "close-business",
+        q: "What happens when I close my business?",
+        show: (f) => f.account_closure,
+        a: [
+          "The owner can close a business in Settings > Close this business, after downloading all its data.",
+          "It turns read only at once and only the owner can still sign in to it, to download the data or undo the closing.",
+          "After 30 days we erase everything: invoices, returns, products, customers, uploaded files and settings. It can't be brought back, so keep your download. GST law asks you to keep your records for 72 months.",
+          "We email you when you close, 7 days before the erase and once it is done. Copies in our backups are deleted as those backups expire, within 35 days.",
+        ],
+      },
     ],
   },
 ];

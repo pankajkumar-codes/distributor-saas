@@ -32,3 +32,15 @@ def test_the_sweep_event_sweeps_the_outbox(monkeypatch):
 
     monkeypatch.setattr(outbox, "sweep", lambda: 2)
     assert handler({"task": "sweep_outbox"}, None) == {"resent": 2}
+
+
+def test_the_account_closures_event_runs_the_daily_task(monkeypatch):
+    """Issue #699 part 3: the 7-day reminder and the day-30 erase."""
+    from app import worker
+
+    seen = []
+    monkeypatch.setattr(worker, "mailer", lambda: "mail")
+    monkeypatch.setattr(worker.account_closure, "run_daily",
+                        lambda mail, now, today, rid: seen.append((mail, rid)) or {"enabled": False})
+    assert handler({"task": "account_closures"}, None) == {"enabled": False}
+    assert seen[0][0] == "mail" and seen[0][1].startswith("account-closures-")
