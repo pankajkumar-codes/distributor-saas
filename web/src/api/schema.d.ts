@@ -302,6 +302,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Closure State */
+        get: operations["closure_state_api_v1_b__business_id__closure_get"];
+        put?: never;
+        /** Close Business */
+        post: operations["close_business_api_v1_b__business_id__closure_post"];
+        /** Undo Closing */
+        delete: operations["undo_closing_api_v1_b__business_id__closure_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/closure/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Offer */
+        post: operations["accept_offer_api_v1_b__business_id__closure_offer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/customers": {
         parameters: {
             query?: never;
@@ -4137,6 +4173,56 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** CloseIn */
+        CloseIn: {
+            /**
+             * Call Me
+             * @default false
+             */
+            call_me: boolean;
+            /** Comment */
+            comment?: string | null;
+            /** Confirm Name */
+            confirm_name: string;
+            /**
+             * Offer Shown
+             * @default false
+             */
+            offer_shown: boolean;
+            /** Phone */
+            phone?: string | null;
+            /** Reasons */
+            reasons: string[];
+        };
+        /** CloseOut */
+        CloseOut: {
+            /**
+             * Erase After
+             * Format: date-time
+             */
+            erase_after: string;
+        };
+        /** ClosureOut */
+        ClosureOut: {
+            /** Call Me */
+            call_me?: boolean | null;
+            /** Closing */
+            closing: boolean;
+            /** Download Ready */
+            download_ready: boolean;
+            /** Erase After */
+            erase_after?: string | null;
+            /** Offer Available */
+            offer_available: boolean;
+            /** Offer Months */
+            offer_months: number;
+            /** Reasons */
+            reasons: components["schemas"]["app__account__api__ReasonOut"][];
+            /** Requested At */
+            requested_at?: string | null;
+            /** Window Days */
+            window_days: number;
+        };
         /** CodeSent */
         CodeSent: {
             /** Code Max Tries */
@@ -5155,7 +5241,7 @@ export interface components {
             /** Ready */
             ready: boolean;
             /** Reasons */
-            reasons: components["schemas"]["ReasonOut"][];
+            reasons: components["schemas"]["app__modules__filing__api__ReasonOut"][];
             /** To Accept */
             to_accept: number;
         };
@@ -5206,6 +5292,11 @@ export interface components {
          * @description Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.
          */
         Features: {
+            /**
+             * Account Closure
+             * @default false
+             */
+            account_closure: boolean;
             /**
              * Amazon Returns
              * @default false
@@ -6159,6 +6250,11 @@ export interface components {
         MeMembership: {
             /** Business Id */
             business_id: string;
+            /**
+             * Closing
+             * @default false
+             */
+            closing: boolean;
             /** Display Name */
             display_name: string;
             /** Gstin */
@@ -6309,6 +6405,11 @@ export interface components {
         MyBusiness: {
             /** Business Id */
             business_id: string;
+            /**
+             * Closing
+             * @default false
+             */
+            closing: boolean;
             /** Display Name */
             display_name: string;
             /** Gstin */
@@ -6325,6 +6426,7 @@ export interface components {
             businesses: components["schemas"]["MyBusiness"][];
             /**
              * @default {
+             *       "account_closure": false,
              *       "amazon_returns": false,
              *       "bill_reader": false,
              *       "client_workspace": false,
@@ -6449,6 +6551,11 @@ export interface components {
             scope: string;
             /** Series */
             series: components["schemas"]["SeriesOut"][];
+        };
+        /** OfferOut */
+        OfferOut: {
+            /** Months */
+            months: number;
         };
         /** OpenInvoiceOut */
         OpenInvoiceOut: {
@@ -7866,16 +7973,6 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
-        /** ReasonOut */
-        ReasonOut: {
-            /**
-             * Code
-             * @enum {string}
-             */
-            code: "not_open" | "blocks" | "debit_notes" | "reconciliation" | "period_gate";
-            /** Message */
-            message: string;
-        };
         /** ReceivablesOut */
         ReceivablesOut: {
             buckets: components["schemas"]["AgeBucketsOut"];
@@ -8651,6 +8748,13 @@ export interface components {
             out_of_date: boolean;
             outward: components["schemas"]["OutwardOut"] | null;
         };
+        /** ReasonOut */
+        app__account__api__ReasonOut: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+        };
         /** ConfirmIn */
         app__modules__catalog__api_imports__ConfirmIn: {
             /** Apply Changes */
@@ -8685,6 +8789,16 @@ export interface components {
             removed: components["schemas"]["DocumentRef"][];
             /** Summaries */
             summaries: string[];
+        };
+        /** ReasonOut */
+        app__modules__filing__api__ReasonOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "not_open" | "blocks" | "debit_notes" | "reconciliation" | "period_gate";
+            /** Message */
+            message: string;
         };
         /** SectionOut */
         app__modules__filing__api__SectionOut: {
@@ -9408,6 +9522,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    closure_state_api_v1_b__business_id__closure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_business_api_v1_b__business_id__closure_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_closing_api_v1_b__business_id__closure_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_offer_api_v1_b__business_id__closure_offer_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferOut"];
                 };
             };
             /** @description Validation Error */

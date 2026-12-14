@@ -2124,6 +2124,155 @@
         "title": "ClientsOut",
         "type": "object"
       },
+      "CloseIn": {
+        "properties": {
+          "call_me": {
+            "default": false,
+            "title": "Call Me",
+            "type": "boolean"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "confirm_name": {
+            "maxLength": 300,
+            "title": "Confirm Name",
+            "type": "string"
+          },
+          "offer_shown": {
+            "default": false,
+            "title": "Offer Shown",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "pattern": "^\\+?[0-9 ]{7,19}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reasons",
+          "confirm_name"
+        ],
+        "title": "CloseIn",
+        "type": "object"
+      },
+      "CloseOut": {
+        "properties": {
+          "erase_after": {
+            "format": "date-time",
+            "title": "Erase After",
+            "type": "string"
+          }
+        },
+        "required": [
+          "erase_after"
+        ],
+        "title": "CloseOut",
+        "type": "object"
+      },
+      "ClosureOut": {
+        "properties": {
+          "call_me": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Me"
+          },
+          "closing": {
+            "title": "Closing",
+            "type": "boolean"
+          },
+          "download_ready": {
+            "title": "Download Ready",
+            "type": "boolean"
+          },
+          "erase_after": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erase After"
+          },
+          "offer_available": {
+            "title": "Offer Available",
+            "type": "boolean"
+          },
+          "offer_months": {
+            "title": "Offer Months",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/app__account__api__ReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "closing",
+          "download_ready",
+          "offer_available",
+          "offer_months",
+          "window_days",
+          "reasons"
+        ],
+        "title": "ClosureOut",
+        "type": "object"
+      },
       "CodeSent": {
         "properties": {
           "code_max_tries": {
@@ -5331,7 +5480,7 @@
           },
           "reasons": {
             "items": {
-              "$ref": "#/components/schemas/ReasonOut"
+              "$ref": "#/components/schemas/app__modules__filing__api__ReasonOut"
             },
             "title": "Reasons",
             "type": "array"
@@ -5439,6 +5588,11 @@
       "Features": {
         "description": "Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.",
         "properties": {
+          "account_closure": {
+            "default": false,
+            "title": "Account Closure",
+            "type": "boolean"
+          },
           "amazon_returns": {
             "default": false,
             "title": "Amazon Returns",
@@ -8083,6 +8237,11 @@
             "title": "Business Id",
             "type": "string"
           },
+          "closing": {
+            "default": false,
+            "title": "Closing",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -8579,6 +8738,11 @@
             "title": "Business Id",
             "type": "string"
           },
+          "closing": {
+            "default": false,
+            "title": "Closing",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -8626,6 +8790,7 @@
           "features": {
             "$ref": "#/components/schemas/Features",
             "default": {
+              "account_closure": false,
               "amazon_returns": false,
               "bill_reader": false,
               "client_workspace": false,
@@ -9000,6 +9165,19 @@
           "live_available"
         ],
         "title": "NumberingOut",
+        "type": "object"
+      },
+      "OfferOut": {
+        "properties": {
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "OfferOut",
         "type": "object"
       },
       "OpenInvoiceOut": {
@@ -13179,31 +13357,6 @@
         "title": "ReadinessOut",
         "type": "object"
       },
-      "ReasonOut": {
-        "properties": {
-          "code": {
-            "enum": [
-              "not_open",
-              "blocks",
-              "debit_notes",
-              "reconciliation",
-              "period_gate"
-            ],
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "ReasonOut",
-        "type": "object"
-      },
       "ReceivablesOut": {
         "properties": {
           "buckets": {
@@ -15410,6 +15563,24 @@
         "title": "WorksheetOut",
         "type": "object"
       },
+      "app__account__api__ReasonOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "ReasonOut",
+        "type": "object"
+      },
       "app__modules__catalog__api_imports__ConfirmIn": {
         "additionalProperties": false,
         "properties": {
@@ -15508,6 +15679,31 @@
           "summaries"
         ],
         "title": "DifferenceOut",
+        "type": "object"
+      },
+      "app__modules__filing__api__ReasonOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "not_open",
+              "blocks",
+              "debit_notes",
+              "reconciliation",
+              "period_gate"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ReasonOut",
         "type": "object"
       },
       "app__modules__filing__api__SectionOut": {
@@ -16699,6 +16895,205 @@
         "summary": "Put Channels",
         "tags": [
           "business"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/closure": {
+      "delete": {
+        "operationId": "undo_closing_api_v1_b__business_id__closure_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Closing",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "operationId": "closure_state_api_v1_b__business_id__closure_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Closure State",
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "operationId": "close_business_api_v1_b__business_id__closure_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Business",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/closure/offer": {
+      "post": {
+        "operationId": "accept_offer_api_v1_b__business_id__closure_offer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Offer",
+        "tags": [
+          "account"
         ]
       }
     },

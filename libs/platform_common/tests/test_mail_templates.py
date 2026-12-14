@@ -21,6 +21,14 @@ PARAMS = {
                    "when": "due in 3 days", "due_line": "is due on 11-12-2026",
                    "link": "https://app.example.in/b/x/filing",
                    "settings_link": "https://app.example.in/b/x/settings/reminders"},
+    "closure_started": {"business_name": "Vashi Essentials", "erase_on": "13-01-2027",
+                        "link": "https://app.example.in/b/x/settings/data"},
+    "closure_undone": {"business_name": "Vashi Essentials", "link": "https://app.example.in/b/x"},
+    "closure_requested_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS",
+                                  "owner_email": "asha@vashi.example.in", "phone": "+91 98300 00000", "call_me": "yes",
+                                  "reasons": "Too expensive", "comment": "none", "offer": "not shown",
+                                  "erase_on": "13-01-2027"},
+    "closure_undone_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS"},
 }
 CODE_TEMPLATES = sorted(t for t, p in PARAMS.items() if "code" in p)
 

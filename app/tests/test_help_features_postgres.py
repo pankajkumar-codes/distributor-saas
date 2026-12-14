@@ -51,7 +51,9 @@ def test_each_follows_its_own_switches_only(pg, name):
                     **{key: True for key in FEATURE_SWITCHES[name]}})  # fmt: skip
     got = features(pg)
     assert got[name] is True
-    assert [n for n, on in got.items() if on] == [name]
+    # a feature built on another one (closing needs the data download) also turns that one on
+    keys = set(FEATURE_SWITCHES[name])
+    assert [n for n, on in got.items() if on] == [n for n, k in FEATURE_SWITCHES.items() if set(k) <= keys]
 
 
 def test_amazon_needs_both_reports_confirmed(pg):

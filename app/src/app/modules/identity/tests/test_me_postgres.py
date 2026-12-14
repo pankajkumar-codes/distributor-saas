@@ -71,6 +71,7 @@ def test_get_me_lists_the_user_and_each_role_s_permissions(env):
             "display_name": "Vashi Essentials",
             "gstin": "19AAPFU0939F1ZS",
             "role": "owner",
+            "closing": False,
             "permissions": [p.value for p in Permission],  # the owner may do everything
         }
     ]

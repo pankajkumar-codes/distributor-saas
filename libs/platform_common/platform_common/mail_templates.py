@@ -183,6 +183,54 @@ _TEMPLATES: dict[str, _Email] = {
         note="To stop these emails, turn them off in Settings > Email reminders: $settings_link",
         reason="You got this email because you own $business_name in Kartaa.",
     ),
+    # Closing a business (issue #699, docs/ACCOUNT_CLOSURE.md). To the owner who closed it; "erase_on": 13-01-2027.
+    "closure_started": _Email(
+        subject="$business_name will be closed on Kartaa on $erase_on",
+        preheader="You can download your data or undo this until $erase_on.",
+        heading="$business_name is closing",
+        intro=(
+            "You asked to close $business_name on Kartaa. It is read only now: your team and share links no longer work.",
+            "On $erase_on we erase its data for good. Until then you can sign in, download all your data, or undo the closing.",
+        ),
+        button=("Download your data or undo", "$link"),
+        outro=("GST law asks you to keep your records for 72 months. Keep the file you downloaded somewhere safe.",),
+        note="If you didn't ask for this, undo it now and reset your password.",
+        reason="You got this email because you own $business_name in Kartaa.",
+    ),
+    "closure_undone": _Email(
+        subject="$business_name is open again on Kartaa",
+        preheader="Nothing will be erased. Your team can sign in again.",
+        heading="$business_name is open again",
+        intro=("The closing of $business_name was undone. Nothing will be erased, and your team can sign in again.",),
+        button=("Open Kartaa", "$link"),
+        note="If you didn't do this, contact support.",
+        reason="You got this email because you own $business_name in Kartaa.",
+    ),
+    # To support@ for each closing, so the team can email or call during the window (Pankaj 2026-12-14). Every value
+    # is one line; the comment is the owner's own words, flattened to one line.
+    "closure_requested_support": _Email(
+        subject="Closing: $business_name, erased on $erase_on",
+        preheader="Owner $owner_email. Call me: $call_me.",
+        heading="A business asked to close",
+        intro=(
+            "Business: $business_name ($gstin).",
+            "Owner: $owner_email. Phone: $phone. Call me before deleting: $call_me.",
+            "Why: $reasons.",
+            "Comment: $comment",
+            "Offer: $offer.",
+            "Data is erased on $erase_on unless the owner undoes the closing.",
+        ),
+        note="Sent to Kartaa support only.",
+        reason="You got this email because it is the Kartaa support address.",
+    ),
+    "closure_undone_support": _Email(
+        subject="Undone: $business_name stays on Kartaa",
+        preheader="The owner undid the closing.",
+        heading="A closing was undone",
+        intro=("The owner of $business_name ($gstin) undid the closing. Nothing will be erased.",),
+        note="Sent to Kartaa support only.",
+        reason="You got this email because it is the Kartaa support address.",
+    ),
 }
 
 TEMPLATES = frozenset(_TEMPLATES)

@@ -7,8 +7,9 @@ everything, close the account, erase the data. This document tracks what is buil
 | Part | What | Status |
 |---|---|---|
 | 1 | Download all your data (this PR) | Built, switched off (`account.data_export.enabled`) |
-| 2 | Close account: exit survey, retention offer, 30 days read-only with Undo, emails, erasure | Design waiting on Pankaj's choices |
-| 3 | Delete my login for a team member | Not started |
+| 2 | Close account: exit survey, retention offer, read only with Undo, emails to the owner and support | Built, switched off (`account.closure.enabled`) |
+| 3 | Reminder 7 days before, and erasure at the end of the window | Waiting on Pankaj: erase invoices and filed returns, or keep 72 months |
+| 4 | Delete my login for a team member | Not started |
 
 ## Part 1: Download all your data
 
@@ -34,17 +35,20 @@ Settings › Your data (`/b/:businessId/settings/data`), owner only (permission 
   (`account.data_export.keep_days`; a tools test keeps the two equal).
 - Code: `app/account/` composes the modules through their interfaces only (`.importlinter`), like `app.home`.
 
-Limits, to revisit with real data: the ZIP is built in the worker's memory in one job (fine for a small business; a
-very large one may need parts by financial year, as LLD-6 §5.1 proposed); raw marketplace report files are not
-copied.
+Size: the worker Lambda has 1,024 MB of memory and 512 MB of /tmp. The ZIP is spooled to /tmp past 16 MB and the job
+fails with `too_large` past `account.data_export.max_bytes` (300 MB); the screen then asks the owner to write to
+support. A business that reaches it needs the export split by financial year (LLD-6 §5.1). Raw marketplace report
+files are not copied.
 
 Demo: `./demo.sh --account` (or `.\demo.ps1 -Account`) turns the switch on in the demo database only.
 
-## Part 2: closing (to confirm with Pankaj before building)
+## Part 2: closing
 
 What Pankaj asked for on 2026-12-14: the user downloads everything first; before deletion we ask whether they really
 want to go (email or call); a retention offer (for example one month of filing free, at most two free months in any
-12 months); a short survey on why they are leaving. Proposed flow:
+12 months); a short survey on why they are leaving. He decided the same day that erasure runs at the end of the
+window without a team approval: the window is the team's time to email or call. Built flow
+(Settings › Your data › Close this business, `/b/:businessId/settings/close`, owner only, `business.close`):
 
 1. Download from the last 7 days (Part 1).
 2. Exit survey (tick boxes and an optional comment; "Prefer not to say" is an answer).
@@ -56,5 +60,25 @@ want to go (email or call); a retention offer (for example one month of filing f
 6. Emails to the owner at closing, 7 days before erasure and when erasure is done.
 7. Day 30: erasure, except what Kartaa must keep (its own billing records, one-year security logs, D-155).
 
-Open for Pankaj: whether invoices and filed returns are erased on day 30 or kept 72 months (LLD-6's design), and
-whether erasure waits for a team approval.
+How it is built:
+- `GET/POST/DELETE /api/v1/b/{b}/closure`, `POST .../closure/offer` (`app/account/closure.py`); the records are
+  identity's (`identity.closure_requests`, `identity.retention_credits`, migration `202612141200`). The status moves
+  only through `identity.auth_set_closing`, which checks the caller is an active owner.
+- Closing needs: the switch, a sign-in within `auth.stepup_minutes` (else 409 `reauth_required` and the page asks to
+  sign in again), a download finished within `account.closure.export_max_age_days`, at least one survey answer, the
+  typed business name, a phone number if "call me" is ticked.
+- While `closing`: `resolve_principal` lets only owners in (others get the 404 of an unknown business and the business
+  leaves their list); every permission but `.view`, `business.export` and `business.close` answers 409
+  `business_closing`. Due-date reminders already skip any business that is not active.
+- Mails after commit: `closure_started` to the owner (erase date, link back), `closure_requested_support` to
+  support@kartaa.co.in (owner email, phone, call me, reasons, comment flattened to one line, offer shown); on undo
+  `closure_undone` and `closure_undone_support`. The audit row keeps reason codes and choices, never the comment or
+  the phone number.
+- The offer stores a `retention_credits` row (`free_filing_month`, `account.offer.months`); at most
+  `account.offer.max_per_year` in the last 365 days. Nothing charges or discounts yet (D-074).
+
+Not done here: background jobs queued before the closing still finish; the business is not marked closing on every
+screen (writes explain it with `business_closing`); part 3 sends the 7-day reminder and erases.
+
+Open for Pankaj: whether invoices and filed returns are erased at the end of the window or kept 72 months (LLD-6's
+design).

@@ -15,6 +15,7 @@ export const FEATURES_OFF: Features = {
   amazon_returns: false,
   due_reminders: false,
   data_export: false,
+  account_closure: false,
 };
 
 /**

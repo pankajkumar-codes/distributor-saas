@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
@@ -22,6 +22,7 @@ const POLL_MS = 3000;
 const FAILED_WORDS: Record<string, string> = {
   not_allowed: "Only the owner can download all the data.",
   not_enabled: "Downloading all your data is switched off right now.",
+  too_large: "Your data is too large for one file. Write to support@kartaa.co.in and we will send it to you in parts.",
 };
 
 function size(bytes: number | null | undefined): string {
@@ -136,6 +137,20 @@ export function DataPage() {
           </p>
           <p className="hint">Each file is kept for 7 days. This download is recorded in your audit log.</p>
         </section>
+
+        {features.account_closure && (
+          <section className="panel pad" aria-labelledby="data-close">
+            <h2 id="data-close">{business.closing ? "This business is closing" : "Close this business"}</h2>
+            <p>
+              {business.closing
+                ? "It is read only. Its data is erased at the end of the closing period unless you undo it."
+                : "Leaving Kartaa? Download your data first, then close the business. You can undo it for 30 days."}
+            </p>
+            <Link className="btn btn-secondary" to={`/b/${businessId}/settings/close`}>
+              {business.closing ? "Undo or see the date" : "Close this business"}
+            </Link>
+          </section>
+        )}
       </main>
     </>
   );

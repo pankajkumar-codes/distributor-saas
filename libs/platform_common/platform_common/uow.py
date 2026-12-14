@@ -54,6 +54,8 @@ class Principal:
     business_id: uuid.UUID | None = None
     role: str | None = None  # owner | admin | billing | ca
     support_grant_id: uuid.UUID | None = None
+    # The business is closing (issue #699): its owner may read, download and undo; nothing else is written.
+    closing: bool = False
 
 
 # (tx, caller, business_id or None, request_id) -> Principal, or raise Deny.
