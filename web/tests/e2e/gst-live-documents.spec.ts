@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { noSeriousAxeFindings, signUp } from "./helpers";
 
@@ -58,22 +58,6 @@ async function issueInvoice(page: Page, businessId: string, qty: string): Promis
   await expect(page.getByRole("heading", { name: "Invoice issued" })).toBeVisible({ timeout: 15_000 });
   const number = (await page.getByText(/^INV\/\d{2}-\d{2}\/\d{6}$/).first().textContent())!.trim();
   return number;
-}
-
-/**
- * Pages the deadlines list to the row that holds `link` (#689). The list opens on the return to work on and can move
- * once more when its data arrives, so this waits for the page to go quiet, then looks forward and, if the list
- * ends first, back. It never presses a Next or Previous that is switched off.
- */
-async function pageTo(page: Page, link: Locator) {
-  await page.waitForLoadState("networkidle");
-  for (const name of ["Next", "Previous"]) {
-    for (let i = 0; i < 6 && !(await link.isVisible()); i++) {
-      const button = page.getByRole("button", { name });
-      if (!(await button.isEnabled())) break;
-      await button.click();
-    }
-  }
 }
 
 test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the GSTR-3B worksheet", async ({ page }, info) => {
@@ -139,7 +123,7 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
   // The page opens on the return to work on (#674), which can be the month before the invoices: page to theirs.
   const open = page.getByRole("link", { name: new RegExp(`^Open GSTR-1 for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) }).first();
   await expect(page.getByRole("table")).toBeVisible();
-  await pageTo(page, open);
+  for (let i = 0; i < 6 && !(await open.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click();
   await open.click();
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-1, / })).toBeVisible();
   await noSeriousAxeFindings(page);
@@ -187,7 +171,7 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Your GST filing" }).click();
   const sheet = page.getByRole("link", { name: new RegExp(`^Open the GSTR-3B worksheet for ${label.replace(/[^A-Za-z0-9 ]/g, ".")}`) });
   await expect(page.getByRole("table")).toBeVisible();
-  await pageTo(page, sheet); // #674, as above
+  for (let i = 0; i < 6 && !(await sheet.isVisible()); i++) await page.getByRole("button", { name: "Next" }).click(); // #674, as above
   await sheet.click();
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-3B worksheet/ })).toBeVisible();
   await page.getByRole("button", { name: "Build the worksheet" }).click();
