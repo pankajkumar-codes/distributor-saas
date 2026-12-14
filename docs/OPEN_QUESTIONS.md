@@ -497,6 +497,13 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-PO-4 (PO, part 2):** how long to wait before an order with no payment is flagged (spec default 15 days), and the claim window per marketplace from each marketplace's own help page.
 - **OQ-PO-5 (Pankaj, when there is one):** a Flipkart settled-transactions file where the non-order sheets (Ads, storage, services, fines, TCS_Recovery, TDS, GST_Details) carry charges worth reading for money. In the five real files only Ads (one row) and GST_Details had rows, so they are counted but not read (#650, D-151).
 
+
+## Log retention (2026-12-14, #697, D-155)
+
+- **OQ-LOG-1 (Lawyer):** confirm the two periods D-155 relies on (CERT-In 180 days; DPDP Rules 2025 rule 6, one year) and whether rule 8(3) asks for more than logs.
+- **OQ-LOG-2 (Staff, then Pankaj for the cost):** CERT-In asks for logs of all systems. Database (PostgreSQL) logs and the AWS account activity trail (CloudTrail) are kept only for AWS's defaults. Scope and price keeping them for the same period.
+- **OQ-LOG-3 (Pankaj):** the privacy draft says uploaded files are deleted after 90 days, but `retention.purge_uploads.enabled` and the retention schedules ship switched off, so nothing is deleted in production today. Either switch the rule on (an irreversible delete, his approval) or change the draft.
+
 ## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
 - **Size of one export.** The ZIP is built in the worker's memory in one job. A business with many thousands of documents and bills may need the export split by financial year (LLD-6 §5.1 proposed 5,000 documents per part). Measure with real data before switching it on for large tenants.
 - **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.

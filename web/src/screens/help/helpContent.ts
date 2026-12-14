@@ -248,6 +248,14 @@ export const HELP_GROUPS: HelpGroup[] = [
         q: "Where is my data kept?",
         a: ["In India."],
       },
+      {
+        id: "data-kept-how-long",
+        q: "How long do you keep my data?",
+        a: [
+          "Your invoices, returns and other records stay for as long as your account is open.",
+          "We also keep a record of sign-ins and other security logs for one year, so a problem can be looked into later.",
+        ],
+      },
     ],
   },
 ];
