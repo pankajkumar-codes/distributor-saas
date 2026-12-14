@@ -154,8 +154,49 @@ def test_a_reason_outside_section_34_is_a_422(shop):  # noqa: F811
     pg, biz, _ = shop
     switch(pg, True)
     inv = invoice(pg, biz)
-    r = note(pg, biz, inv["id"], {"reason": "discount", "lines": []})
+    line = state(pg, biz, inv["id"]).json()["lines"][0]["original_line_id"]
+    r = note(pg, biz, inv["id"], {"reason": "promotion", "lines": [{"original_line_id": line, "taxable": "0.10"}]})
     assert r.status_code == 422
+
+
+def test_a_discount_after_the_sale_is_credited_by_value_on_an_invoice_from_1_november_2026(shop):  # noqa: F811
+    """#720: Finance Act 2026 ss.153-154, in force 1 Nov 2026 (Notification 03/2026-CT)."""
+    pg, biz, _ = shop
+    switch(pg, True)
+    inv = invoice(pg, biz, qty="2", price="100.00")  # dated today, after 1 Nov 2026
+    s = state(pg, biz, inv["id"]).json()
+    assert s["reasons"]["discount"] == "Discount given after the sale" and s["buyer_registered"] is True
+    line = s["lines"][0]["original_line_id"]
+    by_qty = {"reason": "discount", "lines": [{"original_line_id": line, "quantity": "1"}]}
+    r = note(pg, biz, inv["id"], by_qty)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "quantity_or_amount"
+    r = note(pg, biz, inv["id"], {"reason": "discount", "lines": [{"original_line_id": line, "taxable": "20.00"}]})
+    assert r.status_code == 201, r.text
+    assert r.json()["reason_code"] == "discount" and r.json()["taxable_total"] == "20.00"
+    assert scalar(pg.owner, "select count(*) from catalog.stock_movements where source_type = 'sales_credit_note'") == 0
+    assert state(pg, biz, inv["id"]).json()["lines"][0]["remaining_taxable"] == "180.00"
+
+
+def test_the_discount_reason_follows_the_invoice_date(shop):  # noqa: F811
+    """Read on the invoice (supply) date: off up to 31 Oct 2026, on from 1 Nov 2026 (CA review v1, note A)."""
+    pg, biz, _ = shop
+    from datetime import date
+
+    from app.modules.refdata import value_on
+    with pg.owner.connect() as c:
+        assert value_on(c, "credit_note.discount_reason.enabled", date(2026, 10, 31)) is False
+        assert value_on(c, "credit_note.discount_reason.enabled", date(2026, 11, 1)) is True
+    switch(pg, True)
+    inv = invoice(pg, biz)
+    line = state(pg, biz, inv["id"]).json()["lines"][0]["original_line_id"]
+    with pg.owner.begin() as c:  # an invoice of 31 Oct 2026 (the finalized row is otherwise never edited)
+        c.execute(text("alter table sales.documents disable trigger user"))
+        c.execute(text("update sales.documents set doc_date = '2026-10-31' where id = :d"), {"d": inv["id"]})
+        c.execute(text("alter table sales.documents enable trigger user"))
+    assert "discount" not in state(pg, biz, inv["id"]).json()["reasons"]
+    r = note(pg, biz, inv["id"], {"reason": "discount", "lines": [{"original_line_id": line, "taxable": "0.10"}]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "discount_not_in_force"
+    assert scalar(pg.owner, "select count(*) from sales.documents where kind = 'credit_note'") == 0
 
 
 def test_the_same_key_gives_one_note(shop):  # noqa: F811

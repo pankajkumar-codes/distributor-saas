@@ -1507,10 +1507,10 @@
   kind: tax
   valid_from: 2017-07-01
   source_url: team/program-lead/ca-golive-queue-answers-v1.md
-  source_title: "CA go-live queue, Flipkart cash back, Meesho price adjustments and Flipkart cancellations: s.15(3)(b) needs an agreement at or before the supply, specifically linked to invoices; the Finance Act 2026 rewrite is not yet notified"
-  last_checked: 2026-11-28
+  source_title: "CA go-live queue, Flipkart cash back, Meesho price adjustments and Flipkart cancellations; updated by the CA notifications review v1 item 2: the Finance Act 2026 rewrite of s.15(3)(b) is in force from 1 Nov 2026 (Notification 03/2026-CT), so the agreement-before-the-sale test no longer applies to sales from that date"
+  last_checked: 2026-12-14
   status: provisional
-  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back, and the seller's statement is kept with the row; once cash back rows reach a return (R1b) a ticked row is treated as credit and debit notes. hold_always: no action beyond set aside. Whether a seller-funded bank offer meets the agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
+  note: "hold_until_seller_confirms: each cash-back row offers the seller I paid for this cash back, and the seller's statement is kept with the row; once cash back rows reach a return (R1b) a ticked row is treated as credit and debit notes. hold_always: no action beyond set aside. For sales from 1 Nov 2026 a SELLER-funded discount with a credit note (and the buyer's ITC reversal) reduces value; a discount funded by the bank or the marketplace is still consideration under s.2(31), and the report does not say who funded it, so the safe default stays (#720). For earlier sales, whether a seller-funded bank offer meets the old agreement-at-or-before-supply test is for a human CA. The Flipkart cash-back profile is still unverified and its treatment_confirmed flag stays false."
 
 - key: imports.action.accept.cashback_adjustment.label
   value: "I paid for this cash back"

@@ -56,12 +56,17 @@ from . import finalize
 from .drafts import MAX_LINES
 from .compute import words
 
-# The s.34(1) grounds (GST CA expert, 2026-11-26). Discount (s.15(3)(b), Finance Act 2026) is not in force: not offered.
+# The s.34(1) grounds (GST CA expert, 2026-11-26), plus a discount given after the sale (#720): Finance Act 2026
+# ss.153-154 (s.15(3)(b) rewritten, the discount added to s.34(1)), in force 1 Nov 2026 by Notification 03/2026-CT.
+# It is offered only on an invoice dated when refdata `credit_note.discount_reason.enabled` is true (JUDGEMENT, CA
+# notifications review v1 note A: the new rule applies to supplies made from that date).
 REASONS = {
     "goods_returned": "Goods returned",
     "value_too_high": "Taxable value or tax charged too high",
     "deficient": "Goods or services deficient",
+    "discount": "Discount given after the sale",
 }
+DISCOUNT = "discount"
 # s.34(3): a debit note when the taxable value or tax charged is less than payable. A tax-only debit note (a wrong
 # rate) is not offered: the line's rate is fixed on the invoice.
 DEBIT_REASONS = {
@@ -115,6 +120,13 @@ class CreditState:
     lines: tuple[LineState, ...]
     notes: tuple[dict, ...]  # credit and debit notes already made against the invoice, oldest first
     last_date: date  # s.34(2): the latest note date the law allows (the annual-return limb is not checked)
+    discount_allowed: bool = False  # #720: the invoice is dated when a discount credit note is allowed
+    buyer_registered: bool = False  # the invoice names a buyer GSTIN: which s.34(2) proviso limb the screen shows
+
+    @property
+    def reasons(self) -> dict[str, str]:
+        """The credit-note reasons this invoice takes: the discount only when the law allows it for its date."""
+        return {k: v for k, v in REASONS.items() if k != DISCOUNT or self.discount_allowed}
 
     @property
     def remaining_total(self) -> Decimal:
@@ -194,7 +206,18 @@ def credit_state(uow: UnitOfWork, invoice_id: uuid.UUID) -> CreditState:
         )
         for ln in lines
     )
-    return CreditState(doc, states, tuple(dict(n) for n in notes), last_date(uow, doc["doc_date"]))
+    registered = uow.tx.execute(
+        text("select counterparty_gstin is not null from sales.documents where id = :d and business_id = :b"),
+        {"d": invoice_id, "b": b},
+    ).scalar_one()
+    return CreditState(doc, states, tuple(dict(n) for n in notes), last_date(uow, doc["doc_date"]),
+                       discount_allowed(uow, doc["doc_date"]), registered)
+
+
+def discount_allowed(uow: UnitOfWork, invoice_date: date) -> bool:
+    """#720: a credit note for a discount given after the sale, for an invoice of this date (refdata
+    credit_note.discount_reason.enabled, read on the invoice date: true from 1 Nov 2026)."""
+    return bool(value_on(uow.tx, "credit_note.discount_reason.enabled", invoice_date))
 
 
 def _quantity(raw, field: str) -> Decimal:
@@ -355,6 +378,10 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
     reason = body.get("reason")
     if reason not in reasons:
         raise Invalid("reason_invalid", f"Choose why you are making this {label}", field="reason")
+    if not debit and reason == DISCOUNT and not state.discount_allowed:
+        raise Invalid("discount_not_in_force", "A credit note for a discount given after the sale is allowed only on"
+                      " invoices dated from 1 November 2026 (Finance Act 2026). For an older invoice, ask your CA.",
+                      field="reason")
     stock = body.get("stock_treatment")
     if reason == "goods_returned":
         if stock not in STOCK_TREATMENTS:

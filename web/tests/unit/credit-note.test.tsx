@@ -29,7 +29,7 @@ const note = {
   original: { number: "PR-0042", date: "2026-11-18" }, original_document_id: "doc-1", reason: "Goods returned", reason_code: "goods_returned", stock_treatment: "restock",
 }; // fmt: skip
 const credit = (notes: unknown[] = [], remainingQty = "10", remaining = "1180.00") => ({
-  invoice_id: "doc-1", doc_number: "PR-0042", is_practice: true, last_date: "2027-11-30", remaining_total: remaining, notes,
+  invoice_id: "doc-1", doc_number: "PR-0042", is_practice: true, last_date: "2027-11-30", remaining_total: remaining, notes, buyer_registered: true,
   reasons: { goods_returned: "Goods returned", value_too_high: "Taxable value or tax charged too high", deficient: "Goods or services deficient" },
   debit_reasons: { value_too_low: "Taxable value charged too low", more_goods: "More goods sent than invoiced" },
   lines: [{ original_line_id: "l-1", line_no: 1, name: "Aloe Vera Gel", hsn: "3304", uqc: "PCS", rate: "18", quantity: "10", remaining_quantity: remainingQty,
@@ -129,6 +129,32 @@ describe("credit notes", () => {
     await screen.findByRole("heading", { name: "Credit note issued PR-CN-0001" });
     const post = server.sent.find((s) => s.method === "POST" && s.path === `${B}/documents/doc-1/credit-notes`);
     expect(post?.body).toMatchObject({ reason: "value_too_high", stock_treatment: null, lines: [{ original_line_id: "l-1", taxable: "150.50" }] });
+  });
+
+  it("credits a discount given after the sale by taxable value, with the buyer-ITC line (#720)", async () => {
+    const reasons = { ...credit().reasons, discount: "Discount given after the sale" };
+    server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: { ...credit(), reasons } });
+    server.reply(`POST ${B}/documents/doc-1/credit-notes`, { status: 201, body: { ...note, reason_code: "discount" } });
+    server.reply(`GET ${B}/documents/cn-1`, { status: 200, body: note });
+    go("/b/b-1/documents/doc-1/adjust");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Reason" }), { target: { value: "discount" } });
+    expect(screen.queryByRole("radio", { name: "Back to stock" })).not.toBeInTheDocument();
+    expect(screen.getByText(/the tax comes off your return only after the buyer reverses/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Taxable value to credit, Aloe Vera Gel" }), { target: { value: "100.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create practice credit note" }));
+    await screen.findByRole("heading", { name: "Credit note issued PR-CN-0001" });
+    const post = server.sent.find((s) => s.method === "POST" && s.path === `${B}/documents/doc-1/credit-notes`);
+    expect(post?.body).toMatchObject({ reason: "discount", stock_treatment: null, lines: [{ original_line_id: "l-1", taxable: "100.00" }] });
+  });
+
+  it("tells a seller to a buyer without a GSTIN to reduce only tax given back (s.34(2) proviso, #720)", async () => {
+    server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: { ...credit(), buyer_registered: false } });
+    go("/b/b-1/documents/doc-1/adjust");
+    expect(await screen.findByText(/Only reduce tax you actually gave back to the buyer/)).toBeInTheDocument();
+    expect(screen.queryByText(/reverses the matching input tax credit/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Discount given after the sale" })).not.toBeInTheDocument();
   });
 
   it("says when an invoice has been credited in full", async () => {
