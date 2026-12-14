@@ -137,6 +137,14 @@ GSTR-2B matching (#597, D-136) is **off in the product** until Pankaj turns it o
 > **Demo only.** The switch is turned on in the demo's own database. In production it stays off until a later-dated
 > `purchases.gstr2b.enabled` refdata row turns it on.
 
+### Trying Download all your data
+
+Off in the product until Pankaj turns it on (#699, D-156, `docs/ACCOUNT_CLOSURE.md`). Start the demo with
+`./demo.sh --finalize --account` (Windows: `.\demo.ps1 -Finalize -Account`), sign in as the owner, open
+**Settings > Your data**, press **Prepare my data**, then **Download ZIP**. Demo only: `demo/enable-account.sql` sets
+the switch in this throwaway database and nowhere else. The demo renders PDFs locally, so prepare again after a
+minute to see them in `sales/pdf/`.
+
 ### Trying payments received, money owed and reminders
 
 Payments are **off in the product** until Pankaj turns them on after testing (#599, D-137, `docs/PAYMENTS.md`). To try

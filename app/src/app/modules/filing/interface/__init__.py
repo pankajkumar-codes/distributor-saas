@@ -1,6 +1,7 @@
 """What other modules may use from filing (LLD-5 §12). S6 groundwork: the supply-line
 shape sales produces for a finalized document, and the GSTR-1 section builder."""
 
+from ..data_export import export_files, export_tables
 from ..build import CaFlag, ReturnBuild, build_return
 from ..client_status import ClientStatus, DueReturn, client_status
 from ..reminders import run as run_due_reminders
@@ -26,6 +27,8 @@ def free_for_now() -> bool:
 
 
 __all__ = [
+    "export_files",
+    "export_tables",
     "ClientStatus",
     "DueReturn",
     "client_status",

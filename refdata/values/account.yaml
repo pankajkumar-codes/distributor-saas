@@ -1,0 +1,35 @@
+# Download all your data, and later closing an account (issue #699, docs/ACCOUNT_CLOSURE.md).
+# Product rows, provisional until the PO confirms them.
+
+- key: account.data_export.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Pankaj 2026-12-14: build close account and data erasure in Settings; every new feature ships behind a switch that is off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "While false the data-export routes answer 404 and Settings shows no card. The demo turns it on with ./demo.sh --account (demo/enable-account.sql). Turn on elsewhere with a later row once Pankaj approves."
+
+- key: account.data_export.keep_days
+  value: "7"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: team/docs/lld-6.md
+  source_title: "LLD-6 §5.2: closing needs an export finished within the last 7 days"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "How long a ZIP stays downloadable. Must equal expire_days of the data-exports area in infra/modules/storage/main.tf (tests/tools/test_data_exports.py)."
+
+- key: account.data_export.max_new_pdfs
+  value: "500"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/699
+  source_title: "Issue #699: an export asks for at most this many missing invoice PDFs at once"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Bounds one export's work; the README says how many PDFs are still to come, and the next export picks them up."

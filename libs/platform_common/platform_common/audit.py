@@ -61,6 +61,8 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "support.revoke": frozenset(),
     # The audit log's CSV export logs itself with its filters (LLD-2 §7 [D, RM42-11]).
     "audit.export": frozenset({"kind", "actor", "from", "to"}),
+    # "Download all your data" (issue #699): who asked and when is the row itself; no figures.
+    "business.data_export": frozenset(),
     # Reason-required actions (permissions.yaml); their data keys come with their slices.
     **{action: frozenset() for action in REASON_REQUIRED},
     # Catalog (LLD-3 §9): IDs, product codes, changed field names and GST rate values only.

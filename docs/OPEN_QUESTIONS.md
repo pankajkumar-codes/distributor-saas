@@ -497,3 +497,10 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-PO-4 (PO, part 2):** how long to wait before an order with no payment is flagged (spec default 15 days), and the claim window per marketplace from each marketplace's own help page.
 - **OQ-PO-5 (Pankaj, when there is one):** a Flipkart settled-transactions file where the non-order sheets (Ads, storage, services, fines, TCS_Recovery, TDS, GST_Details) carry charges worth reading for money. In the five real files only Ads (one row) and GST_Details had rows, so they are counted but not read (#650, D-151).
 
+## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
+- **Size of one export.** The ZIP is built in the worker's memory in one job. A business with many thousands of documents and bills may need the export split by financial year (LLD-6 §5.1 proposed 5,000 documents per part). Measure with real data before switching it on for large tenants.
+- **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
+- **Erasure of invoices and filed returns after closing** (see "Snapshot retention and erasure" above): Pankaj to choose between erasing on day 30 and keeping them 72 months; the terms draft says Kartaa is not the record keeper.
+- **Team approval before erasure**: Pankaj asked for a confirm step by email or call, a retention offer and an exit survey. Whether erasure waits for a person on our side or runs on day 30 is his choice (DPDP limits delaying an erasure request).
+- **Upload purge still off**: `retention.purge_uploads.enabled` is false in production, so the privacy draft's 90-day deletion of raw uploads is not running (question with Pankaj in the legal thread).
+

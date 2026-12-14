@@ -47,6 +47,7 @@ EXPECTED: dict[Permission, str] = {
     P.AUDIT_VIEW:           "xx..",
     P.SUPPORT_GRANT:        "x...",
     P.JOBS_VIEW:            "xxxx",
+    P.BUSINESS_EXPORT:      "x...",  # issue #699: the whole business in one file
 }  # fmt: skip
 REPO = Path(__file__).resolve().parents[3]
 

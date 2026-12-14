@@ -373,6 +373,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/data-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Data Export
+         * @description Starts a ZIP of everything the business holds, or returns the one still being made. Logged as
+         *     `business.data_export`; poll GET .../data-exports/{job_id}.
+         */
+        post: operations["start_data_export_api_v1_b__business_id__data_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/data-exports/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Data Export */
+        get: operations["latest_data_export_api_v1_b__business_id__data_exports_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/data-exports/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data Export */
+        get: operations["data_export_api_v1_b__business_id__data_exports__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/documents": {
         parameters: {
             query?: never;
@@ -4476,6 +4531,35 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** DataExportOut */
+        DataExportOut: {
+            /** Error Code */
+            error_code?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Pdfs Waiting */
+            pdfs_waiting?: number | null;
+            /** Requested At */
+            requested_at?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "preparing" | "ready" | "expired" | "failed";
+            /** Url */
+            url?: string | null;
+        };
+        /** DataExportRef */
+        DataExportRef: {
+            /** Job Id */
+            job_id: string;
+        };
         /** DebitLineIn */
         DebitLineIn: {
             /** Original Line Id */
@@ -5137,6 +5221,11 @@ export interface components {
              * @default false
              */
             client_workspace: boolean;
+            /**
+             * Data Export
+             * @default false
+             */
+            data_export: boolean;
             /**
              * Due Reminders
              * @default false
@@ -6239,6 +6328,7 @@ export interface components {
              *       "amazon_returns": false,
              *       "bill_reader": false,
              *       "client_workspace": false,
+             *       "data_export": false,
              *       "due_reminders": false,
              *       "gstr2b": false,
              *       "live_invoices": false,
@@ -9557,6 +9647,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_data_export_api_v1_b__business_id__data_exports_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_data_export_api_v1_b__business_id__data_exports_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_export_api_v1_b__business_id__data_exports__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportOut"];
                 };
             };
             /** @description Validation Error */

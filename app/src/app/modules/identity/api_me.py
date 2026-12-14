@@ -49,6 +49,7 @@ class Features(BaseModel):
     bill_reader: bool = False  # imports.purchase.ai_reader_enabled (D-134)
     amazon_returns: bool = False  # every Amazon MTR profile's treatment_confirmed: Amazon rows can go into a return
     due_reminders: bool = False  # filing.due_reminders.enabled (D-143): shows the owner's on/off setting (#622)
+    data_export: bool = False  # account.data_export.enabled (#699): the "Download all your data" card
 
 
 # Each Features field and the refdata switches that must all be true for it (a missing row counts as off).
@@ -64,6 +65,7 @@ FEATURE_SWITCHES: dict[str, tuple[str, ...]] = {
         "imports.profile.amazon_mtr_b2b_v1.treatment_confirmed",
     ),
     "due_reminders": ("filing.due_reminders.enabled",),
+    "data_export": ("account.data_export.enabled",),
 }
 
 

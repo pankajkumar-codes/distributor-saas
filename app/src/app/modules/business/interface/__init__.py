@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import bindparam, text
 from sqlalchemy.orm import Session
 
+from ..data_export import export_tables
 from ..fiscal import (
     add_months,
     fy_of,
@@ -61,6 +62,7 @@ from ..thresholds import (
 )
 
 __all__ = [
+    "export_tables",
     "Address",
     "BusinessCard",
     "BusinessSetup",
