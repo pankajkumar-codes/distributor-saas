@@ -1738,3 +1738,66 @@
   last_checked: 2026-12-14
   status: provisional
   note: "On, but it reads nothing until a deployed worker sets BILL_READER_PROFILE (part 2 of #715); until then a photo still gives the blank draft."
+
+# #732: AI reading of the seller's own sales invoices made outside Kartaa (photos, scans, PDFs). Built off; Pankaj
+# switches it on after testing. Caps: Pankaj's pick of 2026-12-14 (decision card, option A). The new keys start at
+# 2017-07-01 so any invoice or business date finds exactly one row; the feature itself only exists from #732.
+- key: imports.own_invoices.ai_reader_enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: AI reading of own sales invoices (Claude on Bedrock, India-only profile) is built off; Pankaj turns it on after testing"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.own_invoices.ai_reads_per_month
+  value: "300"
+  type: integer
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: the most own sales invoice files one business may have read by AI in a calendar month, separate from purchase bills (a spend cap; Pankaj 2026-12-14; not a tax rule)"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.purchase.ai_reads_platform_per_day
+  value: "300"
+  type: integer
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: the most AI reads the whole of Kartaa makes in a UTC day, purchase bills and own sales invoices together (a spend ceiling; Pankaj 2026-12-14 raised it from 100; not a tax rule)"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.profile.own_invoices_ai_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: every row of this profile is an invoice the seller checked field by field and confirmed on the review screen, built in our own template's columns; the AI reading itself is never confirmed unseen"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.profile.own_invoices_ai_v1.period_field
+  value: "doc_date"
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: as for the Excel template (R1-M7 decision 3): the document date as confirmed by the seller puts the invoice in a return"
+  last_checked: 2026-12-14
+  status: provisional
+
+- key: imports.profile.own_invoices_ai_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
+  source_title: "#732: mapped as the seller confirmed it, exactly like the Excel template (R1-M7 decision 2); tax arithmetic and rates are never decided here"
+  last_checked: 2026-12-14
+  status: provisional

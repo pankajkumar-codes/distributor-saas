@@ -14,6 +14,7 @@ import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
 import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
+import { OwnAiReviewPage } from "./screens/ownai/OwnAiReviewPage";
 import { AnnualReturnsPage } from "./screens/annual/AnnualReturnsPage";
 import { AnnualYearPage } from "./screens/annual/AnnualYearPage";
 import { Gstr2bPage } from "./screens/gstr2b/Gstr2bPage";
@@ -85,6 +86,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/filing/:instanceId/portal-guide", element: <PageTitle title="Upload GSTR-1 on the GST portal"><RequireAuth><PortalGuidePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing/:instanceId/portal-guide-3b", element: <PageTitle title="Enter GSTR-3B on the GST portal"><RequireAuth><Portal3bGuidePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/uploads/crosscheck", element: <PageTitle title="Cross-check"><RequireAuth><CrosscheckPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/uploads/ai/:draftId", element: <PageTitle title="Check an invoice"><RequireAuth><OwnAiReviewPage /></RequireAuth></PageTitle> }, // #732, only reachable while the switch is on
   { path: "/b/:businessId/uploads/runs/:runId/held", element: <PageTitle title="Held rows"><RequireAuth><HeldRowsPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/uploads", element: <PageTitle title="Upload your reports"><RequireAuth><UploadsPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/customers", element: <PageTitle title="Customers"><RequireAuth><CustomersPage /></RequireAuth></PageTitle> },

@@ -87,12 +87,14 @@ def register_platform_readers() -> None:
 
 
 def register_own_readers() -> None:
-    """The seller's own invoices: our Excel template (R1-M5) and PDFs (R1-M6). Safe to call twice."""
+    """The seller's own invoices: our Excel template (R1-M5), PDFs (R1-M6) and AI-read invoices the seller confirmed
+    (#732). Safe to call twice."""
     from .own_excel import OwnExcelReader
 
+    from .own_ai import OwnAiReader
     from .own_pdf import OwnPdfReader
 
-    for reader in (OwnExcelReader(), OwnPdfReader()):
+    for reader in (OwnExcelReader(), OwnPdfReader(), OwnAiReader()):
         if reader.id not in _registry:
             register(reader)
 

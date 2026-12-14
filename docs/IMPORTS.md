@@ -457,6 +457,59 @@ PostgreSQL 16, Python 3.13, synthetic PDFs only; not in a Lambda.
 - **Cross-check coverage.** A test shows an OCR-read synthetic scan gives the same table rows (`to_table`) as its text-layer original, and the cross-check reads those staged rows. The cross-check itself (Postgres) was not run on an OCR-read upload.
 - **Not claimed.** Tried only on synthetic pages drawn from our own fixture generator at 200 dpi. Nothing was run on a real scan, a phone photo, a skewed or low-resolution page, or a language other than English; accuracy on those is unknown. The confidence floors (60, 30) are first guesses, not tuned.
 
+## Own sales invoices read by AI (#732, D-169, `own_ai.py`, `api_own_ai.py`, `readers/own_ai.py`)
+
+For invoices the seller made outside Kartaa (Tally, a bill book, Excel) and has only as a photo, a scan or a PDF. Built
+and **switched off**: refdata `imports.own_invoices.ai_reader_enabled` false. Same reader set-up as the purchase bill
+reader (Claude Haiku 4.5 on Bedrock, India in-country profile, D-094, D-134), so it reads nothing until the steps under
+"Before switching on" in the purchase section are done; the local demo's practice reader (`DEMO_READERS=1`) returns one
+made-up sales invoice.
+
+- **Upload.** `POST /b/{b}/own-ai-files` (refused with `ai_reader_off` while the switch is off), presigned POST,
+  `.../complete` queues `imports.own_ai_parse`. JPG, PNG, PDF and HEIC are taken; HEIC is kept but not sent (Bedrock does
+  not take it). A PDF is opened in the sandbox first only to refuse a bomb, an encrypted file or too many pages, and to
+  count pages; its text is not used. The same file twice is `already_uploaded`.
+- **Reading.** One call per file with a sales prompt (`bill_reader.PROMPTS["sale"]`: the seller is the business that
+  issued it, the buyer its customer). The reply is checked field by field by `pdf/bedrock_reader._validate`; a field that
+  does not fit is blank and named in `unclear`. One insert-only draft per invoice found (`imports.own_ai_drafts`, values
+  as read, lines as a JSON array of text). Not read (switch off, HEIC, too many pages, a cap reached, a failure, nothing
+  found): one blank draft with `skip_reason` and a plain `skip_message`, to type in from the file.
+- **Spend caps** (Pankaj, 2026-12-14, decision card option A), reserved before the call and never given back, as #728:
+  per business per month `imports.own_invoices.ai_reads_per_month` (300, separate from purchase bills, counted on
+  `own_ai_files.ai_read_at`); per person per day and for the whole of Kartaa per day the purchase reader's own counters
+  and caps (`imports.purchase.ai_reads_per_user_per_day` 100; `imports.purchase.ai_reads_platform_per_day` raised to 300
+  from 2026-12-15, shared); a PDF over `imports.purchase.ai_max_pages` (5) is not sent.
+- **Check** (`POST .../own-ai-drafts/{id}/check`, read-only, on the values the seller sends, never on the AI's). Blocks:
+  the read seller GSTIN is not the business's own; no own GSTIN; document type; number missing or outside
+  `imports.own_invoices.document_number_pattern`; date in the future; a credit or debit note with no original invoice;
+  buyer GSTIN shape or check character (and not the seller's own); unknown place of supply; no line or over 300 lines;
+  per line HSN shape and the minimum HSN digits for the seller's turnover on that date, unit, quantity, amounts that are
+  not plain non-negative numbers, rate over 100, IGST with CGST or SGST, CGST and SGST apart by more than
+  `imports.cgst_sgst_max_diff`; and a **duplicate**: the same kind, number (spaces and case folded) and financial year
+  already in `imports.documents` (Excel, PDF, marketplace or an earlier AI invoice) or an invoice or note issued in Kartaa
+  (`sales.v_filing_lines`, or `sales.v_cancelled_documents` for a cancelled one, whose `fy` column was added for this,
+  #734; a practice document is in neither). Differences, shown with both amounts, that need the seller's tick
+  `amounts_as_printed`: tax not equal to taxable value times rate (rounded half up to the paisa), tax heads against the
+  place of supply (IGST expected between states, CGST and SGST within one), and lines not adding up to the invoice total.
+  No tolerance is chosen (a CA question, as for A-01). `return_month` names the GSTR-1 month by the invoice date.
+- **Confirm** (`POST .../confirm`, once per draft; `uploads.create`). Runs the check again, then writes the confirmed values
+  as a one-invoice table in the Excel template's columns on sheet `AI`, inserts an `imports.uploads` row (section
+  `own_invoices_pdf`, the AI file's key) and stages it with `OwnAiReader` (`own_invoices_ai_v1`, report type
+  `invoices_ai`, verified because every row was checked by the seller), then runs `confirm.check` and `confirm.confirm` in
+  the same transaction: hold rules, the period lock (`period_locked`), the return assignment and the documents are the
+  Excel template's. Any refusal rolls back everything, review included. `own_ai_reviews` (insert-only) records the
+  decision, run and upload. **Set aside** records the decision and writes nothing to a return.
+- **Web.** Upload your reports shows "Photos and scans of your invoices (read by AI)" only while the switch is on, with a
+  camera button and the invoices waiting to be checked; `/b/{b}/uploads/ai/{draftId}` is the check screen (checks run as
+  the seller edits; Confirm is disabled while something blocks or a difference is not ticked).
+- **Data rights.** The three tables are in the business's data download (`uploads/own-invoices-ai/` for the files) and
+  in the closed-business erasure (`identity.erase_closed_business`, migration 202612151610).
+- **Tests.** `test_own_ai_postgres.py` (22, PostgreSQL, fake reader: read, switch off, failure, HEIC, monthly and shared
+  daily caps, long PDF, other seller's GSTIN, buyer GSTIN, arithmetic tick, heads, CGST/SGST, HSN digits, future date,
+  duplicates in imports and in Kartaa-issued invoices, filed month, set aside, roles and other businesses, insert-only,
+  same file twice), `test_bill_reader.py` (sales prompt), web `ownAi.test.tsx`. **Not run:** real Bedrock, a real
+  invoice photo, the camera button on a phone; accuracy on real invoices is unknown.
+
 ## Purchase invoices: upload, reading and review (R2-M2, `purchases.py`, `api_purchases.py`, D-084)
 
 A business uploads a supplier's invoice as a PDF, or as a photo of a paper bill (JPG, PNG or HEIC), checks what we read on a review screen, and confirms or discards it. **Nothing reaches the catalog or stock before the business confirms.** At confirm, each line is received through `catalog.interface.receive_confirmed_purchase_line` (R2-M3) in the same transaction: a new catalog item (code, UQC, tax category, and rate with its valid-from date are the business's, the name and HSN are the line's) or an existing product, and one stock-in movement per line, once (source = the review and its line). A taken code, or any refusal from the catalog, undoes the whole confirm. The unit cost passed is taxable value divided by quantity, only when it is exact to two places (nothing is rounded for the ledger). `GET /purchase-code-check?code=` tells the screen whether a code is free before it submits.

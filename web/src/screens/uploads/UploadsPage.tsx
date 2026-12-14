@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
@@ -11,6 +12,7 @@ import { LedgerHead } from "../filing/ledger";
 import { sectionsFor } from "./sections";
 import { BundleCard } from "./BundleCard";
 import { OwnInvoicesCard } from "./OwnInvoicesCard";
+import { OwnAiCard } from "../ownai/OwnAiCard";
 import { UploadCard } from "./UploadCard";
 import { useChannels } from "./useChannels";
 import { useCrosscheck } from "./useCrosscheck";
@@ -112,7 +114,10 @@ export function UploadsPage() {
         <div className="cardgrid flow2">
           {shown.map((s) =>
             s.id === "own_invoices_excel" ? (
-              <OwnInvoicesCard key={s.id} businessId={businessId} label={s.label} hint={s.hint} canUpload={canUpload(business.role)} note={ownNote} />
+              <Fragment key={s.id}>
+                <OwnInvoicesCard businessId={businessId} label={s.label} hint={s.hint} canUpload={canUpload(business.role)} note={ownNote} />
+                <OwnAiCard businessId={businessId} canUpload={canUpload(business.role)} />
+              </Fragment>
             ) : (
               <UploadCard
                 key={s.id}
