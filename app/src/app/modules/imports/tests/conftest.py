@@ -54,9 +54,11 @@ def pg(template_db):
     app_rw = create_engine(url.set(username="app_rw", password="local-only", database=name))
     owner = create_engine(url.set(database=name), isolation_level="AUTOCOMMIT")
     uow_mod.set_session_factory(sessionmaker(bind=app_rw, expire_on_commit=False))
+    uow_mod.set_side_session_factory(sessionmaker(bind=app_rw, expire_on_commit=False))
     yield SimpleNamespace(client=TestClient(app_api.app, raise_server_exceptions=False), app_rw=app_rw, owner=owner)
     app_api.app.dependency_overrides.clear()
     uow_mod.set_session_factory(None)
+    uow_mod.set_side_session_factory(None)
     app_rw.dispose()
     owner.dispose()
     with server.connect() as c:

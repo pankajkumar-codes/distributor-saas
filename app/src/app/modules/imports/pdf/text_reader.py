@@ -19,4 +19,4 @@ class TextLayerReader:
         pages = read_rows(pdf, limits)
         facts = [read_page(n, rows, self._hsn) for n, rows in enumerate(pages, start=1) if rows is not None]
         unreadable = tuple(n for n, rows in enumerate(pages, start=1) if rows is None)
-        return ReadResult(tuple(assemble(facts, limits.max_documents)), unreadable)
+        return ReadResult(tuple(assemble(facts, limits.max_documents)), unreadable, len(pages))

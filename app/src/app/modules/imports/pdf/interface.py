@@ -71,6 +71,7 @@ class ExtractedInvoice:
 class ReadResult:
     invoices: tuple[ExtractedInvoice, ...] = ()
     unreadable_pages: tuple[int, ...] = field(default=())  # pages with no text layer (a scan): OCR's job, S4
+    page_count: int = 0  # pages in the PDF, from the text reader; 0 where unknown (#728: the AI reader's page cap)
 
 
 class InvoiceReader(Protocol):
