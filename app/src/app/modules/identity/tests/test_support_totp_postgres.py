@@ -301,8 +301,14 @@ def test_the_providers_rate_limit_is_a_429_and_the_code_survives(env, monkeypatc
 def test_a_membership_and_the_support_flag_racing_cant_both_land(env, first):
     """Staff 2 (4), #76: the two AC2-14 guards read each other's table, so without a lock
     two concurrent writes could both pass. With the user read FOR SHARE the second waits
-    for the first to commit, then refuses."""
+    for the first to commit, then refuses.
+
+    #694: the first is committed only once Postgres shows the second waiting on a lock, and
+    only then is the first checked for a wait of its own (there is none: no lock cycle
+    between the guards, #695). The second's lock_timeout is a test-only backstop, long
+    enough that a slow runner can't turn the refusal into a timeout; the app sets none."""
     import threading
+    import time
 
     client, _, _, admin, user, _ = env
     r = client.post("/api/v1/b", json=BUSINESS, headers={**user, "Idempotency-Key": "k2"})
@@ -324,26 +330,37 @@ def test_a_membership_and_the_support_flag_racing_cant_both_land(env, first):
     if first == "support_flag":
         statements.reverse()
     errors = []
+    pids = []
 
     held = admin.connect()
     tx = held.begin()
     held.execute(*statements[0])  # holds its row lock until commit
+    held_pid = held.execute(text("select pg_backend_pid()")).scalar_one()
 
     def second():
         try:
             with admin.begin() as c:
-                c.execute(text("set local lock_timeout = '10s'"))
+                pids.append(c.execute(text("select pg_backend_pid()")).scalar_one())
+                c.execute(text("set local lock_timeout = '120s'"))
                 c.execute(*statements[1])
         except Exception as e:  # noqa: BLE001 (collected for the assert)
             errors.append(e)
 
+    def waiting(pid):
+        with admin.connect() as c:
+            return c.execute(text("select wait_event_type from pg_stat_activity where pid = :p"), {"p": pid}).scalar()
+
     t = threading.Thread(target=second)
     t.start()
-    t.join(0.5)
-    assert t.is_alive(), "the second write didn't wait for the first"
+    deadline = time.monotonic() + 60
+    while not (pids and waiting(pids[0]) == "Lock") and t.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert t.is_alive() and waiting(pids[0]) == "Lock", "the second write didn't wait for the first"
+    assert waiting(held_pid) != "Lock", "the first write is waiting too: a lock cycle"
     tx.commit()
     held.close()
-    t.join(15)
+    t.join(150)
+    assert not t.is_alive(), "the second write still waits after the first committed"
     assert len(errors) == 1 and "IDS01" in str(getattr(errors[0].orig, "sqlstate", "")) + str(errors[0])
     both = one(
         admin,
