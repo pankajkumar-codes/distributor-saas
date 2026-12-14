@@ -15,6 +15,11 @@ The portal pre-fills most of GSTR-9 from the filed returns, and locks Tables 6A,
 worksheet is a check beside the portal's figures, not the source of the return. Table 17 is the exception: the taxpayer
 types it and the portal will not compute without it.
 
+The labels follow the form as changed from FY 2024-25 by Notification 13/2025-Central Tax (GST CA expert,
+team/program-lead/ca-notifications-2025-26-review-v1.md, issue #719): 6A is split into 6A1 and 6A2 on the portal and the
+worksheet's 6A stays the total to compare; Table 7 is entered row by row; Tables 12 and 13 must be filled. No table is
+called optional: the base wording of the optional-table notes is not on file (OQ-AR-3).
+
 The table mapping is PROVISIONAL (CLAUDE.md rule 12). The GST CA expert agreed it
 (team/program-lead/ca-gstr9-mapping-answer-v1.md, issue #706) but the GSTR-9 form text is not on file, so `MAPPING_STATUS` stays
 "provisional" until the form text or a human CA confirms it. Money is Decimal, added without re-rounding.
@@ -42,7 +47,7 @@ from .periods import ReturnInstance
 
 SWITCH = "filing.gstr9.enabled"
 MAPPING_STATUS = "provisional"  # see the module note; a confirmation changes this, a correction changes BUILDER_VERSION too
-BUILDER_VERSION = "ar-1"
+BUILDER_VERSION = "ar-2"  # ar-2: wording follows the form from FY 2024-25 (issue #719); no figure changed
 REASON_MAX = 500
 HEADS = ("taxable_value", "igst", "cgst", "sgst", "cess")
 TAX_HEADS = HEADS[1:]
@@ -53,8 +58,8 @@ LINES: tuple[tuple[str, str, bool, str], ...] = (
     ("4B", "Sales to registered buyers (B2B)", True, "GSTR1"),
     ("4I", "Credit notes to registered buyers", True, "GSTR1"),
     ("4J", "Debit notes to registered buyers", True, "GSTR1"),
-    ("6A", "Input tax credit taken in GSTR-3B", False, "GSTR3B"),
-    ("7", "Input tax credit reversed (total)", False, "GSTR3B"),
+    ("6A", "Input tax credit taken in GSTR-3B (total; the portal shows it as 6A1 and 6A2)", False, "GSTR3B"),
+    ("7", "Input tax credit reversed (total; on the portal you enter it row by row)", False, "GSTR3B"),
     ("9", "Tax payable", False, "GSTR3B"),
 )
 # What Kartaa does not hold, in the order of the form. Shown as "fill these on the portal".
@@ -63,9 +68,15 @@ NOT_BUILT: tuple[tuple[str, str], ...] = (
     ("4K, 4L", "Amendments to earlier supplies."),
     ("5", "Exempt, nil-rated and non-GST supplies."),
     ("6B to 6M", "Input tax credit split into inputs, capital goods and input services, imports and reverse charge."),
-    ("8", "Input tax credit as per GSTR-2B. The portal fills 8A."),
-    ("9 paid", "Tax paid in cash and through input tax credit. The portal fills these."),
-    ("10 to 16", "Corrections made in the next year, refunds, demands and other details."),
+    ("7A to 7H", "Input tax credit reversed, row by row, with rows 7A1 (rule 37A) and 7A2 (rule 38). One total is not accepted."),
+    ("8", "Input tax credit as per GSTR-2B, with row 8H1. The portal fills 8A."),
+    ("9 paid", "Tax paid in cash and through input tax credit, interest, late fee, penalty and other amounts. The portal fills these "
+     "and shows the difference."),
+    ("10, 11", "Sales of this year, or tax added or reduced, that you reported in next year's April to October returns filed by "
+     "30 November."),
+    ("12, 13", "Input tax credit of this year that you reversed (12) or took (13) in next year's April to October returns filed by "
+     "30 November. Both must be filled."),
+    ("14 to 16", "Tax paid on those corrections, refunds, demands and other details."),
     ("18", "HSN summary of purchases."),
 )
 
@@ -116,7 +127,7 @@ def due_date(tx: Session, fy: str, gstin: str) -> Due:
 
 def exempt_limit(tx: Session, fy: str) -> Decimal | None:
     """The turnover up to which GSTR-9 need not be filed for this year, or None when no row covers the year's first day
-    (no exemption is on file for it). The row is provisional: callers show it as not checked."""
+    (no exemption is on file for it). Callers read whether the row is confirmed and show it as not checked when it is not."""
     try:
         return Decimal(value_on(tx, "annual.gstr9.exempt_turnover_limit", year_of(fy)[0]))
     except RefdataMissing:

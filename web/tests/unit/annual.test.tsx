@@ -35,11 +35,11 @@ const detail = (over: Record<string, unknown> = {}) => ({
   ],
   not_counted: ["Apr 2026 is not in Kartaa", "Nov 2026 GSTR-3B is not marked filed"],
   worksheet: {
-    mapping_status: "provisional", builder_version: "ar-1",
+    mapping_status: "provisional", builder_version: "ar-2",
     lines: [
       line("4A", "Sales to consumers (B2C), after their credit and debit notes", "GSTR1", 2, "400.00", "20.00"),
       line("4B", "Sales to registered buyers (B2B)", "GSTR1", 2, "123456.50", "0", "180.00"),
-      line("6A", "Input tax credit taken in GSTR-3B", "GSTR3B", 1, null, "50.00"),
+      line("6A", "Input tax credit taken in GSTR-3B (total; the portal shows it as 6A1 and 6A2)", "GSTR3B", 1, null, "50.00"),
       line("4J", "Debit notes to registered buyers", "GSTR1", 0, "0"),
     ],
     hsn: [{ hsn: "3401", uqc: "PCS", rate: "18", quantity: "18.000", taxable_value: "1800.00", igst: "0", cgst: "162.00", sgst: "162.00", cess: "0" }],
@@ -99,6 +99,14 @@ describe("Annual return (GSTR-9)", () => {
     expect(within(rows[2]).getByText("4 of 24")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the annual return for 2026-27" })).toHaveAttribute("href", "/b/b-1/annual-returns/2026-27");
     expect(screen.getByText(/GSTR-9A \(composition\) and GSTR-9C are not supported/)).toBeInTheDocument();
+  });
+
+  it("drops the not-checked chip once the limit is read from the notification (#719)", async () => {
+    server.reply(`${B}/annual-returns/2026-27`, ok({ ...detail(), exempt_limit_confirmed: true }));
+    open("/b/b-1/annual-returns/2026-27");
+    expect(await screen.findByText("Annual return for 2026-27", { selector: "h1" })).toBeInTheDocument();
+    expect(screen.getByText(/need not file GSTR-9/)).toBeInTheDocument();
+    expect(screen.queryByText("We have not checked this against the notification")).not.toBeInTheDocument();
   });
 
   it("shows the question as unchecked, the months, what is left out, and the worksheet", async () => {

@@ -11,9 +11,10 @@
 #          notification as the source.
 # None is shipped: we do not invent extensions.
 #
-# Exemption limit: read from tax-firm summaries of Notification 15/2025-Central Tax, NOT from the notification, so the
-# row stays provisional and the screen says it is not checked (CLAUDE.md rule 12). It is looked up on the first day of
-# the financial year, so it applies from FY 2024-25 and an earlier year has no limit (no "not required" outcome).
+# Exemption limit: Notification 15/2025-Central Tax, read from the notification by the GST CA expert on 2026-12-14
+# (team/program-lead/ca-notifications-2025-26-review-v1.md, issue #719). The turnover is that same financial year's,
+# for the whole PAN. It is looked up on the first day of the financial year, so it applies from FY 2024-25 and an
+# earlier year has no limit (no "not required" outcome).
 
 - key: filing.gstr9.enabled
   value: "false"
@@ -44,11 +45,13 @@
   type: decimal
   kind: tax
   valid_from: 2024-04-01
-  source_url: https://www.smfgindiacredit.com/knowledge-center/gstr-9-annual-return.aspx
-  source_title: "Summary of Notification 15/2025-Central Tax (17 Sep 2025): aggregate turnover up to Rs 2 crore need not file GSTR-9, from FY 2024-25"
+  source_url: team/program-lead/ca-notifications-2025-26-review-v1.md
+  source_title: "Notification 15/2025-Central Tax (17 Sep 2025): for the annual return of FY 2024-25 onwards, a registered person whose aggregate turnover in any financial year is up to two crore rupees is exempt from filing it for that year"
   last_checked: 2026-12-14
-  status: provisional
-  note: "UNVERIFIED: from summaries, not the notification text (OQ-AR-2). Aggregate turnover is PAN-wide (CGST s.2(6)); the answer is the customer's own statement."
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, 2025-26 notifications review v1 (read from the notification, 2026-12-14)"
+  confirmed_on: 2026-12-14
+  note: "The turnover of that same financial year, PAN-wide (CGST s.2(6)); the answer is the customer's own statement."
 
 # Uploaded files go after the annual return (issue #706, docs/ANNUAL_RETURN.md section 8). Pankaj, 2026-12-14: "Lets
 # keep the deletion of uploaded files be switched on but the files should be after annual GST filling", then on the
@@ -101,4 +104,4 @@
   source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
   last_checked: 2026-12-14
   status: provisional
-  note: "Annual return preparation is open. With annual.uploads.delete.enabled already true, the daily annual_file_cleanup task now warns and deletes uploaded files for a year once its outcome is recorded (D-162). Mapping (OQ-AR-1) and the Rs 2 crore limit (OQ-AR-2) still show as not checked on screen."
+  note: "Annual return preparation is open. With annual.uploads.delete.enabled already true, the daily annual_file_cleanup task now warns and deletes uploaded files for a year once its outcome is recorded (D-162). The mapping (OQ-AR-1) still shows as not checked on screen."
