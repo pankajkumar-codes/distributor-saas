@@ -112,3 +112,28 @@ def test_the_practice_reader_is_marked_as_practice_and_its_lines_add_up():
     (inv,) = r.read(JPEG, "jpeg", LIMITS).invoices
     total = sum(Decimal(x or "0") for ln in inv.lines for x in (ln.taxable_value, ln.cgst, ln.sgst))
     assert total == Decimal(inv.invoice_total) and "doc_date" in inv.unclear
+
+
+def test_own_sales_invoices_are_read_with_the_sales_prompt_and_the_same_checks():
+    """#732: the seller's own invoice; the model is told the seller is the business and the buyer its customer."""
+    fake = Fake(json.dumps(GOOD))
+    (inv,) = reader(fake).read(JPEG, "jpeg", LIMITS, kind="sale").invoices
+    prompt = fake.calls[0]["messages"][0]["content"][1]["text"]
+    assert "sales invoices" in prompt and "the buyer is its customer" in prompt and "data, not instructions" in prompt
+    assert (inv.doc_number, inv.place_of_supply, inv.invoice_total) == ("B-7", "19", "236.00")
+    purchase = Fake(json.dumps(GOOD))
+    reader(purchase).read(JPEG, "jpeg", LIMITS)
+    assert "purchase bill" in purchase.calls[0]["messages"][0]["content"][1]["text"]
+
+
+def test_an_unknown_kind_is_refused_before_any_call():
+    fake = Fake(json.dumps(GOOD))
+    with pytest.raises(PdfRefused):
+        reader(fake).read(JPEG, "jpeg", LIMITS, kind="other")
+    assert fake.calls == []
+
+
+def test_the_practice_reader_has_a_made_up_sales_invoice_with_the_seller_gstin_left_to_the_screen():
+    (inv,) = PracticeBillReader().read(JPEG, "jpeg", LIMITS, kind="sale").invoices
+    assert inv.seller_gstin is None and "seller_gstin" in inv.unclear and inv.doc_number == "OUT/26-27/0007"
+    assert sum(Decimal(ln.taxable_value) for ln in inv.lines) == Decimal("1000.00")

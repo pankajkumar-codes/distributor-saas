@@ -15,7 +15,7 @@ from platform_common.permissions import Permission, has_permission
 
 from platform_common.clock import get_clock
 
-from . import bundles, gstr2b, payouts, purchases, uploads
+from . import bundles, gstr2b, own_ai, payouts, purchases, uploads
 
 PARSE = "imports.parse"
 CLASSIFY_BUNDLE = "imports.bundle_classify"
@@ -23,6 +23,7 @@ STAGE_BUNDLE = "imports.bundle_stage"
 PURCHASE_PARSE = "imports.purchase_parse"
 GSTR2B_PARSE = "imports.gstr2b_parse"
 PAYOUT_PARSE = "imports.payout_parse"
+OWN_AI_PARSE = "imports.own_ai_parse"
 
 
 def _upload_id(ctx: jobs.JobContext) -> uuid.UUID:
@@ -129,6 +130,36 @@ def parse_purchase(ctx: jobs.JobContext) -> dict:
     try:
         with ctx.uow.tx.begin_nested():
             done = purchases.process_or_settled(ctx.uow, file_id)
+    except (AppError, Deny):
+        return settle("read_failed")
+    except Exception:
+        if ctx.attempt >= jobs.MAX_ATTEMPTS:
+            return settle("read_failed")
+        raise  # rolled back, retried
+    return {"file_id": str(file_id), "status": done.status}
+
+
+@jobs.handler(OWN_AI_PARSE)
+def parse_own_ai(ctx: jobs.JobContext) -> dict:
+    """Reads one own sales invoice file with AI into drafts (#732), like `parse_purchase`: the queuing user's role is
+    re-checked, a file we cannot use is settled as rejected, an unexpected fault is retried and on the last attempt
+    settled."""
+    file_id = _upload_id(ctx)
+    p = ctx.uow.principal
+
+    def settle(reason: str) -> dict:
+        try:
+            if own_ai.get_file(ctx.uow, file_id).status == "received":
+                own_ai.reject(ctx.uow, file_id, reason)
+        except (AppError, Deny):
+            pass
+        return {"file_id": str(file_id), "status": "rejected", "error": reason}
+
+    if not has_permission(member_role(ctx.uow.tx, p.business_id, p.user_id), Permission.UPLOADS_CREATE):
+        return settle("not_allowed")
+    try:
+        with ctx.uow.tx.begin_nested():
+            done = own_ai.process(ctx.uow, file_id)
     except (AppError, Deny):
         return settle("read_failed")
     except Exception:

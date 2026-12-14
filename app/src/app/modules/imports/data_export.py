@@ -26,6 +26,9 @@ def export_tables(tx) -> list[Table]:
         d("imports.purchase_reviews", "created_at, id"),
         d("imports.purchase_review_lines", "review_id, line_no"),
         d("imports.purchase_notes", "created_at, id"),
+        d("imports.own_ai_files", "created_at, id"),
+        d("imports.own_ai_drafts", "created_at, id"),
+        d("imports.own_ai_reviews", "created_at, id"),
         d("imports.gstr2b_files", "created_at, id"),
         d("imports.gstr2b_records", "file_id, position"),
         d("imports.payout_files", "created_at, id"),
@@ -34,11 +37,18 @@ def export_tables(tx) -> list[Table]:
 
 
 def export_files(tx) -> list[File]:
-    """Each received purchase bill: uploads/purchase-bills/<date>-<id>-<file name>."""
+    """Each received purchase bill: uploads/purchase-bills/<date>-<id>-<file name>; each received own sales invoice
+    file read by AI (#732): uploads/own-invoices-ai/<date>-<id>-<file name>."""
     return [
         File(f"uploads/purchase-bills/{r.created_at:%Y-%m-%d}-{r.id}-{safe_name(r.file_name, 'bill')}", r.s3_key)
         for r in tx.execute(text(
             "select id, s3_key, file_name, created_at from imports.purchase_files"
+            " where status in ('received', 'read') order by created_at, id"
+        ))
+    ] + [
+        File(f"uploads/own-invoices-ai/{r.created_at:%Y-%m-%d}-{r.id}-{safe_name(r.file_name, 'invoice')}", r.s3_key)
+        for r in tx.execute(text(
+            "select id, s3_key, file_name, created_at from imports.own_ai_files"
             " where status in ('received', 'read') order by created_at, id"
         ))
     ]

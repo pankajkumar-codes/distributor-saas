@@ -18,6 +18,7 @@ from app.modules.catalog.api_products import router as products_router
 from app.modules.catalog.api_stock import router as stock_router
 from app.modules.imports.api import router as uploads_router
 from app.modules.imports.api_purchases import router as purchases_router
+from app.modules.imports.api_own_ai import router as own_ai_router
 from app.modules.imports.api_gstr2b import router as gstr2b_router
 from app.modules.imports.api_payouts import router as payouts_router
 from app.modules.imports.readers import register_readers
@@ -157,6 +158,7 @@ app.include_router(period_gate_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(table13_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(uploads_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(purchases_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(own_ai_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(gstr2b_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(payouts_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(refdata_router, prefix=API_PREFIX, dependencies=THROTTLE)
@@ -190,6 +192,8 @@ _STAYS_OPTIONAL = {
     ("put", "/api/v1/b/{business_id}/turnover-bands/{fy}", "If-Match"),
     ("post", "/api/v1/b/{business_id}/purchase-drafts/{draft_id}/confirm", "Idempotency-Key"),
     ("post", "/api/v1/b/{business_id}/purchase-drafts/{draft_id}/discard", "Idempotency-Key"),
+    ("post", "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/confirm", "Idempotency-Key"),  # #732, as purchases
+    ("post", "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/set-aside", "Idempotency-Key"),
 }
 
 

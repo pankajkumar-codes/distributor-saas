@@ -135,6 +135,14 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines", "purpose", "reverse_charge"}),
     "imports.purchase_discarded": frozenset({"review_id", "draft_id"}),
     "imports.purchase_note_added": frozenset({"note_id", "review_id", "kind"}),  # #551: never the number or amounts
+    # Own sales invoices read by AI (#732): ids, counts, fixed codes and field names; never a number, GSTIN or value.
+    "imports.own_ai_file_received": frozenset({"file_id"}),
+    "imports.own_ai_file_rejected": frozenset({"file_id", "reason"}),
+    "imports.own_ai_file_read": frozenset({"file_id", "drafts", "reader", "outcome"}),
+    "imports.own_ai_read_skipped": frozenset({"file_id", "reader", "outcome"}),
+    "imports.own_ai_confirmed": frozenset({"draft_id", "review_id", "run_id", "lines", "differences_accepted",
+                                           "fields_changed"}),
+    "imports.own_ai_set_aside": frozenset({"draft_id"}),
     # GSTR-2B files (#597): ids, the period and a count only; never a GSTIN, number or amount.
     "imports.gstr2b_file_received": frozenset({"file_id"}),
     "imports.gstr2b_file_rejected": frozenset({"file_id", "reason"}),

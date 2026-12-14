@@ -348,6 +348,33 @@
 - path: app/src/app/modules/imports/api_purchases.py
   value: "24"
   reason: "longest amount text accepted at the edge, before it is parsed as a Decimal"
+- path: app/src/app/modules/imports/own_ai.py
+  value: "255"
+  reason: "#732: longest file name kept for an AI-read file (matches the column check)"
+- path: app/src/app/modules/imports/own_ai.py
+  value: "300"
+  reason: "#732: most lines one confirmed invoice may have here; an abuse limit, as purchase drafts (not a tax rule)"
+- path: app/src/app/modules/imports/own_ai.py
+  value: "40"
+  reason: "#732: longest invoice number kept on a review (matches the column check)"
+- path: app/src/app/modules/imports/own_ai.py
+  value: "2"
+  reason: "#732: the state code is the first two characters of a GSTIN (its format, not a tax rule)"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "40"
+  reason: "#732: input length caps for an invoice number, original number and unit"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "8"
+  reason: "#732: longest HSN code (as the purchase routes)"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "24"
+  reason: "#732: longest amount text accepted at the edge, before it is parsed as a Decimal"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "15"
+  reason: "#732: a GSTIN's length; its shape and check character are checked in own_ai.check"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "60"
+  reason: "#732: input length cap for a state name or code"
 - path: app/src/app/modules/catalog/api_stock.py
   value: "24"
   reason: "max length of a signed decimal quantity string in a request body; input hygiene"

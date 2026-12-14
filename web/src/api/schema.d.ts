@@ -1473,6 +1473,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/own-ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Drafts */
+        get: operations["list_drafts_api_v1_b__business_id__own_ai_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["get_draft_api_v1_b__business_id__own_ai_drafts__draft_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Draft
+         * @description Read-only: what confirming these values would find. The screen calls it as the seller edits.
+         */
+        post: operations["check_draft_api_v1_b__business_id__own_ai_drafts__draft_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Draft
+         * @description The seller confirms the invoice with the values they checked. Once; a second call is a conflict, not a second
+         *     invoice. With an Idempotency-Key, a retry of the same request returns the first answer.
+         */
+        post: operations["confirm_draft_api_v1_b__business_id__own_ai_drafts__draft_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/set-aside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Aside Draft */
+        post: operations["set_aside_draft_api_v1_b__business_id__own_ai_drafts__draft_id__set_aside_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Files */
+        get: operations["list_files_api_v1_b__business_id__own_ai_files_get"];
+        put?: never;
+        /**
+         * Start File
+         * @description A file and a presigned POST for exactly its key, type and declared size. Refused while AI reading is off.
+         */
+        post: operations["start_file_api_v1_b__business_id__own_ai_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_v1_b__business_id__own_ai_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-files/{file_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete File
+         * @description The upload finished: check it is there, then queue the read. Calling it again returns the same job.
+         */
+        post: operations["complete_file_api_v1_b__business_id__own_ai_files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/own-ai-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_b__business_id__own_ai_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/own-invoices/crosscheck": {
         parameters: {
             query?: never;
@@ -7119,6 +7286,294 @@ export interface components {
             /** Zero Rate Rows */
             zero_rate_rows: number;
         };
+        /** OwnAiCheckOut */
+        OwnAiCheckOut: {
+            /** Blocked */
+            blocked: boolean;
+            /** Differences */
+            differences: boolean;
+            /** Findings */
+            findings: components["schemas"]["OwnAiFindingOut"][];
+            /** Return Month */
+            return_month: string | null;
+        };
+        /** OwnAiConfirmIn */
+        OwnAiConfirmIn: {
+            /**
+             * Amounts As Printed
+             * @default false
+             */
+            amounts_as_printed: boolean;
+            /** Buyer Gstin */
+            buyer_gstin?: string | null;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "Invoice" | "Credit note" | "Debit note";
+            /** Invoice Total */
+            invoice_total?: string | null;
+            /** Lines */
+            lines: components["schemas"]["OwnAiLineIn"][];
+            /** Original Date */
+            original_date?: string | null;
+            /** Original Number */
+            original_number?: string | null;
+            /** Place Of Supply */
+            place_of_supply: string;
+        };
+        /** OwnAiConfirmedOut */
+        OwnAiConfirmedOut: {
+            /** Documents */
+            documents: number;
+            /** Draft Id */
+            draft_id: string;
+            /** Lines */
+            lines: number;
+            /** Return Month */
+            return_month: string;
+            /** Review Id */
+            review_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** OwnAiDraftLineOut */
+        OwnAiDraftLineOut: {
+            /** Cess */
+            cess: string | null;
+            /** Cgst */
+            cgst: string | null;
+            /** Description */
+            description: string | null;
+            /** Gst Rate */
+            gst_rate: string | null;
+            /** Hsn */
+            hsn: string | null;
+            /** Igst */
+            igst: string | null;
+            /** Page */
+            page: number;
+            /** Quantity */
+            quantity: string | null;
+            /** Sgst */
+            sgst: string | null;
+            /** Taxable Value */
+            taxable_value: string | null;
+            /** Unclear */
+            unclear: string[];
+            /** Unit */
+            unit: string | null;
+        };
+        /** OwnAiDraftOut */
+        OwnAiDraftOut: {
+            /** Buyer Gstin */
+            buyer_gstin: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decision */
+            decision: ("confirmed" | "set_aside") | null;
+            /** Doc Date */
+            doc_date: string | null;
+            /** Doc Number */
+            doc_number: string | null;
+            /** Doc Type */
+            doc_type: string | null;
+            /** File Id */
+            file_id: string;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: string;
+            /** Invoice Total */
+            invoice_total: string | null;
+            /** Lines */
+            lines: components["schemas"]["OwnAiDraftLineOut"][];
+            /** Ordinal */
+            ordinal: number;
+            /** Original Number */
+            original_number: string | null;
+            /** Pages */
+            pages: number[];
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Practice */
+            practice: boolean;
+            /** Reader */
+            reader: string;
+            /** Seller Gstin */
+            seller_gstin: string | null;
+            /** Skip Message */
+            skip_message: string | null;
+            /** Skip Reason */
+            skip_reason: string | null;
+            /** Unclear */
+            unclear: string[];
+        };
+        /** OwnAiDraftsOut */
+        OwnAiDraftsOut: {
+            /** Drafts */
+            drafts: components["schemas"]["OwnAiDraftOut"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /** OwnAiFileOut */
+        OwnAiFileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image";
+            /** Reject Message */
+            reject_message: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "received" | "read" | "rejected";
+        };
+        /** OwnAiFileStartIn */
+        OwnAiFileStartIn: {
+            /** File Name */
+            file_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** OwnAiFileStartOut */
+        OwnAiFileStartOut: {
+            /** File Id */
+            file_id: string;
+            upload: components["schemas"]["OwnAiPresignedPostOut"];
+        };
+        /** OwnAiFilesOut */
+        OwnAiFilesOut: {
+            /** Files */
+            files: components["schemas"]["OwnAiFileOut"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /** OwnAiFindingOut */
+        OwnAiFindingOut: {
+            /** Code */
+            code: string;
+            /** Field */
+            field: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block" | "difference" | "info";
+            /** Line No */
+            line_no: number | null;
+            /** Message */
+            message: string;
+        };
+        /** OwnAiInvoiceIn */
+        OwnAiInvoiceIn: {
+            /** Buyer Gstin */
+            buyer_gstin?: string | null;
+            /**
+             * Doc Date
+             * Format: date
+             */
+            doc_date: string;
+            /** Doc Number */
+            doc_number: string;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "Invoice" | "Credit note" | "Debit note";
+            /** Invoice Total */
+            invoice_total?: string | null;
+            /** Lines */
+            lines: components["schemas"]["OwnAiLineIn"][];
+            /** Original Date */
+            original_date?: string | null;
+            /** Original Number */
+            original_number?: string | null;
+            /** Place Of Supply */
+            place_of_supply: string;
+        };
+        /** OwnAiJobRef */
+        OwnAiJobRef: {
+            /** Job Id */
+            job_id: string;
+        };
+        /** OwnAiLineIn */
+        OwnAiLineIn: {
+            /**
+             * Cess
+             * @default 0
+             */
+            cess: string;
+            /**
+             * Cgst
+             * @default 0
+             */
+            cgst: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn */
+            hsn: string;
+            /**
+             * Igst
+             * @default 0
+             */
+            igst: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Sgst
+             * @default 0
+             */
+            sgst: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Unit */
+            unit: string;
+        };
+        /** OwnAiPresignedPostOut */
+        OwnAiPresignedPostOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: string;
+            };
+            /** Url */
+            url: string;
+        };
+        /** OwnAiStatusOut */
+        OwnAiStatusOut: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** PasswordBody */
         PasswordBody: {
             /** Current Password */
@@ -12385,6 +12840,348 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NumberingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drafts_api_v1_b__business_id__own_ai_drafts_get: {
+        parameters: {
+            query?: {
+                file_id?: string | null;
+                open_only?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiDraftsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_api_v1_b__business_id__own_ai_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_draft_api_v1_b__business_id__own_ai_drafts__draft_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnAiInvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_draft_api_v1_b__business_id__own_ai_drafts__draft_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                draft_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnAiConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiConfirmedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_aside_draft_api_v1_b__business_id__own_ai_drafts__draft_id__set_aside_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                draft_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_files_api_v1_b__business_id__own_ai_files_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiFilesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_file_api_v1_b__business_id__own_ai_files_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnAiFileStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiFileStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_v1_b__business_id__own_ai_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_file_api_v1_b__business_id__own_ai_files__file_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiJobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_b__business_id__own_ai_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiStatusOut"];
                 };
             };
             /** @description Validation Error */
