@@ -22,6 +22,7 @@ ROLES = {
     "platform_ops": False,  # owns sweep_outbox, mark_outbox_sent, claim_job (RM4-2)
     "identity_auth": False,  # owns identity.auth_* functions (LLD-1 L1-3, §3.4)
     "share_ops": False,  # owns sales.open_share (LLD-4 L4-7, §14)
+    "erasure_owner": False,  # owns identity.erase_closed_business (issue #699 part 3)
 }
 NOT_YET_CREATED: set[str] = set()
 

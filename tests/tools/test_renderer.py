@@ -137,7 +137,14 @@ def test_render_input_grants_are_only_the_workers_put_and_the_renderers_read():
     objects = re.search(r"object_statements = \[(.*?)\n  \]", STACK, re.S).group(1)
     assert "module.storage.areas" not in objects and objects.count("local.app_areas") == 2
     assert STACK.count('/render-input/b/*"') == 2  # the worker's PutObject, the renderer's GetObject
-    assert not re.search(r"\"s3:DeleteObject\"", STACK)
+    # The one DeleteObject is the worker's, for erasing a closed business (#699 part 3): app areas only, never
+    # render-input, and in no other function's statements.
+    assert STACK.count('"s3:DeleteObject"') == 1
+    erase = re.search(r"worker_erase_statements = \[(.*?)\n  \]", STACK, re.S).group(1)
+    assert '"s3:DeleteObject"' in erase and "local.app_areas" in erase and "render-input" not in erase
+    assert STACK.count("local.worker_erase_statements") == 1
+    worker = re.search(r'module "worker" \{(.*?)\n\}', STACK, re.S).group(1)
+    assert "local.worker_erase_statements" in worker
 
 
 def test_no_other_function_ships_the_renderer_zip():

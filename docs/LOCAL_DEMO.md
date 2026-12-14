@@ -190,6 +190,23 @@ again and that owner gets nothing.
 
 > **Demo only**: `demo/enable-due-reminders.sql` turns the switch on in this throwaway database and nowhere else.
 
+### Trying the 7-day reminder and the day-30 erase
+
+Erasing a closed business (#699 part 3, D-160) is **off in the product**. Start the demo with `--account`
+(Windows: `-Account`), close a business in Settings, then in a second terminal:
+
+```bash
+./demo.sh closures remind     # Windows: .\demo.ps1 closures remind   (the erase date moves to 6 days away; one reminder)
+./demo.sh closures erase      # Windows: .\demo.ps1 closures erase    (the erase date passes now; everything goes)
+./demo.sh codes               # the emails, printed in full
+```
+
+`erase` deletes every invoice, return, product, customer, upload and setting of each closing business in the demo
+database and its files, for good. The business disappears from the owner's list; their sign-in still works.
+
+> **Demo only**: `demo/closures-remind.sql` and `demo/closures-erase.sql` move the erase date in this throwaway
+> database and nowhere else.
+
 ### Trying the invoice signature
 
 The optional invoice signature (#601, D-138) is **off in the product** until Pankaj switches it on. To try it:

@@ -106,6 +106,21 @@ class ObjectStore(Protocol):
 
     def delete(self, business_id: uuid.UUID, key: str) -> None: ...
 
+    def delete_business(self, business_id: uuid.UUID) -> int:
+        """Deletes every object of one business in every app area (issue #699, erasing a closed business) and
+        returns how many. render-input is left to its one-day lifecycle rule: the app has no rights there."""
+        ...
+
+
+# The areas the API and worker can read, write and now delete in; render-input is the renderer's.
+APP_AREAS = AREAS - {"render-input"}
+
+
+def business_prefixes(business_id: uuid.UUID) -> list[str]:
+    """`<area>/b/<business>/` for each app area: everything of one business, and nothing of another."""
+    b = uuid.UUID(str(business_id))
+    return [f"{area}/b/{b}/" for area in sorted(APP_AREAS)]
+
 
 class UploadRefused(Exception):
     """A POST to the local store that S3 would refuse. `reason` says which rule."""
@@ -214,6 +229,21 @@ class LocalObjectStore:
         check_key(business_id, key)
         for p in (self._path(key), self._meta(key)):
             p.unlink(missing_ok=True)
+
+    def delete_business(self, business_id) -> int:
+        n = 0
+        for prefix in business_prefixes(business_id):
+            folder = self._path(prefix)
+            if not folder.is_dir():
+                continue
+            for p in sorted(folder.rglob("*"), reverse=True):  # files before their folders
+                if p.is_dir():
+                    p.rmdir()
+                else:
+                    n += 0 if p.name.endswith(".meta.json") else 1
+                    p.unlink()
+            folder.rmdir()
+        return n
 
     # files ---------------------------------------------------------------------------
 
