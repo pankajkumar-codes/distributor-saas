@@ -528,7 +528,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AR-6 (Pankaj, when he turns GSTR-9 on):** the hold cannot keep a file past the bucket's two-year age rule (D-158). If a seller with an open notice needs longer, the age rule needs an exception for held years, which is not built.
 - **OQ-AR-7 (ops, first staging or production run):** `annual_file_cleanup` lists and deletes objects in S3; it is tested against the local object store and a stand-in S3 client only, not against a real bucket.
 
-## GST notifications 2025-26 (#720 to #723, D-165)
+## GST notifications 2025-26 (#720 to #723, D-166)
 
 - **OQ-NT-1 (human CA):** does a credit note issued on or after 1 Nov 2026 for a discount on a sale made before that date reduce value under the new s.15(3)(b)? Finance Act 2026 has no transition clause in the extract on file, so Kartaa offers the discount reason only on invoices dated from 1 Nov 2026 (`credit_note.discount_reason.enabled`, provisional).
 - **OQ-NT-2 (human CA):** marketplace and bank-funded discounts (Flipkart cash back, Meesho price adjustments, Amazon promos) on sales from 1 Nov 2026. A seller-funded discount with a credit note now reduces value; one funded by the bank or the marketplace is still consideration under s.2(31). Kartaa keeps holding these rows (`imports.cashback_treatment` = `hold_until_seller_confirms`).
