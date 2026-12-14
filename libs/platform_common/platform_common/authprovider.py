@@ -78,5 +78,9 @@ class AuthProvider(Protocol):
 
     def remove_totp(self, sub: str) -> None: ...
 
+    def delete_user(self, sub: str) -> None:
+        """Deletes the user from the provider for good (Delete my login, issue #699 part 4). A user already gone is fine."""
+        ...
+
     def jwks(self) -> dict:
         """The public keys that sign access tokens."""

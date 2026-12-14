@@ -262,6 +262,16 @@ class FakeAuthProvider:
         u.totp_secret, u.totp_enabled = None, False
         self._save()
 
+    @_locked
+    def delete_user(self, sub: str) -> None:
+        for email, u in list(self._users.items()):
+            if u.sub == sub:
+                del self._users[email]
+        for r in self._refresh.values():
+            if r.sub == sub:
+                r.revoked = True
+        self._save()
+
     def jwks(self) -> dict:
         public = jwt.algorithms.RSAAlgorithm.to_jwk(self._key.public_key(), as_dict=True)
         return {"keys": [{**public, "kid": self._kid, "alg": "RS256", "use": "sig"}]}

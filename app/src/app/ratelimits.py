@@ -159,6 +159,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("PATCH", "/api/v1/me"): "write",
     ("POST", "/api/v1/me/invitations/{token}/accept"): "write",
     ("POST", "/api/v1/me/sessions/revoke-all"): "write",
+    ("POST", "/api/v1/me/delete-login"): "write",
     ("POST", "/api/v1/me/totp/setup"): "write",
     ("POST", "/api/v1/me/totp/confirm"): "write",
     ("DELETE", "/api/v1/me/totp"): "write",

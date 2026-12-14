@@ -276,6 +276,20 @@ _TEMPLATES: dict[str, _Email] = {
         note="Sent to Kartaa support only.",
         reason="You got this email because it is the Kartaa support address.",
     ),
+    # Part 4 (issue #699): Settings > Delete my login, to the address the login had.
+    "login_deleted": _Email(
+        subject="Your Kartaa login has been deleted",
+        preheader="You can no longer sign in with this email.",
+        heading="Your Kartaa login has been deleted",
+        intro=(
+            "As you asked, we deleted your Kartaa login. You can no longer sign in with this email, and you were "
+            "removed from every business you were a member of.",
+            "The businesses keep the invoices and records you worked on. Your name and email are no longer shown "
+            "with them.",
+        ),
+        note="If you didn't do this, contact support.",
+        reason="You got this email because it was the email of a Kartaa login.",
+    ),
     "closure_undone_support": _Email(
         subject="Undone: $business_name stays on Kartaa",
         preheader="The owner undid the closing.",

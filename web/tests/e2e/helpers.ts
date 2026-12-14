@@ -6,12 +6,31 @@ import { resolve } from "node:path";
 // LocalFileMailer's file, relative to where the API was started (the repo root).
 const OUTBOX = resolve(process.env.MAIL_OUTBOX ?? "../build/mail/outbox.jsonl");
 
+type Sent = { to: string; template: string; params: Record<string, string> };
+
+/**
+ * Every email in the outbox so far. The API may be part way through appending a line (or have just created the
+ * file empty) when a test reads it, so a blank or half-written line is skipped and read on the next poll.
+ */
+function outbox(): Sent[] {
+  if (!existsSync(OUTBOX)) return [];
+  return readFileSync(OUTBOX, "utf8")
+    .split("\n")
+    .flatMap((line) => {
+      if (!line.trim()) return [];
+      try {
+        return [JSON.parse(line) as Sent];
+      } catch {
+        return [];
+      }
+    });
+}
+
 export async function codeFor(email: string, template = "signup_code"): Promise<string> {
   let code: string | undefined;
   await expect
     .poll(() => {
-      const lines = existsSync(OUTBOX) ? readFileSync(OUTBOX, "utf8").trim().split("\n") : [];
-      const mine = lines.map((l) => JSON.parse(l)).filter((m) => m.to === email && m.template === template);
+      const mine = outbox().filter((m) => m.to === email && m.template === template);
       code = mine.at(-1)?.params.code;
       return code;
     })
@@ -24,8 +43,7 @@ export async function inviteLinkFor(email: string): Promise<string> {
   let link: string | undefined;
   await expect
     .poll(() => {
-      const lines = existsSync(OUTBOX) ? readFileSync(OUTBOX, "utf8").trim().split("\n") : [];
-      const mine = lines.map((l) => JSON.parse(l)).filter((m) => m.to === email && m.template === "invitation");
+      const mine = outbox().filter((m) => m.to === email && m.template === "invitation");
       link = mine.at(-1)?.params.link;
       return link;
     })

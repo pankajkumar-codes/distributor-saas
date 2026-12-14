@@ -48,6 +48,7 @@ import { SettingsPage, ToBusinessSetup } from "./screens/settings/SettingsPage";
 import { AuditPage } from "./screens/settings/AuditPage";
 import { DataPage } from "./screens/settings/DataPage";
 import { ClosePage } from "./screens/settings/ClosePage";
+import { DeleteLoginPage } from "./screens/settings/DeleteLoginPage";
 import { NumberingPage } from "./screens/settings/NumberingPage";
 import { SignaturePage } from "./screens/settings/SignaturePage";
 import { LogoPage } from "./screens/settings/LogoPage";
@@ -126,6 +127,7 @@ export const routes: RouteObject[] = [
   { path: "/invite/:token", element: <PageTitle title="Accept your invitation"><AcceptInvitePage /></PageTitle> },
   { path: "/b/:businessId/settings/reminders", element: <PageTitle title="Email reminders"><RequireAuth><RemindersPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/settings/delete-login", element: <PageTitle title="Delete my login"><RequireAuth><DeleteLoginPage /></RequireAuth></PageTitle> },
   { path: "/account/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
   { path: "/support/totp-recovery", element: <PageTitle title="Recover two-step sign-in"><RequireAuth><TotpRecoveryPage /></RequireAuth></PageTitle> },
   { path: "*", element: <PageTitle title="Page not found"><NotFound /></PageTitle> },
