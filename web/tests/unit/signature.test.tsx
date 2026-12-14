@@ -54,6 +54,8 @@ describe("invoice signature", () => {
     server.reply(SIGNATURE, sig(true));
     open();
     expect(await screen.findByRole("heading", { name: "Add a signature" })).toBeInTheDocument();
+    // #710: the screen says what the picture is not, and what happens without one.
+    expect(screen.getByText(/the space stays blank for a hand signature\. It is a picture of your signature, not a digital signature\./)).toBeInTheDocument();
     const save = screen.getByRole("button", { name: "Save signature" });
     expect(save).toBeDisabled(); // nothing drawn yet
     const pad = screen.getByLabelText(/Signature pad/);
