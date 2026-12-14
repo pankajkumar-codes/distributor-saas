@@ -68,7 +68,7 @@
   last_checked: 2026-10-24
   kind: tax
   status: provisional
-  note: "12 removed (no 12% schedule). 28 kept only for tobacco and pan masala (Sch VII). 6 (bricks, 02/2022) kept: continuation UNVERIFIED, no rescission found. CGST twin 9/2025-CT(Rate) read only via secondary sources (UNVERIFIED)."
+  note: "SUPERSEDED 2026-12-14 by gst.allowed_rates (#727), which adds 12 (14/2025-CT(Rate)); no longer read by the app. 12 removed (no 12% schedule). 28 kept only for tobacco and pan masala (Sch VII). 6 (bricks, 02/2022) kept: continuation UNVERIFIED, no rescission found. CGST twin 9/2025-CT(Rate) read only via secondary sources (UNVERIFIED)."
 
 - key: gst.rate_values
   value: "0.25,1.5,3,5,6,18,40"
@@ -80,7 +80,74 @@
   last_checked: 2026-10-24
   kind: tax
   status: provisional
-  note: "Primary text of 19/2025-CT(Rate) not read (UNVERIFIED). 01/2026-CT(Rate) dated 30-04-2026 moved beverages between 5 and 40 and added no new rate. 6 continuation UNVERIFIED."
+  note: "SUPERSEDED 2026-12-14 by gst.allowed_rates (#727); no longer read by the app. Primary text of 19/2025-CT(Rate) not read (UNVERIFIED). 01/2026-CT(Rate) dated 30-04-2026 moved beverages between 5 and 40 and added no new rate. 6 continuation UNVERIFIED."
+
+# gst.allowed_rates (#727) replaces gst.rate_values, which stays loaded but is no longer read (D-111 pattern: a
+# loaded row's value can never be edited). The first three rows are gst.rate_values's, unchanged. The last two add
+# 12 (Notification 14/2025-CT(Rate): bricks and tiles at CGST 6%) and cite the notification texts the GST CA
+# expert read (team/program-lead/ca-rate-notifications-review-v1.md). Both stay provisional only because of 6:
+# whether the 6% no-ITC brick option (02/2022) survived 22 Sep 2025 is unverified (OQ-NT-4); every other rate in
+# them is read from the notifications.
+
+- key: gst.allowed_rates
+  value: "0.25,3,5,12,18,28"
+  type: text
+  valid_from: 2017-07-01
+  valid_to: 2022-04-01
+  source_url: https://cbic-gst.gov.in/hindi/pdf/integrated-tax-rate/Notification%20for%20IGST%20rate%20Schedule-1.pdf
+  source_title: "Notification 1/2017-Integrated Tax (Rate) dated 28-06-2017, Schedules I-VI (5, 12, 18, 28, 3, 0.25); CGST twin 1/2017-CT(Rate) (2.5, 6, 9, 14, 1.5, 0.125)"
+  last_checked: 2026-10-24
+  kind: tax
+  status: provisional
+  note: "Totals. 0 and 0.1 deliberately excluded (see refdata-rates-uqc.md §1)."
+
+- key: gst.allowed_rates
+  value: "0.25,3,5,6,12,18,28"
+  type: text
+  valid_from: 2022-04-01
+  valid_to: 2022-07-18
+  source_url: https://cbic-gst.gov.in/pdf/integrated-tax-rate/02-2022-ITR-Eng.pdf
+  source_title: "Notification 02/2022-Integrated Tax (Rate) dated 31-03-2022 (CGST twin 02/2022-CT(Rate)), in force 01-04-2022"
+  last_checked: 2026-10-24
+  kind: tax
+  status: provisional
+  note: "Adds 6% total: bricks and roofing tiles (6815, 6901 00 10, 6904 10 00, 6905 10 00) when the supplier takes no ITC."
+
+- key: gst.allowed_rates
+  value: "0.25,1.5,3,5,6,12,18,28"
+  type: text
+  valid_from: 2022-07-18
+  valid_to: 2025-09-22
+  source_url: https://gstcouncil.gov.in/sites/default/files/2024-05/06_2022-ctr-eng_1.pdf
+  source_title: "Notification 6/2022-Central Tax (Rate) dated 13-07-2022, in force 18-07-2022: inserts Schedule VII (CGST 0.75%)"
+  last_checked: 2026-10-24
+  kind: tax
+  status: provisional
+  note: "Adds 1.5% total for headings 7102 and 7104."
+
+- key: gst.allowed_rates
+  value: "0.25,1.5,3,5,6,12,18,28,40"
+  type: text
+  valid_from: 2025-09-22
+  valid_to: 2026-02-01
+  source_url: team/program-lead/ca-rate-notifications-review-v1.md
+  source_title: "Notifications 9/2025-Central Tax (Rate) and 9/2025-Integrated Tax (Rate) dated 17-09-2025 with corrigendum, in force 22-09-2025: Schedules I-VII = 5, 18, 40, 3, 0.25, 1.5, 28; and 14/2025-Central Tax (Rate), in force 22-09-2025: CGST 6% (12%) on bricks and tiles 6815, 6901 00 10, 6904 10 00, 6905 10 00"
+  last_checked: 2026-12-14
+  kind: tax
+  status: provisional
+  note: "Read from the notification texts (GST CA expert, rate review v1). Provisional only for 6: the 02/2022 no-ITC brick option is not rescinded in any file on hand, but 14/2025 covers the same goods at 12% only (OQ-NT-4); invoices at 6% from this date warn."
+
+- key: gst.allowed_rates
+  value: "0.25,1.5,3,5,6,12,18,40"
+  type: text
+  valid_from: 2026-02-01
+  valid_to: null
+  source_url: team/program-lead/ca-rate-notifications-review-v1.md
+  source_title: "Notification 19/2025-Central Tax (Rate) dated 31-12-2025, in force 01-02-2026: Schedule VII (28%) omitted; 14/2025-Central Tax (Rate) (12% bricks and tiles) not touched"
+  last_checked: 2026-12-14
+  kind: tax
+  status: provisional
+  note: "As the row before, less 28. Provisional only for 6 (OQ-NT-4). 01/2026-CT(Rate) moved beverages between 5 and 40 and added no new rate."
 
 # UTGST labels for intra-state supplies (LLD-4 §3.1). Copied from the GST expert's
 # team/gst/refdata-lld4.md v1.0 §1 with one change: valid_to there is the last day a row
@@ -109,3 +176,27 @@
   kind: tax
   status: provisional
   note: "26 = merged DNH&DD; 25 kept because the GSTR-1 template POS list still has '25-Daman & Diu' (gstr1-offline-template.md). 38 Ladakh. Delhi 07, Puducherry 34 and J&K 01 are UTs with legislature = 'State' under s.2(103), so SGST."
+
+# #727: an invoice line at 6% (the no-ITC brick option of 02/2022-CT(Rate)) warns from 22 Sep 2025, when
+# 14/2025-CT(Rate) put the same bricks and tiles at 12% with no 6% option. Read on the invoice date.
+- key: gst.rate_six.warn
+  value: "false"
+  type: boolean
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-rate-notifications-review-v1.md
+  source_title: "02/2022-CT(Rate): 6% for bricks and tiles when the supplier takes no ITC, from 01-04-2022"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "No warning before 22 Sep 2025."
+
+- key: gst.rate_six.warn
+  value: "true"
+  type: boolean
+  kind: tax
+  valid_from: 2025-09-22
+  source_url: team/program-lead/ca-rate-notifications-review-v1.md
+  source_title: "14/2025-Central Tax (Rate), in force 22-09-2025: CGST 6% (12%) on the same bricks and tiles, with no no-ITC option; no rescission of 02/2022 on file (GST CA expert, JUDGEMENT)"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "A warning only; 6 stays on gst.allowed_rates until a human CA answers OQ-NT-4."

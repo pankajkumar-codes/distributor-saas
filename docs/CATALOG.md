@@ -16,7 +16,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 | `POST /products/{pid}/rates/{rid}/void` | `catalog.edit` | A reason is required. 409 `last_rate`. |
 | `POST /products/{pid}/rates/{rid}/confirm`, `/unconfirm` | `catalog.edit`, owner or admin only | Confirm takes an optional note; unconfirm needs a reason. |
 | `GET /units` | `catalog.view` | The UQC list for the unit picker. |
-| `GET /api/v1/refdata/gst-rates?on=` | signed in (refdata, `me_uow`) | The rates on `gst.rate_values` on `on` (default today in India), ascending, as decimal strings, for the rate picker. Empty before GST began. It lists rates and never suggests one. |
+| `GET /api/v1/refdata/gst-rates?on=` | signed in (refdata, `me_uow`) | The rates on `gst.allowed_rates` on `on` (default today in India), ascending, as decimal strings, for the rate picker. Empty before GST began. It lists rates and never suggests one. |
 | `GET /products/import-template` | `catalog.view` | The CSV header row (`products-template.csv`): code, name, hsn, unit, sale_rate, gst_rate, gst_rate_valid_from, barcode, tax_category, has_cess, mrp. The `mrp` column is optional: a file without it changes no product's MRP; with it, a blank cell clears the MRP. The web page links to the same bytes as a static file, `web/public/products-template.csv` (#425), so the download needs no sign-in or script; `test_template_file.py` keeps the two equal. |
 | `POST /product-imports` | `catalog.edit` | `{file_name, size_bytes}` with an `Idempotency-Key`. 201 `{import_id, upload: {url, fields, expires_at}}`: a presigned POST for exactly `uploads/b/<business>/<import>`, at most `catalog.import.max_bytes`. |
 | `POST /product-imports/{id}/complete` | `catalog.edit` | Checks the file is in the store, then 202 `{job_id}` for the parse job. 409 `upload_missing` before the upload lands; calling it again returns the same job. |
@@ -33,7 +33,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 ## Rules
 
 - **Rates come from refdata, never from the app.**
-  - A rate must be on `gst.rate_values` for its `valid_from`.
+  - A rate must be on `gst.allowed_rates` for its `valid_from`.
   - `valid_from` must be on or after `gst.regime_start_date` and at most `catalog.rate_valid_from_max_days_ahead` days ahead.
   - Nothing fills or suggests a rate or an HSN (GC-P3).
   - The list only catches typos such as 81. Rates are compared as `Decimal`, so `"18.00"` is 18.
@@ -90,7 +90,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 - Usage events (`setup.first_product`, `setup.first_customer`): there is no usage-event table yet.
 - Lists use `limit` and `offset`, the platform's paging, rather than the cursor LLD-3 §6 mentions.
 - The product list computes `current_rates` for the whole business before paging, which is fine at R1 sizes; revisit with the NF-6 load check (S7).
-- A rate that has dropped off `gst.rate_values` by the date it is read for comes back unflagged; LLD-4 decides the flag (`OPEN_QUESTIONS.md`).
+- A rate that has dropped off `gst.allowed_rates` by the date it is read for comes back unflagged; LLD-4 decides the flag (`OPEN_QUESTIONS.md`).
 
 ## Stock (R2-M3)
 

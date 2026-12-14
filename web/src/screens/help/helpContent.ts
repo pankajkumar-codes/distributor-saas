@@ -245,6 +245,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         a: [
           "From 1 January 2027, yes, if your business must make e-invoices: the self-invoice you make for that purchase, and for services you import, needs an IRN from the e-invoice portal (Notification 04/2026-Central Tax).",
           "Kartaa records purchase bills from suppliers with a GSTIN only, and does not make e-invoices. Make these on the e-invoice portal or with your accountant.",
+          "From 1 November 2026, buying used cooking oil, plastic scrap, tyre scrap or e-waste from someone without a GSTIN is under reverse charge: you pay the tax (Notification 04/2026-Central Tax (Rate)).",
         ],
       },
     ],
