@@ -126,7 +126,7 @@ switch ($Command.ToLower()) {
         if ($Account) {
             Get-Content -Raw "demo\enable-account.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null
             if ($LASTEXITCODE -ne 0) { Stop-Here "Switching Your data on failed." "Run '.\demo.ps1 stop' and start again without -Account." }
-            Say "Download all your data is on in this demo only: Settings > Your data (owner)." Yellow
+            Say "Download all your data and Close this business are on in this demo only: Settings > Your data (owner)." Yellow
         }
         if ($Payments) {
             Get-Content -Raw "demo\enable-payments.sql" | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 *> $null

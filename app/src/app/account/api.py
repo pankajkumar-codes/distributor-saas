@@ -10,16 +10,17 @@ Every route is a 404 while refdata `account.data_export.enabled` is off, and nee
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Header, Request, Response
+from pydantic import BaseModel, Field
 
+from platform_common.auth import current_caller
 from platform_common.clock import Clock, get_clock
 from platform_common.errors import Deny
 from platform_common.idempotency import run_once
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, UnitOfWork, parse_id
 
-from . import export
+from . import closure, export
 
 router = APIRouter(tags=["account"])
 
@@ -89,3 +90,113 @@ def latest_data_export(uow: BusinessUoW, clock: Clock = Depends(get_clock)):
 def data_export(job_id: str, uow: BusinessUoW, clock: Clock = Depends(get_clock)):
     _on(uow, clock)
     return export.status(uow, parse_id(job_id))
+
+
+# --- Closing a business (issue #699 part 2, D-157) -------------------------------------------------------------------
+#
+#     GET    /b/{b}/closure        what the closing page shows
+#     POST   /b/{b}/closure/offer  accept the free month and stay
+#     POST   /b/{b}/closure        close: survey, typed name, recent download, recent sign-in (409 reauth_required)
+#     DELETE /b/{b}/closure        undo while closing
+#
+# Owner only (business.close); every route is a 404 while account.closure.enabled (or the data export switch) is off.
+
+
+class ReasonOut(BaseModel):
+    code: str
+    label: str
+
+
+class ClosureOut(BaseModel):
+    closing: bool
+    requested_at: datetime | None = None
+    erase_after: datetime | None = None  # when the data is erased unless the owner undoes the closing
+    call_me: bool | None = None
+    download_ready: bool  # a download finished recently enough to close
+    offer_available: bool
+    offer_months: int
+    window_days: int
+    reasons: list[ReasonOut]
+
+
+class OfferOut(BaseModel):
+    months: int
+
+
+class CloseIn(BaseModel):
+    reasons: list[str] = Field(min_length=1, max_length=10)
+    comment: str | None = Field(default=None, max_length=2000)
+    call_me: bool = False
+    phone: str | None = Field(default=None, max_length=20, pattern=r"^\+?[0-9 ]{7,19}$")
+    confirm_name: str = Field(max_length=300)
+    offer_shown: bool = False  # the page showed the offer and the owner went on
+
+
+class CloseOut(BaseModel):
+    erase_after: datetime
+
+
+@router.get(
+    "/b/{business_id}/closure",
+    response_model=ClosureOut,
+    dependencies=[Depends(require(Permission.BUSINESS_CLOSE))],
+)
+def closure_state(uow: BusinessUoW, clock: Clock = Depends(get_clock)):
+    closure.require_enabled(uow, clock.today())
+    return closure.state(uow, clock.now(), clock.today())
+
+
+@router.post(
+    "/b/{business_id}/closure/offer",
+    response_model=OfferOut,
+    dependencies=[Depends(require(Permission.BUSINESS_CLOSE))],
+)
+def accept_offer(
+    uow: BusinessUoW,
+    request: Request,
+    idempotency_key: str | None = Header(None),
+    clock: Clock = Depends(get_clock),
+):
+    closure.require_enabled(uow, clock.today())
+    return run_once(uow.tx, uow.principal.business_id, idempotency_key, method="POST",
+                    route=request.scope["route"].path, payload={},
+                    operation=lambda: closure.accept_offer(uow, clock.now(), clock.today()))
+
+
+@router.post(
+    "/b/{business_id}/closure",
+    status_code=202,
+    response_model=CloseOut,
+    dependencies=[Depends(require(Permission.BUSINESS_CLOSE))],
+)
+def close_business(
+    body: CloseIn,
+    uow: BusinessUoW,
+    request: Request,
+    idempotency_key: str | None = Header(None),
+    clock: Clock = Depends(get_clock),
+):
+    closure.require_enabled(uow, clock.today())
+    caller = current_caller(request)
+    return run_once(
+        uow.tx, uow.principal.business_id, idempotency_key, method="POST", route=request.scope["route"].path,
+        payload=body.model_dump(mode="json"),
+        operation=lambda: jsonable(closure.start(
+            uow, caller, clock.now(), clock.today(), reasons=body.reasons, comment=body.comment, call_me=body.call_me,
+            phone=body.phone, confirm_name=body.confirm_name, offer_shown=body.offer_shown)),
+    )
+
+
+@router.delete(
+    "/b/{business_id}/closure",
+    status_code=204,
+    dependencies=[Depends(require(Permission.BUSINESS_CLOSE))],
+)
+def undo_closing(uow: BusinessUoW, clock: Clock = Depends(get_clock)):
+    closure.require_enabled(uow, clock.today())
+    closure.undo(uow, clock.now())
+    return Response(status_code=204)
+
+
+def jsonable(out: dict) -> dict:
+    return {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in out.items()}

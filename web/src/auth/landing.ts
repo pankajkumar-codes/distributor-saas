@@ -3,6 +3,8 @@ export type Membership = {
   display_name: string;
   gstin: string | null;
   role: string;
+  /** Issue #699: the owner asked to close it; read only until erased or undone. */
+  closing?: boolean;
   /** Only on a support user's list: when the grant that lets them in ends (LLD-2 §6.2). */
   support_ends_at?: string;
 };

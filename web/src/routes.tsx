@@ -45,6 +45,7 @@ import { ResetPage } from "./screens/reset/ResetPage";
 import { SettingsPage, ToBusinessSetup } from "./screens/settings/SettingsPage";
 import { AuditPage } from "./screens/settings/AuditPage";
 import { DataPage } from "./screens/settings/DataPage";
+import { ClosePage } from "./screens/settings/ClosePage";
 import { NumberingPage } from "./screens/settings/NumberingPage";
 import { SignaturePage } from "./screens/settings/SignaturePage";
 import { LogoPage } from "./screens/settings/LogoPage";
@@ -114,6 +115,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/numbering", element: <PageTitle title="Invoice numbering"><RequireAuth><NumberingPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/signature", element: <PageTitle title="Invoice signature"><RequireAuth><SignaturePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/logo", element: <PageTitle title="Invoice logo"><RequireAuth><LogoPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/settings/close", element: <PageTitle title="Close this business"><RequireAuth><ClosePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/data", element: <PageTitle title="Your data"><RequireAuth><DataPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/audit", element: <PageTitle title="Audit log"><RequireAuth><AuditPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/team", element: <PageTitle title="Your team"><RequireAuth><TeamPage /></RequireAuth></PageTitle> },

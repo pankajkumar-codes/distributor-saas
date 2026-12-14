@@ -505,9 +505,11 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-LOG-3 (answered 2026-12-14, D-158):** the bucket lifecycle deletes uploaded files by age whether or not `retention.purge_uploads.enabled` is on; only the database marker is off. Pankaj chose to delete files only after the annual GST return, so the age is 730 days (#704). The marker rule and the retention schedules stay off: no file reaches that age before December 2028, and the GSTR-9 build is to replace the fixed age.
 
 ## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
-- **Size of one export.** The ZIP is built in the worker's memory in one job. A business with many thousands of documents and bills may need the export split by financial year (LLD-6 §5.1 proposed 5,000 documents per part). Measure with real data before switching it on for large tenants.
 - **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
 - **Erasure of invoices and filed returns after closing** (see "Snapshot retention and erasure" above): Pankaj to choose between erasing on day 30 and keeping them 72 months; the terms draft says Kartaa is not the record keeper.
-- **Team approval before erasure**: Pankaj asked for a confirm step by email or call, a retention offer and an exit survey. Whether erasure waits for a person on our side or runs on day 30 is his choice (DPDP limits delaying an erasure request).
+- **Team approval before erasure: decided** (Pankaj, 2026-12-14): erasure runs at the end of the window by itself; the team emails or calls during it (D-157).
+- **Size of the ZIP:** now capped at `account.data_export.max_bytes` (300 MB, `too_large`); splitting by financial year is still open.
+- **Free month credit:** stored only. The payments milestone must apply `identity.retention_credits` when paid plans start, and decide whether a credit survives an undo-then-close.
+- **Phone numbers of closing owners** are kept in `identity.closure_requests` until erasure (part 3 removes them with the business).
 - **Upload purge**: the bucket deletes raw uploads by age (730 days since D-158, #704); the database marker rule `retention.purge_uploads.enabled` is still false. See OQ-LOG-3.
 
