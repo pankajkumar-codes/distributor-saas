@@ -31,7 +31,7 @@ Today = Annotated[Clock, Depends(get_clock)]
 MonthStatus = Literal["filed", "not_filed", "not_in_kartaa", "upcoming"]
 
 
-class OutcomeOut(BaseModel):
+class AnnualOutcomeOut(BaseModel):
     kind: Literal["filed", "not_required"]
     filed_on: date | None  # filed only
     arn: str | None  # filed only
@@ -39,7 +39,7 @@ class OutcomeOut(BaseModel):
     returns_not_counted: int  # the year's returns not marked filed in Kartaa when this was recorded
 
 
-class YearOut(BaseModel):
+class AnnualYearOut(BaseModel):
     fy: str  # '2026-27'
     year_start: date
     year_end: date
@@ -49,15 +49,15 @@ class YearOut(BaseModel):
     due_date_source_url: str | None
     returns_filed: int  # the year's GSTR-1 and GSTR-3B months marked filed in Kartaa, out of `returns_expected`
     returns_expected: int  # months that have started, twice (GSTR-1 and GSTR-3B)
-    outcome: OutcomeOut | None
+    outcome: AnnualOutcomeOut | None
 
 
-class YearsOut(BaseModel):
+class AnnualYearsOut(BaseModel):
     gstin: str | None  # None: the business has no GSTIN, so there is nothing to list
-    years: list[YearOut]  # newest first
+    years: list[AnnualYearOut]  # newest first
 
 
-class MonthOut(BaseModel):
+class AnnualMonthOut(BaseModel):
     month: date  # its first day
     label: str  # 'Apr 2026'
     gstr1: MonthStatus
@@ -65,7 +65,7 @@ class MonthOut(BaseModel):
     iff_filed: bool  # a quarterly filer's month whose IFF was filed
 
 
-class LineOut(BaseModel):
+class AnnualLineOut(BaseModel):
     code: str  # the GSTR-9 table: 4A, 4B, 4I, 4J, 6A, 7, 9
     label: str
     source: Literal["GSTR1", "GSTR3B"]
@@ -77,7 +77,7 @@ class LineOut(BaseModel):
     cess: Decimal
 
 
-class HsnOut(BaseModel):
+class AnnualHsnOut(BaseModel):
     hsn: str
     uqc: str
     rate: Decimal
@@ -89,24 +89,24 @@ class HsnOut(BaseModel):
     cess: Decimal
 
 
-class NotBuiltOut(BaseModel):
+class AnnualNotBuiltOut(BaseModel):
     tables: str
     reason: str
 
 
-class WorksheetOut(BaseModel):
+class AnnualWorksheetOut(BaseModel):
     mapping_status: Literal["provisional", "expert_confirmed", "ca_confirmed"]  # who has confirmed the table mapping
     builder_version: str
-    lines: list[LineOut]
-    hsn: list[HsnOut]  # Table 17, sorted by HSN, unit and rate
+    lines: list[AnnualLineOut]
+    hsn: list[AnnualHsnOut]  # Table 17, sorted by HSN, unit and rate
     held_taxable_value: Decimal  # this GSTIN's taxable sales in the filed returns: a hint for the turnover question
     gstr1_counted: int
     gstr3b_counted: int
     gstr3b_without_worksheet: list[str]  # GSTR-3B marked filed with no worksheet in Kartaa (period labels)
-    not_built: list[NotBuiltOut]  # the tables Kartaa does not hold, to fill on the portal
+    not_built: list[AnnualNotBuiltOut]  # the tables Kartaa does not hold, to fill on the portal
 
 
-class EventOut(BaseModel):
+class AnnualEventOut(BaseModel):
     seq: int
     kind: Literal["turnover_declared", "filed", "not_required", "reopened"]
     turnover_band: Literal["up_to_limit", "above_limit"] | None
@@ -116,19 +116,19 @@ class EventOut(BaseModel):
     at: datetime
 
 
-class YearDetailOut(YearOut):
+class AnnualYearDetailOut(AnnualYearOut):
     gstin: str
     exempt_limit: Decimal | None  # None: no turnover exemption is on file for this year
     exempt_limit_confirmed: bool  # false: read from summaries, not checked against the notification
     exempt_limit_source_url: str | None
     turnover_band: Literal["up_to_limit", "above_limit"] | None  # the owner's standing answer
-    months: list[MonthOut]
+    months: list[AnnualMonthOut]
     not_counted: list[str]  # what the worksheet leaves out, in the seller's words
-    worksheet: WorksheetOut
-    history: list[EventOut]  # every record for the year, oldest first
+    worksheet: AnnualWorksheetOut
+    history: list[AnnualEventOut]  # every record for the year, oldest first
 
 
-class TurnoverIn(BaseModel):
+class AnnualTurnoverIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     band: Literal["up_to_limit", "above_limit"]
@@ -141,7 +141,7 @@ class AnnualFiledIn(BaseModel):
     arn: Annotated[str, Field(max_length=64)]
 
 
-class ReopenIn(BaseModel):
+class AnnualReopenIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: Annotated[str, Field(max_length=2000)]
@@ -161,11 +161,11 @@ def _year(uow: BusinessUoW, fy: str, today: date) -> str:
     return gstin
 
 
-def _outcome(st: annual.State) -> OutcomeOut | None:
+def _outcome(st: annual.State) -> AnnualOutcomeOut | None:
     o = st.outcome
     if o is None:
         return None
-    return OutcomeOut(kind=o.kind, filed_on=o.filed_on, arn=o.arn, recorded_at=o.at,
+    return AnnualOutcomeOut(kind=o.kind, filed_on=o.filed_on, arn=o.arn, recorded_at=o.at,
                       returns_not_counted=o.returns_not_counted or 0)  # fmt: skip
 
 
@@ -181,7 +181,7 @@ def _summary(uow: BusinessUoW, gstin: str, fy: str, today: date, ms: list[annual
     )  # fmt: skip
 
 
-def _detail(uow: BusinessUoW, gstin: str, fy: str, today: date) -> YearDetailOut:
+def _detail(uow: BusinessUoW, gstin: str, fy: str, today: date) -> AnnualYearDetailOut:
     tx = uow.tx
     insts = annual.returns_of(tx, gstin, fy)
     ms = annual.months(insts, fy, today)
@@ -191,55 +191,55 @@ def _detail(uow: BusinessUoW, gstin: str, fy: str, today: date) -> YearDetailOut
     confirmed, url = (False, None)
     if limit is not None:
         confirmed, url = provenance_on(tx, "annual.gstr9.exempt_turnover_limit", annual.year_of(fy)[0])
-    return YearDetailOut(
+    return AnnualYearDetailOut(
         **_summary(uow, gstin, fy, today, ms, st), gstin=gstin, exempt_limit=limit, exempt_limit_confirmed=confirmed,
         exempt_limit_source_url=url or None,
         turnover_band=None if st.turnover is None else st.turnover.turnover_band,
-        months=[MonthOut(month=m.start, label=m.start.strftime("%b %Y"), gstr1=m.gstr1, gstr3b=m.gstr3b,
+        months=[AnnualMonthOut(month=m.start, label=m.start.strftime("%b %Y"), gstr1=m.gstr1, gstr3b=m.gstr3b,
                          iff_filed=m.iff_filed) for m in ms],
         not_counted=annual.not_counted(ms),
-        worksheet=WorksheetOut(
+        worksheet=AnnualWorksheetOut(
             mapping_status=annual.MAPPING_STATUS, builder_version=annual.BUILDER_VERSION,
-            lines=[LineOut(code=ln.code, label=ln.label, source=ln.source, returns=ln.returns,
+            lines=[AnnualLineOut(code=ln.code, label=ln.label, source=ln.source, returns=ln.returns,
                            taxable_value=ln.amounts.taxable_value if ln.has_taxable_value else None,
                            igst=ln.amounts.igst, cgst=ln.amounts.cgst, sgst=ln.amounts.sgst, cess=ln.amounts.cess)
                    for ln in ws.lines],
-            hsn=[HsnOut(hsn=h.hsn, uqc=h.uqc, rate=h.rate, quantity=h.quantity, taxable_value=h.amounts.taxable_value,
+            hsn=[AnnualHsnOut(hsn=h.hsn, uqc=h.uqc, rate=h.rate, quantity=h.quantity, taxable_value=h.amounts.taxable_value,
                         igst=h.amounts.igst, cgst=h.amounts.cgst, sgst=h.amounts.sgst, cess=h.amounts.cess)
                  for h in ws.hsn],
             held_taxable_value=ws.held_taxable_value, gstr1_counted=ws.gstr1_counted, gstr3b_counted=ws.gstr3b_counted,
             gstr3b_without_worksheet=list(ws.gstr3b_without_worksheet),
-            not_built=[NotBuiltOut(tables=t, reason=r) for t, r in annual.NOT_BUILT],
+            not_built=[AnnualNotBuiltOut(tables=t, reason=r) for t, r in annual.NOT_BUILT],
         ),
-        history=[EventOut(seq=e.seq, kind=e.kind, turnover_band=e.turnover_band, filed_on=e.filed_on, arn=e.arn,
+        history=[AnnualEventOut(seq=e.seq, kind=e.kind, turnover_band=e.turnover_band, filed_on=e.filed_on, arn=e.arn,
                           reason=e.reason, at=e.at) for e in st.history],
     )  # fmt: skip
 
 
 @router.get("", dependencies=PREPARE)
-def list_years(uow: BusinessUoW, clock: Today) -> YearsOut:
+def list_years(uow: BusinessUoW, clock: Today) -> AnnualYearsOut:
     """The financial years with their due dates, how many of the year's returns are filed in Kartaa, and the outcome."""
     today = clock.today()
     annual.require_enabled(uow, today)
     gstin = _gstin(uow)
     if gstin is None:
-        return YearsOut(gstin=None, years=[])
+        return AnnualYearsOut(gstin=None, years=[])
     out = []
     for fy in annual.years(uow.tx, gstin, today):
         ms = annual.months(annual.returns_of(uow.tx, gstin, fy), fy, today)
-        out.append(YearOut(**_summary(uow, gstin, fy, today, ms, annual.state(uow.tx, gstin, fy))))
-    return YearsOut(gstin=gstin, years=out)
+        out.append(AnnualYearOut(**_summary(uow, gstin, fy, today, ms, annual.state(uow.tx, gstin, fy))))
+    return AnnualYearsOut(gstin=gstin, years=out)
 
 
 @router.get("/{fy}", dependencies=PREPARE)
-def get_year(fy: str, uow: BusinessUoW, clock: Today) -> YearDetailOut:
+def get_year(fy: str, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """One year: the turnover question, the twelve months, the worksheet from the filed returns, and the history."""
     today = clock.today()
     return _detail(uow, _year(uow, fy, today), fy, today)
 
 
 @router.post("/{fy}/turnover", dependencies=LOCK)
-def declare_turnover(fy: str, body: TurnoverIn, uow: BusinessUoW, clock: Today) -> YearDetailOut:
+def declare_turnover(fy: str, body: AnnualTurnoverIn, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """The owner's own answer: total turnover up to the exemption limit, or above it. 409 `year_not_over`,
     `no_exemption` (no limit on file for the year) or `outcome_recorded`. The same answer again writes nothing."""
     today = clock.today()
@@ -249,7 +249,7 @@ def declare_turnover(fy: str, body: TurnoverIn, uow: BusinessUoW, clock: Today) 
 
 
 @router.post("/{fy}/filed", dependencies=LOCK)
-def mark_filed(fy: str, body: AnnualFiledIn, uow: BusinessUoW, clock: Today) -> YearDetailOut:
+def mark_filed(fy: str, body: AnnualFiledIn, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """The business filed GSTR-9 on the portal. 409 `year_not_over` or `outcome_recorded`; the date must be after the
     year ends and not in the future. Returns of the year not marked filed in Kartaa do not stop it: they are counted."""
     today = clock.today()
@@ -259,7 +259,7 @@ def mark_filed(fy: str, body: AnnualFiledIn, uow: BusinessUoW, clock: Today) -> 
 
 
 @router.post("/{fy}/not-required", dependencies=LOCK)
-def mark_not_required(fy: str, uow: BusinessUoW, clock: Today) -> YearDetailOut:
+def mark_not_required(fy: str, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """The business need not file: only on its standing answer that turnover was up to the limit (409
     `turnover_not_declared` otherwise)."""
     today = clock.today()
@@ -269,7 +269,7 @@ def mark_not_required(fy: str, uow: BusinessUoW, clock: Today) -> YearDetailOut:
 
 
 @router.post("/{fy}/reopen", dependencies=UNLOCK)
-def reopen(fy: str, body: ReopenIn, uow: BusinessUoW, clock: Today) -> YearDetailOut:
+def reopen(fy: str, body: AnnualReopenIn, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
     """Undo the recorded outcome, with a reason. Both records stay in the history. 409 `no_outcome`."""
     today = clock.today()
     gstin = _year(uow, fy, today)

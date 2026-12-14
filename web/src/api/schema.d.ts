@@ -3709,6 +3709,29 @@ export interface components {
             /** Taxable Value */
             taxable_value: string;
         };
+        /** AnnualEventOut */
+        AnnualEventOut: {
+            /** Arn */
+            arn: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Filed On */
+            filed_on: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "turnover_declared" | "filed" | "not_required" | "reopened";
+            /** Reason */
+            reason: string | null;
+            /** Seq */
+            seq: number;
+            /** Turnover Band */
+            turnover_band: ("up_to_limit" | "above_limit") | null;
+        };
         /** AnnualFiledIn */
         AnnualFiledIn: {
             /** Arn */
@@ -3718,6 +3741,222 @@ export interface components {
              * Format: date
              */
             filed_on: string;
+        };
+        /** AnnualHsnOut */
+        AnnualHsnOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Hsn */
+            hsn: string;
+            /** Igst */
+            igst: string;
+            /** Quantity */
+            quantity: string;
+            /** Rate */
+            rate: string;
+            /** Sgst */
+            sgst: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Uqc */
+            uqc: string;
+        };
+        /** AnnualLineOut */
+        AnnualLineOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Code */
+            code: string;
+            /** Igst */
+            igst: string;
+            /** Label */
+            label: string;
+            /** Returns */
+            returns: number;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "GSTR1" | "GSTR3B";
+            /** Taxable Value */
+            taxable_value: string | null;
+        };
+        /** AnnualMonthOut */
+        AnnualMonthOut: {
+            /**
+             * Gstr1
+             * @enum {string}
+             */
+            gstr1: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
+            /**
+             * Gstr3B
+             * @enum {string}
+             */
+            gstr3b: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
+            /** Iff Filed */
+            iff_filed: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+        };
+        /** AnnualNotBuiltOut */
+        AnnualNotBuiltOut: {
+            /** Reason */
+            reason: string;
+            /** Tables */
+            tables: string;
+        };
+        /** AnnualOutcomeOut */
+        AnnualOutcomeOut: {
+            /** Arn */
+            arn: string | null;
+            /** Filed On */
+            filed_on: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "filed" | "not_required";
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Returns Not Counted */
+            returns_not_counted: number;
+        };
+        /** AnnualReopenIn */
+        AnnualReopenIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** AnnualTurnoverIn */
+        AnnualTurnoverIn: {
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "up_to_limit" | "above_limit";
+        };
+        /** AnnualWorksheetOut */
+        AnnualWorksheetOut: {
+            /** Builder Version */
+            builder_version: string;
+            /** Gstr1 Counted */
+            gstr1_counted: number;
+            /** Gstr3B Counted */
+            gstr3b_counted: number;
+            /** Gstr3B Without Worksheet */
+            gstr3b_without_worksheet: string[];
+            /** Held Taxable Value */
+            held_taxable_value: string;
+            /** Hsn */
+            hsn: components["schemas"]["AnnualHsnOut"][];
+            /** Lines */
+            lines: components["schemas"]["AnnualLineOut"][];
+            /**
+             * Mapping Status
+             * @enum {string}
+             */
+            mapping_status: "provisional" | "expert_confirmed" | "ca_confirmed";
+            /** Not Built */
+            not_built: components["schemas"]["AnnualNotBuiltOut"][];
+        };
+        /** AnnualYearDetailOut */
+        AnnualYearDetailOut: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Due Date Confirmed */
+            due_date_confirmed: boolean;
+            /** Due Date Source Url */
+            due_date_source_url: string | null;
+            /** Exempt Limit */
+            exempt_limit: string | null;
+            /** Exempt Limit Confirmed */
+            exempt_limit_confirmed: boolean;
+            /** Exempt Limit Source Url */
+            exempt_limit_source_url: string | null;
+            /** Fy */
+            fy: string;
+            /** Gstin */
+            gstin: string;
+            /** History */
+            history: components["schemas"]["AnnualEventOut"][];
+            /** Months */
+            months: components["schemas"]["AnnualMonthOut"][];
+            /** Not Counted */
+            not_counted: string[];
+            outcome: components["schemas"]["AnnualOutcomeOut"] | null;
+            /** Returns Expected */
+            returns_expected: number;
+            /** Returns Filed */
+            returns_filed: number;
+            /** Turnover Band */
+            turnover_band: ("up_to_limit" | "above_limit") | null;
+            worksheet: components["schemas"]["AnnualWorksheetOut"];
+            /**
+             * Year End
+             * Format: date
+             */
+            year_end: string;
+            /** Year Over */
+            year_over: boolean;
+            /**
+             * Year Start
+             * Format: date
+             */
+            year_start: string;
+        };
+        /** AnnualYearOut */
+        AnnualYearOut: {
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Due Date Confirmed */
+            due_date_confirmed: boolean;
+            /** Due Date Source Url */
+            due_date_source_url: string | null;
+            /** Fy */
+            fy: string;
+            outcome: components["schemas"]["AnnualOutcomeOut"] | null;
+            /** Returns Expected */
+            returns_expected: number;
+            /** Returns Filed */
+            returns_filed: number;
+            /**
+             * Year End
+             * Format: date
+             */
+            year_end: string;
+            /** Year Over */
+            year_over: boolean;
+            /**
+             * Year Start
+             * Format: date
+             */
+            year_start: string;
+        };
+        /** AnnualYearsOut */
+        AnnualYearsOut: {
+            /** Gstin */
+            gstin: string | null;
+            /** Years */
+            years: components["schemas"]["AnnualYearOut"][];
         };
         /**
          * AuditExportIn
@@ -5125,7 +5364,7 @@ export interface components {
             /** Kind */
             kind: string;
             /** Lines */
-            lines: components["schemas"]["app__modules__sales__api__LineOut"][];
+            lines: components["schemas"]["LineOut"][];
             /** Pos Override */
             pos_override: string | null;
             /** Pos Override Reason */
@@ -5245,29 +5484,6 @@ export interface components {
             /** Challenge */
             challenge?: string | null;
             error: components["schemas"]["ErrorDetail"];
-        };
-        /** EventOut */
-        EventOut: {
-            /** Arn */
-            arn: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Filed On */
-            filed_on: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "turnover_declared" | "filed" | "not_required" | "reopened";
-            /** Reason */
-            reason: string | null;
-            /** Seq */
-            seq: number;
-            /** Turnover Band */
-            turnover_band: ("up_to_limit" | "above_limit") | null;
         };
         /** EwayIn */
         EwayIn: {
@@ -5991,27 +6207,6 @@ export interface components {
              */
             section: "hsn_b2c";
         };
-        /** HsnOut */
-        HsnOut: {
-            /** Cess */
-            cess: string;
-            /** Cgst */
-            cgst: string;
-            /** Hsn */
-            hsn: string;
-            /** Igst */
-            igst: string;
-            /** Quantity */
-            quantity: string;
-            /** Rate */
-            rate: string;
-            /** Sgst */
-            sgst: string;
-            /** Taxable Value */
-            taxable_value: string;
-            /** Uqc */
-            uqc: string;
-        };
         /** ImportOut */
         ImportOut: {
             /** Apply Changes */
@@ -6266,6 +6461,23 @@ export interface components {
             /** Unit Price */
             unit_price?: string | null;
         };
+        /** LineOut */
+        LineOut: {
+            /** Discount Kind */
+            discount_kind: string | null;
+            /** Discount Value */
+            discount_value: string | null;
+            /** Id */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Product Id */
+            product_id: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
+        };
         /** LogoImageOut */
         LogoImageOut: {
             /**
@@ -6419,28 +6631,6 @@ export interface components {
             /** Month */
             month: string;
         };
-        /** MonthOut */
-        MonthOut: {
-            /**
-             * Gstr1
-             * @enum {string}
-             */
-            gstr1: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
-            /**
-             * Gstr3B
-             * @enum {string}
-             */
-            gstr3b: "filed" | "not_filed" | "not_in_kartaa" | "upcoming";
-            /** Iff Filed */
-            iff_filed: boolean;
-            /** Label */
-            label: string;
-            /**
-             * Month
-             * Format: date
-             */
-            month: string;
-        };
         /** MovementOut */
         MovementOut: {
             /** Created At */
@@ -6588,13 +6778,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["NoneOut"][];
         };
-        /** NotBuiltOut */
-        NotBuiltOut: {
-            /** Reason */
-            reason: string;
-            /** Tables */
-            tables: string;
-        };
         /** NotComparedOut */
         NotComparedOut: {
             document: components["schemas"]["DocRefOut"];
@@ -6695,25 +6878,6 @@ export interface components {
             value: string | null;
             /** Warnings */
             warnings: string[];
-        };
-        /** OutcomeOut */
-        OutcomeOut: {
-            /** Arn */
-            arn: string | null;
-            /** Filed On */
-            filed_on: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "filed" | "not_required";
-            /**
-             * Recorded At
-             * Format: date-time
-             */
-            recorded_at: string;
-            /** Returns Not Counted */
-            returns_not_counted: number;
         };
         /** OutwardOut */
         OutwardOut: {
@@ -8147,11 +8311,6 @@ export interface components {
             /** State Name */
             state_name: string | null;
         };
-        /** ReopenIn */
-        ReopenIn: {
-            /** Reason */
-            reason: string;
-        };
         /** ResetVerifyBody */
         ResetVerifyBody: {
             /** Code */
@@ -8725,14 +8884,6 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** TurnoverIn */
-        TurnoverIn: {
-            /**
-             * Band
-             * @enum {string}
-             */
-            band: "up_to_limit" | "above_limit";
-        };
         /** UnitOut */
         UnitOut: {
             /** Code */
@@ -8833,91 +8984,44 @@ export interface components {
             /** Opens */
             opens: string | null;
         };
-        /** YearDetailOut */
-        YearDetailOut: {
+        /** WorksheetOut */
+        WorksheetOut: {
+            /** Available */
+            available: boolean;
+            /** Build Blocked By */
+            build_blocked_by: string | null;
+            /** Built */
+            built: boolean;
+            /** Can Build */
+            can_build: boolean;
+            /** Entries */
+            entries: {
+                [key: string]: string;
+            };
+            /** Entries Seq */
+            entries_seq: number | null;
             /**
-             * Due Date
-             * Format: date
+             * Label
+             * @default Worksheet, not a filing
              */
-            due_date: string;
-            /** Due Date Confirmed */
-            due_date_confirmed: boolean;
-            /** Due Date Source Url */
-            due_date_source_url: string | null;
-            /** Exempt Limit */
-            exempt_limit: string | null;
-            /** Exempt Limit Confirmed */
-            exempt_limit_confirmed: boolean;
-            /** Exempt Limit Source Url */
-            exempt_limit_source_url: string | null;
-            /** Fy */
-            fy: string;
-            /** Gstin */
-            gstin: string;
-            /** History */
-            history: components["schemas"]["EventOut"][];
-            /** Months */
-            months: components["schemas"]["MonthOut"][];
-            /** Not Counted */
-            not_counted: string[];
-            outcome: components["schemas"]["OutcomeOut"] | null;
-            /** Returns Expected */
-            returns_expected: number;
-            /** Returns Filed */
-            returns_filed: number;
-            /** Turnover Band */
-            turnover_band: ("up_to_limit" | "above_limit") | null;
-            worksheet: components["schemas"]["app__modules__filing__api_annual__WorksheetOut"];
+            label: string;
+            /** Net Itc */
+            net_itc: {
+                [key: string]: string;
+            };
             /**
-             * Year End
-             * Format: date
+             * Note
+             * @default Numbers to check and enter on the GST portal.
              */
-            year_end: string;
-            /** Year Over */
-            year_over: boolean;
+            note: string;
             /**
-             * Year Start
-             * Format: date
+             * Offset Note
+             * @default Offset and payment are done on the GST portal.
              */
-            year_start: string;
-        };
-        /** YearOut */
-        YearOut: {
-            /**
-             * Due Date
-             * Format: date
-             */
-            due_date: string;
-            /** Due Date Confirmed */
-            due_date_confirmed: boolean;
-            /** Due Date Source Url */
-            due_date_source_url: string | null;
-            /** Fy */
-            fy: string;
-            outcome: components["schemas"]["OutcomeOut"] | null;
-            /** Returns Expected */
-            returns_expected: number;
-            /** Returns Filed */
-            returns_filed: number;
-            /**
-             * Year End
-             * Format: date
-             */
-            year_end: string;
-            /** Year Over */
-            year_over: boolean;
-            /**
-             * Year Start
-             * Format: date
-             */
-            year_start: string;
-        };
-        /** YearsOut */
-        YearsOut: {
-            /** Gstin */
-            gstin: string | null;
-            /** Years */
-            years: components["schemas"]["YearOut"][];
+            offset_note: string;
+            /** Out Of Date */
+            out_of_date: boolean;
+            outward: components["schemas"]["OutwardOut"] | null;
         };
         /** ConfirmIn */
         app__modules__catalog__api_imports__ConfirmIn: {
@@ -8964,93 +9068,6 @@ export interface components {
             /** Rows Count */
             rows_count: number;
             totals: components["schemas"]["Heads"];
-        };
-        /** LineOut */
-        app__modules__filing__api_annual__LineOut: {
-            /** Cess */
-            cess: string;
-            /** Cgst */
-            cgst: string;
-            /** Code */
-            code: string;
-            /** Igst */
-            igst: string;
-            /** Label */
-            label: string;
-            /** Returns */
-            returns: number;
-            /** Sgst */
-            sgst: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "GSTR1" | "GSTR3B";
-            /** Taxable Value */
-            taxable_value: string | null;
-        };
-        /** WorksheetOut */
-        app__modules__filing__api_annual__WorksheetOut: {
-            /** Builder Version */
-            builder_version: string;
-            /** Gstr1 Counted */
-            gstr1_counted: number;
-            /** Gstr3B Counted */
-            gstr3b_counted: number;
-            /** Gstr3B Without Worksheet */
-            gstr3b_without_worksheet: string[];
-            /** Held Taxable Value */
-            held_taxable_value: string;
-            /** Hsn */
-            hsn: components["schemas"]["HsnOut"][];
-            /** Lines */
-            lines: components["schemas"]["app__modules__filing__api_annual__LineOut"][];
-            /**
-             * Mapping Status
-             * @enum {string}
-             */
-            mapping_status: "provisional" | "expert_confirmed" | "ca_confirmed";
-            /** Not Built */
-            not_built: components["schemas"]["NotBuiltOut"][];
-        };
-        /** WorksheetOut */
-        app__modules__filing__api_worksheet__WorksheetOut: {
-            /** Available */
-            available: boolean;
-            /** Build Blocked By */
-            build_blocked_by: string | null;
-            /** Built */
-            built: boolean;
-            /** Can Build */
-            can_build: boolean;
-            /** Entries */
-            entries: {
-                [key: string]: string;
-            };
-            /** Entries Seq */
-            entries_seq: number | null;
-            /**
-             * Label
-             * @default Worksheet, not a filing
-             */
-            label: string;
-            /** Net Itc */
-            net_itc: {
-                [key: string]: string;
-            };
-            /**
-             * Note
-             * @default Numbers to check and enter on the GST portal.
-             */
-            note: string;
-            /**
-             * Offset Note
-             * @default Offset and payment are done on the GST portal.
-             */
-            offset_note: string;
-            /** Out Of Date */
-            out_of_date: boolean;
-            outward: components["schemas"]["OutwardOut"] | null;
         };
         /** ReasonIn */
         app__modules__identity__api_team__ReasonIn: {
@@ -9130,23 +9147,6 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "received" | "parsing" | "parsed" | "stored" | "rejected" | "expired";
-        };
-        /** LineOut */
-        app__modules__sales__api__LineOut: {
-            /** Discount Kind */
-            discount_kind: string | null;
-            /** Discount Value */
-            discount_value: string | null;
-            /** Id */
-            id: string;
-            /** Line No */
-            line_no: number;
-            /** Product Id */
-            product_id: string;
-            /** Quantity */
-            quantity: string;
-            /** Unit Price */
-            unit_price: string;
         };
     };
     responses: never;
@@ -9638,7 +9638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearsOut"];
+                    "application/json": components["schemas"]["AnnualYearsOut"];
                 };
             };
             /** @description Validation Error */
@@ -9670,7 +9670,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearDetailOut"];
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -9706,7 +9706,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearDetailOut"];
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -9738,7 +9738,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearDetailOut"];
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -9764,7 +9764,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReopenIn"];
+                "application/json": components["schemas"]["AnnualReopenIn"];
             };
         };
         responses: {
@@ -9774,7 +9774,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearDetailOut"];
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -9800,7 +9800,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TurnoverIn"];
+                "application/json": components["schemas"]["AnnualTurnoverIn"];
             };
         };
         responses: {
@@ -9810,7 +9810,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["YearDetailOut"];
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -14370,7 +14370,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__modules__filing__api_worksheet__WorksheetOut"];
+                    "application/json": components["schemas"]["WorksheetOut"];
                 };
             };
             /** @description Validation Error */
