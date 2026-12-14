@@ -143,6 +143,21 @@ def test_business_prefixes_cover_every_app_area_but_render_input():
     assert all(p.endswith(f"/b/{A}/") for p in prefixes)
     assert {p.split("/")[0] for p in prefixes} == AREAS - {"render-input"}
 
+def test_list_objects_gives_one_business_and_area_with_times_and_no_metadata_files(store):
+    import os
+
+    mine = [key_for(A, "uploads", uuid.uuid4()), key_for(A, "uploads", uuid.uuid4(), "a.csv")]
+    for key in (*mine, key_for(A, "exports", uuid.uuid4()), key_for(B, "uploads", uuid.uuid4())):
+        store.put(A if f"/{A}/" in key else B, key, b"12345", "text/csv")
+    when = datetime(2026, 10, 5, 4, 30, tzinfo=UTC)
+    os.utime(store.root / mine[0], (when.timestamp(), when.timestamp()))
+    listed = store.list_objects(A, "uploads")
+    assert sorted(o.key for o in listed) == sorted(mine) and {o.size for o in listed} == {5}
+    assert next(o for o in listed if o.key == mine[0]).modified == when
+    assert store.list_objects(uuid.uuid4(), "uploads") == []
+    with pytest.raises(ValueError):
+        store.list_objects(A, "nowhere")
+
 
 def test_download_names_keep_unicode_and_cannot_break_the_header():
     assert content_disposition("INV-1.pdf") == "attachment; filename=\"INV-1.pdf\"; filename*=UTF-8''INV-1.pdf"

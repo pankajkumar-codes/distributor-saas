@@ -307,6 +307,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/annual-returns/{fy}/keep-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Files
+         * @description Ask Kartaa to keep the year's uploaded files, or allow deletion again (which starts the wait and the warning
+         *     emails afresh). 404 while deleting files after the annual return is switched off.
+         */
+        post: operations["keep_files_api_v1_b__business_id__annual_returns__fy__keep_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/annual-returns/{fy}/not-required": {
         parameters: {
             query?: never;
@@ -3805,6 +3826,22 @@ export interface components {
              */
             filed_on: string;
         };
+        /**
+         * AnnualFilesOut
+         * @description The year's uploaded files and what will happen to them (docs/ANNUAL_RETURN.md section 8).
+         */
+        AnnualFilesOut: {
+            /** Count */
+            count: number;
+            /** Delete On */
+            delete_on: string | null;
+            /** Deleted */
+            deleted: number;
+            /** Deleted On */
+            deleted_on: string | null;
+            /** Keep */
+            keep: boolean;
+        };
         /** AnnualHsnOut */
         AnnualHsnOut: {
             /** Cess */
@@ -3825,6 +3862,11 @@ export interface components {
             taxable_value: string;
             /** Uqc */
             uqc: string;
+        };
+        /** AnnualKeepFilesIn */
+        AnnualKeepFilesIn: {
+            /** Keep */
+            keep: boolean;
         };
         /** AnnualLineOut */
         AnnualLineOut: {
@@ -3952,6 +3994,7 @@ export interface components {
             exempt_limit_confirmed: boolean;
             /** Exempt Limit Source Url */
             exempt_limit_source_url: string | null;
+            files: components["schemas"]["AnnualFilesOut"] | null;
             /** Fy */
             fy: string;
             /** Gstin */
@@ -5702,6 +5745,11 @@ export interface components {
              */
             amazon_returns: boolean;
             /**
+             * Annual Files
+             * @default false
+             */
+            annual_files: boolean;
+            /**
              * Annual Return
              * @default false
              */
@@ -6832,6 +6880,7 @@ export interface components {
              * @default {
              *       "account_closure": false,
              *       "amazon_returns": false,
+             *       "annual_files": false,
              *       "annual_return": false,
              *       "bill_reader": false,
              *       "client_workspace": false,
@@ -9876,6 +9925,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnnualFiledIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualYearDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_files_api_v1_b__business_id__annual_returns__fy__keep_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fy: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualKeepFilesIn"];
             };
         };
         responses: {

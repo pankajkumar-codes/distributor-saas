@@ -163,6 +163,9 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "annual_return.filed": frozenset({"fy", "seq", "returns_not_counted"}),
     "annual_return.not_required": frozenset({"fy", "seq", "turnover_band", "returns_not_counted"}),
     "annual_return.reopened": frozenset({"fy", "seq"}),
+    "annual_return.files_kept": frozenset({"fy"}),
+    "annual_return.files_released": frozenset({"fy"}),
+    "annual_return.files_deleted": frozenset({"fy", "files"}),
     "worksheet.built": frozenset({"version"}),
     "worksheet.entered": frozenset({"seq", "previous_seq", "fields"}),
 }

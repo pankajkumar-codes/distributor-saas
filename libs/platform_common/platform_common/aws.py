@@ -14,11 +14,13 @@ import boto3
 from .clock import Clock
 from .regions import check_endpoints, configured_region
 from .storage import (
+    AREAS,
     GET_EXPIRY_SECONDS,
     POST_EXPIRY_SECONDS,
     ObjectInfo,
     PresignedPost,
     business_prefixes,
+    StoredObject,
     check_key,
     content_disposition,
 )
@@ -105,6 +107,16 @@ class S3ObjectStore:
                         raise RuntimeError(f"S3 refused {len(out['Errors'])} deletes under one business")
                     n += len(keys[i:i + 1000])
         return n
+
+    def list_objects(self, business_id, area) -> list[StoredObject]:
+        """Every current object of one business in one area. The role needs s3:ListBucket on that prefix."""
+        if area not in AREAS:
+            raise ValueError(f"unknown storage area {area!r}")
+        out = []
+        pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=f"{area}/b/{business_id}/")
+        for page in pages:
+            out += [StoredObject(o["Key"], o["LastModified"], o["Size"]) for o in page.get("Contents", [])]
+        return out
 
 
 class SesSender:

@@ -515,6 +515,11 @@ locals {
     # Closed businesses (#699 part 3): the 7-day reminder and the day-30 erase. Off, like due-reminders; switch it on in
     # the same change as refdata account.closure.enabled = "true", or a closing would never be erased.
     account-closures = { expression = "cron(30 4 * * ? *)", target = "worker", task = "account_closures", enabled = false } # 10:00 IST
+    # Uploaded files go after the annual return (#706): on, as Pankaj asked on 2026-12-14 ("keep the deletion of
+    # uploaded files switched on"). The task does nothing while refdata filing.gstr9.enabled is false, because no
+    # annual return can be recorded then; refdata annual.uploads.delete.enabled = "false" stops it at once.
+    # It deletes with the worker's delete right on its own areas (worker_erase_statements, #699 part 3).
+    annual-file-cleanup = { expression = "cron(0 4 * * ? *)", target = "worker", task = "annual_file_cleanup", enabled = true } # 09:30 IST
   }
 }
 

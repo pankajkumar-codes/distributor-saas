@@ -49,3 +49,42 @@
   last_checked: 2026-12-14
   status: provisional
   note: "UNVERIFIED: from summaries, not the notification text (OQ-AR-2). Aggregate turnover is PAN-wide (CGST s.2(6)); the answer is the customer's own statement."
+
+# Uploaded files go after the annual return (issue #706, docs/ANNUAL_RETURN.md section 8). Pankaj, 2026-12-14: "Lets
+# keep the deletion of uploaded files be switched on but the files should be after annual GST filling", then on the
+# decision card: files for a year are deleted 30 days after the annual return due date, only once the customer records
+# the year's annual return (filed or not required) in Kartaa, with a warning email first; files with no outcome stay
+# up to two years (D-158). On, as he asked; it does nothing while filing.gstr9.enabled is off, because no annual
+# return can be recorded then.
+- key: annual.uploads.delete.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/706
+  source_title: "Pankaj 2026-12-14: keep the deletion of uploaded files switched on, after the annual GST return"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The daily task annual_file_cleanup reads this and filing.gstr9.enabled; both must be true for a warning or a deletion."
+
+- key: annual.uploads.delete.grace_days
+  value: "30"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/706
+  source_title: "Pankaj 2026-12-14 (decision card): files for a year go 30 days after the annual return due date, once the outcome is recorded"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Counted from the latest of the due date, the day the outcome was recorded, and the day a keep-my-files hold was lifted, so the business always has the full period and both warnings."
+
+- key: annual.uploads.delete.final_warning_days
+  value: "7"
+  type: integer
+  kind: product
+  valid_from: 2026-12-14
+  source_url: team/program-lead/ca-gstr9-mapping-answer-v1.md
+  source_title: "GST CA expert 2026-12-14: warn 30 and 7 days before deleting, and offer a keep-my-files hold"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The final warning goes this many days before the planned date; files are never deleted sooner than this many days after it was sent."

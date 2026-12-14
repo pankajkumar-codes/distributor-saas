@@ -73,3 +73,29 @@ def test_deleting_a_business_lists_each_area_prefix_and_deletes_in_batches(monke
     client = _Lister(keys)
     assert S3ObjectStore("bucket", client=client).delete_business(business) == 2502
     assert sorted(client.deleted) == sorted(keys[uploads] + keys[documents])
+def test_list_objects_reads_every_page_of_one_business_prefix(monkeypatch):
+    from datetime import UTC, datetime
+
+    monkeypatch.setitem(sys.modules, "boto3", types.ModuleType("boto3"))
+    monkeypatch.delitem(sys.modules, "platform_common.aws", raising=False)
+    from platform_common.aws import S3ObjectStore
+
+    when = datetime(2026, 10, 5, tzinfo=UTC)
+    asked = []
+
+    class _Pages:
+        def paginate(self, **kwargs):
+            asked.append(kwargs)
+            return [{"Contents": [{"Key": "k1", "LastModified": when, "Size": 3}]}, {},
+                    {"Contents": [{"Key": "k2", "LastModified": when, "Size": 4}]}]
+
+    class _Lists:
+        def get_paginator(self, name):
+            assert name == "list_objects_v2"
+            return _Pages()
+
+    business = uuid.uuid4()
+    got = S3ObjectStore("bucket", client=_Lists()).list_objects(business, "uploads")
+    assert asked == [{"Bucket": "bucket", "Prefix": f"uploads/b/{business}/"}]  # the trailing slash: this business only
+    assert [(o.key, o.modified, o.size) for o in got] == [("k1", when, 3), ("k2", when, 4)]
+    monkeypatch.delitem(sys.modules, "platform_common.aws")

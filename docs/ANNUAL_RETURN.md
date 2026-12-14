@@ -102,14 +102,45 @@ changes; when the expert corrects one, the builder version changes with it.
   may have been filed outside Kartaa; the outcome records how many were not counted.
 - An outcome is undone only by "Reopen" with a reason; both stay in the history.
 
-## 8. Uploaded files (part 4)
+## 8. Uploaded files (part 3, built)
 
-Pankaj's rule: a file is deleted after the annual return for the year it covers. Chosen by Pankaj on 2026-12-14:
-deletable when the year's outcome is recorded **and** the due date plus `annual.uploads.delete_grace_days` (30) has
-passed, with emails 30 and 7 days before (GST CA expert), a "keep my files" hold for a seller with an open notice or
-case, and the two-year age rule of #704 as the backstop. No provision puts the s.35/s.36 duty on Kartaa (same
-answer); the customer is told that the law makes them keep their own records for 72 months, exempt or not, so they
-should download first (Settings > Your data, #699).
+Pankaj's rule (2026-12-14): the deletion of uploaded files stays switched on, and a file is deleted only after the
+annual return for its year. On the decision card he chose: a year's files go 30 days after the annual return due
+date, only once the customer records the year's annual return in Kartaa (filed or not required), with a warning
+email first; files with no recorded outcome stay up to two years (D-158).
+
+How it works (`filing/annual_files.py`, daily worker task `annual_file_cleanup`, 09:30 IST):
+
+- **Which year a file belongs to:** the financial year of the day it was uploaded (India date). That is never
+  earlier than the year the file is about, so no file goes before the annual return of the period it covers.
+  Every object under `uploads/` counts: marketplace reports, own-invoice files, purchase bills, GSTR-2B files,
+  payout files and product lists.
+- **Planned date:** `annual.uploads.delete.grace_days` (30) after the latest of the annual return's due date, the
+  day the outcome was recorded, and the day a hold was last lifted. So the business always has the full 30 days.
+- **Warnings:** each owner gets an email when the planned date is set, and a final one
+  `annual.uploads.delete.final_warning_days` (7) before it (the GST CA expert asked for 30 and 7 days). Files are
+  never deleted sooner than 7 days after every owner's final warning; a late warning moves the deletion later.
+- **Keep my files:** on the year's page, anyone who may mark a return filed can ask Kartaa to keep the year's
+  files (for a seller with an open notice or case). Nothing is deleted while the hold is on. Lifting it starts the
+  30 days and both warnings again.
+- **Reopen:** a reopened annual return has no outcome, so nothing is planned or deleted.
+- **What is deleted:** the raw file only. `imports.uploads.raw_deleted_at` is set so the page stops offering it;
+  rows, runs, returns, worksheets and figures stay. The audit log gets `annual_return.files_deleted` (year and
+  count, no person), and `filing.annual_file_events` (insert-only) keeps holds, warnings and deletions.
+- **Backstop:** files of a year with no recorded outcome are untouched here; the bucket's own two-year age rule
+  (D-158) removes them. A hold cannot keep a file past that age, and the screen says so.
+- **Switches:** `annual.uploads.delete.enabled` ships **true**, as Pankaj asked, and the EventBridge schedule is
+  enabled. Nothing happens while `filing.gstr9.enabled` is false, because no annual return can be recorded then.
+  Setting `annual.uploads.delete.enabled` to false stops warnings and deletions at once.
+- **Rights:** no new right. The task deletes with the worker's `s3:DeleteObject` on its own areas, which
+  erasing a closed business added (D-160), and lists with the `s3:ListBucket` the worker already had. The bucket
+  is versioned, so the old version of a deleted file lasts one more day (the uploads lifecycle rule) and then is
+  gone for good.
+- **Closed business:** erasing a closed business (D-160) also deletes its `filing.annual_file_events` rows.
+
+No provision puts the s.35/s.36 duty on Kartaa (GST CA expert); the emails and the screen tell the customer that
+the law makes them keep their own records for 72 months, exempt or not, so they should download first
+(Settings > Your data, #699).
 
 ## 9. Permissions, switch, audit
 

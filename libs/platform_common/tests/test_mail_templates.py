@@ -21,6 +21,8 @@ PARAMS = {
                    "when": "due in 3 days", "due_line": "is due on 11-12-2026",
                    "link": "https://app.example.in/b/x/filing",
                    "settings_link": "https://app.example.in/b/x/settings/reminders"},
+    "annual_files_delete": {"business_name": "Vashi Essentials", "fy": "FY 2026-27", "files": "12 files",
+                            "delete_on": "30-01-2028", "link": "https://app.example.in/b/x/annual-returns/2026-27"},
     "closure_started": {"business_name": "Vashi Essentials", "erase_on": "13-01-2027",
                         "link": "https://app.example.in/b/x/settings/data"},
     "closure_undone": {"business_name": "Vashi Essentials", "link": "https://app.example.in/b/x"},

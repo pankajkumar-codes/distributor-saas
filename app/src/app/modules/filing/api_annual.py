@@ -23,7 +23,7 @@ from platform_common.permissions import Permission, require
 from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW
 
-from . import annual, annual_excel
+from . import annual, annual_excel, annual_files
 
 router = APIRouter(prefix="/b/{business_id}/annual-returns", tags=["annual-return"])
 PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
@@ -119,6 +119,21 @@ class AnnualEventOut(BaseModel):
     at: datetime
 
 
+class AnnualFilesOut(BaseModel):
+    """The year's uploaded files and what will happen to them (docs/ANNUAL_RETURN.md section 8)."""
+
+    count: int  # files uploaded in the year that Kartaa still stores
+    keep: bool  # the business asked Kartaa to keep them
+    delete_on: date | None  # the planned date; None while no outcome is recorded or the files are kept
+    deleted: int  # files Kartaa has deleted for the year
+    deleted_on: date | None
+
+
+class AnnualKeepFilesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    keep: bool
+
+
 class AnnualYearDetailOut(AnnualYearOut):
     gstin: str
     exempt_limit: Decimal | None  # None: no turnover exemption is on file for this year
@@ -129,6 +144,7 @@ class AnnualYearDetailOut(AnnualYearOut):
     not_counted: list[str]  # what the worksheet leaves out, in the seller's words
     worksheet: AnnualWorksheetOut
     history: list[AnnualEventOut]  # every record for the year, oldest first
+    files: AnnualFilesOut | None  # None while deleting files after the annual return is switched off
 
 
 class AnnualTurnoverIn(BaseModel):
@@ -194,8 +210,13 @@ def _detail(uow: BusinessUoW, gstin: str, fy: str, today: date) -> AnnualYearDet
     confirmed, url = (False, None)
     if limit is not None:
         confirmed, url = provenance_on(tx, "annual.gstr9.exempt_turnover_limit", annual.year_of(fy)[0])
+    files = None
+    if annual_files.enabled(tx, today):
+        p = annual_files.plan(tx, get_store(), uow.principal.business_id, gstin, fy, today)
+        files = AnnualFilesOut(count=len(p.files), keep=p.keep, delete_on=p.delete_on, deleted=p.deleted,
+                               deleted_on=p.deleted_on)  # fmt: skip
     return AnnualYearDetailOut(
-        **_summary(uow, gstin, fy, today, ms, st), gstin=gstin, exempt_limit=limit, exempt_limit_confirmed=confirmed,
+        **_summary(uow, gstin, fy, today, ms, st), gstin=gstin, files=files, exempt_limit=limit, exempt_limit_confirmed=confirmed,
         exempt_limit_source_url=url or None,
         turnover_band=None if st.turnover is None else st.turnover.turnover_band,
         months=[AnnualMonthOut(month=m.start, label=m.start.strftime("%b %Y"), gstr1=m.gstr1, gstr3b=m.gstr3b,
@@ -302,4 +323,15 @@ def reopen(fy: str, body: AnnualReopenIn, uow: BusinessUoW, clock: Today) -> Ann
     today = clock.today()
     gstin = _year(uow, fy, today)
     annual.reopen(uow, gstin, fy, body.reason)
+    return _detail(uow, gstin, fy, today)
+
+
+@router.post("/{fy}/keep-files", dependencies=LOCK)
+def keep_files(fy: str, body: AnnualKeepFilesIn, uow: BusinessUoW, clock: Today) -> AnnualYearDetailOut:
+    """Ask Kartaa to keep the year's uploaded files, or allow deletion again (which starts the wait and the warning
+    emails afresh). 404 while deleting files after the annual return is switched off."""
+    today = clock.today()
+    gstin = _year(uow, fy, today)
+    annual_files.require_enabled(uow, today)
+    annual_files.set_keep(uow, gstin, fy, body.keep, today)
     return _detail(uow, gstin, fy, today)
