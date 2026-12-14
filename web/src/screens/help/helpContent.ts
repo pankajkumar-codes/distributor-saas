@@ -239,6 +239,14 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { label: "Purchase invoices", to: "/purchases" },
         show: (f) => f.gstr2b,
       },
+      {
+        id: "rcm-unregistered",
+        q: "I buy from suppliers without a GSTIN and pay tax under reverse charge. Does that need an e-invoice?",
+        a: [
+          "From 1 January 2027, yes, if your business must make e-invoices: the self-invoice you make for that purchase, and for services you import, needs an IRN from the e-invoice portal (Notification 04/2026-Central Tax).",
+          "Kartaa records purchase bills from suppliers with a GSTIN only, and does not make e-invoices. Make these on the e-invoice portal or with your accountant.",
+        ],
+      },
     ],
   },
   {
