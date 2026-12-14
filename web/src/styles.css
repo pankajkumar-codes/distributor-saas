@@ -388,7 +388,7 @@ table.products td select { max-width: 100%; }
 .side .biz .num { display: block; font-size: 12px; color: var(--muted); }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side .grp, .search-pop .grp { font-size: 12px; color: var(--muted); padding: 10px 10px 2px; }
-.side-link { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; border-radius: var(--r-md); font-size: 14px; font-weight: 500; color: #333; text-decoration: none; transition: background 0.15s var(--ease); }
+.side-link { display: flex; align-items: center; gap: 10px; min-height: 29px; padding: 0 10px; border-radius: var(--r-md); font-size: 14px; font-weight: 500; color: #333; text-decoration: none; transition: background 0.15s var(--ease); }
 .side-link svg { width: 17px; height: 17px; flex: none; stroke: #8a8a8a; fill: none; stroke-width: 1.6; }
 .side-link:hover { background: var(--panel); }
 .side-link[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); }
