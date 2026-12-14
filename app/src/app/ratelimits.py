@@ -132,6 +132,10 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/confirm"): "write",
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/discard"): "write",
     ("POST", f"{P}/purchase-invoices/{{review_id}}/notes"): "write",
+    ("POST", f"{P}/annual-returns/{{fy}}/turnover"): "write",  # GSTR-9 year records (#706)
+    ("POST", f"{P}/annual-returns/{{fy}}/filed"): "write",
+    ("POST", f"{P}/annual-returns/{{fy}}/not-required"): "write",
+    ("POST", f"{P}/annual-returns/{{fy}}/reopen"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/completed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/filed"): "write",
     ("POST", f"{P}/returns/{{instance_id}}/submitted"): "write",
