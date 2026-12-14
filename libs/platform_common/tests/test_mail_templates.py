@@ -32,6 +32,7 @@ PARAMS = {
     "closure_reminder": {"business_name": "Vashi Essentials", "erase_on": "13-01-2027",
                          "link": "https://app.example.in/b/x/settings/data"},
     "closure_erased": {"business_name": "Vashi Essentials"},
+    "login_deleted": {},
     "closure_erased_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS", "rows": "1234",
                                "files": "12"},
 }

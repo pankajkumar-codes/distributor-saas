@@ -4360,6 +4360,20 @@
         "title": "DefaultUnitIn",
         "type": "object"
       },
+      "DeleteLoginBody": {
+        "properties": {
+          "confirm_email": {
+            "maxLength": 254,
+            "title": "Confirm Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm_email"
+        ],
+        "title": "DeleteLoginBody",
+        "type": "object"
+      },
       "DocRefOut": {
         "properties": {
           "doc_number": {
@@ -28609,6 +28623,61 @@
         "summary": "My Clients",
         "tags": [
           "workspace"
+        ]
+      }
+    },
+    "/api/v1/me/delete-login": {
+      "post": {
+        "description": "Delete my login (issue #699 part 4). 409 owns_business while the caller owns an open business, 409\nreauth_required unless they signed in within auth.stepup_minutes. Every session ends: the SPA goes to sign-in.",
+        "operationId": "delete_my_login_api_v1_me_delete_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteLoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delete My Login",
+        "tags": [
+          "me"
         ]
       }
     },

@@ -514,6 +514,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **Database backups after an erase:** RDS automated backups keep the erased rows until they age out (the backup window, `DB_BACKUP_DAYS`). Restoring a backup would bring an erased business back; RUNBOOK's restore steps must re-run the erase for every `identity.closure_requests` row with `erased_at` set. Whether the privacy policy names the backup window is Pankaj's/the lawyer's call.
 - **S3 old versions after an erase:** kept until each area's noncurrent-version lifecycle (at most 30 days); the worker has no right to delete old versions.
 - **Erase schedule:** `account-closures` ships disabled like `due-reminders`; it must be enabled in the same change as `account.closure.enabled`.
+- **Delete my login (part 4, D-163):** the user row is kept, anonymised, because invoices and audit rows name it. Pending invitations sent to the old email are not cancelled; accepting one later needs a new sign-up. Whether an owner whose business is still `closing` may delete their login before day 30 is built as no (they wait for the erase or undo); Pankaj may change it.
 - **Upload purge**: the bucket deletes raw uploads by age (730 days since D-158, #704); the database marker rule `retention.purge_uploads.enabled` is still false. See OQ-LOG-3.
 
 
