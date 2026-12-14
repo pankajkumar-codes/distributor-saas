@@ -219,8 +219,8 @@ Every row in `refdata/` is `provisional`. Before go-live:
   - **Period (PO):** `sales.draft_keep_days` = 180 is LLD-4's proposal, provisional.
   - **Which clock (PO):** "open longer than N days" is built as N days since the draft's **last save** (`updated_at`), so a draft still being worked on is never deleted; counting from creation would delete drafts edited last week. Opening or previewing a draft is not a save and does not reset the clock. Drafts are not GST records, so there is no statutory floor.
   - **Telling the user:** nothing warns before a draft goes. A "drafts older than N days are deleted" note on the drafts list is the designer's call.
-- `retention.purge_uploads()` is built (R1-M3, TD-18) and ships **disabled** (`retention.purge_uploads.enabled`); the daily run calls it after `purge_drafts`. It expires stale pending uploads (`imports.upload.pending_minutes`, 60) and marks raw files gone after `imports.upload.keep_days` (90); the object is deleted by the bucket lifecycle (Terraform `upload_retention_days`, 90). Still open:
-  - **Period (PO/CA):** 90 days is TD-18's figure and the CA may change it; if so change the refdata row and the Terraform variable together.
+- `retention.purge_uploads()` is built (R1-M3, TD-18) and ships **disabled** (`retention.purge_uploads.enabled`); the daily run calls it after `purge_drafts`. It expires stale pending uploads (`imports.upload.pending_minutes`, 60) and marks raw files gone after `imports.upload.keep_days` (730 since D-158; 90 before); the object is deleted by the bucket lifecycle (Terraform `upload_retention_days`, 730). Still open:
+  - **Period (Pankaj, 2026-12-14, D-158):** files go only after the annual GST return. 730 days from upload is the interim rule; the GSTR-9 build replaces it with a rule tied to the annual return. Change the refdata row and the Terraform variable together.
   - **Records vs raw files:** import rows and decisions are kept after the raw file goes (they are not statutory GST records; whether they need their own limit is for the CA sheet).
 - A job whose last SQS message is lost while `failed_retryable` stays there; the outbox sweep only resends unsent rows. The DLQ alarm covers exhausted messages, not this. A "stuck jobs" sweep can come with the alarms (TD-24).
 - The real-S3 policy checks (limit + 1 byte, other key, after 5 minutes, other KMS key) are QA's staging checks (HLD §6.5); the local store only mirrors them.
@@ -502,7 +502,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 
 - **OQ-LOG-1 (Lawyer):** confirm the two periods D-155 relies on (CERT-In 180 days; DPDP Rules 2025 rule 6, one year) and whether rule 8(3) asks for more than logs.
 - **OQ-LOG-2 (Staff, then Pankaj for the cost):** CERT-In asks for logs of all systems. Database (PostgreSQL) logs and the AWS account activity trail (CloudTrail) are kept only for AWS's defaults. Scope and price keeping them for the same period.
-- **OQ-LOG-3 (Pankaj):** the privacy draft says uploaded files are deleted after 90 days, but `retention.purge_uploads.enabled` and the retention schedules ship switched off, so nothing is deleted in production today. Either switch the rule on (an irreversible delete, his approval) or change the draft.
+- **OQ-LOG-3 (answered 2026-12-14, D-158):** the bucket lifecycle deletes uploaded files by age whether or not `retention.purge_uploads.enabled` is on; only the database marker is off. Pankaj chose to delete files only after the annual GST return, so the age is 730 days (#704). The marker rule and the retention schedules stay off: no file reaches that age before December 2028, and the GSTR-9 build is to replace the fixed age.
 
 ## Your data and closing an account (2026-12-14, #699, D-156, `docs/ACCOUNT_CLOSURE.md`)
 - **Raw marketplace reports** are not copied into the ZIP (the rows confirmed from them are). Whether owners expect the original files back is a product question.
@@ -514,5 +514,13 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **Database backups after an erase:** RDS automated backups keep the erased rows until they age out (the backup window, `DB_BACKUP_DAYS`). Restoring a backup would bring an erased business back; RUNBOOK's restore steps must re-run the erase for every `identity.closure_requests` row with `erased_at` set. Whether the privacy policy names the backup window is Pankaj's/the lawyer's call.
 - **S3 old versions after an erase:** kept until each area's noncurrent-version lifecycle (at most 30 days); the worker has no right to delete old versions.
 - **Erase schedule:** `account-closures` ships disabled like `due-reminders`; it must be enabled in the same change as `account.closure.enabled`.
-- **Upload purge still off**: `retention.purge_uploads.enabled` is false in production, so the privacy draft's 90-day deletion of raw uploads is not running (question with Pankaj in the legal thread).
+- **Upload purge**: the bucket deletes raw uploads by age (730 days since D-158, #704); the database marker rule `retention.purge_uploads.enabled` is still false. See OQ-LOG-3.
 
+
+## Annual return, GSTR-9 (#706, `docs/ANNUAL_RETURN.md`)
+
+- **OQ-AR-1 (human CA, before paid launch):** the GSTR-9 table mapping (Tables 4A, 4B, 4I, 4J, 6A, 7, 9 payable, 17). The GST CA expert agreed it on 2026-12-14, but the GSTR-9 form and its instructions are not in the documents on file, so it stays provisional (`annual.MAPPING_STATUS`).
+- **OQ-AR-2 (Pankaj or a human CA):** the text of Notification 15/2025-Central Tax (GSTR-9 not required up to Rs 2 crore, from FY 2024-25) and 16/2025-Central Tax (table changes). Both are known from tax-firm summaries only; `annual.gstr9.exempt_turnover_limit` is provisional and the screen says it is not checked. The CBIC notification site could not be read from the build environment.
+- **OQ-AR-3 (GST CA expert):** which GSTR-9 tables are optional for the year being prepared. Not in the documents on file, so no table is labelled optional.
+- **OQ-AR-4:** the GSTR-9 offline tool's JSON or Excel layout. Not in the portal pack or on the public pages reached; v1 makes no file. Above 500 Table 17 rows the portal needs that tool.
+- **OQ-AR-5 (answered, Pankaj 2026-12-14):** uploaded files for a year are deleted 30 days after the annual return due date, only once the customer has recorded the year's outcome; files with no outcome stay under the two-year rule (#704). Built in a later part.

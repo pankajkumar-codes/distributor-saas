@@ -154,6 +154,8 @@ describe("visibleGroups", () => {
     expect(answer?.show).toBeUndefined();
     expect(answer?.a.join(" ")).toContain("for as long as your account is open");
     expect(answer?.a.join(" ")).toContain("security logs for one year");
+    expect(answer?.a.join(" ")).toContain("deleted two years after you upload them");
+    expect(answer?.a.join(" ")).toContain("Keep your own copy");
   });
 
   it("gives every answer a unique id", () => {

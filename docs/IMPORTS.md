@@ -490,9 +490,9 @@ A business uploads a supplier's invoice as a PDF, or as a photo of a paper bill 
 
 `retention.purge_uploads()` (the third rule of the retention Lambda, after `purge_drafts`) does two things in the
 database and neither touches S3: a `pending` upload older than refdata `imports.upload.pending_minutes` (60) becomes
-`expired`, and an upload older than `imports.upload.keep_days` (90) gets `raw_deleted_at`, so the page stops offering the
+`expired`, and an upload older than `imports.upload.keep_days` (730 from 2026-12-14, D-158; 90 before) gets `raw_deleted_at`, so the page stops offering the
 raw file. The object itself is removed by the bucket's own lifecycle rule for the `uploads/` area (`upload_retention_days`
-in `infra/modules/storage`, 90); the Lambda has no S3 rights. **The two 90s must move together.** Rows, runs, rows' held
+in `infra/modules/storage`, 730); the Lambda has no S3 rights. **The two numbers must move together.** 730 days keeps every file until at least 90 days after the annual return due date for its year (#704). Rows, runs, rows' held
 reasons and decisions stay; nothing is deleted. The rule ships off (`retention.purge_uploads.enabled` false, like the others;
 a dry run still counts) and a missing period row means keep. The definer may read only `id, business_id, status, created_at,
 raw_deleted_at` and change only `status, raw_deleted_at, updated_at` on `imports.uploads`; never a file name or checksum.

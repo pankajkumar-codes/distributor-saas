@@ -54,6 +54,7 @@ declare
         ['catalog', 'product_rates', 'business_id'],
         ['catalog', 'stock_movements', 'business_id'],
         ['catalog', 'products', 'business_id'],
+        ['filing', 'annual_return_events', 'business_id'],
         ['filing', 'snapshot_acceptances', 'business_id'],
         ['filing', 'check_acceptances', 'business_id'],
         ['filing', 'due_reminders', 'business_id'],

@@ -32,6 +32,7 @@ from app.modules.identity.api_team import router as team_router
 from app.modules.identity.interface import resolve_principal
 from app.modules.identity.providers import auth_provider
 from app.modules.filing.api import router as filing_router
+from app.modules.filing.api_annual import router as annual_router
 from app.modules.filing.api_period_files import router as period_files_router
 from app.modules.filing.api_period_gate import router as period_gate_router
 from app.modules.filing.api_table13 import router as table13_router
@@ -150,6 +151,7 @@ app.include_router(drafts_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(payments_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(filing_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(worksheet_router, prefix=API_PREFIX, dependencies=THROTTLE)
+app.include_router(annual_router, prefix=API_PREFIX, dependencies=THROTTLE)  # GSTR-9 preparation (#706), off by default
 app.include_router(period_files_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(period_gate_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(table13_router, prefix=API_PREFIX, dependencies=THROTTLE)

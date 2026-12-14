@@ -6,6 +6,12 @@
 -- select and a delete policy per table. No other right, and no other role changes.
 grant usage on schema filing to erasure_owner;
 
+grant select (business_id), delete on filing.annual_return_events to erasure_owner;
+create policy erasure_select on filing.annual_return_events for select to erasure_owner
+    using (current_setting('erasure.business', true) = business_id::text);
+create policy erasure_delete on filing.annual_return_events for delete to erasure_owner
+    using (current_setting('erasure.business', true) = business_id::text);
+
 grant select (business_id), delete on filing.check_acceptances to erasure_owner;
 create policy erasure_select on filing.check_acceptances for select to erasure_owner
     using (current_setting('erasure.business', true) = business_id::text);

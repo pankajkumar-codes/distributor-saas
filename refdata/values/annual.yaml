@@ -1,0 +1,51 @@
+# Annual return, GSTR-9 (issue #706, docs/ANNUAL_RETURN.md).
+#
+# Due date: 31 December after the financial year (CGST rule 80(1)), read from the Rules by the GST CA expert
+# (team/program-lead/ca-annual-return-due-date-answer-v1.md). The government extends it by notification, and an
+# extension can be for one state (rule 80(1B) was for some districts). To show an extended date, add a row, with no
+# code change:
+#   name:  annual.gstr9.due.extension.fyYYYY_YY          for all states (example: FY 2026-27 is
+#          annual.gstr9.due.extension.fy2026_27), or the same name plus .state_CODE for one state
+#          (a one-state row wins over an all-states row)
+#   value: the extended due date as "YYYY-MM-DD", type text, kind tax, valid_from the notification date, and the
+#          notification as the source.
+# None is shipped: we do not invent extensions.
+#
+# Exemption limit: read from tax-firm summaries of Notification 15/2025-Central Tax, NOT from the notification, so the
+# row stays provisional and the screen says it is not checked (CLAUDE.md rule 12). It is looked up on the first day of
+# the financial year, so it applies from FY 2024-25 and an earlier year has no limit (no "not required" outcome).
+
+- key: filing.gstr9.enabled
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-14
+  source_url: team/annual-return/gstr9-brief.md
+  source_title: "Issue #706: annual return preparation ships off; Pankaj turns it on after testing"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Off: every /annual-returns route is a 404 and no menu entry shows."
+
+- key: annual.gstr9.due_month_day
+  value: "12-31"
+  type: text
+  kind: tax
+  valid_from: 2017-07-01
+  source_url: team/program-lead/ca-annual-return-due-date-answer-v1.md
+  source_title: "CGST rule 80(1): the annual return in FORM GSTR-9 on or before the thirty-first day of December following the end of the financial year"
+  last_checked: 2026-12-14
+  status: expert_confirmed
+  confirmed_by: "GST CA expert, annual return due date answer v1 (legal check, 2026-12-14)"
+  confirmed_on: 2026-12-14
+  note: "MM-DD in the calendar year the financial year ends. Extendable by notification: see the extension rows above."
+
+- key: annual.gstr9.exempt_turnover_limit
+  value: "20000000"
+  type: decimal
+  kind: tax
+  valid_from: 2024-04-01
+  source_url: https://www.smfgindiacredit.com/knowledge-center/gstr-9-annual-return.aspx
+  source_title: "Summary of Notification 15/2025-Central Tax (17 Sep 2025): aggregate turnover up to Rs 2 crore need not file GSTR-9, from FY 2024-25"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "UNVERIFIED: from summaries, not the notification text (OQ-AR-2). Aggregate turnover is PAN-wide (CGST s.2(6)); the answer is the customer's own statement."

@@ -97,7 +97,7 @@ The worker's daily task `account_closures` (EventBridge `account-closures`, 10:0
    - every object of the business in S3 under each app area's `<area>/b/<business>/` (the worker role gets
      `s3:DeleteObject` there; render-input expires by itself in a day). The bucket is versioned: a deleted object's
      old version stays until its area's lifecycle rule removes it, at most 30 days (no `DeleteObjectVersion` right);
-   - then `identity.erase_closed_business(b)`: every row of the business in 72 tables, children
+   - then `identity.erase_closed_business(b)`: every row of the business in 73 tables, children
      before parents, through the insert-only guards (a delete is let through only for `erasure_owner` and only for the
      business named in `erasure.business`, which the function sets after checking the closure is due);
    - a `business.erased` audit row (rows and files deleted, counts only) and emails `closure_erased` to the owner and

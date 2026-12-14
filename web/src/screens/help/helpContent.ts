@@ -253,6 +253,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         q: "How long do you keep my data?",
         a: [
           "Your invoices, returns and other records stay for as long as your account is open.",
+          "The files you upload, such as marketplace reports and purchase bills, are deleted two years after you upload them. That is after the annual GST return date for their year. What we read from them stays. Keep your own copy of every file you upload.",
           "We also keep a record of sign-ins and other security logs for one year, so a problem can be looked into later.",
         ],
       },
