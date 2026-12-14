@@ -13,6 +13,7 @@
   .\demo.ps1 -Logo     start with the optional invoice logo on (Settings > Invoice logo); combine with -Finalize
   .\demo.ps1 -Payouts   start with reading Meesho payment files on (API only for now; #647)
   .\demo.ps1 reminders [YYYY-MM-DD]  turn the due-date reminder emails on and send them now, as if today were that date (#616)
+  .\demo.ps1 closures remind|erase  a closing business gets its 7-day reminder, or is erased, now (#699; start with -Account)
   .\demo.ps1 stop       stop it and forget everything it held
   .\demo.ps1 codes      show the sign-up codes again (Ctrl+C leaves the demo running)
   .\demo.ps1 check      quick health check: is each piece up, and does the page answer
@@ -177,6 +178,16 @@ switch ($Command.ToLower()) {
         Dc exec -T api python demo/run_due_reminders.py @Rest
         if ($LASTEXITCODE -ne 0) { Stop-Here "Sending the due-date reminders failed." "Run '.\demo.ps1 logs' and send demo-logs.txt." }
         Say "The reminder emails (if any return is due in 3 days or fewer, or overdue by up to 7 days) are printed by: .\demo.ps1 codes" Green
+    }
+    "closures" {
+        Test-Docker
+        $what = if ($Rest.Count -gt 0) { $Rest[0] } else { "" }
+        if ($what -ne "remind" -and $what -ne "erase") { Stop-Here "Say what to do: .\demo.ps1 closures remind   or   .\demo.ps1 closures erase" "Close a business in Settings first (start the demo with -Account)." }
+        Get-Content "demo\closures-$what.sql" -Raw | Dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-Here "Moving the erase date failed." "Is the demo running? Start it with .\demo.ps1 -Account first." }
+        Dc exec -T api python demo/run_account_closures.py
+        if ($LASTEXITCODE -ne 0) { Stop-Here "Running the closed-business task failed." "Run '.\demo.ps1 logs' and send demo-logs.txt." }
+        Say "The emails (reminder, or erased plus the support copy) are printed by: .\demo.ps1 codes" Green
     }
     "codes" { Test-Docker; Dc logs -f --no-log-prefix --tail 50 codes }  # the codes already printed, then new ones
     "check" {

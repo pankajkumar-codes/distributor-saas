@@ -223,6 +223,39 @@ _TEMPLATES: dict[str, _Email] = {
         note="Sent to Kartaa support only.",
         reason="You got this email because it is the Kartaa support address.",
     ),
+    # Part 3 (issue #699): 7 days before the erase, and once it is done.
+    "closure_reminder": _Email(
+        subject="7 days left: $business_name will be erased on $erase_on",
+        preheader="Download your data or undo the closing before $erase_on.",
+        heading="$business_name will be erased on $erase_on",
+        intro=(
+            "You asked to close $business_name on Kartaa. On $erase_on we erase all its data for good: invoices, "
+            "returns, products, customers, uploads and settings.",
+            "Until then you can sign in, download all your data, or undo the closing.",
+        ),
+        button=("Download your data or undo", "$link"),
+        outro=("GST law asks you to keep your records for 72 months. Keep the file you download somewhere safe.",),
+        reason="You got this email because you own $business_name in Kartaa.",
+    ),
+    "closure_erased": _Email(
+        subject="$business_name has been erased from Kartaa",
+        preheader="Its data is gone for good.",
+        heading="$business_name has been erased",
+        intro=(
+            "As you asked, we erased all the data of $business_name from Kartaa today. It can't be brought back.",
+            "Copies in our backups are deleted as those backups expire, within 35 days.",
+            "Your Kartaa sign-in still works for any other business you belong to.",
+        ),
+        reason="You got this email because you owned $business_name in Kartaa.",
+    ),
+    "closure_erased_support": _Email(
+        subject="Erased: $business_name",
+        preheader="A closed business was erased on day 30.",
+        heading="A closed business was erased",
+        intro=("$business_name ($gstin) was erased today: $rows records and $files files.",),
+        note="Sent to Kartaa support only.",
+        reason="You got this email because it is the Kartaa support address.",
+    ),
     "closure_undone_support": _Email(
         subject="Undone: $business_name stays on Kartaa",
         preheader="The owner undid the closing.",

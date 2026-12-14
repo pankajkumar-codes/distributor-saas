@@ -18,6 +18,7 @@ from .storage import (
     POST_EXPIRY_SECONDS,
     ObjectInfo,
     PresignedPost,
+    business_prefixes,
     check_key,
     content_disposition,
 )
@@ -88,6 +89,22 @@ class S3ObjectStore:
     def delete(self, business_id, key) -> None:
         check_key(business_id, key)
         self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def delete_business(self, business_id) -> int:
+        """Lists each app area's prefix of the business and deletes in batches of up to 1,000 keys. The bucket is
+        versioned, so S3 keeps each deleted object as an old version until its area's lifecycle rule expires it
+        (infra/modules/storage, at most 30 days); the role has no right to delete old versions itself."""
+        n = 0
+        for prefix in business_prefixes(business_id):
+            for page in self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
+                keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+                for i in range(0, len(keys), 1000):
+                    out = self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": keys[i:i + 1000],
+                                                                                  "Quiet": True})
+                    if out.get("Errors"):
+                        raise RuntimeError(f"S3 refused {len(out['Errors'])} deletes under one business")
+                    n += len(keys[i:i + 1000])
+        return n
 
 
 class SesSender:
