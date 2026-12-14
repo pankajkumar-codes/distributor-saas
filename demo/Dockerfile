@@ -14,7 +14,7 @@ RUN pip install -e libs/platform_common -e "app[dev]" -r migrator/requirements.t
 COPY demo demo
 ENV PLATFORM_ENV=local
 
-FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS webbuild
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS webbuild
 WORKDIR /srv/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -31,7 +31,7 @@ RUN npx vite build
 RUN node /srv/landing/build.mjs
 
 # The built app behind nginx, which passes /api through to the API (demo/nginx.conf).
-FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS web
+FROM nginx:1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb AS web
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=webbuild /srv/web/dist /usr/share/nginx/html
 COPY --from=webbuild /srv/landing/dist /usr/share/nginx/html/_landing
