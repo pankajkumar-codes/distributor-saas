@@ -93,7 +93,8 @@ GOLIVE = dt.date(2026, 11, 28)
 
 def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_provisional(tx):
     """D-124: a settled answer names who and when; a judgement stays provisional so C-16 still says a CA has not
-    confirmed it. Live finalize and live numbering stay off."""
+    confirmed it. Finalize and live numbering were still off on that date; Pankaj turned them on from 2026-12-14
+    (D-154, #690)."""
     assert value_on(tx, "filing.credit_note_locked_treatment", GOLIVE) == "roll_forward"
     require_confirmed(tx, "filing.credit_note_locked_treatment", GOLIVE)
     assert value_on(tx, "gstr1.b2cs_type_own", GOLIVE) == "OE"
@@ -122,6 +123,9 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
     for key in set(expected) - {"sales.finalize.enabled", "sales.finalize.live"}:
         with pytest.raises(RefdataUnconfirmed):
             require_confirmed(tx, key, GOLIVE)
+    for key in ("sales.finalize.enabled", "sales.finalize.live"):
+        assert value_on(tx, key, dt.date(2026, 12, 13)) is False, key
+        assert value_on(tx, key, dt.date(2026, 12, 14)) is True, key
 
 
 def test_the_marketplace_period_fields_are_loaded_flipkart_confirmed_meesho_provisional_and_m4_is_closed(tx):

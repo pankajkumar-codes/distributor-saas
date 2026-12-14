@@ -1,6 +1,6 @@
 -- Test setup only (the web-e2e job and a local run): turn the finalize switch on, and lift the per-address code caps, as the backend tests do, so the R2
 -- happy path can issue a practice invoice. A new refdata.loads row makes the running API rebuild its refdata snapshot.
--- Production changes this only by a dated refdata row after the CEO and CA decide (D-010, D-044).
+-- Production changed this by a dated refdata row from 2026-12-14 (D-154, #690), so both updates below are a no-op from that date.
 update refdata.values set value = 'true' where key = 'sales.finalize.enabled';
 -- Live numbering may then be turned on by a business owner in Settings > Invoice numbering, as in the demo (D-121), so the
 -- live-documents spec can follow a live invoice and its notes into GSTR-1. Every other spec's business stays in practice

@@ -6,7 +6,7 @@ import { noSeriousAxeFindings, signUp } from "./helpers";
 test("/ shows the landing page; Sign in and Sign up lead to /signin and /signup", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/localhost:5173\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /GST invoices, marketplace sales and GST returns, in one place/ })).toBeVisible();
   // Look C (#685): the page's own script and its three fonts load from the landing build, and nothing is blocked or missing.
   expect((await page.request.get("/site.js")).headers()["content-type"]).toContain("javascript");
   await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Fraunces Variable"'))).toBe(true);
@@ -32,12 +32,12 @@ test("a signed-in person at / goes to the app, and the landing page is back afte
   await signUp(page, `e2e-landing-${info.project.name}-${Date.now()}@example.com`);
   await page.goto("/");
   await expect(page).toHaveURL(/\/(onboarding\/business|b\/[^/]+\/home|businesses)$/);
-  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: /GST invoices, marketplace sales and GST returns, in one place/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: /Marketplace sales and GST returns in one place/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /GST invoices, marketplace sales and GST returns, in one place/ })).toBeVisible();
 });
 
 // Look C (#685). The demo shows one step at a time and a click picks a step; "Pause motion" stops every moving part
@@ -75,15 +75,16 @@ test("the three-step demo, the pause control and reduced motion", async ({ page 
   await expect(page.locator("[data-pause]").first()).toBeHidden(); // nothing left to pause
 });
 
-// The page claims only what is switched on in production: no prices, no GST rate, nothing about issuing invoices
-// while landing/site.config.json says invoice_issuing is "off" (the build check enforces the same on the HTML).
-test("the landing page states no price, no rate and no invoice issuing", async ({ page }) => {
+// The page claims only what is switched on in production: no prices, no GST rate, and the issuing wording because
+// landing/site.config.json says invoice_issuing is "on" (D-154; the build check refuses that wording while it is "off").
+test("the landing page states no price and no rate, and says invoices are issued", async ({ page }) => {
   await page.goto("/");
   const text = await page.locator("body").innerText();
   expect(text).not.toMatch(/₹\s?\d{3,}\s*(per|a)\s*(month|quarter)/i);
   expect(text).not.toMatch(/\b18\s?%/);
-  expect(text).not.toMatch(/issue the invoice|INV\/\d\d-\d\d\//i);
-  expect(text).toMatch(/Issuing numbered invoices opens soon/);
+  expect(text).toMatch(/Each issued invoice gets its own number/);
+  expect(text).toMatch(/issue the invoice with its own number/);
+  expect(text).not.toMatch(/opens soon|Invoices open soon|not switched on yet|ready to upload/i);
   // Contrast is measured on the still page: while a part fades in, its colour is briefly between two values.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
