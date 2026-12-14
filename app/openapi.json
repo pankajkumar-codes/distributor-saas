@@ -29137,7 +29137,7 @@
     },
     "/api/v1/refdata/gst-rates": {
       "get": {
-        "description": "The GST rates a product's rate may take on `on` (default: today in India), exactly\nas loaded from refdata gst.rate_values, ascending. For the rate picker: it lists the\nrates, never suggests one (GC-P3). Empty before GST began.",
+        "description": "The GST rates a product's rate may take on `on` (default: today in India), exactly\nas loaded from refdata gst.allowed_rates, ascending. For the rate picker: it lists the\nrates, never suggests one (GC-P3). Empty before GST began.",
         "operationId": "get_gst_rates_api_v1_refdata_gst_rates_get",
         "parameters": [
           {

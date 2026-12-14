@@ -21,6 +21,7 @@ def test_rules_read_the_limit_on_the_return_period(monkeypatch):
             "invoice.unregistered_address_threshold": D("1"),
             "eway.consignment_value_threshold": D("1"),
             "invoice.rsp_valuation.enabled": False,  # #723
+            "gst.rate_warn.enabled": False,  # #727
         }[key]
 
     monkeypatch.setattr(inputs, "value_on", fake_value_on)

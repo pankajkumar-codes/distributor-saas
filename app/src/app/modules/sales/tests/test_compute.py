@@ -693,3 +693,12 @@ def test_the_price_from_mrp_without_discount_does_not_warn_but_a_lower_price_or_
 
 def test_no_rule_31d_warning_before_it_applies():
     assert rsp_codes([line("1", "100.00", "40", hsn="24022010", mrp=D("140.00"), pct="10")], rules=RULES) == []
+
+
+# -- 6% after 22 Sep 2025 (#727) ----------------------------------------------------------------------
+def test_a_six_percent_line_warns_only_when_the_rule_says_so():
+    six = [line("1", "100.00", "6", hsn="69041000")]
+    on = Rules(**{**RULES.__dict__, "warn_rate": D("6")})
+    assert [w.code for w in run(six, registered(MH), rules=on).warnings] == ["rate_six_check"]
+    assert run(six, registered(MH)).warnings == ()
+    assert [w.code for w in run([line("1", "100.00", "12", hsn="69041000")], registered(MH), rules=on).warnings] == []

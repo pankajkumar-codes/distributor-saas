@@ -359,6 +359,16 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
             f"{at}.unit_price",
             n,
         )
+    if inp.rules.warn_rate is not None and p.rate == inp.rules.warn_rate:
+        # #727: 14/2025-CT(Rate) puts the 6% bricks and tiles at 12% from 22 Sep 2025; 02/2022 is not rescinded on
+        # file, so 6 stays allowed with this warning until a human CA answers (OQ-NT-4).
+        checks.warn(
+            "rate_six_check",
+            "6% GST for bricks and tiles may have ended on 22 Sep 2025, when these goods moved to 12%. Check this rate"
+            " with your CA before you finalize.",
+            f"{at}.product_id",
+            n,
+        )
     if p.rate_changed_within_warning_window:
         checks.warn(
             "rate_changed_recently",
