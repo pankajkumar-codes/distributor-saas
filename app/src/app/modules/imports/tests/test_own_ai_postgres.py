@@ -290,7 +290,7 @@ def test_the_same_number_already_in_kartaa_is_a_duplicate(ai):
     assert out.status_code == 422 and scalar(pg.owner, "select count(*) from imports.document_lines") == 1
 
 
-def issued_in_kartaa(pg, biz, number, practice=False):
+def issued_in_kartaa(pg, biz, number, practice=False, kind="invoice", cancelled=False):
     """A finalized sales document as the database owner with triggers off (test setup only; as the filing tests do)."""
     with pg.owner.connect() as c:
         c.execute(text("set session_replication_role = replica"))
@@ -299,15 +299,20 @@ def issued_in_kartaa(pg, biz, number, practice=False):
             " fy, gstin, supplier_state_code, pos_state_code, is_inter_state, supply_class, gross_total,"
             " line_discount_total, invoice_discount, charges_total, taxable_total, cgst_total, sgst_total, utgst,"
             " igst_total, doc_total, amount_in_words, print, rounding_mode, method_version, finalized_by) values"
-            " (:d, :b, :dr, 'invoice', :p, :sr, :n, '2026-10-01', '2026-27', :g, '19', '19', false, 'B2CS', 100, 0, 0,"
+            " (:d, :b, :dr, :k, :p, :sr, :n, '2026-10-01', '2026-27', :g, '19', '19', false, 'B2CS', 100, 0, 0,"
             " 0, 100, 9, 9, false, 0, 118, 'x', '{}', 'none', 'v1', :u)"),
             {"d": (doc := uuid.uuid4()), "b": biz, "dr": uuid.uuid4(), "p": practice, "sr": uuid.uuid4(), "n": number,
-             "g": OWN, "u": uuid.uuid4()})
+             "g": OWN, "u": uuid.uuid4(), "k": kind})
         c.execute(text(
             "insert into sales.document_lines (id, business_id, document_id, line_no, name, hsn, uqc, quantity,"
             " unit_price, gross, line_discount, discount_share, charge_share, taxable, rate, rate_confirmed)"
             " values (:l, :b, :d, 1, 'Tee', '61091000', 'PCS', 1, 100, 100, 0, 0, 0, 100, 18, true)"),
             {"l": uuid.uuid4(), "b": biz, "d": doc})
+        if cancelled:
+            c.execute(text(
+                "insert into sales.document_cancellations (id, business_id, document_id, reason, declared_not_delivered,"
+                " cancelled_by) values (:i, :b, :d, 'raised_in_error', true, :u)"),
+                {"i": uuid.uuid4(), "b": biz, "d": doc, "u": uuid.uuid4()})
         c.execute(text("set session_replication_role = default"))
         c.commit()
 
@@ -321,6 +326,28 @@ def test_the_same_number_issued_in_kartaa_is_a_duplicate_but_a_practice_one_is_n
                                                    body(doc_number="PRAC-1")))
     issued_in_kartaa(pg, biz, "OUT-7")
     assert ("duplicate", "block") in codes(post(pg, f"/api/v1/b/{biz}/own-ai-drafts/{d['id']}/check", body()))
+
+
+def test_a_cancelled_kartaa_invoice_number_is_a_duplicate(ai):
+    # #734: v_filing_lines leaves cancelled invoices out, but their number can't be used again that year.
+    shop_, _ = ai
+    pg, biz, _ = shop_
+    _, (d,) = read(shop_)
+    issued_in_kartaa(pg, biz, "OUT-7", cancelled=True)
+    assert ("duplicate", "block") in codes(post(pg, f"/api/v1/b/{biz}/own-ai-drafts/{d['id']}/check", body()))
+    assert ("duplicate", "block") not in codes(post(pg, f"/api/v1/b/{biz}/own-ai-drafts/{d['id']}/check",
+                                                   body(doc_date="2027-04-05")))  # another financial year
+
+
+def test_a_kartaa_debit_note_number_is_a_duplicate(ai):
+    shop_, _ = ai
+    pg, biz, _ = shop_
+    _, (d,) = read(shop_)
+    issued_in_kartaa(pg, biz, "DN-3", kind="debit_note")
+    note = body(doc_type="Debit note", doc_number="DN-3", original_number="OUT-1")
+    assert ("duplicate", "block") in codes(post(pg, f"/api/v1/b/{biz}/own-ai-drafts/{d['id']}/check", note))
+    assert ("duplicate", "block") not in codes(post(pg, f"/api/v1/b/{biz}/own-ai-drafts/{d['id']}/check",
+                                                   body(doc_number="DN-3")))  # an invoice with that number is not
 
 
 def test_a_filed_month_refuses_and_leaves_nothing_behind(ai, monkeypatch):

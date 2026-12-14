@@ -472,20 +472,21 @@ def own_gstin(uow: UnitOfWork) -> str | None:
 
 def _duplicate(uow: UnitOfWork, gstin: str, kind: str, number: str, fy: str) -> bool:
     """The same number, kind and financial year already in Kartaa: one confirmed from an Excel, a PDF, a marketplace
-    report or an earlier AI invoice, or a live invoice issued in Kartaa (sales' own view of its filed documents; a
-    practice or cancelled one is not in it)."""
-    key = documents.fold(number)
+    report or an earlier AI invoice, a live invoice or note issued in Kartaa (sales' view of its filed documents),
+    or one issued in Kartaa and then cancelled, whose number can't be used again that year (#734). A practice
+    document is in neither sales view."""
+    params = {"b": _business(uow), "g": gstin, "k": kind, "f": fy, "key": documents.fold(number)}
     tx = uow.tx
     if tx.execute(text("select 1 from imports.documents where business_id = :b and gstin = :g and doc_kind = :k"
-                       " and fy = :f and doc_key = :key limit 1"),
-                  {"b": _business(uow), "g": gstin, "k": kind, "f": fy, "key": key}).first():
+                       " and fy = :f and doc_key = :key limit 1"), params).first():
         return True
-    if kind == "debit_note":
-        return False  # Kartaa does not issue debit notes
     return tx.execute(
         text("select 1 from sales.v_filing_lines where business_id = :b and gstin = :g and doc_kind = :k and fy = :f"
-             " and upper(regexp_replace(doc_number, '\\s', '', 'g')) = :key limit 1"),
-        {"b": _business(uow), "g": gstin, "k": kind, "f": fy, "key": key}).first() is not None
+             " and upper(regexp_replace(doc_number, '\\s', '', 'g')) = :key"
+             " union all"
+             " select 1 from sales.v_cancelled_documents where business_id = :b and gstin = :g and doc_kind = :k"
+             " and fy = :f and upper(regexp_replace(doc_number, '\\s', '', 'g')) = :key limit 1"),
+        params).first() is not None
 
 
 def check(uow: UnitOfWork, draft: Draft, inv: InvoiceIn, today: date) -> CheckResult:

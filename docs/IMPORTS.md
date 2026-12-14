@@ -486,8 +486,9 @@ made-up sales invoice.
   per line HSN shape and the minimum HSN digits for the seller's turnover on that date, unit, quantity, amounts that are
   not plain non-negative numbers, rate over 100, IGST with CGST or SGST, CGST and SGST apart by more than
   `imports.cgst_sgst_max_diff`; and a **duplicate**: the same kind, number (spaces and case folded) and financial year
-  already in `imports.documents` (Excel, PDF, marketplace or an earlier AI invoice) or a non-practice `sales.documents`
-  row (issued in Kartaa, cancelled or not). Differences, shown with both amounts, that need the seller's tick
+  already in `imports.documents` (Excel, PDF, marketplace or an earlier AI invoice) or an invoice or note issued in Kartaa
+  (`sales.v_filing_lines`, or `sales.v_cancelled_documents` for a cancelled one, whose `fy` column was added for this,
+  #734; a practice document is in neither). Differences, shown with both amounts, that need the seller's tick
   `amounts_as_printed`: tax not equal to taxable value times rate (rounded half up to the paisa), tax heads against the
   place of supply (IGST expected between states, CGST and SGST within one), and lines not adding up to the invoice total.
   No tolerance is chosen (a CA question, as for A-01). `return_month` names the GSTR-1 month by the invoice date.
