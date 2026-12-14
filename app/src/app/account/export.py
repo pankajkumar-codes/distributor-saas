@@ -17,7 +17,7 @@ The ZIP goes to `data-exports/b/<business>/<job>/kartaa-data.zip`, which S3 expi
 and every module reads under row-level security.
 """
 
-import io
+import tempfile
 import uuid
 import zipfile
 from datetime import timedelta
@@ -44,6 +44,8 @@ FILE_NAME = "kartaa-data.zip"
 ENABLED = "account.data_export.enabled"
 KEEP_DAYS = "account.data_export.keep_days"
 MAX_NEW_PDFS = "account.data_export.max_new_pdfs"
+MAX_BYTES = "account.data_export.max_bytes"
+SPOOL_BYTES = 16 * 1024 * 1024  # above this the ZIP is built in the worker's /tmp, not in memory
 
 
 def enabled(tx, today) -> bool:
@@ -83,6 +85,16 @@ def status(uow: UnitOfWork, job_id: uuid.UUID | None = None) -> dict:
     stamp = f"{job.updated_at.astimezone(IST):%Y-%m-%d}"
     url = get_store().presign_get(b, key, download_name=f"kartaa-data-{stamp}.zip")
     return {**out, "status": "ready", "url": url}
+
+
+def recent_ready(uow: UnitOfWork, since) -> bool:
+    """True if this business's latest export finished at or after `since` and its ZIP is still stored. Closing needs
+    one (account.closure.export_max_age_days)."""
+    job = jobs.latest(uow, JOB, "")
+    if job is None or job.status != "done" or job.updated_at < since:
+        return False
+    b = uow.principal.business_id
+    return get_store().head(b, key_for(b, AREA, job.id, FILE_NAME)) is not None
 
 
 def _readme(made_at, tables: list[Table], copied: int, missing: list[File], pdfs_waiting: int) -> str:
@@ -140,25 +152,34 @@ def run(ctx: jobs.JobContext) -> dict:
     pdfs, pdfs_waiting = sales.export_files(uow, int(value_on(uow.tx, MAX_NEW_PDFS, today)))
     files = pdfs + filing.export_files(uow.tx) + imports.export_files(uow.tx)
     store = get_store()
-    buf = io.BytesIO()
+    cap = int(value_on(uow.tx, MAX_BYTES, today))
     used: set[str] = set()
     missing: list[File] = []
     copied = 0
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for t in tables:
-            path = _unique(t.path, used)
-            used.add(path)
-            z.writestr(path, t.csv())
-        for f in files:
-            if store.head(p.business_id, f.key) is None:
-                missing.append(f)  # e.g. a purchase bill past its keep period
-                continue
-            path = _unique(f.path, used)
-            used.add(path)
-            z.writestr(path, store.get_bytes(p.business_id, f.key))
-            copied += 1
-        z.writestr("README.txt", _readme(get_clock().now(), tables, copied, missing, pdfs_waiting))
-    body = buf.getvalue()
+    # Spooled to /tmp past SPOOL_BYTES, and refused past `cap` (ephemeral storage and the worker's memory, which
+    # holds the finished file once for the upload, are both bounded: docs/ACCOUNT_CLOSURE.md).
+    with tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES) as buf:
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            for t in tables:
+                path = _unique(t.path, used)
+                used.add(path)
+                z.writestr(path, t.csv())
+                if buf.tell() > cap:
+                    raise jobs.JobFailed("too_large")
+            for f in files:
+                info = store.head(p.business_id, f.key)
+                if info is None:
+                    missing.append(f)  # e.g. a purchase bill past its keep period
+                    continue
+                path = _unique(f.path, used)
+                used.add(path)
+                z.writestr(path, store.get_bytes(p.business_id, f.key))
+                copied += 1
+                if buf.tell() > cap:
+                    raise jobs.JobFailed("too_large")
+            z.writestr("README.txt", _readme(get_clock().now(), tables, copied, missing, pdfs_waiting))
+        buf.seek(0)
+        body = buf.read()
     store.put(p.business_id, key_for(p.business_id, AREA, ctx.job_id, FILE_NAME), body, "application/zip")
     return {"size_bytes": len(body), "tables": len(tables), "files": copied, "pdfs_waiting": pdfs_waiting,
             "missing_files": len(missing)}

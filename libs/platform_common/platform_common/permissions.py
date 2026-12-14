@@ -22,7 +22,7 @@ from pathlib import Path
 import yaml
 from fastapi import Depends
 
-from .errors import Deny, Invalid
+from .errors import Conflict, Deny, Invalid
 from .uow import UnitOfWork, business_uow
 
 MATRIX_FILE = Path(__file__).with_name("permissions_matrix.yaml")
@@ -54,6 +54,7 @@ class Permission(str, enum.Enum):
     SUPPORT_GRANT = "support.grant"
     JOBS_VIEW = "jobs.view"
     BUSINESS_EXPORT = "business.export"
+    BUSINESS_CLOSE = "business.close"
 
 
 def validate(data: dict) -> dict:
@@ -81,6 +82,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     role: frozenset(p for p, roles in PERMISSION_ROLES.items() if role in roles) for role in Role
 }
 REASON_REQUIRED: frozenset[str] = frozenset(matrix()["reason_required"])
+# While a business is closing (issue #699) its owner may still download everything and undo the closing; every
+# other permission that writes is refused with 409 business_closing.
+WHILE_CLOSING: frozenset[Permission] = frozenset({Permission.BUSINESS_EXPORT, Permission.BUSINESS_CLOSE})
 
 
 def has_permission(role: Role | str | None, permission: Permission) -> bool:
@@ -113,6 +117,8 @@ def require(permission: Permission, *, support_may_read: bool = False) -> Callab
             return
         if not has_permission(principal.role, permission):
             raise Deny("role_denied")
+        if principal.closing and permission not in WHILE_CLOSING and not permission.value.endswith(".view"):
+            raise Conflict("business_closing", "this business is closing; undo the closing to make changes")
 
     check.permission = permission
     check.__name__ = f"require_{permission.name.lower()}"

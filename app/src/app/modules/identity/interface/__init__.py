@@ -24,12 +24,14 @@ from platform_common.errors import Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import Principal, UnitOfWork
 from ..data_export import export_tables as export_tables  # issue #699
+from .. import closure as closure  # issue #699: closing a business
+from ..providers import mailer as mailer  # issue #699: account closing mails the owner and support
 
 # LLD-1 L1-6: the access token's origin_jti, with event_id as the fallback.
 SESSION_KEY_CLAIMS = ("origin_jti", "event_id")
 
 _RESOLVE = text(
-    "select user_id, session_id, role, support_grant_id, deny"
+    "select user_id, session_id, role, support_grant_id, deny, business_status"
     " from identity.auth_resolve(:kind, :value, :sub, :business_id, :touch)"
 )
 
@@ -74,6 +76,9 @@ def resolve_principal(
         raise Deny("session_invalid")  # no users row for this sub
     if row.deny is not None:
         raise Deny(row.deny)
+    closing = row.business_status == "closing"
+    if closing and row.role != "owner" and row.support_grant_id is None:
+        raise Deny("not_found")  # a closing business is open to its owners only (issue #699)
     return Principal(
         user_sub=caller.user_sub,
         request_id=request_id,
@@ -82,6 +87,7 @@ def resolve_principal(
         business_id=business_id,
         role=row.role,
         support_grant_id=row.support_grant_id,
+        closing=closing,
     )
 
 
@@ -94,6 +100,7 @@ class MembershipCard:
     display_name: str
     gstin: str | None
     role: str
+    closing: bool = False  # issue #699: closing, open to its owners only until erased or undone
 
 
 @dataclass(frozen=True)
@@ -136,9 +143,10 @@ def create_business(uow: UnitOfWork, profile_in: business.NewBusinessProfile, *,
 
 
 _MEMBERSHIPS = text(
-    "select m.business_id, m.role from identity.memberships m"
+    "select m.business_id, m.role, b.status from identity.memberships m"
     " join identity.businesses b on b.id = m.business_id"
-    " where m.user_id = :u and m.status = 'active' and b.status <> 'closed'"
+    " where m.user_id = :u and m.status = 'active'"
+    " and (b.status = 'active' or (b.status = 'closing' and m.role = 'owner'))"
 )
 
 
@@ -151,10 +159,11 @@ def list_my_businesses(tx: Session, user_id: uuid.UUID) -> list[MembershipCard]:
     """
     if tx.execute(text("select current_user")).scalar() != "app_ro":
         raise RuntimeError("list_my_businesses reads as app_ro; call uow.become_read_only() first")
-    roles = {r.business_id: r.role for r in tx.execute(_MEMBERSHIPS, {"u": user_id})}
-    cards = business.business_card(tx, list(roles))
+    rows = {r.business_id: r for r in tx.execute(_MEMBERSHIPS, {"u": user_id})}
+    cards = business.business_card(tx, list(rows))
     return sorted(
-        (MembershipCard(c.business_id, c.display_name, c.gstin, roles[c.business_id]) for c in cards),
+        (MembershipCard(c.business_id, c.display_name, c.gstin, rows[c.business_id].role,
+                        rows[c.business_id].status == "closing") for c in cards),
         key=lambda m: (m.display_name.casefold(), str(m.business_id)),
     )
 
@@ -207,3 +216,18 @@ def own_email(tx: Session) -> str | None:
     return tx.execute(
         text("select email from identity.users where id = nullif(current_setting('app.user_id', true), '')::uuid")
     ).scalar()
+
+
+def require_recent_sign_in(tx: Session, caller: Caller, now, today, what: str) -> None:
+    """Step-up (LLD-1 §5.9): 409 reauth_required unless the caller signed in within auth.stepup_minutes."""
+    from datetime import UTC, datetime, timedelta
+
+    from platform_common.errors import Conflict
+
+    minutes = value_on(tx, "auth.stepup_minutes", today)
+    try:  # API Gateway passes claims as strings
+        signed_in_at = datetime.fromtimestamp(int(caller.claims["auth_time"]), UTC)
+    except (KeyError, TypeError, ValueError):
+        signed_in_at = None
+    if signed_in_at is None or now - signed_in_at > timedelta(minutes=minutes):
+        raise Conflict("reauth_required", f"sign in again to {what}")

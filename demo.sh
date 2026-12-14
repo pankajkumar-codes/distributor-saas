@@ -111,7 +111,7 @@ case "$cmd" in
     if [ "$ACCOUNT" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-account.sql >/dev/null \
         || die "Switching Your data on failed." "Run './demo.sh stop' and start again without --account, or send demo-logs.txt."
-      printf '\nDownload all your data is on in this demo only: Settings > Your data (owner).\n'
+      printf '\nDownload all your data and Close this business are on in this demo only: Settings > Your data (owner).\\nClosing emails go to build/mail.jsonl; ./demo.sh codes shows them.\n'
     fi
     if [ "$PAYMENTS" = 1 ]; then
       dc exec -T db psql -U postgres -d saas -v ON_ERROR_STOP=1 < demo/enable-payments.sql >/dev/null \
