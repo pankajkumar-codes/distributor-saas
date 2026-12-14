@@ -88,3 +88,17 @@
   last_checked: 2026-12-14
   status: provisional
   note: "The final warning goes this many days before the planned date; files are never deleted sooner than this many days after it was sent."
+
+# Production switch-on (#715): Pankaj asked on 2026-12-14 to turn on every built feature that was still off.
+# The off rows above stay as the history.
+
+- key: filing.gstr9.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "Annual return preparation is open. With annual.uploads.delete.enabled already true, the daily annual_file_cleanup task now warns and deletes uploaded files for a year once its outcome is recorded (D-162). Mapping (OQ-AR-1) and the Rs 2 crore limit (OQ-AR-2) still show as not checked on screen."

@@ -237,5 +237,9 @@ def test_support_grants_is_not_found_for_anyone_else(team, who):
 def test_my_businesses_marks_support_staff(team):  # the SPA asks GET /support/grants for them
     client, _, _, _ = team
     support_user()
-    assert client.get("/api/v1/me/businesses", headers=H(SUPPORT)).json() == {"businesses": [], "is_support": True, "features": {"client_workspace": False, "live_invoices": True, "payments": False, "gstr2b": False, "signature": False, "bill_reader": False, "amazon_returns": True, "due_reminders": False, "data_export": False, "account_closure": False, "annual_return": False, "annual_files": False}}
+    body = client.get("/api/v1/me/businesses", headers=H(SUPPORT)).json()
+    # The switch values change by date (#715) and are tested in app/tests/test_help_features_postgres.py.
+    assert set(body.pop("features")) == {"client_workspace", "live_invoices", "payments", "gstr2b", "signature", "bill_reader", "amazon_returns",
+                                         "due_reminders", "data_export", "account_closure", "annual_return", "annual_files"}
+    assert body == {"businesses": [], "is_support": True}
     assert client.get("/api/v1/me/businesses", headers=H("alice")).json()["is_support"] is False

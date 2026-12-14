@@ -1694,3 +1694,17 @@
   source_title: "Switched on by D-147 (issue #626), approved by Pankaj 2026-12-08: the Amazon mapper, value checks, Amazon GSTIN setting and marketplace B2B/B2CL build are merged (#629). The treatment rests on the GST CA expert's reading, not a human CA's; A-4 stays open as a note"
   last_checked: 2026-12-08
   status: provisional
+
+# Production switch-on (#715): Pankaj asked on 2026-12-14 to turn on every built feature that was still off.
+# The off rows above stay as the history.
+
+- key: imports.purchase.ai_reader_enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "On, but it reads nothing until a deployed worker sets BILL_READER_PROFILE (part 2 of #715); until then a photo still gives the blank draft."

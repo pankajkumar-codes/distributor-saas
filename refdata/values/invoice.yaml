@@ -148,3 +148,28 @@
   last_checked: 2026-12-07
   status: provisional
   note: "While false, PUT/DELETE /b/{id}/logo answer 404, GET answers available false, Settings shows no Invoice logo page, and finalize records no logo, so every PDF is exactly as before. The local demo turns it on with ./demo.sh --logo (demo/enable-logo.sql). A document finalized while it was on keeps its logo on its PDF if it is later turned off: an issued document never changes."
+
+# Production switch-on (#715): Pankaj asked on 2026-12-14 to turn on every built feature that was still off.
+# The off rows above stay as the history.
+
+- key: invoice.signature.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The signature page is in Settings and finalize records the signature on documents issued from now on."
+
+- key: invoice.logo.enabled
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-15
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/715
+  source_title: "Pankaj 2026-12-14: turn on all the built features that are still switched off"
+  last_checked: 2026-12-14
+  status: provisional
+  note: "The logo page is in Settings and finalize records the logo on documents issued from now on."

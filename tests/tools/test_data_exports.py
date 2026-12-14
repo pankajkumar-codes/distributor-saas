@@ -19,6 +19,8 @@ def test_the_area_exists_and_s3_expires_it_after_keep_days():
     assert '"data-exports"' in re.search(r"^AREAS = frozenset\(\{(.*)\}\)$", PLATFORM, re.M).group(1)
 
 
-def test_the_switch_ships_off():
-    rows = [r for r in REFDATA if r["key"] == "account.data_export.enabled"]
-    assert rows and all(r["value"] == "false" for r in rows)
+def test_the_switch_shipped_off_and_is_on_from_the_date_pankaj_approved_it():
+    """#715: Pankaj turned it on in production on 2026-12-14, with account.closure.enabled."""
+    for key in ("account.data_export.enabled", "account.closure.enabled"):
+        rows = [(str(r["valid_from"]), r["value"]) for r in REFDATA if r["key"] == key]
+        assert rows == [("2026-12-14", "false"), ("2026-12-15", "true")], key

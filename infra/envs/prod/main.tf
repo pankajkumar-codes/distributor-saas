@@ -114,6 +114,9 @@ module "stack" {
   reserved_concurrency = var.reserve_concurrency ? { api = 40, worker = 10, mailer = 5, migrator = 1 } : null
   monthly_budget_usd   = 60 # TD-21
   budget_alert_emails  = var.budget_alert_emails
+  # The AI bill reader (#595, D-134; on from #715): Claude Haiku 4.5 through the India in-country profile, which keeps
+  # every request in Mumbai or Hyderabad. Pankaj enables the model in the Bedrock console (Mumbai) before deploying.
+  bill_reader_profile = "in.anthropic.claude-haiku-4-5-20251001-v1:0"
 }
 
 output "api_endpoint" { value = module.stack.api_endpoint }

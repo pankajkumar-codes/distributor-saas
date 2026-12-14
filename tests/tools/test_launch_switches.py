@@ -20,6 +20,16 @@ def _refdata(area: str, key: str) -> list[str]:
     return [r["value"] for r in rows if r["key"] == key]
 
 
+def _history(area: str, key: str) -> list[tuple[str, str]]:
+    rows = yaml.safe_load((ROOT / f"refdata/values/{area}.yaml").read_text())
+    return [(str(r["valid_from"]), r["value"]) for r in rows if r["key"] == key]
+
+
+# Pankaj asked on 2026-12-14 to turn on every built feature that was still off (#715): a dated "true" row each, the
+# "false" row kept as the history.
+SWITCHED_ON = "2026-12-15"
+
+
 def test_live_numbering_is_on_only_from_the_date_pankaj_approved_it():
     """Pankaj approved production on 2026-12-14 (D-154, #690): a dated row, with the off row kept as history.
     Nothing in the deployed stack sets the switch another way."""
@@ -33,9 +43,9 @@ def test_the_paid_pdf_reader_ships_off():
     assert _refdata("imports", "imports.pdf.bedrock_enabled") == ["false"]  # D-077
 
 
-def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
-    """#601, D-138: off like the other new features until Pankaj has tried it; the demo turns it on with --signature."""
-    assert _refdata("invoice", "invoice.signature.enabled") == ["false"]
+def test_the_invoice_signature_is_on_only_from_the_date_pankaj_approved_it():
+    """#601, D-138: shipped off; on in production from #715. The demo flag --signature still turns it on locally."""
+    assert _history("invoice", "invoice.signature.enabled") == [("2017-07-01", "false"), (SWITCHED_ON, "true")]
     sh = (ROOT / "demo.sh").read_text()
     block = re.search(r'if \[ "\$SIGNATURE" = 1 \]; then(.*?)\n    fi', sh, re.S)
     assert sh.count("enable-signature.sql") == 1 and block and "enable-signature.sql" in block.group(1)
@@ -43,9 +53,9 @@ def test_the_invoice_signature_ships_off_and_only_the_demo_flag_turns_it_on():
     assert "invoice.signature" not in INFRA and "invoice.signature" not in DEPLOY
 
 
-def test_the_invoice_logo_ships_off_and_only_the_demo_flag_turns_it_on():
-    """#613, D-142: off like the other new features until Pankaj has tried it; the demo turns it on with --logo."""
-    assert _refdata("invoice", "invoice.logo.enabled") == ["false"]
+def test_the_invoice_logo_is_on_only_from_the_date_pankaj_approved_it():
+    """#613, D-142: shipped off; on in production from #715. The demo flag --logo still turns it on locally."""
+    assert _history("invoice", "invoice.logo.enabled") == [("2017-07-01", "false"), (SWITCHED_ON, "true")]
     sh = (ROOT / "demo.sh").read_text()
     block = re.search(r'if \[ "\$LOGO" = 1 \]; then(.*?)\n    fi', sh, re.S)
     assert sh.count("enable-logo.sql") == 1 and block and "enable-logo.sql" in block.group(1)
@@ -53,10 +63,23 @@ def test_the_invoice_logo_ships_off_and_only_the_demo_flag_turns_it_on():
     assert "invoice.logo" not in INFRA and "invoice.logo" not in DEPLOY
 
 
-def test_the_ai_bill_reader_ships_off_and_nothing_deployed_configures_it():
-    """#595, D-134: Pankaj switches it on after launch; the India profile id comes from the AWS console then."""
-    assert _refdata("imports", "imports.purchase.ai_reader_enabled") == ["false"]
-    assert not re.search(r"\bBILL_READER_PROFILE\b", INFRA) and not re.search(r"\bBILL_READER_PROFILE\b", DEPLOY)
+def test_the_ai_bill_reader_is_on_in_prod_with_the_india_profile_on_the_worker_only():
+    """#595, D-134: on from #715. Prod sets the India in-country profile, which is on the code allowlist; only the
+    worker gets BILL_READER_PROFILE, and the deploy workflow cannot set it."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "libs/platform_common"))
+    from platform_common.regions import INDIA_PROFILES, bedrock_model_in_india
+
+    assert _history("imports", "imports.purchase.ai_reader_enabled") == [("2026-12-07", "false"), (SWITCHED_ON, "true")]
+    prod = (ROOT / "infra/envs/prod/main.tf").read_text()
+    profile = re.search(r'bill_reader_profile\s*=\s*"([^"]+)"', prod).group(1)
+    assert profile in INDIA_PROFILES and bedrock_model_in_india(profile)
+    stack = (ROOT / "infra/modules/stack/main.tf").read_text()
+    assert len(re.findall(r"\bBILL_READER_PROFILE\b", INFRA)) == 1 and "worker_env" in stack.split("BILL_READER_PROFILE")[0][-400:]
+    assert "BILL_READER_PROFILE" not in DEPLOY
+    emulator = (ROOT / "infra/envs/emulator/main.tf").read_text()
+    assert "bill_reader_profile" not in emulator, "the emulator gets no reader and no bedrock-runtime endpoint"
 
 
 def test_no_demo_debug_or_fake_switch_in_the_deployed_stack():
