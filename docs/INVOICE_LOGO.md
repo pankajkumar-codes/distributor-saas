@@ -6,7 +6,7 @@ signature (`docs/E_SIGNATURE.md`, #601, D-138).
 
 ## What the business sees
 
-- **Settings > Invoice logo** (a link under "Team, security and plan"), shown only while the feature is switched on.
+- **Settings > Invoice logo** (a link in the "Invoices and payments" tile), shown only while the feature is switched on.
 - **Add your logo:** choose a PNG or JPG. The page shows a preview on a checkered backing, so a transparent background
   shows as one. Then **Save logo**.
 - **Saved:** the logo, the date saved, *Replace* and *Remove*. Owners and admins change it. Billing and CA members see it

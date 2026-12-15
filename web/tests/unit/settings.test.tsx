@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -67,5 +67,28 @@ describe("business setup page", () => {
     expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Support access" })).toBeNull();
     expect(screen.getByRole("link", { name: "Two-step sign-in" })).toBeInTheDocument();
+  });
+
+  it("groups the Settings links into three tiles and sums up where you sell (#743)", async () => {
+    server.reply(CHANNELS, channels);
+    server.reply(FILING, filing(null));
+    open("owner");
+    expect(await screen.findByText("Amazon, Meesho, Own sales invoices")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Change marketplaces you sell on" })).toHaveAttribute("href", "/b/b-1/onboarding/marketplaces");
+    expect(screen.queryByRole("button", { name: "Save where you sell" })).toBeNull(); // the form lives on that page now
+    expect(screen.queryByRole("heading", { name: "Team, security and plan" })).toBeNull();
+    const tile = (name: string) => screen.getByRole("region", { name });
+    expect(within(tile("Team and access")).getByRole("link", { name: "Your team" })).toHaveAttribute("href", "/b/b-1/settings/team");
+    expect(within(tile("Team and access")).getByRole("link", { name: "Audit log" })).toBeInTheDocument();
+    expect(within(tile("Sign-in, reminders and data")).getByRole("link", { name: "Two-step sign-in" })).toHaveAttribute("href", "/b/b-1/settings/security");
+    expect(within(tile("Invoices and payments")).getByRole("link", { name: "Invoice numbering" })).toHaveAttribute("href", "/b/b-1/settings/numbering");
+  });
+
+  it("leaves out a tile whose links the role can't open", async () => {
+    server.reply(CHANNELS, channels);
+    server.reply(FILING, filing(null));
+    open("staff");
+    expect(await screen.findByRole("region", { name: "Sign-in, reminders and data" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Team and access" })).toBeNull();
   });
 });
