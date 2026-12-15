@@ -13,6 +13,7 @@ import { TopBar } from "../../kit/TopBar";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { useGstr2bOverview, useGstr2bReport, useSendGstr2b, type Bill, type Report, type Result } from "./useGstr2b";
+import { FilePicker } from "../../kit/FilePicker";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -105,9 +106,8 @@ export function Gstr2bPage() {
           <section className="panel pad" aria-label="Upload">
             <div className="field upload-box">
               <label htmlFor="gstr2b-file">Choose your GSTR-2B JSON file</label>
-              <input
+              <FilePicker
                 id="gstr2b-file"
-                type="file"
                 accept=".json,application/json"
                 disabled={send.isPending}
                 onChange={(e) => {

@@ -5,6 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
+import { FilePicker } from "../../kit/FilePicker";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 type Props = { businessId: string; bundleId: string | null; onBundle: (id: string | null) => void };
@@ -101,9 +102,9 @@ function StartForm({ businessId, onBundle }: { businessId: string; onBundle: (id
     <form onSubmit={submit} noValidate className="drop">
       <div className="field">
         <label htmlFor={`${id}-file`}>Choose a zip file</label>
-        <input
+        <FilePicker
+          button="Choose a zip file"
           id={`${id}-file`}
-          type="file"
           accept=".zip"
           aria-invalid={problem ? true : undefined}
           aria-describedby={problem ? `${id}-problem` : undefined}

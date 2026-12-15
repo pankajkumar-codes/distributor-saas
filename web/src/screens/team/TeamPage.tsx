@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Field } from "../../kit/Field";
+import { TEXT_MAX } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
@@ -18,7 +19,6 @@ import { useSingleFlight } from "../../kit/singleFlight";
 import { Loading } from "../../kit/Loading";
 import { Tabs } from "../../kit/Tabs";
 import { SettingsEyebrow } from "../settings/SettingsEyebrow";
-import { TEXT_MAX } from "../../kit/limits";
 
 const TEAM_TABS = ["members", "invite", "invitations"] as const;
 
@@ -66,7 +66,7 @@ function InviteForm({ businessId }: { businessId: string }) {
       <p className="hint">We email them a link. It works for 7 days, once, and only for that email address. We don't show the link here.</p>
       <form onSubmit={submit} noValidate>
         <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
-        <Field maxLength={TEXT_MAX.name} label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
         <SelectField label="Role" placeholder="Choose a role" options={INVITE_ROLES} value={role} onChange={(e) => setRole(e.target.value as InviteRole | "")} />
         {invite.error && <Banner tone="error">{words(invite.error)}</Banner>}
         {sentTo && !invite.error && <Banner>Invitation sent to {sentTo}.</Banner>}
@@ -95,59 +95,83 @@ function MemberRow({ businessId, m, viewerIsOwner }: { businessId: string; m: Me
   const canToggle = m.role !== "owner" || viewerIsOwner;
   const roleOptions = [...(viewerIsOwner ? [{ value: "owner", label: "Owner" }] : []), { value: "admin", label: "Admin" }, { value: "billing", label: "Billing" }];
   return (
-    <li className="card">
-      <p>
-        <strong>{m.name ?? m.email ?? "Member"}</strong> {m.name && m.email && <span className="hint">{m.email}</span>}{" "}
-        <span className="chip">{ROLE_LABEL[m.role] ?? m.role}</span>
-        {!active && <span className="chip chip-warn"> Deactivated</span>}
-      </p>
-      {m.can_do.length > 0 && (
-        <details>
-          <summary>What this role can do</summary>
-          <ul>
-            {m.can_do.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+    // Mocks R.team in Look C (#737): one table row per member: name and email, role, then Deactivate.
+    <li className="member">
+      <div className="who">
+        <strong>{m.name ?? m.email ?? "Member"}</strong>
+        {m.name && m.email && <span className="hint">{m.email}</span>}
+        {!active && <span className="chip chip-warn">Deactivated</span>}
+      </div>
+      <div className="role">
+        {canChangeRole ? (
+          <div className="role-edit">
+            <SelectField label={`Role for ${m.name ?? m.email ?? "this member"}`} options={roleOptions} value={role} onChange={(e) => setRole(e.target.value as Role)} />
+            {role !== m.role && (
+              <Button type="button" className="btn-sm" busy={change.isPending} onClick={() => change.mutate({ userId: m.user_id, role })}>
+                Save role
+              </Button>
+            )}
+          </div>
+        ) : (
+          <span>{ROLE_LABEL[m.role] ?? m.role}</span>
+        )}
+        {m.role === "ca" && active && <span className="hint">A CA's role changes only through a new invitation.</span>}
+        {m.can_do.length > 0 && (
+          <details>
+            <summary>What this role can do</summary>
+            <ul>
+              {m.can_do.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+      <div className="act">
+        {canToggle && !asking && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="btn-sm"
+            aria-label={`${active ? "Deactivate" : "Reactivate"} ${m.name ?? m.email ?? "this member"}`}
+            onClick={() => setAsking(true)}
+          >
+            {active ? "Deactivate" : "Reactivate"}
+          </Button>
+        )}
+      </div>
       {!active && m.deactivation_reason && (
-        <p className="hint">
+        <p className="hint full">
           Deactivated{m.deactivated_by_name ? ` by ${m.deactivated_by_name}` : ""}{m.deactivated_at ? ` on ${formatDateTimeIst(m.deactivated_at)}` : ""}: {m.deactivation_reason}
         </p>
       )}
-      {canChangeRole && (
-        <div className="actions">
-          <SelectField label={`Role for ${m.name ?? m.email ?? "this member"}`} options={roleOptions} value={role} onChange={(e) => setRole(e.target.value as Role)} />
-          <Button type="button" busy={change.isPending} disabled={role === m.role} onClick={() => change.mutate({ userId: m.user_id, role })}>
-            Save role
-          </Button>
+      {change.error && (
+        <div className="full">
+          <Banner tone="error">{words(change.error)}</Banner>
         </div>
       )}
-      {m.role === "ca" && active && <p className="hint">A CA's role changes only through a new invitation.</p>}
-      {change.error && <Banner tone="error">{words(change.error)}</Banner>}
-      {canToggle &&
-        (asking ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setActive.mutate({ userId: m.user_id, active: !active, reason: reason.trim() }, { onSuccess: () => { setAsking(false); setReason(""); } });
-            }}
-          >
-            <Field maxLength={TEXT_MAX.longReason} label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
-            <Button type="submit" busy={setActive.isPending} disabled={!reason.trim()}>
-              {active ? "Deactivate" : "Reactivate"}
-            </Button>{" "}
-            <Button type="button" variant="link" onClick={() => setAsking(false)}>
-              Never mind
-            </Button>
-          </form>
-        ) : (
-          <Button type="button" variant="link" onClick={() => setAsking(true)}>
-            {active ? "Deactivate" : "Reactivate"} {m.name ?? m.email ?? "this member"}
+      {canToggle && asking && (
+        <form
+          className="full"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setActive.mutate({ userId: m.user_id, active: !active, reason: reason.trim() }, { onSuccess: () => { setAsking(false); setReason(""); } });
+          }}
+        >
+          <Field maxLength={TEXT_MAX.longReason} label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
+          <Button type="submit" busy={setActive.isPending} disabled={!reason.trim()}>
+            {active ? "Deactivate" : "Reactivate"}
+          </Button>{" "}
+          <Button type="button" variant="link" onClick={() => setAsking(false)}>
+            Never mind
           </Button>
-        ))}
-      {setActive.error && <Banner tone="error">{words(setActive.error)}</Banner>}
+        </form>
+      )}
+      {setActive.error && (
+        <div className="full">
+          <Banner tone="error">{words(setActive.error)}</Banner>
+        </div>
+      )}
     </li>
   );
 }
@@ -211,7 +235,12 @@ export function TeamPage() {
                     <div className="panel-h">
                       <h2 id="members-h">Members</h2>
                     </div>
-                    <ul className="list pad">
+                    <div className="members-head" aria-hidden="true">
+                      <span>Name</span>
+                      <span>Role</span>
+                      <span />
+                    </div>
+                    <ul className="members">
                       {team.data.members.map((m) => (
                         <MemberRow key={m.user_id} businessId={businessId} m={m} viewerIsOwner={business.role === "owner"} />
                       ))}

@@ -16,6 +16,7 @@ import { EDITORS } from "./CompanyPage";
 import { logoFileToImage } from "./logoImage";
 import { pictureProblem } from "../../kit/limits";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { FilePicker } from "../../kit/FilePicker";
 
 type LogoOut = components["schemas"]["LogoOut"];
 
@@ -139,10 +140,10 @@ export function LogoPage() {
               <h2 id="logo-add">{saved ? "Replace your logo" : "Add your logo"}</h2>
             </div>
             <div className="pad">
-              <label className="field">
-                <span>Logo picture (PNG or JPG)</span>
-                <input type="file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
-              </label>
+              <div className="field">
+                <label htmlFor="logo-file">Logo picture (PNG or JPG)</label>
+                <FilePicker id="logo-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
+              </div>
               <p className="hint">
                 A PNG with a transparent background looks best. It prints up to 50 mm wide and 18 mm tall, keeping its shape.
               </p>

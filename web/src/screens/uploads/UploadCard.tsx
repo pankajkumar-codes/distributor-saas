@@ -8,6 +8,7 @@ import { acceptFor, settled, sectionChip, statusText, SECTIONS, type Section, ty
 import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { useStartUpload, useUpload, useUploads } from "./useUpload";
+import { FilePicker } from "../../kit/FilePicker";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 type Props = {
@@ -87,10 +88,10 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
         <form onSubmit={submit} noValidate className="drop">
           <div className="field">
             <label htmlFor={`${id}-file`}>{latest ? "Add another file" : "Choose a file"}</label>
-            <input
+            <FilePicker
               ref={input}
+              button={latest ? "Add another file" : "Choose a file"}
               id={`${id}-file`}
-              type="file"
               accept={acceptFor(choice)}
               aria-invalid={problem ? true : undefined}
               aria-describedby={problem ? `${id}-problem` : undefined}

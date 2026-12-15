@@ -142,7 +142,9 @@ export function FilePeriodPage() {
   // A link from a return or Home names the period (#525): ?kind=month&start=2026-11-01.
   const [params] = useSearchParams();
   const [kind, setKind] = useState<PeriodKind>(params.get("kind") === "quarter" ? "quarter" : "month");
-  const [start, setStart] = useState(/^\d{4}-\d{2}-01$/.test(params.get("start") ?? "") ? (params.get("start") as string) : "");
+  // Without a period in the link, the page opens on the newest finished period, as the mock does (#737).
+  const newest = (k: PeriodKind) => finishedPeriods(k, today(), 1)[0]?.start ?? "";
+  const [start, setStart] = useState(/^\d{4}-\d{2}-01$/.test(params.get("start") ?? "") ? (params.get("start") as string) : newest(params.get("kind") === "quarter" ? "quarter" : "month"));
   const gate = useGate(businessId, kind, start, allowed);
   const open = useOpenFile(businessId, kind, start);
 
@@ -197,8 +199,9 @@ export function FilePeriodPage() {
                       { value: "quarter", label: "A quarter" },
                     ]}
                     onChange={(e) => {
-                      setKind((e.target.value || "month") as PeriodKind);
-                      setStart("");
+                      const k = (e.target.value || "month") as PeriodKind;
+                      setKind(k);
+                      setStart(newest(k));
                     }}
                   />
                 )}

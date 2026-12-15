@@ -54,6 +54,7 @@ test("Business setup and its sub-pages fit one laptop screen", async ({ page }, 
     ["Audit log", "Audit log"],
     ["Two-step sign-in", "Two-step sign-in"],
     ["Support access", "Support access"],
+    ["Invoice numbering", "Invoice numbering"], // #737: one table and two cards, no longer a long form that scrolled
   ] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();

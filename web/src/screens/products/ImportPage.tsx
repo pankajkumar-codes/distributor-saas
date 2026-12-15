@@ -17,6 +17,7 @@ import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { ImportRows, STATUS_LABEL, type RowStatus } from "./ImportRows";
 import { NoAccess } from "../../kit/NoAccess";
+import { FilePicker } from "../../kit/FilePicker";
 
 type Run = components["schemas"]["ImportOut"];
 const PAGE = 50;
@@ -232,9 +233,8 @@ export function ImportPage() {
             </p>
             <div className="field">
               <label htmlFor="import-file">File</label>
-              <input
+              <FilePicker
                 id="import-file"
-                type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 aria-invalid={pickProblem ? true : undefined}
                 aria-describedby={pickProblem ? "import-file-problem" : undefined}
