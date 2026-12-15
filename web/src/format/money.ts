@@ -18,3 +18,18 @@ export function formatRupees(amount: string): string {
 export function formatRate(rate: string): string {
   return /^\d+(\.\d+)?$/.test(rate.trim()) ? `${rate.trim()}%` : rate;
 }
+
+/** The sum of decimal strings such as "120.50" and "9.5", as a decimal string, added as whole numbers (never through Number). */
+export function addAmounts(amounts: string[]): string {
+  const parts = amounts.map((a) => /^\s*(-?)(\d+)(?:\.(\d+))?\s*$/.exec(a));
+  if (parts.some((p) => !p)) throw new Error("not an amount");
+  const scale = Math.max(2, ...parts.map((p) => (p![3] ?? "").length));
+  const total = parts.reduce((sum, p) => {
+    const [, sign, whole, fraction = ""] = p!;
+    const n = BigInt(whole + fraction.padEnd(scale, "0"));
+    return sum + (sign ? -n : n);
+  }, 0n);
+  const negative = total < 0n;
+  const digits = (negative ? -total : total).toString().padStart(scale + 1, "0");
+  return `${negative ? "-" : ""}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}

@@ -4120,11 +4120,16 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
           }
         },
         "required": [
           "items",
-          "has_more"
+          "has_more",
+          "rows"
         ],
         "title": "CustomerPageOut",
         "type": "object"
@@ -12816,6 +12821,29 @@
         "title": "PreviewRef",
         "type": "object"
       },
+      "ProductCountsOut": {
+        "properties": {
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "no_hsn": {
+            "title": "No Hsn",
+            "type": "integer"
+          },
+          "rate_unconfirmed": {
+            "title": "Rate Unconfirmed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "no_hsn",
+          "rate_unconfirmed"
+        ],
+        "title": "ProductCountsOut",
+        "type": "object"
+      },
       "ProductDetailOut": {
         "properties": {
           "barcode": {
@@ -13186,6 +13214,9 @@
       },
       "ProductPageOut": {
         "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ProductCountsOut"
+          },
           "has_more": {
             "title": "Has More",
             "type": "boolean"
@@ -13196,11 +13227,17 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
           }
         },
         "required": [
           "items",
-          "has_more"
+          "has_more",
+          "rows",
+          "counts"
         ],
         "title": "ProductPageOut",
         "type": "object"

@@ -33,4 +33,21 @@ describe("FilePicker", () => {
     fireEvent.change(screen.getByLabelText("Invoices"), { target: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] } });
     expect(screen.getByText("2 files")).toBeInTheDocument();
   });
+
+  it("drops the shown name once the card clears the input after sending (Staff review of #740)", () => {
+    const Card = ({ n }: { n: number }) => (
+      <>
+        <label htmlFor="h">Report</label>
+        <FilePicker id="h" data-n={n} />
+      </>
+    );
+    const { rerender } = render(<Card n={0} />);
+    const input = screen.getByLabelText("Report") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "mtr.csv")] } });
+    expect(screen.getByText("mtr.csv")).toBeInTheDocument();
+    Object.defineProperty(input, "files", { configurable: true, value: [] }); // what input.value = "" does in a browser
+    rerender(<Card n={1} />);
+    expect(screen.queryByText("mtr.csv")).toBeNull();
+    expect(screen.getByText("or drop it here")).toBeInTheDocument();
+  });
 });

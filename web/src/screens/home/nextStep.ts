@@ -156,20 +156,36 @@ export type Marker = { key: string; label: string; day: string; due: boolean };
  */
 export function timeline(today: string, rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[], period?: string) {
   const [y, m] = today.split("-").map(Number);
-  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const markers: Marker[] = [{ key: "today", label: "Today", day: today, due: false }];
   for (const [form, label] of [["GSTR1", "GSTR-1"], ["GSTR3B", "GSTR-3B"]] as const) {
-    const r = rows.find((x) => x.form === form);
+    // Per form, the return due this month (the latest, even if already past), else the next one due (#737: the first
+    // open return can be an old period whose date is long gone, which left the track empty).
+    const dated = rows.filter((x) => x.form === form && x.due_date).sort((a, b) => (a.due_date! < b.due_date! ? -1 : 1));
+    const r =
+      dated.filter((x) => x.due_date!.slice(0, 7) === today.slice(0, 7)).at(-1) ??
+      dated.find((x) => x.due_date! >= today) ??
+      dated.at(-1) ??
+      rows.find((x) => x.form === form);
     // A return of another period than the card's (an earlier GSTR-3B still open) says which one it is (#530).
     const of = r?.period_label && period && r.period_label !== period ? ` (${r.period_label})` : "";
     if (r?.due_date) markers.push({ key: form, label: `${label}${of}`, day: r.due_date, due: true });
   }
   const month = today.slice(0, 7);
-  const at = (day: string) => (Number(day.slice(8, 10)) - 1) / Math.max(daysInMonth - 1, 1);
+  const monthName = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1)).toLocaleString("en-IN", { month: "long", timeZone: "UTC" });
+  const dues = markers.filter((k) => k.due);
+  // The track is this month. When no due date falls in it (a business new this month files next month), it runs on to the
+  // month of the next due date, so the track still shows when the returns are due (#737).
+  const ahead = dues.filter((k) => k.day >= today).map((k) => k.day).sort();
+  const reach = dues.some((k) => k.day.slice(0, 7) === month) || ahead.length === 0 ? month : ahead[0].slice(0, 7);
+  const [ey, em] = reach.split("-").map(Number);
+  const dayNo = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000;
+  const first = dayNo(`${month}-01`);
+  const last = dayNo(`${reach}-${String(new Date(Date.UTC(ey, em, 0)).getUTCDate()).padStart(2, "0")}`);
+  const at = (day: string) => (dayNo(day) - first) / Math.max(last - first, 1);
   return {
-    month: new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-IN", { month: "long", timeZone: "UTC" }),
+    month: reach === month ? monthName(y, m) : `${monthName(y, m)} to ${monthName(ey, em)}`,
     markers,
-    onTrack: markers.filter((k) => k.day.slice(0, 7) === month).map((k) => ({ ...k, at: at(k.day) })),
+    onTrack: markers.filter((k) => k.day.slice(0, 7) >= month && k.day.slice(0, 7) <= reach).map((k) => ({ ...k, at: at(k.day) })),
     todayAt: at(today),
   };
 }

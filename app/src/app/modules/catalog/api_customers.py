@@ -80,6 +80,7 @@ class CustomerOut(BaseModel):
 class CustomerPageOut(BaseModel):
     items: list[CustomerOut]
     has_more: bool
+    rows: int  # customers the whole list has, for the title count and "1-5 of 9" (#737)
 
 
 def _out(c: customers.Customer) -> dict:
@@ -107,7 +108,7 @@ def list_customers(
     status: Literal["active", "archived", "all"] = "active",
 ):
     items, more = customers.search(uow, q=q, status=status, limit=page.limit, offset=page.offset)
-    return {"items": [_out(c) for c in items], "has_more": more}
+    return {"items": [_out(c) for c in items], "has_more": more, "rows": customers.count(uow, q=q, status=status)}
 
 
 @router.post("/b/{business_id}/customers", status_code=http.HTTP_201_CREATED, response_model=CustomerOut,
