@@ -14,13 +14,12 @@ import { addressOf } from "../../kit/AddressFields";
 import { Banner } from "../../kit/Banner";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
-import { BAND_OPTIONS } from "../onboarding/BusinessPage";
+import { BAND_OPTIONS, PLATFORM_OPTIONS } from "../onboarding/BusinessPage";
 import { TEAM_MANAGERS } from "../team/TeamPage";
 import { AUDIT_VIEWERS } from "./AuditPage";
 import { DATA_EXPORTERS } from "./DataPage";
 import { CompanyPage, EDITORS } from "./CompanyPage";
 import { FilingPage, FREQUENCY_LABEL } from "./FilingPage";
-import { PlatformsSection } from "./PlatformsSection";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { useLogo } from "./LogoPage";
 import { REMINDER_ROLES } from "./RemindersPage";
@@ -29,6 +28,7 @@ import { SUPPORT_VIEWERS } from "./SupportPage";
 
 type Profile = components["schemas"]["ProfileOut"];
 type FilingProfile = components["schemas"]["FilingProfileOut"];
+type ChannelsOut = components["schemas"]["ChannelsOut"];
 
 function Panel({ title, action, children, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; id: string }) {
   return (
@@ -119,9 +119,32 @@ function FilingSummary({ businessId, canEdit }: { businessId: string; canEdit: b
 }
 
 /**
- * Business setup at /b/:id/settings (mocks v16): what is saved, in panels, each with Change; where you
- * sell; and the Settings sub-menu (team, support access, audit log, two-step sign-in, invoicing plan),
- * so the sidebar keeps one Settings item. Change opens that part's own form on this page (#company,
+ * Where the business sells, as saved (#743). Change opens the Marketplaces page, which also holds the
+ * marketplaces' GSTINs and the unit for marketplace sales; the ticks used to be a form on this page.
+ */
+function PlatformsSummary({ businessId }: { businessId: string }) {
+  const channels = useQuery<ChannelsOut, ApiError>({
+    queryKey: ["b", businessId, "channels"],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/channels", { params: { path: { business_id: businessId } } })),
+  });
+  const ticked = channels.data ? PLATFORM_OPTIONS.filter((o) => channels.data[o.value]).map((o) => o.label) : [];
+  return (
+    <Panel
+      id="set-platforms"
+      title="Marketplaces you sell on"
+      action={<Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/onboarding/marketplaces`} aria-label="Change marketplaces you sell on">Change</Link>}
+    >
+      {channels.isPending && <p className="pad hint">Loading…</p>}
+      {channels.isError && <p className="pad">{errorText(channels.error)}</p>}
+      {channels.data && <Kv label="Where you sell">{ticked.length ? ticked.join(", ") : "Not chosen yet"}</Kv>}
+    </Panel>
+  );
+}
+
+/**
+ * Business setup at /b/:id/settings (mocks v16): what is saved, in panels, each with Change (business
+ * details, filing frequency, where you sell); then the Settings sub-menu in three tiles (#743: invoices and
+ * payments; team and access; sign-in, reminders and data), so the sidebar keeps one Settings item. Change opens that part's own form on this page (#company,
  * #filing); each part keeps its own server calls and Save, so one part failing never loses another's
  * edits. The old /settings/company and /settings/filing addresses open those forms.
  */
@@ -161,67 +184,57 @@ export function SettingsPage() {
   const part = !member ? null : hash === "#company" || fromInvoice ? "company" : hash === "#filing" ? "filing" : null;
 
   const paymentsOn = paymentsSwitch; // #599: only while the server's payments switch is on
-  const more = (
-    <Panel id="set-more" title="Team, security and plan">
-      <ul className="pad link-row">
-        {TEAM_MANAGERS.has(business.role) && (
-          <li>
-            <Link to={`${base}/team`}>Your team</Link>
-          </li>
-        )}
-        {SUPPORT_VIEWERS.has(business.role) && (
-          <li>
-            <Link to={`${base}/support`}>Support access</Link>
-          </li>
-        )}
-        {AUDIT_VIEWERS.has(business.role) && (
-          <li>
-            <Link to={`${base}/audit`}>Audit log</Link>
-          </li>
-        )}
-        {member && features.data_export && DATA_EXPORTERS.has(business.role) && (
-          <li>
-            <Link to={`${base}/data`}>Your data</Link>
-          </li>
-        )}
-        {member && (
-          <li>
-            <Link to={`${base}/security`}>Two-step sign-in</Link>
-          </li>
-        )}
-        {member && features.due_reminders && REMINDER_ROLES.has(business.role) && (
-          <li>
-            <Link to={`${base}/reminders`}>Email reminders</Link>
-          </li>
-        )}
-        {member && FEATURES.invoicing && (
-          <li>
-            <Link to={`${base}/plan`}>Invoicing plan</Link>
-          </li>
-        )}
-        {member && FEATURES.invoicing && (
-          <li>
-            <Link to={`${base}/numbering`}>Invoice numbering</Link>
-          </li>
-        )}
-        {member && FEATURES.invoicing && paymentsOn && canEditSettings(business.role) && (
-          <li>
-            <Link to={`${base}/payments`}>Payments and UPI QR</Link>
-          </li>
-        )}
-        {member && FEATURES.invoicing && signature.data?.available && (
-          <li>
-            <Link to={`${base}/signature`}>Invoice signature</Link>
-          </li>
-        )}
-        {member && FEATURES.invoicing && logo.data?.available && (
-          <li>
-            <Link to={`${base}/logo`}>Invoice logo</Link>
-          </li>
-        )}
-      </ul>
-    </Panel>
-  );
+  // #743: the old "Team, security and plan" tile held eleven links in one wrapped line. They now sit in three
+  // tiles of their own, one link per row, each tile left out when the role can open none of its links.
+  const groups: { id: string; title: string; links: [boolean, string, string][] }[] = [
+    {
+      id: "set-invoices",
+      title: "Invoices and payments",
+      links: [
+        [member && FEATURES.invoicing, "plan", "Invoicing plan"],
+        [member && FEATURES.invoicing, "numbering", "Invoice numbering"],
+        [member && FEATURES.invoicing && Boolean(logo.data?.available), "logo", "Invoice logo"],
+        [member && FEATURES.invoicing && Boolean(signature.data?.available), "signature", "Invoice signature"],
+        [member && FEATURES.invoicing && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],
+      ],
+    },
+    {
+      id: "set-team",
+      title: "Team and access",
+      links: [
+        [TEAM_MANAGERS.has(business.role), "team", "Your team"],
+        [SUPPORT_VIEWERS.has(business.role), "support", "Support access"],
+        [AUDIT_VIEWERS.has(business.role), "audit", "Audit log"],
+      ],
+    },
+    {
+      id: "set-account",
+      title: "Sign-in, reminders and data",
+      links: [
+        [member, "security", "Two-step sign-in"],
+        [member && Boolean(features.due_reminders) && REMINDER_ROLES.has(business.role), "reminders", "Email reminders"],
+        [member && Boolean(features.data_export) && DATA_EXPORTERS.has(business.role), "data", "Your data"],
+      ],
+    },
+  ];
+  const more = groups.map((g) => {
+    const shown = g.links.filter(([on]) => on);
+    if (shown.length === 0) return null;
+    return (
+      <Panel key={g.id} id={g.id} title={g.title}>
+        <ul className="set-links">
+          {shown.map(([, path, label]) => (
+            <li key={path}>
+              <Link to={`${base}/${path}`}>
+                <span>{label}</span>
+                <span className="chev" aria-hidden="true">›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    );
+  });
 
   return (
     <>
@@ -240,12 +253,18 @@ export function SettingsPage() {
             <div className="panel pad setup-edit">{part === "company" ? <CompanyPage embedded /> : <FilingPage embedded />}</div>
           </>
         ) : (
-          <div className="grid2 setup-grid">
-            {member && <CompanySummary businessId={businessId} canEdit={canEdit} />}
-            {member && <FilingSummary businessId={businessId} canEdit={canEdit} />}
-            {member && <PlatformsSection businessId={businessId} canEdit={canEdit} />}
-            {more}
-          </div>
+          <>
+            {member && (
+              <div className="grid2 setup-grid">
+                <CompanySummary businessId={businessId} canEdit={canEdit} />
+                <div>
+                  <FilingSummary businessId={businessId} canEdit={canEdit} />
+                  <PlatformsSummary businessId={businessId} />
+                </div>
+              </div>
+            )}
+            <div className="setup-more">{more}</div>
+          </>
         )}
       </main>
     </>

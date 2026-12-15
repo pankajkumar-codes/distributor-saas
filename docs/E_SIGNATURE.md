@@ -6,7 +6,7 @@ there it should be same as now."
 
 ## What the business sees
 
-- **Settings > Invoice signature** (a link under "Team, security and plan"), shown only while the feature is switched on.
+- **Settings > Invoice signature** (a link in the "Invoices and payments" tile), shown only while the feature is switched on.
   Mock: `team/design/esignature-601-mock.png` in the project files.
 - **Add a signature:** *Draw* (a signing pad for a mouse, a finger on Android or a stylus) or *Upload a picture* (PNG or
   JPG; a photo of a signature on white paper, cropped close). Save, or Clear and draw again.

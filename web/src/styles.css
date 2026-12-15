@@ -529,7 +529,6 @@ td.num .chip, td .chip { font-family: var(--body); }
 .kv-row > span:last-child { text-align: right; overflow-wrap: anywhere; }
 .setup-grid { gap: 0 14px; align-items: start; }
 .setup-grid > .panel { margin-top: 12px; }
-ul.link-row { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .panel .card { border: 0; padding: 0; margin: 0; }
 .top-new svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 @media (max-width: 760px) { .top .top-new { display: none; } }
@@ -1054,7 +1053,19 @@ h1 .muted { color: var(--accent); }
 /* In the upload cards the chooser's button says what the label says, so the label is kept for screen readers only (#737). */
 .ledger form.drop .field > label:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Business setup fits 1366x696 (#737): the panels sit a little closer and a header's small button is mock-sized. */
-.setup-grid > .panel { margin-top: 8px; }
+.setup-grid > .panel, .setup-grid > div > .panel { margin-top: 8px; }
+/* The Settings sub-menu (#743): three tiles side by side, one link per row with a chevron, like the kv rows above. */
+.setup-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
+.setup-more > .panel { margin-top: 8px; }
+@media (max-width: 900px) { .setup-more { grid-template-columns: minmax(0, 1fr); } }
+ul.set-links { list-style: none; margin: 0; padding: 0; }
+ul.set-links a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; padding: 6px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 500; text-decoration: none; }
+ul.set-links li:last-child a { border-bottom: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+ul.set-links a:hover { background: var(--accent-soft); }
+ul.set-links a:hover > span:first-child { text-decoration: underline; }
+ul.set-links a:focus-visible { outline-offset: -2px; }
+ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
+@media (max-width: 700px) { main ul.set-links a:not(.btn):not(.btn-link) { display: flex; min-height: 44px; padding: 6px 16px; } }
 .panel-h .btn-sm { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; }
 @media (max-width: 700px) { .panel-h .btn-sm { min-height: 44px; height: auto; } }
 
