@@ -132,11 +132,10 @@ def confirmations(uow: UnitOfWork, product_id: uuid.UUID) -> dict:
     return out
 
 
-def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
-           offset: int) -> tuple[list[tuple[Product, dict | None]], bool]:
-    """Name fragment, code prefix or exact barcode (L3-10), the business's rows only."""
+def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[list[str], dict]:
+    """The business's products that a search and a status pick, as SQL conditions and their values."""
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
-    params: dict = {"b": _business(uow), "on": on, "limit": limit + 1, "offset": offset}
+    params: dict = {"b": _business(uow), "on": on}
     if status in ("active", "archived"):
         where.append("p.status = :status")
         params["status"] = status
@@ -144,6 +143,14 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
         needle = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append("(p.name ilike :frag or lower(p.code) like :prefix or lower(p.barcode) = :exact)")
         params.update(frag=f"%{needle}%", prefix=f"{needle}%", exact=q.strip().lower())
+    return where, params
+
+
+def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
+           offset: int) -> tuple[list[tuple[Product, dict | None]], bool]:
+    """Name fragment, code prefix or exact barcode (L3-10), the business's rows only."""
+    where, params = _matching(uow, q, status, on)
+    params.update(limit=limit + 1, offset=offset)
     if filter_ == "no_hsn":
         where.append("p.hsn is null")
     elif filter_ == "rate_unconfirmed":
@@ -166,6 +173,23 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
         }
         items.append((_product(r), rate))
     return items, more
+
+
+def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date) -> dict[str, int]:
+    """How many of the business's products match the search, and how many of those lack an HSN or a confirmed rate (#737:
+    the count beside the title and in the filter chips). The same conditions as search(), without the page."""
+    where, params = _matching(uow, q, status, on)
+    row = uow.tx.execute(
+        text(
+            "select count(*) as total,"
+            " count(*) filter (where p.hsn is null) as no_hsn,"
+            " count(*) filter (where p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)) as rate_unconfirmed"
+            " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
+            f" where {' and '.join(where)}"
+        ),
+        params,
+    ).one()
+    return {"all": row.total, "no_hsn": row.no_hsn, "rate_unconfirmed": row.rate_unconfirmed}
 
 
 # --- Writes ------------------------------------------------------------------------

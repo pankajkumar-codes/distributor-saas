@@ -1081,3 +1081,9 @@ h1 .muted { color: var(--accent); }
 }
 .member .role-edit .field { max-width: 22rem; }
 .kind-line { display: block; }
+
+/* Home: the month's sales and tax under the timeline (mocks R.home, #737). */
+.tl-figs { margin: 10px 0 0; }
+.tl-figs div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.tl-figs dt { color: var(--muted); }
+.tl-figs dd { margin: 0; }

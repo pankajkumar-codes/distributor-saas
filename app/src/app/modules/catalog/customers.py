@@ -108,10 +108,10 @@ def get(uow: UnitOfWork, customer_id: uuid.UUID) -> Customer:
     return _get(uow, customer_id)
 
 
-def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: int) -> tuple[list[Customer], bool]:
-    """Name fragment or GSTIN prefix (§6.2), the business's rows only."""
+def _matching(uow: UnitOfWork, q: str | None, status: str) -> tuple[list[str], dict]:
+    """The business's customers that a search and a status pick, as SQL conditions and their values."""
     where = ["c.business_id = :b", "c.status <> 'deleted'"]
-    params: dict = {"b": _business(uow), "limit": limit + 1, "offset": offset}
+    params: dict = {"b": _business(uow)}
     if status in ("active", "archived"):
         where.append("c.status = :status")
         params["status"] = status
@@ -119,6 +119,13 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: i
         needle = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append("(c.name ilike :frag or c.gstin like :prefix)")  # ILIKE: customers_name_trgm
         params.update(frag=f"%{needle}%", prefix=f"{needle.upper().replace(' ', '')}%")
+    return where, params
+
+
+def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: int) -> tuple[list[Customer], bool]:
+    """Name fragment or GSTIN prefix (§6.2), the business's rows only."""
+    where, params = _matching(uow, q, status)
+    params.update(limit=limit + 1, offset=offset)
     rows = uow.tx.execute(
         text(
             f"select {_SELECT} from catalog.customers c where {' and '.join(where)}"
@@ -127,6 +134,12 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: i
         params,
     ).all()
     return [Customer(*r) for r in rows[:limit]], len(rows) > limit
+
+
+def count(uow: UnitOfWork, *, q: str | None, status: str) -> int:
+    """How many of the business's customers match the search (#737: the count beside the title and in the pager)."""
+    where, params = _matching(uow, q, status)
+    return uow.tx.execute(text(f"select count(*) from catalog.customers c where {' and '.join(where)}"), params).scalar_one()
 
 
 # --- Checks ------------------------------------------------------------------------

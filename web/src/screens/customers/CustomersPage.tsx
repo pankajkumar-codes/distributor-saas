@@ -101,7 +101,7 @@ export function CustomersPage() {
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
       <main className="page page-wide">
-        <PageHead crumbs={[{ label: "Sell" }, { label: "Customers" }]} title="Customers">
+        <PageHead crumbs={[{ label: "Sell" }, { label: "Customers" }]} title="Customers" count={status === "active" && !q ? list.data?.rows : undefined}>
           {canEdit && (
             <Link className="btn btn-primary" to={`/b/${businessId}/customers/new`}>
               New customer
@@ -179,7 +179,7 @@ export function CustomersPage() {
               </div>
             )}
             {(page > 0 || list.data.has_more) && (
-              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} hasMore={list.data.has_more} noun="customers" onPage={setPage} />
+              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="customers" onPage={setPage} />
             )}
           </section>
         )}

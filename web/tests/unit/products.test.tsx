@@ -62,6 +62,17 @@ describe("the products list", () => {
     expect(queries()[0]).toEqual({ status: "active", limit: "5", offset: "0" });
   });
 
+  it("shows the counts the server sends: beside the title, in the to-fix chips and in the pager (#737)", async () => {
+    const items = [1, 2, 3, 4, 5].map((n) => product({ id: `p-${n}`, name: `Soap ${n}` }));
+    server.reply(LIST, { status: 200, body: { items, has_more: true, rows: 9, counts: { all: 9, no_hsn: 1, rate_unconfirmed: 2 } } });
+    open();
+    await screen.findByText("Soap 1");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Products9");
+    expect(screen.getByRole("button", { name: /^HSN missing/ })).toHaveTextContent("HSN missing · 1");
+    expect(screen.getByRole("button", { name: /^Rate not confirmed/ })).toHaveTextContent("Rate not confirmed · 2");
+    expect(screen.getByText("1–5 of 9 products")).toBeInTheDocument();
+  });
+
   it("shows a product's MRP from the server's string (#398)", async () => {
     server.reply(LIST, page([product({ mrp: "60.50" })]));
     open();

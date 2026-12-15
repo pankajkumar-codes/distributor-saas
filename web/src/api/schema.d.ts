@@ -5238,6 +5238,8 @@ export interface components {
             has_more: boolean;
             /** Items */
             items: components["schemas"]["CustomerOut"][];
+            /** Rows */
+            rows: number;
         };
         /** CustomerPatch */
         CustomerPatch: {
@@ -8145,6 +8147,15 @@ export interface components {
             /** Job Id */
             job_id: string;
         };
+        /** ProductCountsOut */
+        ProductCountsOut: {
+            /** All */
+            all: number;
+            /** No Hsn */
+            no_hsn: number;
+            /** Rate Unconfirmed */
+            rate_unconfirmed: number;
+        };
         /** ProductDetailOut */
         ProductDetailOut: {
             /** Barcode */
@@ -8251,10 +8262,13 @@ export interface components {
         };
         /** ProductPageOut */
         ProductPageOut: {
+            counts: components["schemas"]["ProductCountsOut"];
             /** Has More */
             has_more: boolean;
             /** Items */
             items: components["schemas"]["ProductOut"][];
+            /** Rows */
+            rows: number;
         };
         /** ProductPatch */
         ProductPatch: {

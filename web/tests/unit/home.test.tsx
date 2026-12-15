@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { currentReturn, greeting, nextDueReturn, overdueReturn, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
+import { currentReturn, greeting, nextDueReturn, overdueReturn, salesFigures, TOTP_SNOOZE_DAYS, totpSnoozed } from "../../src/screens/home/HomePage";
 import { formatDate } from "../../src/format/dates";
 import { screenPath } from "../../src/screens/home/links";
 import { SETUP, daysUntil, dueWords, nextStep, timeline, type Gstr1Build } from "../../src/screens/home/nextStep";
@@ -355,6 +355,40 @@ describe("next step and timeline (pure)", () => {
     expect(t.markers.map((m) => m.key)).toEqual(["today", "GSTR1", "GSTR3B"]);
     expect(t.onTrack.map((m) => m.key)).toEqual(["today", "GSTR1"]);
     expect(t.onTrack[1].at).toBeCloseTo(10 / 30);
+  });
+});
+
+describe("Home timeline and figures (#737)", () => {
+  it("runs the track on to next month when no due date falls in this one", () => {
+    const t = timeline("2026-12-15", [
+      { form: "GSTR1", due_date: "2027-01-11", due_date_confirmed: true },
+      { form: "GSTR3B", due_date: "2027-01-20", due_date_confirmed: true },
+    ]);
+    expect(t.month).toBe("December to January");
+    expect(t.onTrack.map((m) => m.key)).toEqual(["today", "GSTR1", "GSTR3B"]);
+    expect(t.todayAt).toBeCloseTo(14 / 61);
+    expect(t.onTrack[1].at).toBeCloseTo(41 / 61);
+  });
+
+  it("marks this month's due dates though older open returns come first in the list", () => {
+    const t = timeline("2026-12-15", [
+      { form: "GSTR1", due_date: "2026-11-11", due_date_confirmed: true, period_label: "Oct 2026" },
+      { form: "GSTR3B", due_date: "2026-11-20", due_date_confirmed: true, period_label: "Oct 2026" },
+      { form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true, period_label: "Nov 2026" },
+      { form: "GSTR3B", due_date: "2026-12-20", due_date_confirmed: true, period_label: "Nov 2026" },
+      { form: "GSTR1", due_date: "2027-01-11", due_date_confirmed: true, period_label: "Dec 2026" },
+    ], "Nov 2026");
+    expect(t.month).toBe("December");
+    expect(t.onTrack.map((m) => [m.label, m.day])).toEqual([["Today", "2026-12-15"], ["GSTR-1", "2026-12-11"], ["GSTR-3B", "2026-12-20"]]);
+  });
+
+  it("shows the return's taxable value and the tax summed exactly, and nothing before the return has sales", () => {
+    const heads = { taxable_value: "555000.00", igst: "0.10", cgst: "49950.10", sgst: "49950.10", cess: "0" };
+    const totals = { liability: heads, table_12: heads, gap: heads };
+    expect(salesFigures({ members_count: 3, totals })).toEqual({ taxable: "555000.00", tax: "99900.30" });
+    expect(salesFigures({ members_count: 0, totals })).toBeNull();
+    expect(salesFigures(undefined)).toBeNull();
+    expect(salesFigures({ members_count: 1, totals: { ...totals, liability: { ...heads, igst: "n/a" } } })).toBeNull();
   });
 });
 
