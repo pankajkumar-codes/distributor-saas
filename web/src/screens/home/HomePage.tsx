@@ -10,7 +10,7 @@ import { FEATURES } from "../../features";
 import { TOTP_PROMPTED, useMe } from "../../auth/useMe";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, todayIst } from "../../format/dates";
-import { formatRupees } from "../../format/money";
+import { addAmounts, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
@@ -109,7 +109,19 @@ function NextStepCard({ step, overdue = false }: { step: NextStep; overdue?: boo
 export { currentReturn, nextDueReturn, overdueReturn };
 
 /** Today and the due dates of this month, as a track; on a phone, as a list. */
-function Timeline({ today, rows, period, frequency }: { today: string; rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[]; period?: string; frequency?: string | null }) {
+/** The month's sales and the tax on them (mocks R.home, #737), from the return's own totals; only once the return has sales. */
+export function salesFigures(build: Pick<ReturnDetail, "members_count" | "totals"> | undefined) {
+  if (!build || build.members_count === 0) return null;
+  const t = build.totals?.liability;
+  if (!t) return null;
+  try {
+    return { taxable: t.taxable_value, tax: addAmounts([t.igst, t.cgst, t.sgst, t.cess]) };
+  } catch {
+    return null; // an amount we can't read is not shown rather than guessed
+  }
+}
+
+function Timeline({ today, rows, period, frequency, figures, figuresPeriod }: { today: string; rows: { form: string; due_date?: string | null; due_date_confirmed: boolean; period_label?: string }[]; period?: string; frequency?: string | null; figures?: { taxable: string; tax: string } | null; figuresPeriod?: string }) {
   const t = timeline(today, rows, period);
   const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
   return (
@@ -128,7 +140,8 @@ function Timeline({ today, rows, period, frequency }: { today: string; rows: { f
         <div className="tl-fill" style={{ width: pct(t.todayAt) }} />
         {t.onTrack.map((k) => (
           <div key={k.key} className={`tl-m ${k.due ? "due" : "today"}`} style={{ left: pct(k.at) }}>
-            <span className="lab">{k.label}</span>
+            {/* The track shows the form only; the list under it (phone) keeps the period of an older return (#530, #737). */}
+            <span className="lab">{k.label.replace(/ \(.*\)$/, "")}</span>
             <span className="d" />
             <span className="sub num">{formatDate(k.day).slice(0, 6)}</span>
           </div>
@@ -146,6 +159,18 @@ function Timeline({ today, rows, period, frequency }: { today: string; rows: { f
         ))}
       </dl>
       {t.markers.length === 1 && <p className="hint">No due dates to show for this period yet. See Your GST filing.</p>}
+      {figures && figuresPeriod && (
+        <dl className="tl-figs">
+          <div>
+            <dt>{figuresPeriod} sales, taxable value</dt>
+            <dd className="num">{formatRupees(figures.taxable)}</dd>
+          </div>
+          <div>
+            <dt>Tax on {figuresPeriod} sales</dt>
+            <dd className="num">{formatRupees(figures.tax)}</dd>
+          </div>
+        </dl>
+      )}
     </section>
   );
 }
@@ -447,7 +472,7 @@ export function HomePage() {
           <div className="homegrid">
             <NextStepCard step={step} overdue={step.kind === "gstr1" && gstr1Overdue} />
             <div>
-              {filing && <Timeline today={today} rows={returns.data?.returns.filter((r) => r.status === "open" || r.status === "unlocked") ?? []} period={gstr1Next?.period_label} frequency={returns.data?.filing_frequency} />}
+              {filing && <Timeline today={today} rows={returns.data?.returns.filter((r) => r.status === "open" || r.status === "unlocked") ?? []} period={gstr1Next?.period_label} frequency={returns.data?.filing_frequency} figures={salesFigures(build.data)} figuresPeriod={gstr1?.period_label} />}
               <div className="panel">
                 <Tabs tabs={tabs} current={tab} onChange={setTab} label="Home" />
               </div>

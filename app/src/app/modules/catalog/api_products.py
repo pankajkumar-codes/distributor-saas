@@ -143,9 +143,17 @@ class ProductDetailOut(ProductOut):
     rates: list[RateOut]
 
 
+class ProductCountsOut(BaseModel):
+    all: int  # every product the search and status pick, whatever the filter
+    no_hsn: int
+    rate_unconfirmed: int
+
+
 class ProductPageOut(BaseModel):
     items: list[ProductOut]
     has_more: bool
+    rows: int  # rows the whole list has with this filter, for "1-5 of 9" (#737)
+    counts: ProductCountsOut  # for the count beside the title and in the filter chips (#737)
 
 
 class UnitOut(BaseModel):
@@ -243,9 +251,11 @@ def list_products(
     filter: Literal["no_hsn", "rate_unconfirmed"] | None = None,  # noqa: A002 (the API's name)
     on: date | None = None,
 ):
-    items, more = products.search(uow, q=q, status=status, filter_=filter, on=on or clock.today(),
-                                  limit=page.limit, offset=page.offset)
-    return {"items": [_out(p, rate) for p, rate in items], "has_more": more}
+    day = on or clock.today()
+    items, more = products.search(uow, q=q, status=status, filter_=filter, on=day, limit=page.limit, offset=page.offset)
+    counts = products.counts(uow, q=q, status=status, on=day)
+    return {"items": [_out(p, rate) for p, rate in items], "has_more": more,
+            "rows": counts[filter or "all"], "counts": counts}
 
 
 @router.post("/b/{business_id}/products", status_code=http.HTTP_201_CREATED, response_model=ProductDetailOut, dependencies=EDIT)

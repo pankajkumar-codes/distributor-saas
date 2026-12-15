@@ -90,12 +90,16 @@ export function ProductsPage() {
   const items = list.data?.items ?? [];
   const narrowed = Boolean(q || view.key !== "all");
   const canEdit = canEditCatalog(business.role);
+  // #737: the counts come with the list. They describe the active products (and the search), so the title count shows
+  // on the plain list only, and the to-fix chips carry theirs while an active view is open.
+  const counts = list.data?.counts;
+  const chipCount = (key: string) => (counts && view.status === "active" && (key === "no_hsn" || key === "rate_unconfirmed") ? counts[key] : undefined);
 
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
       <main className="page page-wide">
-        <PageHead crumbs={[{ label: "Sell" }, { label: "Products" }]} title="Products">
+        <PageHead crumbs={[{ label: "Sell" }, { label: "Products" }]} title="Products" count={view.key === "all" && !q ? counts?.all : undefined}>
           {canEdit && (
             <>
               <Link className="btn btn-secondary" to={`/b/${businessId}/products/import`}>
@@ -113,6 +117,7 @@ export function ProductsPage() {
             {VIEWS.map((v) => (
               <button key={v.key} type="button" className="fchip" aria-pressed={view.key === v.key} onClick={() => pick(v.key)}>
                 {v.label}
+                {chipCount(v.key) !== undefined && <span className="n"> · {chipCount(v.key)}</span>}
               </button>
             ))}
           </div>
@@ -187,7 +192,7 @@ export function ProductsPage() {
               </div>
             )}
             {(page > 0 || list.data.has_more) && (
-              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} hasMore={list.data.has_more} noun="products" onPage={setPage} />
+              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="products" onPage={setPage} />
             )}
           </section>
         )}

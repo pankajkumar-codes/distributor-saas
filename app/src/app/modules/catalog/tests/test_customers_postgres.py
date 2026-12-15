@@ -259,6 +259,18 @@ def test_search_by_name_fragment_and_gstin_prefix(shop):
     assert len(page["items"]) == 2 and page["has_more"] is True
 
 
+def test_list_total_covers_the_search_and_the_callers_business_only(shop):
+    """#737: the count beside the title and in the pager."""
+    pg, biz = shop
+    make(pg, biz, name="Sharma Stores")
+    make(pg, biz, name="Bose & Sons", gstin=KA)
+    other = new_business(pg, "bob")
+    make(pg, other, sub="bob", name="Sharma Other")
+    h = as_user("alice")
+    assert pg.client.get(url(biz), params={"limit": 1}, headers=h).json()["rows"] == 2
+    assert pg.client.get(url(biz), params={"q": "sharma"}, headers=h).json()["rows"] == 1
+
+
 # --- Roles and tenant isolation ----------------------------------------------------
 
 

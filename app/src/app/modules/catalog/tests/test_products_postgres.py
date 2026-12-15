@@ -560,6 +560,26 @@ def test_search_by_name_fragment_code_prefix_and_exact_barcode(shop):
     assert codes("?q=soap") == ["SOAP-1", "SOAP-2"]
 
 
+def test_list_totals_and_filter_counts_cover_the_callers_business_only(shop):
+    """#737: the page says how many rows the whole list has and how many each filter would show; another business's
+    products never count."""
+    pg, biz = shop
+    make(pg, biz, code="SOAP-1", name="Neem soap")
+    make(pg, biz, code="SOAP-2", name="Rose soap", hsn=None)
+    make(pg, biz, code="OIL-1", name="Coconut oil", hsn=None)
+    other = new_business(pg, "bob")
+    make(pg, other, sub="bob", code="SOAP-9", hsn=None)
+    h = as_user("alice")
+    page = pg.client.get(url(biz, "?limit=2"), headers=h).json()
+    assert page["rows"] == 3 and page["counts"]["all"] == 3 and page["counts"]["no_hsn"] == 2
+    filtered = pg.client.get(url(biz, "?filter=no_hsn&limit=1"), headers=h).json()
+    assert filtered["rows"] == 2 and len(filtered["items"]) == 1 and filtered["counts"]["all"] == 3
+    searched = pg.client.get(url(biz, "?q=soap"), headers=h).json()
+    assert searched["rows"] == 2 and searched["counts"]["no_hsn"] == 1
+    past_the_end = pg.client.get(url(biz, "?limit=2&offset=10"), headers=h).json()
+    assert past_the_end["items"] == [] and past_the_end["rows"] == 3
+
+
 def test_current_rates_on_a_date_for_the_callers_business_only(shop):
     """AC3-19: the date is the caller's, and RLS limits the rows."""
     pg, biz = shop
