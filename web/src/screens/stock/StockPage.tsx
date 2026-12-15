@@ -16,6 +16,7 @@ import { TopBar } from "../../kit/TopBar";
 import { saleRateProblem } from "../products/saleRate";
 import { useSetPrice, useStockList, type Only, type StockItem } from "./useStock";
 import { Loading } from "../../kit/Loading";
+import { TEXT_MAX } from "../../kit/limits";
 
 const FILTERS: { value: Only; label: string }[] = [
   { value: "no_stock", label: "No stock" },
@@ -42,7 +43,7 @@ function PriceEntry({ businessId, item }: { businessId: string; item: StockItem 
         save.mutate({ productId: item.product_id, rate: text.trim() });
       }}
     >
-      <input id={id} aria-label={`Price per 1 ${item.uqc} (excl. GST) for ${item.name}`} placeholder={`per 1 ${item.uqc}`} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={problem || save.error ? true : undefined} />
+      <input maxLength={TEXT_MAX.amount} id={id} aria-label={`Price per 1 ${item.uqc} (excl. GST) for ${item.name}`} placeholder={`per 1 ${item.uqc}`} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} aria-invalid={problem || save.error ? true : undefined} />
       <Button type="submit" busy={save.isPending} disabled={!text}>
         Save price
       </Button>

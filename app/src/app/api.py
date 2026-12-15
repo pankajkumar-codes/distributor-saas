@@ -43,6 +43,7 @@ from app.ratelimits import throttle
 from platform_common.auth import debug_env
 from platform_common.errors import install_error_handlers
 from platform_common.jobs_api import router as jobs_router
+from platform_common.bodylimit import BodyLimit
 from platform_common.textcheck import RejectNul
 from platform_common.uow import set_principal_resolver
 
@@ -132,6 +133,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="gst-app", root_path_in_servers=False, lifespan=lifespan)
 app.add_middleware(RejectNul)  # no NUL character in any query string or JSON body (#281)
+app.add_middleware(BodyLimit)  # added last, so it runs first: no body over 1 MB is read or parsed (#739)
 install_error_handlers(app)  # Deny -> 404, AppError -> its status, anything else -> 500 (LLD-0 §3.2)
 app.include_router(identity_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(auth_router, prefix=API_PREFIX, dependencies=THROTTLE)

@@ -24,6 +24,7 @@ import { Code, LedgerHead, Panel, amountOrDash, useTab } from "./ledger";
 import { Table13Panel } from "./Table13Panel";
 import { useTable13 } from "./table13";
 import { returnKey, useReturnDetail, useSectionRows, type ReturnDetail, type SectionName } from "./returns";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Group = components["schemas"]["FindingGroupOut"];
 type Finding = components["schemas"]["FindingOut"];
@@ -183,7 +184,7 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
               accept.mutate({ check_code: group.code, note: note.trim() });
             }}
           >
-            <Field label="Why is this fine to file as it is?" value={note} onChange={(e) => setNote(e.target.value)} hint="Your reason is kept with the return. If these rows change later you will be asked again." />
+            <Field maxLength={TEXT_MAX.reason} label="Why is this fine to file as it is?" value={note} onChange={(e) => setNote(e.target.value)} hint="Your reason is kept with the return. If these rows change later you will be asked again." />
             {accept.isError && <Banner tone="error">{errorText(accept.error)}</Banner>}
             <Button type="submit" variant="secondary" className="btn-sm" busy={accept.isPending} disabled={!note.trim()}>
               Accept as shown

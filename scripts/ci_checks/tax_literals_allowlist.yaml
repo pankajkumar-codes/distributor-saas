@@ -214,7 +214,7 @@
   value: "2"
   reason: "the first two characters of a GSTIN are its state code (the format, not a rate)"
 - path: app/src/app/modules/imports/api.py
-  value: "50000"
+  value: "10000"
   reason: "an upper bound on how many changed-row choices one confirm request may carry; a request-size limit, not a tax value"
 - path: app/src/app/modules/imports/reading.py
   value: "1024"
@@ -525,3 +525,42 @@
 - path: app/src/app/modules/filing/annual_excel.py
   value: "5"
   reason: "first amount column of the Table 17 rows in the Excel sheet; layout, not a tax rule"
+- path: app/src/app/modules/sales/api.py
+  value: "64"
+  reason: "outer length guard on an ID or ARN in a request body (#739); input hygiene, not a tax rule"
+- path: app/src/app/modules/sales/api.py
+  value: "16"
+  reason: "outer length guard on a typed invoice number (#739); the real check reads invoice.number.max_length"
+- path: app/src/app/modules/filing/api.py
+  value: "64"
+  reason: "outer length guard on an ID or ARN in a request body (#739); input hygiene, not a tax rule"
+- path: app/src/app/modules/filing/api_worksheet.py
+  value: "200"
+  reason: "most worksheet entries in one save (#739); input hygiene"
+- path: app/src/app/modules/filing/api_worksheet.py
+  value: "40"
+  reason: "outer length guard on a worksheet box name (#739); input hygiene"
+- path: app/src/app/modules/filing/api_worksheet.py
+  value: "24"
+  reason: "outer length guard on a typed amount (#739); input hygiene"
+- path: app/src/app/modules/imports/api.py
+  value: "1000"
+  reason: "outer guard on a request list or note length (#739); input hygiene, the real cap is checked in code"
+- path: app/src/app/modules/imports/api.py
+  value: "10"
+  reason: "outer length guard on an HSN or state code typed in a fix (#739); input hygiene"
+- path: app/src/app/modules/imports/api.py
+  value: "64"
+  reason: "outer length guard on an ID or ARN in a request body (#739); input hygiene, not a tax rule"
+- path: app/src/app/modules/imports/api.py
+  value: "32"
+  reason: "outer length guard on a status query value (#739); input hygiene"
+- path: app/src/app/modules/imports/api_own_ai.py
+  value: "64"
+  reason: "outer length guard on an ID or ARN in a request body (#739); input hygiene, not a tax rule"
+- path: app/src/app/modules/imports/api_purchases.py
+  value: "64"
+  reason: "outer length guard on an ID or ARN in a request body (#739); input hygiene, not a tax rule"
+- path: app/src/app/modules/imports/api_purchases.py
+  value: "1000"
+  reason: "outer guard on a request list or note length (#739); input hygiene, the real cap is checked in code"

@@ -8,7 +8,7 @@ Every route is a 404 while refdata `account.data_export.enabled` is off, and nee
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, Field
@@ -124,7 +124,7 @@ class OfferOut(BaseModel):
 
 
 class CloseIn(BaseModel):
-    reasons: list[str] = Field(min_length=1, max_length=10)
+    reasons: list[Annotated[str, Field(max_length=60)]] = Field(min_length=1, max_length=10)  # codes from the exit survey
     comment: str | None = Field(default=None, max_length=2000)
     call_me: bool = False
     phone: str | None = Field(default=None, max_length=20, pattern=r"^\+?[0-9 ]{7,19}$")

@@ -21,6 +21,7 @@ import { CancelForm } from "./CancelForm";
 import { DebitForm } from "./DebitForm";
 import { useCreateCreditNote, useCreditState, type CreditNoteIn } from "./useCredit";
 import { useDocument } from "./useFinalize";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Reason = CreditNoteIn["reason"];
 // The server's own rule text for a refused note ("At most 2 can be credited on this line"), else the usual sentence.
@@ -165,7 +166,7 @@ export function AdjustPage() {
                               {full ? (
                                 <span className="hint">Credited in full</span>
                               ) : (
-                                <input
+                                <input maxLength={TEXT_MAX.amount}
                                   className="qty num"
                                   inputMode="decimal"
                                   placeholder="0"

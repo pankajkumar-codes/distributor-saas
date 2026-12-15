@@ -15,6 +15,7 @@ import { TopBar } from "../../kit/TopBar";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { PURPOSE_NAME, useAddPurchaseNote, usePurchaseInvoice, usePurchaseNotes, type Purpose, type PurchaseNoteIn } from "./usePurchases";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Kind = PurchaseNoteIn["kind"];
 const KIND_NAME: Record<Kind, string> = { credit: "Credit note", debit: "Debit note" };
@@ -72,7 +73,7 @@ export function PurchaseInvoicePage() {
   const b = bill.data;
   const purpose = (b?.purpose ?? "resale") as Purpose;
   const amountField = ([name, label]: (typeof AMOUNTS)[number]) => (
-    <Field
+    <Field maxLength={TEXT_MAX.amount}
       key={name}
       label={label}
       inputMode="decimal"
@@ -174,7 +175,7 @@ export function PurchaseInvoicePage() {
                   </div>
                 </fieldset>
                 <div className="f2">
-                  <Field label="Note number" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} error={fieldError("note_number")} />
+                  <Field maxLength={TEXT_MAX.docNumber} label="Note number" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} error={fieldError("note_number")} />
                   <Field label="Note date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} error={fieldError("note_date")} />
                 </div>
                 {/* Inputs line up at the bottom even where a label wraps onto two lines. */}

@@ -15,6 +15,7 @@ import { Tabs } from "../../kit/Tabs";
 import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../payments/Dialog";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -350,11 +351,11 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
       <fieldset disabled={decided || !mayEdit} className="plain">
         <section className="panel" aria-label="Supplier invoice">
         <div className="f6 pad">
-        <Field label="Supplier GSTIN" {...headCheck("supplier_gstin")} value={head.gstin} onChange={(e) => setHeadKey({ gstin: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "supplier_gstin")} />
-        <Field label="Supplier name (optional)" value={head.supplierName} onChange={(e) => setHead({ ...head, supplierName: e.target.value })} />
-        <Field label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHeadKey({ number: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_number") ?? (duplicate ? DUPLICATE_TEXT : undefined)} />
+        <Field maxLength={TEXT_MAX.gstinTyped} label="Supplier GSTIN" {...headCheck("supplier_gstin")} value={head.gstin} onChange={(e) => setHeadKey({ gstin: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "supplier_gstin")} />
+        <Field maxLength={TEXT_MAX.purchaseText} label="Supplier name (optional)" value={head.supplierName} onChange={(e) => setHead({ ...head, supplierName: e.target.value })} />
+        <Field maxLength={TEXT_MAX.docNumber} label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHeadKey({ number: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_number") ?? (duplicate ? DUPLICATE_TEXT : undefined)} />
         <Field label="Invoice date" {...headCheck("doc_date")} type="date" value={head.date} onChange={(e) => setHeadKey({ date: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_date")} />
-        <Field label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} />
+        <Field maxLength={TEXT_MAX.amount} label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} />
         <Field label="Received on (optional)" type="date" value={head.received ?? ""} onChange={(e) => setHead({ ...head, received: e.target.value })} error={fieldError(err, "received_on")} title="When the goods arrived, if after the bill date. The tax counts in that month on your GSTR-3B worksheet." />
         </div>
         </section>
@@ -386,16 +387,16 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
             <fieldset key={i} className="plain">
               <legend className="visually-hidden">Line {i + 1}</legend>
               <div className="f6">
-              <Field label={stock ? `Product name, line ${i + 1}` : `What it is, line ${i + 1}`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} {...check(l.unclear, "product_name")} error={e("product_name")} />
-              <Field label={stock ? `HSN, line ${i + 1}` : `HSN or SAC (optional), line ${i + 1}`} value={l.hsn} onChange={(ev) => setLine(i, { hsn: ev.target.value })} {...check(l.unclear, "hsn")} error={e("hsn")} />
-              <Field label={stock ? `Quantity, line ${i + 1}` : `Quantity (optional), line ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} {...check(l.unclear, "quantity")} error={e("quantity")} />
-              <Field label={`Unit, line ${i + 1}`} value={l.unit} onChange={(ev) => setLine(i, { unit: ev.target.value })} {...check(l.unclear, "unit")} error={e("unit")} />
-              <Field label={`Taxable value, line ${i + 1}`} inputMode="decimal" value={l.taxable} onChange={(ev) => setLine(i, { taxable: ev.target.value })} {...check(l.unclear, "taxable_value")} error={e("taxable_value")} />
-              <Field label={`GST rate %, line ${i + 1}`} inputMode="decimal" value={l.rate} onChange={(ev) => setLine(i, { rate: ev.target.value })} {...check(l.unclear, "gst_rate")} error={e("gst_rate")} />
-              <Field label={`IGST, line ${i + 1}`} inputMode="decimal" value={l.igst} onChange={(ev) => setLine(i, { igst: ev.target.value })} {...check(l.unclear, "igst")} error={e("igst")} />
-              <Field label={`CGST, line ${i + 1}`} inputMode="decimal" value={l.cgst} onChange={(ev) => setLine(i, { cgst: ev.target.value })} {...check(l.unclear, "cgst")} error={e("cgst")} />
-              <Field label={`SGST, line ${i + 1}`} inputMode="decimal" value={l.sgst} onChange={(ev) => setLine(i, { sgst: ev.target.value })} {...check(l.unclear, "sgst")} error={e("sgst")} />
-              <Field label={`Cess, line ${i + 1}`} inputMode="decimal" value={l.cess} onChange={(ev) => setLine(i, { cess: ev.target.value })} {...check(l.unclear, "cess")} error={e("cess")} />
+              <Field maxLength={TEXT_MAX.purchaseText} label={stock ? `Product name, line ${i + 1}` : `What it is, line ${i + 1}`} value={l.name} onChange={(ev) => setLine(i, { name: ev.target.value })} {...check(l.unclear, "product_name")} error={e("product_name")} />
+              <Field maxLength={TEXT_MAX.hsn} label={stock ? `HSN, line ${i + 1}` : `HSN or SAC (optional), line ${i + 1}`} value={l.hsn} onChange={(ev) => setLine(i, { hsn: ev.target.value })} {...check(l.unclear, "hsn")} error={e("hsn")} />
+              <Field maxLength={TEXT_MAX.amount} label={stock ? `Quantity, line ${i + 1}` : `Quantity (optional), line ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} {...check(l.unclear, "quantity")} error={e("quantity")} />
+              <Field maxLength={TEXT_MAX.unit} label={`Unit, line ${i + 1}`} value={l.unit} onChange={(ev) => setLine(i, { unit: ev.target.value })} {...check(l.unclear, "unit")} error={e("unit")} />
+              <Field maxLength={TEXT_MAX.amount} label={`Taxable value, line ${i + 1}`} inputMode="decimal" value={l.taxable} onChange={(ev) => setLine(i, { taxable: ev.target.value })} {...check(l.unclear, "taxable_value")} error={e("taxable_value")} />
+              <Field maxLength={TEXT_MAX.amount} label={`GST rate %, line ${i + 1}`} inputMode="decimal" value={l.rate} onChange={(ev) => setLine(i, { rate: ev.target.value })} {...check(l.unclear, "gst_rate")} error={e("gst_rate")} />
+              <Field maxLength={TEXT_MAX.amount} label={`IGST, line ${i + 1}`} inputMode="decimal" value={l.igst} onChange={(ev) => setLine(i, { igst: ev.target.value })} {...check(l.unclear, "igst")} error={e("igst")} />
+              <Field maxLength={TEXT_MAX.amount} label={`CGST, line ${i + 1}`} inputMode="decimal" value={l.cgst} onChange={(ev) => setLine(i, { cgst: ev.target.value })} {...check(l.unclear, "cgst")} error={e("cgst")} />
+              <Field maxLength={TEXT_MAX.amount} label={`SGST, line ${i + 1}`} inputMode="decimal" value={l.sgst} onChange={(ev) => setLine(i, { sgst: ev.target.value })} {...check(l.unclear, "sgst")} error={e("sgst")} />
+              <Field maxLength={TEXT_MAX.amount} label={`Cess, line ${i + 1}`} inputMode="decimal" value={l.cess} onChange={(ev) => setLine(i, { cess: ev.target.value })} {...check(l.unclear, "cess")} error={e("cess")} />
 
               {stock && (
               <div className="field">
@@ -422,7 +423,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
               )}
               {stock && !l.productId && (
                 <>
-                  <Field
+                  <Field maxLength={TEXT_MAX.productCode}
                     label={`Product code, line ${i + 1}`}
                     value={l.code}
                     onChange={(ev) => setLine(i, { code: ev.target.value, codeFree: null })}
@@ -430,7 +431,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
                     error={e("code") ?? (l.codeFree === false ? "Another product already uses this code" : undefined)}
                     hint={l.codeFree === true ? "This code is free." : undefined}
                   />
-                  <Field label={`Unit code (UQC), line ${i + 1}`} value={l.uqc} onChange={(ev) => setLine(i, { uqc: ev.target.value })} placeholder="PCS, NOS, KGS…" error={e("uqc")} />
+                  <Field maxLength={TEXT_MAX.uqc} label={`Unit code (UQC), line ${i + 1}`} value={l.uqc} onChange={(ev) => setLine(i, { uqc: ev.target.value })} placeholder="PCS, NOS, KGS…" error={e("uqc")} />
                   <div className="field">
                     <label htmlFor={`cat-${i}`}>Tax category, line {i + 1}</label>
                     <select id={`cat-${i}`} value={l.category} onChange={(ev) => setLine(i, { category: ev.target.value as Category })}>

@@ -10,6 +10,7 @@ import { useFormKey } from "../../kit/formKey";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { Dialog } from "./Dialog";
 import { useRecordPayment, useRemovePayment, type Payment, type PaymentIn } from "./usePayments";
+import { TEXT_MAX } from "../../kit/limits";
 
 const MODES: { value: PaymentIn["mode"]; label: string }[] = [
   { value: "cash", label: "Cash" },
@@ -71,7 +72,7 @@ export function RecordPaymentDialog({ businessId, documentId, number, balance, i
         </>
       }
     >
-      <Field
+      <Field maxLength={TEXT_MAX.amount}
         label="Amount received (₹)"
         inputMode="decimal"
         className="num"

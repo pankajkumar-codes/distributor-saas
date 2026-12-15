@@ -4,6 +4,7 @@ import { Field } from "../../kit/Field";
 import { Dialog } from "../payments/Dialog";
 import { whatsappLink, whatsappNumber } from "../payments/reminder";
 import { emailAddress, mailLink, shareSubject, shareText, type ShareDoc } from "./share";
+import { TEXT_MAX } from "../../kit/limits";
 
 /**
  * Send to customer (#614). Kartaa sends nothing and saves nothing: each button downloads the PDF to this device and opens
@@ -63,7 +64,7 @@ export function ShareDialog({ doc, upiId, onDownload, onClose }: {
           You can change the words before sending.
         </p>
       </div>
-      <Field
+      <Field maxLength={TEXT_MAX.phone}
         label="WhatsApp number (optional)"
         inputMode="tel"
         className="num"

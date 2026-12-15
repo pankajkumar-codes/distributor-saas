@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 export type Upload = components["schemas"]["app__modules__imports__api__UploadOut"];
 export type Section = components["schemas"]["UploadStartIn"]["section"];
@@ -21,8 +22,7 @@ export const SECTIONS: { id: Section; label: string; hint: string; types: string
 export const OWN_INVOICE_TYPES = [".csv", ".xlsx", ".pdf"];
 export const ownInvoiceSection = (name: string): Section => (name.toLowerCase().endsWith(".pdf") ? "own_invoices_pdf" : "own_invoices_excel");
 export function ownInvoiceProblem(file: File): string | undefined {
-  if (!OWN_INVOICE_TYPES.some((ext) => file.name.toLowerCase().endsWith(ext))) return "Choose a CSV, Excel or PDF file.";
-  return file.size === 0 ? "That file is empty." : undefined;
+  return fileProblem(file, { maxBytes: FILE_MAX.file, endings: OWN_INVOICE_TYPES, typeWords: "a CSV, Excel or PDF file" });
 }
 
 type Choice = (typeof SECTIONS)[number];

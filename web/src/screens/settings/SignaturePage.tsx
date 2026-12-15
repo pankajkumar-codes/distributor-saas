@@ -16,6 +16,7 @@ import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { MAX_H, MAX_W, canvasToImage, fileToImage } from "./signatureImage";
 import { FilePicker } from "../../kit/FilePicker";
+import { pictureProblem } from "../../kit/limits";
 
 type SignatureOut = components["schemas"]["SignatureOut"];
 
@@ -151,6 +152,9 @@ export function SignaturePage() {
     setProblem(null);
     setPicked(null);
     if (!file) return;
+    // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
+    const wrong = await pictureProblem(file, "signature");
+    if (wrong) return setProblem(wrong);
     const image = await fileToImage(file);
     if (image) setPicked(image);
     else setProblem("Use a PNG or JPG picture of your signature, under 100 KB once fitted.");

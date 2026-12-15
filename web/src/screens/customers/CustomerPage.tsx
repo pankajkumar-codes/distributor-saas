@@ -19,6 +19,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { NoAccess } from "../../kit/NoAccess";
 import { useFormKey } from "../../kit/formKey";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Customer = components["schemas"]["CustomerOut"];
 export type Values = { name: string; gstin: string; credit_days: string; same: boolean; billing: Address; delivery: Address };
@@ -246,8 +247,8 @@ export function CustomerPage() {
   const details = (
     <fieldset disabled={!canEdit} className="plain cols2">
       <section className="panel pad" aria-label="Customer details">
-        <Field label="Name" value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} hint={theirHint("name")} error={errorFor("name")} />
-        <Field
+        <Field maxLength={TEXT_MAX.name} label="Name" value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} hint={theirHint("name")} error={errorFor("name")} />
+        <Field maxLength={TEXT_MAX.gstinTyped}
           label="GSTIN (optional)"
           autoCapitalize="characters"
           value={values.gstin}
@@ -255,7 +256,7 @@ export function CustomerPage() {
           hint={theirHint("gstin") ?? warningFor("gstin") ?? "Leave blank for an unregistered buyer. We check the format only, not registration."}
           error={errorFor("gstin")}
         />
-        <Field
+        <Field maxLength={4}
           label="Credit days"
           inputMode="numeric"
           value={values.credit_days}

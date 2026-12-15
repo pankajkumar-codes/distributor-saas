@@ -1,6 +1,7 @@
 import type { components } from "../api/schema";
 import { Field } from "./Field";
 import { SelectField } from "./SelectField";
+import { TEXT_MAX } from "./limits";
 
 export const ADDRESS_PARTS = ["line1", "line2", "city", "pin", "state_code"] as const;
 export type Address = Record<(typeof ADDRESS_PARTS)[number], string>;
@@ -34,12 +35,12 @@ export function AddressFields(props: {
       <legend>{props.legend}</legend>
       {props.hint && <p className="hint">{props.hint}</p>}
       <div className={props.compact ? "f2" : undefined}>
-        <Field label="Address line 1" value={value.line1} onChange={set("line1")} error={errorFor("line1")} />
-        <Field label="Address line 2" value={value.line2} onChange={set("line2")} error={errorFor("line2")} />
+        <Field maxLength={TEXT_MAX.addressLine} label="Address line 1" value={value.line1} onChange={set("line1")} error={errorFor("line1")} />
+        <Field maxLength={TEXT_MAX.addressLine} label="Address line 2" value={value.line2} onChange={set("line2")} error={errorFor("line2")} />
       </div>
       <div className={props.compact ? "f2" : undefined}>
-        <Field label="City or town" value={value.city} onChange={set("city")} error={errorFor("city")} />
-        <Field label="PIN code" inputMode="numeric" value={value.pin} onChange={set("pin")} error={errorFor("pin")} />
+        <Field maxLength={TEXT_MAX.city} label="City or town" value={value.city} onChange={set("city")} error={errorFor("city")} />
+        <Field maxLength={TEXT_MAX.pin} label="PIN code" inputMode="numeric" value={value.pin} onChange={set("pin")} error={errorFor("pin")} />
       </div>
       <SelectField label="State" options={props.states} value={value.state_code} onChange={set("state_code")} hint={props.stateHint} error={errorFor("state_code")} />
     </fieldset>

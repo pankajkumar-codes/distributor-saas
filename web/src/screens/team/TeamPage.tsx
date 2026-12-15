@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Field } from "../../kit/Field";
+import { TEXT_MAX } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
@@ -157,7 +158,7 @@ function MemberRow({ businessId, m, viewerIsOwner }: { businessId: string; m: Me
             setActive.mutate({ userId: m.user_id, active: !active, reason: reason.trim() }, { onSuccess: () => { setAsking(false); setReason(""); } });
           }}
         >
-          <Field label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
+          <Field maxLength={TEXT_MAX.longReason} label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
           <Button type="submit" busy={setActive.isPending} disabled={!reason.trim()}>
             {active ? "Deactivate" : "Reactivate"}
           </Button>{" "}

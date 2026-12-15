@@ -25,6 +25,7 @@ import { useGstRates } from "./useGstRates";
 import { NoAccess } from "../../kit/NoAccess";
 import { useFormKey } from "../../kit/formKey";
 import { useSingleFlight } from "../../kit/singleFlight";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Detail = components["schemas"]["ProductDetailOut"];
 type Category = components["schemas"]["ProductIn"]["tax_category"];
@@ -359,9 +360,9 @@ export function ProductPage() {
       <fieldset disabled={!canEdit} className="plain">
         <div className="cols2">
           <section className="panel pad" aria-label="Product details">
-            <Field label="Name" value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
+            <Field maxLength={TEXT_MAX.name} label="Name" value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
             <div className="f2">
-              <Field label="Product code" value={values.code} onChange={set("code")} hint={hint("code")} error={errorFor("code")} />
+              <Field maxLength={TEXT_MAX.productCode} label="Product code" value={values.code} onChange={set("code")} hint={hint("code")} error={errorFor("code")} />
               <SelectField
                 label="Unit"
                 placeholder={units.isPending ? "Loading units…" : "Choose…"}
@@ -381,15 +382,15 @@ export function ProductPage() {
               </Banner>
             )}
             <div className="f2">
-              <Field label="HSN (optional)" inputMode="numeric" value={values.hsn} onChange={set("hsn")} hint={theirs("hsn")} describedBy="hsn-note" error={errorFor("hsn")} />
-              <Field label="Barcode (optional)" value={values.barcode} onChange={set("barcode")} hint={hint("barcode")} error={errorFor("barcode")} />
+              <Field maxLength={TEXT_MAX.hsn} label="HSN (optional)" inputMode="numeric" value={values.hsn} onChange={set("hsn")} hint={theirs("hsn")} describedBy="hsn-note" error={errorFor("hsn")} />
+              <Field maxLength={TEXT_MAX.barcode} label="Barcode (optional)" value={values.barcode} onChange={set("barcode")} hint={hint("barcode")} error={errorFor("barcode")} />
             </div>
             {/* A warning about the HSN takes this full-width line, so the form still fits one screen. */}
             <p id="hsn-note" className="hint row-note">
               {warningFor("hsn") ?? "HSN: digits only. Needed before invoicing a buyer with a GSTIN; ask your CA if unsure."}
             </p>
             <div className="f2">
-              <Field
+              <Field maxLength={TEXT_MAX.amount}
                 label="MRP per unit, incl. GST (₹)"
                 inputMode="decimal"
                 value={values.mrp}
@@ -398,7 +399,7 @@ export function ProductPage() {
                 describedBy="mrp-note"
                 error={errorFor("mrp")}
               />
-              <Field
+              <Field maxLength={TEXT_MAX.amount}
                 label="Sale rate per unit, excluding GST (₹)"
                 inputMode="decimal"
                 value={values.sale_rate}

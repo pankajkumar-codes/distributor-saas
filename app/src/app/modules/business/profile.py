@@ -149,7 +149,7 @@ class ProfilePatch(BaseModel):
     trade_name: str | None = Field(default=None, max_length=200)
     address: Address | None = None
     einvoice_history: Literal["no", "yes", "not_sure"] | None = None
-    business_types: list[BusinessType] | None = None  # null or [] clears it
+    business_types: list[BusinessType] | None = Field(default=None, max_length=10)  # null or [] clears it
     business_type: Literal["distributor", "retail"] | None = None  # deprecated: use business_types
 
 

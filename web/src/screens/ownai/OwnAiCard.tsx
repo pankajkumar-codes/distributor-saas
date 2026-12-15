@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { Banner } from "../../kit/Banner";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { Panel } from "../filing/ledger";
 import { shrinkPhoto } from "../purchases/shrinkPhoto";
 import { useAiFiles, useOpenAiDrafts, useOwnAiStatus, useSendAiFile } from "./useOwnAi";
@@ -20,7 +22,14 @@ export function OwnAiCard({ businessId, canUpload }: Props) {
   const files = useAiFiles(businessId, on);
   const drafts = useOpenAiDrafts(businessId, on);
   const send = useSendAiFile(businessId);
+  const [pickProblem, setPickProblem] = useState<string>();
   if (!on) return null;
+  // #738: an empty or too-big file is refused here, before anything is sent; the server checks again.
+  const sendChecked = (file: File) => {
+    const wrong = fileProblem(file, { maxBytes: FILE_MAX.file });
+    setPickProblem(wrong);
+    if (!wrong) send.mutate(file);
+  };
   const reading = files.data?.filter((f) => f.status === "pending" || f.status === "received") ?? [];
   const rejected = files.data?.filter((f) => f.status === "rejected").slice(0, 3) ?? [];
   const waiting = drafts.data ?? [];
@@ -43,7 +52,7 @@ export function OwnAiCard({ businessId, canUpload }: Props) {
             onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) send.mutate(await shrinkPhoto(file));
+              if (file) sendChecked(await shrinkPhoto(file));
             }}
           />
           <label className="btn btn-secondary" htmlFor="own-ai-camera">
@@ -59,10 +68,11 @@ export function OwnAiCard({ businessId, canUpload }: Props) {
             onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (file) send.mutate(await shrinkPhoto(file));
+              if (file) sendChecked(await shrinkPhoto(file));
             }}
           />
           {send.isPending && <p aria-busy="true">Sending…</p>}
+          {pickProblem && <Banner tone="error">{pickProblem}</Banner>}
           {send.error && <Banner tone="error">{errorText(send.error)}</Banner>}
         </div>
       )}

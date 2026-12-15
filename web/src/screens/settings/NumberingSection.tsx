@@ -165,6 +165,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                           <input
                             aria-label="First invoice number this financial year"
                             inputMode="numeric"
+                            maxLength={6}
                             value={e.first}
                             disabled={!canEdit}
                             aria-invalid={firstProblem ? true : undefined}

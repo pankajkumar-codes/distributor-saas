@@ -7,6 +7,7 @@ import type { components } from "../../api/schema";
 import { formatRupees } from "../../format/money";
 import { useDebounced } from "../../kit/useDebounced";
 import { gstText, hsnText } from "./lineFacts";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Customer = components["schemas"]["CustomerOut"];
 type Product = components["schemas"]["ProductOut"];
@@ -46,7 +47,7 @@ function Picker<T extends { id: string }>({ label, placeholder, error, onPick, n
   const open = text.trim().length > 0 && q.length > 0;
   return (
     <div className="pick">
-      <input
+      <input maxLength={TEXT_MAX.search}
         id={id}
         className="inp"
         type="search"

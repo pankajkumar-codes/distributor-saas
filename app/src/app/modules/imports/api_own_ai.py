@@ -10,7 +10,7 @@ permissions as the other uploads: owner and admin upload and confirm (`uploads.c
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi import status as http
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
@@ -182,7 +182,7 @@ def _draft_out(d: own_ai.Draft) -> OwnAiDraftOut:
 
 
 @router.get("/b/{business_id}/own-ai-drafts", response_model=OwnAiDraftsOut, dependencies=VIEW)
-def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: str | None = None,
+def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: Annotated[str | None, Query(max_length=64)] = None,
                 open_only: bool = False):
     found, more = own_ai.list_drafts(uow, page.limit, page.offset, None if file_id is None else parse_id(file_id),
                                      open_only)

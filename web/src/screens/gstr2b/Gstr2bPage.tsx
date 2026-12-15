@@ -14,6 +14,7 @@ import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { useGstr2bOverview, useGstr2bReport, useSendGstr2b, type Bill, type Report, type Result } from "./useGstr2b";
 import { FilePicker } from "../../kit/FilePicker";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-07" as "Jul 2026". */
@@ -65,6 +66,7 @@ export function Gstr2bPage() {
   const allowed = Boolean(business && canViewUploads(business.role));
   const overview = useGstr2bOverview(businessId, allowed);
   const send = useSendGstr2b(businessId);
+  const [pickProblem, setPickProblem] = useState<string>();
   const periods = overview.data?.periods ?? [];
   const period = params.get("period") ?? periods[0]?.period ?? null;
   const report = useGstr2bReport(businessId, periods.some((p) => p.period === period) ? period : null);
@@ -110,8 +112,10 @@ export function Gstr2bPage() {
                 disabled={send.isPending}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) send.mutate(file, { onSuccess: () => setParams({}, { replace: true }) });
                   e.target.value = "";
+                  const wrong = file && fileProblem(file, { maxBytes: FILE_MAX.file, endings: [".json"], typeWords: "the GSTR-2B JSON file" });
+                  setPickProblem(wrong || undefined);
+                  if (file && !wrong) send.mutate(file, { onSuccess: () => setParams({}, { replace: true }) });
                 }}
               />
               <p className="hint">
@@ -120,6 +124,7 @@ export function Gstr2bPage() {
               </p>
               {send.isPending && <p aria-busy="true">Sending…</p>}
               {reading && <p aria-busy="true">Reading {latestUpload.file_name}…</p>}
+              {pickProblem && <Banner tone="error">{pickProblem}</Banner>}
               {send.error && <Banner tone="error">{errorText(send.error)}</Banner>}
               {latestUpload?.status === "rejected" && (
                 <Banner tone="error">

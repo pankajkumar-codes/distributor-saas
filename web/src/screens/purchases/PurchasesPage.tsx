@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { canPrepareReturns, canUpload, canViewUploads } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
@@ -111,6 +113,13 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
   const drafts = useOpenDrafts(businessId, purpose);
   const confirmed = useConfirmedPurchases(businessId, purpose);
   const send = useSendPurchaseFile(businessId, purpose);
+  const [pickProblem, setPickProblem] = useState<string>();
+  // #738: an empty or too-big file is refused here, before anything is sent; the server checks again.
+  const sendChecked = (file: File) => {
+    const wrong = fileProblem(file, { maxBytes: FILE_MAX.file });
+    setPickProblem(wrong);
+    if (!wrong) send.mutate(file);
+  };
   const notRead = files.data?.filter((f) => f.status === "rejected" || f.status === "pending" || f.status === "received") ?? [];
   const inputId = `purchase-file-${purpose}`;
   return (
@@ -125,8 +134,8 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
               disabled={send.isPending}
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) send.mutate(file);
                 e.target.value = "";
+                if (file) sendChecked(file);
               }}
             />
             {/* #595: opens the camera on a phone and in the Android app; on a computer it picks a picture. */}
@@ -143,11 +152,12 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) send.mutate(await shrinkPhoto(file));
+                if (file) sendChecked(await shrinkPhoto(file));
               }}
             />
             <p className="hint">{UPLOAD_TEXT[purpose].hint}</p>
             {send.isPending && <p aria-busy="true">Sending…</p>}
+            {pickProblem && <Banner tone="error">{pickProblem}</Banner>}
             {send.error && <Banner tone="error">{errorText(send.error)}</Banner>}
           </div>
         </section>

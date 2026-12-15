@@ -20,6 +20,7 @@ import { TopBar } from "../../kit/TopBar";
 import { LedgerHead } from "../filing/ledger";
 import { AddToReturns } from "./AddToReturns";
 import { useDecide, useHeldRows, useRun, type Action, type HeldRow } from "./useHeldRows";
+import { TEXT_MAX } from "../../kit/limits";
 
 const NOTE_MAX = 500;
 /** The server's own sentence for a refused decision (its rules are written in plain words); the generic text for anything else. */
@@ -333,7 +334,7 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
           {action === "pick_state" && (
             <SelectField label="Place of supply" placeholder="Choose a state…" options={stateOptions(states)} value={value} onChange={(e) => setValue(e.target.value)} error={fieldErr("value")} />
           )}
-          {action === "enter_hsn" && <Field label="HSN" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} hint="4, 6 or 8 digits." error={fieldErr("value")} />}
+          {action === "enter_hsn" && <Field maxLength={TEXT_MAX.hsn} label="HSN" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} hint="4, 6 or 8 digits." error={fieldErr("value")} />}
           <Field label="Note (why)" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} error={fieldErr("note")} />
           <p className="hint">{offered.effect_note}</p>
           {err && !err.field && <Banner tone="error">{said(err)}</Banner>}

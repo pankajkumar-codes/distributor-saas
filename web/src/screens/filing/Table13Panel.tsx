@@ -5,6 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Code, Panel } from "./ledger";
 import { NATURES, problem, toBody, toDraft, useConfirmTable13, useTable13, type Draft, type Table13 } from "./table13";
+import { TEXT_MAX } from "../../kit/limits";
 
 const SOURCE: Record<string, string> = { own_live: "Your invoices here", uploaded_own: "Your uploaded invoices", marketplace: "Marketplace", manual: "Added by you" };
 
@@ -74,10 +75,10 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
                     </td>
                     <td data-label="To">{r.manual ? <input aria-label={`To, ${name}`} value={r.to_no} maxLength={16} onChange={(e) => edit(r.key, { to_no: e.target.value })} /> : r.to_no}</td>
                     <td data-label="Total issued">
-                      <input aria-label={`Total issued, ${name}`} inputMode="numeric" value={r.total} onChange={(e) => edit(r.key, { total: e.target.value })} />
+                      <input maxLength={TEXT_MAX.amount} aria-label={`Total issued, ${name}`} inputMode="numeric" value={r.total} onChange={(e) => edit(r.key, { total: e.target.value })} />
                     </td>
                     <td data-label="Cancelled">
-                      <input aria-label={`Cancelled, ${name}`} inputMode="numeric" value={r.cancelled} onChange={(e) => edit(r.key, { cancelled: e.target.value })} />
+                      <input maxLength={TEXT_MAX.amount} aria-label={`Cancelled, ${name}`} inputMode="numeric" value={r.cancelled} onChange={(e) => edit(r.key, { cancelled: e.target.value })} />
                     </td>
                     <td data-label="Net issued" className="r num">{net}</td>
                     <td data-label="Count it">

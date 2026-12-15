@@ -20,6 +20,7 @@ import { SetupFrame, SetupTitle } from "./SetupFrame";
 import { PlatformsSection } from "./PlatformsSection";
 import { BAND_OPTIONS } from "../onboarding/BusinessPage";
 import { warningText } from "../onboarding/warnings";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Profile = components["schemas"]["ProfileOut"];
 type Updated = { profile: Profile; warnings: string[] };
@@ -325,14 +326,14 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
                 label: "Name and address",
                 panel: (
                   <fieldset disabled={!canEdit} className="plain">
-            <Field
+            <Field maxLength={TEXT_MAX.name}
               label="Legal name"
               value={values.legal_name}
               onChange={(e) => edit({ ...values, legal_name: e.target.value })}
               hint={theirHint("legal_name") ?? "As on your GST registration."}
               error={errorFor("legal_name")}
             />
-            <Field
+            <Field maxLength={TEXT_MAX.name}
               label="Trade name (optional)"
               value={values.trade_name}
               onChange={(e) => edit({ ...values, trade_name: e.target.value })}
