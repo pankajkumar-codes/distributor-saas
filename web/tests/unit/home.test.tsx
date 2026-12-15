@@ -239,7 +239,7 @@ describe("Home", () => {
     expect(within(nav).getByRole("link", { name: "Upload your reports" })).toHaveAttribute("href", "/b/b-1/uploads");
     expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/b/b-1/settings");
     expect(within(nav).getAllByRole("link", { current: "page" })).toHaveLength(1);
-    expect(screen.getByText("VE")).toBeInTheDocument(); // brand tile initials, hidden from the accessibility tree
+    expect(screen.getByRole("link", { name: "Kartaa home" })).toHaveAttribute("href", "/b/b-1/home"); // Look C: the Kartaa mark beside the business (#737)
   });
 
   it("marks only Your GST filing on the filing page, though GSTR-1 and GSTR-3B fall back to it", async () => {

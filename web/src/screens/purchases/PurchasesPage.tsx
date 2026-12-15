@@ -15,6 +15,7 @@ import { NoAccess } from "../../kit/NoAccess";
 import { shrinkPhoto } from "./shrinkPhoto";
 import { Loading } from "../../kit/Loading";
 import { useGstr2bAvailable } from "../gstr2b/useGstr2b";
+import { FilePicker } from "../../kit/FilePicker";
 
 const PURPOSES: Purpose[] = ["resale", "business_use"];
 const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
@@ -118,9 +119,8 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
         <section className="panel pad" aria-label="Upload">
           <div className="field upload-box">
             <label htmlFor={inputId}>{UPLOAD_TEXT[purpose].label}</label>
-            <input
+            <FilePicker
               id={inputId}
-              type="file"
               accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/*"
               disabled={send.isPending}
               onChange={(e) => {

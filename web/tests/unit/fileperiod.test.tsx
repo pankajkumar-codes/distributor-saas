@@ -66,10 +66,10 @@ describe("file from your own invoices", () => {
   });
 
   it("opens the button once both checks stand, and takes the person to the return", async () => {
+    // The page opens on the newest finished month (#737), so the gate is asked for it straight away.
+    server.reply(`GET ${B}/period-gate`, { status: 200, body: gate() });
     open();
     await screen.findByLabelText("Month");
-    server.reply(`GET ${B}/period-gate`, { status: 200, body: gate() });
-    choose(finished.start);
     const first = await screen.findByLabelText(/uploaded all my purchase invoices/);
     expect(screen.getByRole("button", { name: "Get my GSTR-1 file" })).toBeDisabled();
     server.reply(`PUT ${B}/period-gate`, {
@@ -103,25 +103,25 @@ describe("file from your own invoices", () => {
   });
 
   it("says to confirm again when the records changed after a confirmation", async () => {
-    open();
-    await screen.findByLabelText("Month");
+    // The page opens on the newest finished month (#737), so the gate is asked for it straight away.
     server.reply(`GET ${B}/period-gate`, {
       status: 200,
       body: gate({ reasons: ["purchases_uploaded_stale", "invoices_in_portal_missing"], confirmations: [{ item: "purchases_uploaded", confirmed: true, stale: true, at: "2026-11-18T10:00:00Z" }, { item: "invoices_in_portal", confirmed: false, stale: false, at: null }] }),
     });
-    choose(finished.start);
+    open();
+    await screen.findByLabelText("Month");
     expect(await screen.findByText(/changed after you confirmed/)).toBeInTheDocument();
     expect(screen.getByLabelText(/uploaded all my purchase invoices/)).not.toBeChecked();
   });
 
   it("lists the marketplace files still missing and links to the uploads page", async () => {
-    open();
-    await screen.findByLabelText("Month");
+    // The page opens on the newest finished month (#737), so the gate is asked for it straight away.
     server.reply(`GET ${B}/period-gate`, {
       status: 200,
       body: gate({ reasons: ["platform_files_missing"], platform_files: [{ platform: "amazon", missing_months: [finished.start.slice(0, 7)] }] }),
     });
-    choose(finished.start);
+    open();
+    await screen.findByLabelText("Month");
     expect(await screen.findByRole("row", { name: /^Amazon [A-Z][a-z]{2} \d{4} No file yet/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Upload it" })).toHaveAttribute("href", "/b/b-1/uploads");
     expect(screen.getByText("Add the files of the marketplaces you sell on, or say there were no sales.")).toBeInTheDocument();
@@ -136,10 +136,10 @@ describe("file from your own invoices", () => {
   });
 
   it("shows the due date only when the server confirms it, and says what is upcoming", async () => {
+    // The page opens on the newest finished month (#737), so the gate is asked for it straight away.
+    server.reply(`GET ${B}/period-gate`, { status: 200, body: gate({ due_date: "2026-11-11", due_dates: "11 Nov" }) });
     open();
     await screen.findByLabelText("Month");
-    server.reply(`GET ${B}/period-gate`, { status: 200, body: gate({ due_date: "2026-11-11", due_dates: "11 Nov" }) });
-    choose(finished.start);
     expect(await screen.findByText(/Due date: 11-Nov-2026/)).toBeInTheDocument();
     expect(screen.queryByText("Upcoming")).toBeNull(); // locking and marking filed are on this page now
   });

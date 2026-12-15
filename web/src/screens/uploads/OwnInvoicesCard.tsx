@@ -9,6 +9,7 @@ import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
+import { FilePicker } from "../../kit/FilePicker";
 
 type Props = { businessId: string; label: string; hint: string; canUpload: boolean; note?: ReactNode };
 
@@ -88,10 +89,10 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
         <form onSubmit={submit} noValidate className="drop">
           <div className="field">
             <label htmlFor={`${id}-file`}>{uploads.length > 0 ? "Add more files" : "Choose files"}</label>
-            <input
+            <FilePicker
               ref={input}
+              button={uploads.length > 0 ? "Add more files" : "Choose files"}
               id={`${id}-file`}
-              type="file"
               multiple
               accept={OWN_INVOICE_TYPES.join(",")}
               aria-invalid={problems.length > 0 ? true : undefined}
