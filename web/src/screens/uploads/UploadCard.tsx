@@ -4,10 +4,11 @@ import { errorText } from "../../api/errors";
 import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
-import { acceptFor, settled, sectionChip, statusText, wrongType, SECTIONS, type Section, type Upload } from "./sections";
+import { acceptFor, settled, sectionChip, statusText, SECTIONS, type Section, type Upload } from "./sections";
 import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { useStartUpload, useUpload, useUploads } from "./useUpload";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 type Props = {
   businessId: string;
@@ -43,7 +44,8 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
     start.reset();
     start.newChoice(); // a different file is a different upload
     setFile(picked ?? null);
-    setProblem(picked && wrongType(choice, picked.name) ? `Choose ${choice.typeWords}.` : picked && picked.size === 0 ? "That file is empty." : undefined);
+    // #738: the type, an empty file and the size, before anything is sent; the server checks all three again.
+    setProblem(picked ? fileProblem(picked, { maxBytes: FILE_MAX.file, endings: choice.types, typeWords: choice.typeWords }) : undefined);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();

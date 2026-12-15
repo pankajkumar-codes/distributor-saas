@@ -10,6 +10,7 @@ import { finished, useJob } from "../../api/useJob";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { canEditCatalog } from "../../auth/roles";
 import { Banner } from "../../kit/Banner";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
@@ -39,6 +40,7 @@ export function ImportPage() {
   const queryClient = useQueryClient();
   const path = { business_id: businessId };
   const [file, setFile] = useState<File | null>(null);
+  const [pickProblem, setPickProblem] = useState<string>();
   const startKey = useRef(crypto.randomUUID()); // one per chosen file
   const [applyChanges, setApplyChanges] = useState(true);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -234,12 +236,23 @@ export function ImportPage() {
                 id="import-file"
                 type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                aria-invalid={pickProblem ? true : undefined}
+                aria-describedby={pickProblem ? "import-file-problem" : undefined}
                 onChange={(e) => {
                   startKey.current = crypto.randomUUID();
                   start.reset();
-                  setFile(e.target.files?.[0] ?? null);
+                  const picked = e.target.files?.[0] ?? null;
+                  // #738: the type, an empty file and the size, before anything is sent; the server checks all three again.
+                  const wrong = picked ? fileProblem(picked, { maxBytes: FILE_MAX.productImport, endings: [".csv", ".xlsx"], typeWords: "a CSV or Excel (.xlsx) file" }) : undefined;
+                  setPickProblem(wrong);
+                  setFile(wrong ? null : picked);
                 }}
               />
+              {pickProblem && (
+                <p id="import-file-problem" className="error">
+                  {pickProblem}
+                </p>
+              )}
             </div>
             {start.error && (
               <Banner tone="error">

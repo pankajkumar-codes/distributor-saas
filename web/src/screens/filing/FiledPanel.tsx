@@ -10,6 +10,7 @@ import { FileResult } from "./ExportPanel";
 import { useChanges, useClearSubmitted, useLockFile, useMarkFiled, useMarkSubmitted, useUnlock } from "./export";
 import { Panel } from "./ledger";
 import type { ReturnDetail } from "./returns";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Instance = ReturnDetail["instance"];
 
@@ -76,7 +77,7 @@ function MarkFiled({ businessId, instance }: { businessId: string; instance: Ins
             This return is not the same as the file you took. If you filed something different on the portal, say why and we will lock the return with that written down. Otherwise make the file again above.
           </Banner>
           <Difference businessId={businessId} instanceId={instance.instance_id} />
-          <Field label="Why is what you filed different?" value={reason} onChange={(e) => setReason(e.target.value)} error={fieldError("accept_changed")} />
+          <Field maxLength={TEXT_MAX.reason} label="Why is what you filed different?" value={reason} onChange={(e) => setReason(e.target.value)} error={fieldError("accept_changed")} />
         </>
       )}
       {mark.isError && !differs && !mark.error.field && <Banner tone="error">{errorText(mark.error)}</Banner>}
@@ -113,7 +114,7 @@ function Submitted({ businessId, instance }: { businessId: string; instance: Ins
               clear.mutate(reason.trim(), { onSuccess: () => setClearing(false) });
             }}
           >
-            <Field label="Why are you taking back the submitted mark?" value={reason} onChange={(e) => setReason(e.target.value)} hint="Its invoices go back into the quarterly GSTR-1." error={clear.isError && clear.error.field === "reason" ? errorText(clear.error) : undefined} />
+            <Field maxLength={TEXT_MAX.reason} label="Why are you taking back the submitted mark?" value={reason} onChange={(e) => setReason(e.target.value)} hint="Its invoices go back into the quarterly GSTR-1." error={clear.isError && clear.error.field === "reason" ? errorText(clear.error) : undefined} />
             {clear.isError && clear.error.field !== "reason" && <Banner tone="error">{errorText(clear.error)}</Banner>}
             <Button type="submit" variant="secondary" className="btn-sm" busy={clear.isPending} disabled={!reason.trim()}>
               Take back the submitted mark
@@ -196,7 +197,7 @@ function Locked({ businessId, instance, role }: { businessId: string; instance: 
               unlock.mutate(reason.trim());
             }}
           >
-            <Field label="Why are you unlocking this return?" value={reason} onChange={(e) => setReason(e.target.value)} hint="For example, the portal asked you to file again. Your earlier file and ARN are kept." />
+            <Field maxLength={TEXT_MAX.reason} label="Why are you unlocking this return?" value={reason} onChange={(e) => setReason(e.target.value)} hint="For example, the portal asked you to file again. Your earlier file and ARN are kept." />
             {unlock.isError && <Banner tone="error">{errorText(unlock.error)}</Banner>}
             <Button type="submit" busy={unlock.isPending} disabled={!reason.trim()}>
               Unlock this return

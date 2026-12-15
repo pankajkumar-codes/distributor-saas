@@ -5,6 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
+import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 type Props = { businessId: string; bundleId: string | null; onBundle: (id: string | null) => void };
 
@@ -111,7 +112,7 @@ function StartForm({ businessId, onBundle }: { businessId: string; onBundle: (id
             key.current = crypto.randomUUID();
             setFile(picked);
             setError(undefined);
-            setProblem(!picked ? undefined : !picked.name.toLowerCase().endsWith(".zip") ? "That isn't a zip file." : picked.size === 0 ? "That file is empty." : undefined);
+            setProblem(picked ? fileProblem(picked, { maxBytes: FILE_MAX.zip, endings: [".zip"], typeWords: "a zip file" }) : undefined);
           }}
         />
         {problem && (

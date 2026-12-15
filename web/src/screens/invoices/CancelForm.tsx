@@ -8,6 +8,7 @@ import { useFormKey } from "../../kit/formKey";
 import { RadioGroup } from "../../kit/RadioGroup";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { useCancelInvoice, type CancelIn } from "./useCredit";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Reason = CancelIn["reason"];
 const words = (e: ApiError) => e.fix ?? (e.status === 422 && e.message ? e.message : errorText(e));
@@ -60,7 +61,7 @@ export function CancelForm({ businessId, documentId, number, onCancelled }: { bu
               <p className="hint">If they were delivered, the sale happened: use a credit note instead.</p>
             </>
           ) : (
-            <Field
+            <Field maxLength={TEXT_MAX.invoiceNumber}
               label="The invoice you are keeping"
               value={duplicateOf}
               onChange={(e) => setDuplicateOf(e.target.value)}

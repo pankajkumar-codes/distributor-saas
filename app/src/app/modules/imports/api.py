@@ -247,7 +247,8 @@ def get_run(run_id: str, uow: BusinessUoW):
 
 @router.get("/b/{business_id}/runs/{run_id}/rows", response_model=RowsOut, dependencies=VIEW)
 def list_rows(run_id: str, uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)],
-              clock: Annotated[Clock, Depends(get_clock)], status: str | None = None):
+              clock: Annotated[Clock, Depends(get_clock)],
+              status: Annotated[str | None, Query(max_length=32)] = None):
     found, more = runs.list_rows(uow, parse_id(run_id), status, page.limit, page.offset, clock.today())
     return RowsOut(has_more=more, rows=[_row_out(r) for r in found])
 
@@ -264,8 +265,8 @@ class ResolveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: ACTIONS
-    note: str
-    value: str | None = None  # the HSN or the state code, for `enter_hsn` and `pick_state`
+    note: Annotated[str, Field(max_length=1000)]  # outer guard (#739); runs.resolve says "500 characters" in words
+    value: Annotated[str | None, Field(max_length=10)] = None  # the HSN or the state code, for `enter_hsn` and `pick_state`
 
 
 @router.post("/b/{business_id}/rows/{row_id}/resolve", response_model=RowOut, dependencies=CREATE)
@@ -321,7 +322,7 @@ def confirm_check(run_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends
 class ChangedChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    row_id: str
+    row_id: Annotated[str, Field(max_length=64)]
     choice: Literal["accept", "skip"]
 
 

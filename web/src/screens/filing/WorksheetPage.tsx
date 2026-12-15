@@ -17,6 +17,7 @@ import { NoAccess } from "../../kit/NoAccess";
 import { Loading } from "../../kit/Loading";
 import { useReturnRow } from "./guideShared";
 import { LedgerHead, Panel, amountOrDash, useTab } from "./ledger";
+import { TEXT_MAX } from "../../kit/limits";
 
 /** The server fills state/UT tax from central tax on those rows, so only the typed boxes are kept and sent back. */
 const typedOnly = (entries: Record<string, string>) => {
@@ -101,7 +102,7 @@ function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: stri
         const error = e?.field === name || (r.copy && h === "cgst" && e?.field === `${table.id}.${r.key}.sgst`) ? (e.fix ?? e.message) : undefined;
         return (
           <td key={h} className="r">
-            <input
+            <input maxLength={TEXT_MAX.amount}
               aria-label={boxLabel(h, r.label, r.copy)}
               inputMode="decimal"
               autoComplete="off"

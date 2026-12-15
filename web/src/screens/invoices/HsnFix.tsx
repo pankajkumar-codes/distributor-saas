@@ -6,6 +6,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Product = components["schemas"]["ProductOut"];
 
@@ -95,7 +96,7 @@ function ProductFieldFix({ businessId, productId, productName, onSaved, field }:
 
   return (
     <div role="group" className="hsn-fix" aria-label={`Fix ${isHsn ? "HSN" : "MRP"} for ${productName}`}>
-      <Field
+      <Field maxLength={isHsn ? TEXT_MAX.hsn : TEXT_MAX.amount}
         label={isHsn ? `HSN for ${productName}` : `MRP per unit, incl. GST, for ${productName} (₹)`}
         value={value}
         inputMode={isHsn ? "numeric" : "decimal"}

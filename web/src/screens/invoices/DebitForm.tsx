@@ -11,6 +11,7 @@ import { SelectField } from "../../kit/SelectField";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { useCreateDebitNote, type CreditState, type DebitNoteIn } from "./useCredit";
 import type { Document } from "./useFinalize";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Reason = DebitNoteIn["reason"];
 const words = (e: ApiError) => e.fix ?? (e.status === 422 && e.message ? e.message : errorText(e));
@@ -82,7 +83,7 @@ export function DebitForm({ businessId, documentId, state, onDone }: { businessI
                         {noQty ? (
                           <span className="hint">No quantity</span>
                         ) : (
-                          <input
+                          <input maxLength={TEXT_MAX.amount}
                             className="qty num"
                             inputMode="decimal"
                             placeholder="0"

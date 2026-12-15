@@ -4,6 +4,7 @@ import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Dialog } from "./Dialog";
 import { reminderText, whatsappLink, whatsappNumber, type ReminderInvoice } from "./reminder";
+import { TEXT_MAX } from "../../kit/limits";
 
 /**
  * Send a reminder on WhatsApp (mocks v1 D, #599 W-1 to W-3). Kartaa sends nothing and stores nothing: Open WhatsApp
@@ -54,7 +55,7 @@ export function ReminderDialog({ customer, business, invoices, owed, upiId, onCl
           You can change the words before sending.
         </p>
       </div>
-      <Field
+      <Field maxLength={TEXT_MAX.phone}
         label="WhatsApp number (optional)"
         inputMode="tel"
         className="num"

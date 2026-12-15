@@ -14,6 +14,7 @@ import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
 import { isoDate } from "../purchases/ReviewPage";
 import { PRACTICE_READER, checkInvoice, useAiDraft, useConfirmAiDraft, useSetAsideAiDraft, type AiDraft, type CheckOut, type Confirmed, type InvoiceIn } from "./useOwnAi";
+import { TEXT_MAX } from "../../kit/limits";
 
 const DOC_TYPES = ["Invoice", "Credit note", "Debit note"] as const;
 type DocType = (typeof DOC_TYPES)[number];
@@ -221,14 +222,14 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: AiD
                 ))}
               </select>
             </div>
-            <Field label="Invoice number" {...unclearProps(headUnclear, "doc_number")} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} error={headFinding("doc_number")} />
+            <Field maxLength={TEXT_MAX.docNumber} label="Invoice number" {...unclearProps(headUnclear, "doc_number")} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} error={headFinding("doc_number")} />
             <Field label="Invoice date" {...unclearProps(headUnclear, "doc_date")} type="date" value={head.date} onChange={(e) => setHead({ ...head, date: e.target.value })} error={headFinding("doc_date")} />
-            <Field label="Buyer GSTIN (if registered)" {...unclearProps(headUnclear, "buyer_gstin")} value={head.buyer} onChange={(e) => setHead({ ...head, buyer: e.target.value })} error={headFinding("buyer_gstin")} />
-            <Field label="Place of supply (state)" {...unclearProps(headUnclear, "place_of_supply")} value={head.place} onChange={(e) => setHead({ ...head, place: e.target.value })} error={headFinding("place_of_supply")} hint="The state's name or its two-digit GST code." />
-            <Field label="Invoice total (optional)" {...unclearProps(headUnclear, "invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} />
+            <Field maxLength={TEXT_MAX.gstin} label="Buyer GSTIN (if registered)" {...unclearProps(headUnclear, "buyer_gstin")} value={head.buyer} onChange={(e) => setHead({ ...head, buyer: e.target.value })} error={headFinding("buyer_gstin")} />
+            <Field maxLength={TEXT_MAX.place} label="Place of supply (state)" {...unclearProps(headUnclear, "place_of_supply")} value={head.place} onChange={(e) => setHead({ ...head, place: e.target.value })} error={headFinding("place_of_supply")} hint="The state's name or its two-digit GST code." />
+            <Field maxLength={TEXT_MAX.amount} label="Invoice total (optional)" {...unclearProps(headUnclear, "invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} />
             {note && (
               <>
-                <Field label="Original invoice number" value={head.original} onChange={(e) => setHead({ ...head, original: e.target.value })} error={headFinding("original_number")} />
+                <Field maxLength={TEXT_MAX.docNumber} label="Original invoice number" value={head.original} onChange={(e) => setHead({ ...head, original: e.target.value })} error={headFinding("original_number")} />
                 <Field label="Original invoice date (optional)" type="date" value={head.originalDate} onChange={(e) => setHead({ ...head, originalDate: e.target.value })} />
               </>
             )}
@@ -258,7 +259,7 @@ function Review({ businessId, draft, mayEdit }: { businessId: string; draft: AiD
                 const f = lineFindings(i);
                 const err = (field: string) => f.find((x) => x.field === field && x.level === "block")?.message;
                 const field = (label: string, key: keyof Omit<Line, "unclear">, name: string, decimal = true) => (
-                  <Field
+                  <Field maxLength={decimal ? TEXT_MAX.amount : key === "hsn" ? TEXT_MAX.hsn : TEXT_MAX.unit}
                     label={`${label}, line ${i + 1}`}
                     inputMode={decimal ? "decimal" : undefined}
                     value={l[key]}

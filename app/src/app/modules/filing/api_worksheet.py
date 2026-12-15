@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi import status as http
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.modules.business.interface import gstin_state
 
@@ -83,7 +83,9 @@ class WorksheetOut(BaseModel):
 
 
 class EntriesIn(BaseModel):
-    entries: dict[str, str | int | None]
+    # Outer guards (#739): the worksheet has fewer boxes than this, and normalize() refuses any unknown one by name.
+    entries: Annotated[dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=24)] | int | None],
+                       Field(max_length=200)]
     based_on_seq: int | None = None
 
 

@@ -18,6 +18,7 @@ import { useSingleFlight } from "../../kit/singleFlight";
 import { Loading } from "../../kit/Loading";
 import { Tabs } from "../../kit/Tabs";
 import { SettingsEyebrow } from "../settings/SettingsEyebrow";
+import { TEXT_MAX } from "../../kit/limits";
 
 const TEAM_TABS = ["members", "invite", "invitations"] as const;
 
@@ -65,7 +66,7 @@ function InviteForm({ businessId }: { businessId: string }) {
       <p className="hint">We email them a link. It works for 7 days, once, and only for that email address. We don't show the link here.</p>
       <form onSubmit={submit} noValidate>
         <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
-        <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field maxLength={TEXT_MAX.name} label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
         <SelectField label="Role" placeholder="Choose a role" options={INVITE_ROLES} value={role} onChange={(e) => setRole(e.target.value as InviteRole | "")} />
         {invite.error && <Banner tone="error">{words(invite.error)}</Banner>}
         {sentTo && !invite.error && <Banner>Invitation sent to {sentTo}.</Banner>}
@@ -133,7 +134,7 @@ function MemberRow({ businessId, m, viewerIsOwner }: { businessId: string; m: Me
               setActive.mutate({ userId: m.user_id, active: !active, reason: reason.trim() }, { onSuccess: () => { setAsking(false); setReason(""); } });
             }}
           >
-            <Field label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
+            <Field maxLength={TEXT_MAX.longReason} label={active ? "Why are you deactivating them?" : "Why are you reactivating them?"} value={reason} onChange={(e) => setReason(e.target.value)} hint="Kept in the audit log." />
             <Button type="submit" busy={setActive.isPending} disabled={!reason.trim()}>
               {active ? "Deactivate" : "Reactivate"}
             </Button>{" "}

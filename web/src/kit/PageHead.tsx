@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { TEXT_MAX } from "./limits";
 
 export type Crumb = { label: string; to?: string };
 
@@ -43,7 +44,7 @@ export function SearchBox({ id, label, value, onChange }: { id: string; label: s
       <label htmlFor={id} className="visually-hidden">
         {label}
       </label>
-      <input id={id} type="search" placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input maxLength={TEXT_MAX.search} id={id} type="search" placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

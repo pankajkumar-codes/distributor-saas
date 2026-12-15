@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api, call } from "../api/client";
 import { formatRupees } from "../format/money";
 import { useDebounced } from "./useDebounced";
+import { TEXT_MAX } from "./limits";
 
 const LIMIT = 5;
 
@@ -65,7 +66,7 @@ export function GlobalSearch({ businessId, invoices = false }: { businessId: str
         <circle cx="11" cy="11" r="6.5" />
         <path d="M16 16l4 4" />
       </svg>
-      <input
+      <input maxLength={TEXT_MAX.search}
         type="text"
         role="combobox"
         aria-autocomplete="list"

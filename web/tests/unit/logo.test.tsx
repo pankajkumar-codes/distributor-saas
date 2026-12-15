@@ -54,7 +54,9 @@ describe("invoice logo", () => {
     open();
     expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save logo" })).toBeDisabled(); // nothing chosen yet
-    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", { type: "image/png" });
+    // A PNG header with its size (#738 reads it before drawing): 100 x 50 pixels.
+    const head = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 100, 0, 0, 0, 50];
+    const file = new File([new Uint8Array(head)], "logo.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Logo picture (PNG or JPG)"), { target: { files: [file] } });
     expect(await screen.findByAltText("The logo you chose")).toBeInTheDocument();
     server.reply(`PUT ${LOGO}`, lg(true, saved));

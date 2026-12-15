@@ -657,17 +657,23 @@ LOCK = [Depends(require(Permission.RETURNS_LOCK))]
 UNLOCK = [Depends(require(Permission.RETURNS_UNLOCK))]
 
 
+# Outer limits on typed text (#739): a reason is a sentence or two. An ARN gets a looser outer guard, so one a little
+# over lock.ARN_MAX still gets the friendlier `arn_invalid` from the check in lock.py.
+Reason = Annotated[str, Field(max_length=500)]
+Arn = Annotated[str, Field(max_length=64)]
+
+
 class AcceptChangedIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    reason: str
+    reason: Reason
 
 
 class FiledIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     filed_on: date
-    arn: str
+    arn: Arn
     accept_changed: AcceptChangedIn | None = None  # what was filed differs from the file we made, and why
 
 
@@ -706,7 +712,7 @@ class ChangesOut(BaseModel):
 class UnlockIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    reason: str
+    reason: Reason
 
 
 class UnlockOut(BaseModel):
@@ -733,7 +739,7 @@ class CompletedIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     filed_on: date
-    arn: str
+    arn: Arn
 
 
 class CompletedOut(BaseModel):
@@ -763,7 +769,7 @@ class SubmittedOut(BaseModel):
 class ClearSubmittedIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    reason: str
+    reason: Reason
 
 
 @router.post("/returns/{instance_id}/submitted", dependencies=LOCK)

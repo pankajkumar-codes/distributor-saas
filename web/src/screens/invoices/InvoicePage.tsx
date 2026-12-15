@@ -42,6 +42,7 @@ import { useSingleFlight } from "../../kit/singleFlight";
 import { NoAccess } from "../../kit/NoAccess";
 import { useDebounced } from "../../kit/useDebounced";
 import { usePracticeMode } from "../../kit/useNumbering";
+import { TEXT_MAX } from "../../kit/limits";
 
 type Product = components["schemas"]["ProductOut"];
 type Computation = components["schemas"]["ComputationOut"];
@@ -69,7 +70,7 @@ function DiscountAll({ onApply }: { onApply: (value: string, kind: "amount" | "p
   return (
     <div className="alldisc" role="group" aria-label="Same discount on every line">
       <span>Same discount on every line</span>
-      <input
+      <input maxLength={TEXT_MAX.amount}
         className="qty rate"
         inputMode="decimal"
         aria-label={kind === "percent" ? "Discount for every line in percent" : "Discount for every line in rupees"}
@@ -617,7 +618,7 @@ export function InvoicePage() {
                         </option>
                       ))}
                     </select>
-                    <input
+                    <input maxLength={TEXT_MAX.shipText}
                       className="inp"
                       aria-label="Buyer's name (optional)"
                       placeholder="Buyer's name (optional)"
@@ -845,7 +846,7 @@ export function InvoicePage() {
                             ))}
                           </td>
                           <td className="r">
-                            <input
+                            <input maxLength={TEXT_MAX.amount}
                               className="qty"
                               inputMode="decimal"
                               aria-label={`Quantity of ${name}`}
@@ -859,7 +860,7 @@ export function InvoicePage() {
                             {p ? mrpText(p.mrp) : "—"}
                           </td>
                           <td className="r">
-                            <input
+                            <input maxLength={TEXT_MAX.amount}
                               className="qty rate"
                               inputMode="decimal"
                               aria-label={`Rate of ${name}, excluding GST`}
@@ -879,7 +880,7 @@ export function InvoicePage() {
                           </td>
                           <td className="r">
                             <span className="discbox">
-                              <input
+                              <input maxLength={TEXT_MAX.amount}
                                 className="qty rate"
                                 inputMode="decimal"
                                 aria-label={

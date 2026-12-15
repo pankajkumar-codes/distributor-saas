@@ -81,7 +81,7 @@ describe("a zip of reports", () => {
     open();
     const z = await card();
     fireEvent.change(z.getByLabelText("Choose a zip file"), { target: { files: [new File(["x"], "reports.xlsx")] } });
-    expect(z.getByText("That isn't a zip file.")).toBeInTheDocument();
+    expect(z.getByText("Choose a zip file.")).toBeInTheDocument();
     fireEvent.click(z.getByRole("button", { name: "Send the zip" }));
     expect(sent(BUNDLES, "POST")).toHaveLength(0);
   });

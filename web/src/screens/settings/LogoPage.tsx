@@ -14,6 +14,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { logoFileToImage } from "./logoImage";
+import { pictureProblem } from "../../kit/limits";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 
 type LogoOut = components["schemas"]["LogoOut"];
@@ -84,6 +85,9 @@ export function LogoPage() {
     setProblem(null);
     setPicked(null);
     if (!file) return;
+    // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
+    const wrong = await pictureProblem(file, "logo");
+    if (wrong) return setProblem(wrong);
     const image = await logoFileToImage(file);
     if (image) setPicked(image);
     else setProblem("Use a PNG or JPG picture of your logo, at least 16 x 16 pixels.");

@@ -20,6 +20,7 @@ import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
 import { warningText } from "./warnings";
 import { startFrom } from "../../auth/startIntent";
+import { TEXT_MAX } from "../../kit/limits";
 
 type NewBusiness = components["schemas"]["NewBusinessProfile"];
 type Created = components["schemas"]["NewBusinessOut"];
@@ -410,7 +411,7 @@ export function BusinessPage() {
             </>
           ) : (
             <>
-              <Field
+              <Field maxLength={TEXT_MAX.gstinTyped}
                 label="Enrolment number"
                 autoComplete="off"
                 spellCheck={false}
@@ -434,14 +435,14 @@ export function BusinessPage() {
 
           <BusinessTypeField value={businessType} onChange={setBusinessType} error={err("business_types")} />
           <div className="grid2">
-            <Field
+            <Field maxLength={TEXT_MAX.name}
               label="Legal name (as on GST certificate)"
               autoComplete="organization"
               value={legalName}
               onChange={(e) => setLegalName(e.target.value)}
               error={err("legal_name")}
             />
-            <Field
+            <Field maxLength={TEXT_MAX.name}
               label="Trade name (optional)"
               value={tradeName}
               onChange={(e) => setTradeName(e.target.value)}
@@ -453,14 +454,14 @@ export function BusinessPage() {
           <section className="ob-part" aria-labelledby="ob-address">
           <h2 id="ob-address">Principal place of business</h2>
           <div className="grid2">
-          <Field
+          <Field maxLength={TEXT_MAX.addressLine}
             label="Address line 1"
             autoComplete="address-line1"
             value={line1}
             onChange={(e) => setLine1(e.target.value)}
             error={err("address.line1")}
           />
-          <Field
+          <Field maxLength={TEXT_MAX.addressLine}
             label="Address line 2 (optional)"
             autoComplete="address-line2"
             value={line2}
@@ -469,7 +470,7 @@ export function BusinessPage() {
           />
           </div>
           <div className="grid3">
-            <Field
+            <Field maxLength={TEXT_MAX.city}
               label="City or town"
               autoComplete="address-level2"
               value={city}

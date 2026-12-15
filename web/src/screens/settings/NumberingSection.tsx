@@ -7,6 +7,7 @@ import type { components } from "../../api/schema";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { TEXT_MAX } from "../../kit/limits";
 
 type NumberingOut = components["schemas"]["NumberingOut"];
 type SeriesOut = components["schemas"]["SeriesOut"];
@@ -165,7 +166,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                     }
                   />
                   {s.kind === "invoice" && (
-                    <Field
+                    <Field maxLength={TEXT_MAX.invoiceNumber}
                       label="First invoice number this financial year"
                       inputMode="numeric"
                       value={e.first}

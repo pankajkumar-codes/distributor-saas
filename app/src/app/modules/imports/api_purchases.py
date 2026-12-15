@@ -184,7 +184,7 @@ def _draft_out(d: purchases.Draft) -> PurchaseDraftOut:
 
 
 @router.get("/b/{business_id}/purchase-drafts", response_model=PurchaseDraftsOut, dependencies=VIEW)
-def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: str | None = None,
+def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: Annotated[str | None, Query(max_length=64)] = None,
                 open_only: bool = False, purpose: Purpose | None = None):
     found, more = purchases.list_drafts(uow, file_id=None if file_id is None else parse_id(file_id),
                                         open_only=open_only, limit=page.limit, offset=page.offset, purpose=purpose)
@@ -212,8 +212,8 @@ class PurchaseNewItemIn(BaseModel):
 class PurchaseLineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    draft_line_id: str | None = None  # the read line this one came from; null for a line typed in
-    product_id: str | None = None  # an existing catalog product, or `new_item`: exactly one of the two
+    draft_line_id: Annotated[str | None, Field(max_length=64)] = None  # the read line this one came from; null for a line typed in
+    product_id: Annotated[str | None, Field(max_length=64)] = None  # an existing catalog product, or `new_item`: exactly one of the two
     new_item: PurchaseNewItemIn | None = None
     product_name: Annotated[str, Field(max_length=120)]  # for business use, what the line is
     hsn: Annotated[str | None, Field(max_length=8)] = None  # required for goods to sell; HSN or SAC, optional, for business use
@@ -235,7 +235,8 @@ class PurchaseConfirmIn(BaseModel):
     doc_number: Annotated[str, Field(max_length=40)]
     doc_date: date
     invoice_total: Amount | None = None
-    lines: list[PurchaseLineIn]
+    # An outer guard on the body (#739); the real cap is refdata imports.purchase.max_lines (300), checked with words.
+    lines: Annotated[list[PurchaseLineIn], Field(max_length=1000)]
     purpose: Purpose = "resale"  # the section the bill is confirmed under; business_use adds no product or stock
     reverse_charge: bool = False  # the buyer pays the tax; kept out of the GSTR-3B 4(A)(5) total
     received_on: date | None = None  # when the goods arrived, if later than the bill: the credit's month (#550)

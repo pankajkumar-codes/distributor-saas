@@ -40,12 +40,13 @@ VIEW = [Depends(require(Permission.DOCUMENTS_VIEW))]
 Text = Annotated[str, Field(max_length=300)]
 # A string only: a JSON number is refused by the type, so a float never reaches money().
 Amount = Annotated[str, Field(max_length=24)]
+Id = Annotated[str, Field(max_length=64)]  # a UUID is 36; parse_id refuses anything else (#739)
 
 
 class LineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    product_id: str
+    product_id: Id
     quantity: Amount
     unit_price: Amount | None = None  # the product's sale rate when left out
     discount_kind: Literal["amount", "percent"] | None = None
@@ -92,7 +93,7 @@ class DraftIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["invoice", "credit_note"] = "invoice"
-    customer_id: str | None = None  # null with no cash_buyer = not chosen yet
+    customer_id: Id | None = None  # null with no cash_buyer = not chosen yet
     cash_buyer: CashBuyerIn | None = None
     doc_date: date | None = None
     invoice_discount: Amount = "0"
@@ -674,9 +675,9 @@ class CreditStateOut(BaseModel):
 
 class CreditLineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    original_line_id: str
-    quantity: str | None = None  # goods returned
-    taxable: str | None = None  # value too high, deficient, discount
+    original_line_id: Id
+    quantity: Amount | None = None  # goods returned
+    taxable: Amount | None = None  # value too high, deficient, discount
 
 
 class CreditNoteIn(BaseModel):
@@ -689,9 +690,9 @@ class CreditNoteIn(BaseModel):
 
 class DebitLineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    original_line_id: str
-    quantity: str | None = None  # more goods sent
-    taxable: str | None = None  # value charged too low
+    original_line_id: Id
+    quantity: Amount | None = None  # more goods sent
+    taxable: Amount | None = None  # value charged too low
 
 
 class DebitNoteIn(BaseModel):
@@ -779,7 +780,7 @@ class CancelIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: Literal["raised_in_error", "duplicate", "did_not_happen"]
     declared_not_delivered: StrictBool = False  # "the goods on this invoice were not dispatched or delivered"
-    duplicate_of: str | None = None  # required for a duplicate: the kept invoice's number, which must exist
+    duplicate_of: Annotated[str | None, Field(max_length=16)] = None  # required for a duplicate: the kept invoice's number, which must exist
 
 
 @router.post("/b/{business_id}/documents/{document_id}/cancel", response_model=DocumentOut, dependencies=EDIT)
