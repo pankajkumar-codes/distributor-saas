@@ -214,7 +214,7 @@
   value: "2"
   reason: "the first two characters of a GSTIN are its state code (the format, not a rate)"
 - path: app/src/app/modules/imports/api.py
-  value: "50000"
+  value: "10000"
   reason: "an upper bound on how many changed-row choices one confirm request may carry; a request-size limit, not a tax value"
 - path: app/src/app/modules/imports/reading.py
   value: "1024"

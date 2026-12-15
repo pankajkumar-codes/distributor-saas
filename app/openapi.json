@@ -17543,7 +17543,7 @@
             "items": {
               "$ref": "#/components/schemas/ChangedChoice"
             },
-            "maxItems": 50000,
+            "maxItems": 10000,
             "title": "Changed",
             "type": "array"
           }

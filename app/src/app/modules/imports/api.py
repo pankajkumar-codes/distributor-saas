@@ -329,7 +329,8 @@ class ChangedChoice(BaseModel):
 class ConfirmIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    changed: list[ChangedChoice] = Field(default_factory=list, max_length=50_000)
+    # 10,000 changed rows in one confirm (#741 Staff note): about 850 KB of JSON, under the 1 MB body cap (#739).
+    changed: list[ChangedChoice] = Field(default_factory=list, max_length=10_000)
 
 
 class ConfirmedOut(BaseModel):
