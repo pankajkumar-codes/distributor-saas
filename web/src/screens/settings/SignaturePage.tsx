@@ -15,6 +15,7 @@ import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { MAX_H, MAX_W, canvasToImage, fileToImage } from "./signatureImage";
+import { FilePicker } from "../../kit/FilePicker";
 
 type SignatureOut = components["schemas"]["SignatureOut"];
 
@@ -226,10 +227,10 @@ export function SignaturePage() {
                 </>
               ) : (
                 <>
-                  <label className="field">
-                    <span>Picture of your signature (PNG or JPG)</span>
-                    <input type="file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
-                  </label>
+                  <div className="field">
+                    <label htmlFor="signature-file">Picture of your signature (PNG or JPG)</label>
+                    <FilePicker id="signature-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
+                  </div>
                   <p className="hint">Sign on plain white paper, take a photo and crop it close around the signature.</p>
                   {picked && (
                     <div className="sig-box">

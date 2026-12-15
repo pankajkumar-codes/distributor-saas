@@ -11,6 +11,7 @@ import { formatDateTimeIst } from "../format/dates";
 import { pageTitle, showClientView } from "../screens/clients/clients";
 import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
+import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
 import { NAV_GROUPS, PHONE_TABS, currentNav, type NavItem } from "./nav";
 import { usePaymentsOn } from "../screens/payments/usePayments";
@@ -88,14 +89,11 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
       )}
       {base && mine && (
         <aside className="side" aria-label="Business">
-          {/* #670: the product's own name above the business, and its footer line at the bottom. */}
-          <Link className="side-brand" to={`${base}/home`}>
-            <KartaaWordmark height={18} />
-          </Link>
+          {/* Look C (#737): the Kartaa mark beside the business, and the wordmark with the footer line at the bottom (#670). */}
           <div className="biz">
-            <div className="mark" aria-hidden="true">
-              {initials(title ?? mine.display_name)}
-            </div>
+            <Link className="mark" to={`${base}/home`} aria-label="Kartaa home">
+              <KartaaMark size={30} />
+            </Link>
             <div>
               <strong>{title ?? mine.display_name}</strong>
               {(gstin ?? mine.gstin) && <span className="num">{gstin ?? mine.gstin}</span>}
@@ -130,9 +128,12 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
               );
             })}
           </nav>
-          <p className="side-foot">
+          <div className="side-foot">
+            <KartaaWordmark height={18} />
+            <p>
             © {new Date().getFullYear()} Kartaa · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
-          </p>
+            </p>
+          </div>
         </aside>
       )}
       <header className={base ? "top top-app" : "top"}>

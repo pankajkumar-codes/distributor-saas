@@ -85,6 +85,17 @@ export function CustomersPage() {
   const items = list.data?.items ?? [];
   const stateName = (code: string | null) => (code ? states.data?.find((s) => s.code === code)?.name ?? code : "—");
   const canEdit = canEditCatalog(business.role);
+  // The line under each name (mocks R.customers, #737): business or consumer and same or other state as this business,
+  // or where it bills and ships when those differ. It only describes the record; the invoice decides the tax.
+  const homeState = business.gstin?.slice(0, 2) ?? null;
+  const kindLine = (c: (typeof items)[number]) => {
+    const bill = c.billing.state_code;
+    const ship = c.delivery_same_as_billing ? bill : (c.delivery?.state_code ?? bill);
+    if (bill && ship && ship !== bill) return `Bills to ${stateName(bill)}, ships to ${stateName(ship)}`;
+    const who = c.gstin ? "Business" : "Consumer";
+    if (!bill || !homeState) return who;
+    return `${who}, ${bill === homeState ? "same state" : "other state"}`;
+  };
 
   return (
     <>
@@ -149,6 +160,7 @@ export function CustomersPage() {
                             {c.name}
                           </Link>{" "}
                           {c.status === "archived" && <span className="chip">Archived</span>}
+                          <span className="sub2 kind-line">{kindLine(c)}</span>
                           {c.warnings.map((w) => (
                             <span key={w.code} className="sub2">
                               {w.message}

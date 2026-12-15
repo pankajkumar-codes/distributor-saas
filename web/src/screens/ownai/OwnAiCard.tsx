@@ -5,6 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Panel } from "../filing/ledger";
 import { shrinkPhoto } from "../purchases/shrinkPhoto";
 import { useAiFiles, useOpenAiDrafts, useOwnAiStatus, useSendAiFile } from "./useOwnAi";
+import { FilePicker } from "../../kit/FilePicker";
 
 type Props = { businessId: string; canUpload: boolean };
 
@@ -35,9 +36,8 @@ export function OwnAiCard({ businessId, canUpload }: Props) {
       {canUpload && (
         <div className="field upload-box pad-x">
           <label htmlFor="own-ai-file">Choose a photo, scan or PDF</label>
-          <input
+          <FilePicker
             id="own-ai-file"
-            type="file"
             accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/*"
             disabled={send.isPending}
             onChange={async (e) => {

@@ -6,7 +6,6 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
-import { Field } from "../../kit/Field";
 
 type NumberingOut = components["schemas"]["NumberingOut"];
 type SeriesOut = components["schemas"]["SeriesOut"];
@@ -95,102 +94,170 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
     e.preventDefault();
     if (shown && dirty && ok) save.mutate(shown);
   };
+  const invoicePrefix = n?.series.find((x) => x.kind === "invoice")?.prefix ?? "INV";
   return (
-    <section className="panel" aria-labelledby="numbering">
-      <div className="panel-h">
-        <h2 id="numbering">Your series</h2>
-      </div>
-      <div className="pad">
-        {saved.isPending && <p className="hint">Loading…</p>}
-        {saved.isError && <Banner tone="error">We couldn't load this. {errorText(saved.error)}</Banner>}
-        {n && shown && (
-          <form onSubmit={submit} noValidate>
-            <p className="hint">
-              {n.live
-                ? "Live numbering is on."
-                : n.live_available
-                  ? "Live numbering is off: every invoice is a practice one until you turn it on."
-                  : "Live numbering is off: every invoice is a practice one for now."}{" "}
-              Each number is the prefix, the month of the document's date and a 6-digit count that starts again each month.
-            </p>
-            {!n.live && n.live_available && (
-              <div className="golive">
-                {!isOwner ? (
-                  <p className="hint">Only an owner of this business can turn on live numbering.</p>
-                ) : !confirming ? (
-                  <Button type="button" variant="primary" onClick={() => setConfirming(true)}>
-                    Turn on live numbering
-                  </Button>
-                ) : (
-                  <Banner tone="warn">
-                    <strong>Turn on live numbering?</strong> From now on your invoices, credit notes and debit notes get real
-                    numbers ({previewNumber(n.series.find((x) => x.kind === "invoice")?.prefix ?? "INV", 1, 6, n.scope, today)} and
-                    on), are legal documents for your customers and go into your GST returns. This can't be turned off again.
-                    <div className="actions">
-                      <Button type="button" variant="primary" busy={goLive.isPending} onClick={() => goLive.mutate()}>
-                        Yes, turn on live numbering
-                      </Button>
-                      <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </Banner>
-                )}
-                {goLive.isError && <Banner tone="error">{errorText(goLive.error)}</Banner>}
-              </div>
-            )}
-            {n.series.map((s) => {
-              const e = shown[s.kind];
-              const first = s.kind === "invoice" ? Number(e.first) || 1 : s.first_number;
-              return (
-                <fieldset key={s.kind} className="plain numbering-row">
-                  <legend>{s.label}</legend>
-                  <Field
-                    label={`${s.label} prefix`}
-                    value={e.prefix}
-                    maxLength={n.max_prefix_length + 2}
-                    autoCapitalize="characters"
-                    disabled={!canEdit}
-                    onChange={(ev) => change(s.kind, "prefix", ev.target.value)}
-                    error={problems[s.kind]}
-                    hint={
-                      problems[s.kind]
-                        ? undefined
-                        : (n.scope === "gstin_kind_month"
-                            ? // Staff review of #463: only the year's first live month uses the first number; every later month starts at 1.
-                              `Each month starts at ${previewNumber(e.prefix, 1, s.width, n.scope, today)}` +
-                              (first > 1 ? `; your first live month this year starts at ${previewNumber(e.prefix, first, s.width, n.scope, today)}` : "")
-                            : `Next new series starts at ${previewNumber(e.prefix, first, s.width, n.scope, today)}`) +
-                          (s.issued_in_app ? "" : ". Debit notes aren't made in Kartaa yet: issue them in your own series and add it to Table 13.")
-                    }
-                  />
-                  {s.kind === "invoice" && (
-                    <Field
-                      label="First invoice number this financial year"
-                      inputMode="numeric"
-                      value={e.first}
-                      disabled={!canEdit}
-                      onChange={(ev) => change(s.kind, "first", ev.target.value)}
-                      error={firstProblem}
-                      hint={firstProblem ? undefined : "Only if you already issued invoices this year in other software and are continuing that count."}
-                    />
-                  )}
-                </fieldset>
-              );
-            })}
-            <p className="hint">A series already started keeps its prefix; a change applies from the next new series.</p>
-            {save.isError && <Banner tone="error">{errorText(save.error)}</Banner>}
-            {save.isSuccess && <Banner>Saved.</Banner>}
-            {canEdit && (
-              <div className="actions">
-                <Button type="submit" busy={save.isPending} disabled={!dirty || !ok}>
-                  Save numbering
-                </Button>
-              </div>
-            )}
-          </form>
+    // Mocks v16/v18 R.numbering in Look C (#737): the series as one table, then live numbering and the rules side by side.
+    <form className="numbering" onSubmit={submit} noValidate>
+      <section className="panel" aria-labelledby="numbering">
+        <div className="panel-h">
+          <h2 id="numbering">Your series</h2>
+          {n && <span className="hint">Letters and digits, up to {n.max_prefix_length}</span>}
+        </div>
+        {saved.isPending && <p className="pad hint">Loading…</p>}
+        {saved.isError && (
+          <div className="pad">
+            <Banner tone="error">We couldn't load this. {errorText(saved.error)}</Banner>
+          </div>
         )}
-      </div>
-    </section>
+        {n && shown && (
+          <table className="ltable numbering-tbl">
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col">Prefix</th>
+                <th scope="col">First invoice number this financial year</th>
+                <th scope="col">Next number looks like</th>
+              </tr>
+            </thead>
+            <tbody>
+              {n.series.map((s) => {
+                const e = shown[s.kind];
+                const first = s.kind === "invoice" ? Number(e.first) || 1 : s.first_number;
+                const scoped = n.scope === "gstin_kind_month";
+                // Staff review of #463: only the year's first live month uses the first number; every later month starts at 1.
+                const note = problems[s.kind]
+                  ? undefined
+                  : (scoped
+                      ? first > 1
+                        ? `Each month starts at ${previewNumber(e.prefix, 1, s.width, n.scope, today)}; your first live month this year starts at ${previewNumber(e.prefix, first, s.width, n.scope, today)}`
+                        : undefined
+                      : `Next new series starts at ${previewNumber(e.prefix, first, s.width, n.scope, today)}`);
+                const prefixError = `numbering-${s.kind}-error`;
+                return (
+                  <tr key={s.kind}>
+                    <th scope="row">
+                      {s.label}
+                      {!s.issued_in_app && (
+                        <span className="sub">Debit notes aren't made in Kartaa yet: issue them in your own series and add it to Table 13.</span>
+                      )}
+                    </th>
+                    <td>
+                      <input
+                        className="prefix-in"
+                        aria-label={`${s.label} prefix`}
+                        value={e.prefix}
+                        maxLength={n.max_prefix_length + 2}
+                        autoCapitalize="characters"
+                        disabled={!canEdit}
+                        aria-invalid={problems[s.kind] ? true : undefined}
+                        aria-describedby={problems[s.kind] ? prefixError : undefined}
+                        onChange={(ev) => change(s.kind, "prefix", ev.target.value)}
+                      />
+                      {problems[s.kind] && (
+                        <p id={prefixError} className="error">
+                          {problems[s.kind]}
+                        </p>
+                      )}
+                    </td>
+                    <td>
+                      {s.kind === "invoice" ? (
+                        <div className="first-in">
+                          <input
+                            aria-label="First invoice number this financial year"
+                            inputMode="numeric"
+                            value={e.first}
+                            disabled={!canEdit}
+                            aria-invalid={firstProblem ? true : undefined}
+                            aria-describedby="numbering-first-note"
+                            onChange={(ev) => change(s.kind, "first", ev.target.value)}
+                          />
+                          <span id="numbering-first-note" className={firstProblem ? "error" : "hint"}>
+                            {firstProblem ?? "Only if you already issued invoices this year in other software and are continuing that count."}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="hint">Starts at {s.first_number}</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="num">{previewNumber(e.prefix, scoped ? 1 : first, s.width, n.scope, today)}</span>
+                      {note && <span className="sub">{note}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {n && shown && (
+        <div className="cols2">
+          <section className="panel" aria-labelledby="numbering-live">
+            <div className="panel-h">
+              <h2 id="numbering-live">Live numbering</h2>
+              <span className={n.live ? "chip chip-ok" : "chip chip-warn"}>{n.live ? "On" : "Off: practice numbers"}</span>
+            </div>
+            <div className="pad">
+              <p className="hint">
+                {n.live
+                  ? "Live numbering is on."
+                  : n.live_available
+                    ? "Live numbering is off: every invoice is a practice one until you turn it on."
+                    : "Live numbering is off: every invoice is a practice one for now."}{" "}
+                Each number is the prefix, the month of the document's date and a 6-digit count that starts again each month.
+              </p>
+              {!n.live && n.live_available && (
+                <div className="golive">
+                  {!isOwner ? (
+                    <p className="hint">Only an owner of this business can turn on live numbering.</p>
+                  ) : !confirming ? (
+                    <Button type="button" variant="primary" onClick={() => setConfirming(true)}>
+                      Turn on live numbering
+                    </Button>
+                  ) : (
+                    <Banner tone="warn">
+                      <strong>Turn on live numbering?</strong> From now on your invoices, credit notes and debit notes get real
+                      numbers ({previewNumber(invoicePrefix, 1, 6, n.scope, today)} and on), are legal documents for your customers
+                      and go into your GST returns. This can't be turned off again.
+                      <div className="actions">
+                        <Button type="button" variant="primary" busy={goLive.isPending} onClick={() => goLive.mutate()}>
+                          Yes, turn on live numbering
+                        </Button>
+                        <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </Banner>
+                  )}
+                  {goLive.isError && <Banner tone="error">{errorText(goLive.error)}</Banner>}
+                </div>
+              )}
+            </div>
+          </section>
+          <section className="panel" aria-labelledby="numbering-rules">
+            <div className="panel-h">
+              <h2 id="numbering-rules">Rules</h2>
+            </div>
+            <div className="pad">
+              <p className="hint">
+                Every number fits GST's 16 characters. Two kinds can't share a prefix. A series already started keeps its prefix; a
+                change applies from the next new series.
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {save.isError && <Banner tone="error">{errorText(save.error)}</Banner>}
+      {save.isSuccess && <Banner>Saved.</Banner>}
+      {n && shown && canEdit && (
+        <div className="actions">
+          <Button type="submit" busy={save.isPending} disabled={!dirty || !ok}>
+            Save numbering
+          </Button>
+        </div>
+      )}
+    </form>
   );
 }

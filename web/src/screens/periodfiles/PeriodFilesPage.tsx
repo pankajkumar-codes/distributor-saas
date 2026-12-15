@@ -97,7 +97,8 @@ export function PeriodFilesPage() {
   const make = useMakeFiles(businessId);
   const quarterly = profile.data?.current?.frequency === "quarterly";
   const [kind, setKind] = useState<PeriodKind>("month");
-  const [start, setStart] = useState("");
+  // The page opens on the newest finished month, as the mock does (#737).
+  const [start, setStart] = useState(() => finishedPeriods("month", today(), 1)[0]?.start ?? "");
   const [page, setPage] = useState(0);
   const choices = finishedPeriods(kind, today());
 
@@ -157,8 +158,9 @@ export function PeriodFilesPage() {
                   { value: "quarter", label: "A quarter" },
                 ]}
                 onChange={(e) => {
-                  setKind((e.target.value || "month") as PeriodKind);
-                  setStart("");
+                  const k = (e.target.value || "month") as PeriodKind;
+                  setKind(k);
+                  setStart(finishedPeriods(k, today(), 1)[0]?.start ?? "");
                 }}
               />
             )}
