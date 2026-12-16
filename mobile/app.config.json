@@ -1,6 +1,6 @@
 {
-  "_comment": "Placeholders until the product name and domain are final (see docs/MOBILE.md). appId can never change once the app is on Google Play.",
+  "_comment": "webHost is the site's one address, www.kartaa.co.in (#745), so the API's exact origin check passes. appId is still a placeholder until the owner picks it (see docs/MOBILE.md); it can never change once the app is on Google Play.",
   "appId": "app.placeholder.gstseller",
   "appName": "Kartaa",
-  "webHost": "app.example.invalid"
+  "webHost": "www.kartaa.co.in"
 }

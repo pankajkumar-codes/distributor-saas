@@ -30,7 +30,7 @@ export const PRIVACY: LegalDoc = {
       id: "who",
       title: "1. Who we are",
       blocks: [
-        `Kartaa ("Kartaa", "we", "us") is an online service at https://kartaa.co.in. It helps small businesses in India make GST invoices, and its software prepares GST return files for their own review. Kartaa is operated by ${OPERATOR.name}, ${OPERATOR.address}.`,
+        `Kartaa ("Kartaa", "we", "us") is an online service at https://www.kartaa.co.in. It helps small businesses in India make GST invoices, and its software prepares GST return files for their own review. Kartaa is operated by ${OPERATOR.name}, ${OPERATOR.address}.`,
         "For the account data described below we decide why and how it is used (the Digital Personal Data Protection Act, 2023 calls this a Data Fiduciary). For the business records you create or upload about your own customers and suppliers, you decide why that data is processed, and we process it for you to provide the service.",
         `Contact for anything in this policy: ${OPERATOR.email}.`,
         grievance,
@@ -158,7 +158,7 @@ export const PRIVACY: LegalDoc = {
       id: "cookies",
       title: "10. Cookies",
       blocks: [
-        "We use only essential cookies: one keeps you signed in, and one remembers that you have signed in on this device so the address kartaa.co.in opens the app. We show no advertisements and load no advertising or tracking scripts or cookies.",
+        "We use only essential cookies: one keeps you signed in, and one remembers that you have signed in on this device so the address www.kartaa.co.in opens the app. We show no advertisements and load no advertising or tracking scripts or cookies.",
       ],
     },
     { id: "children", title: "11. Children", blocks: ["Kartaa is for businesses. You must be 18 or older to use it."] },
@@ -173,7 +173,7 @@ export const PRIVACY: LegalDoc = {
 export const TERMS: LegalDoc = {
   title: "Terms of use",
   intro: [
-    `These terms are an agreement between you and ${OPERATOR.name}, ${OPERATOR.address} ("Kartaa", "we", "us"), which runs the Kartaa service at https://kartaa.co.in. By creating an account or using Kartaa, you agree to these terms and to our Privacy policy. If you use Kartaa for a business, you confirm you are allowed to accept these terms for it.`,
+    `These terms are an agreement between you and ${OPERATOR.name}, ${OPERATOR.address} ("Kartaa", "we", "us"), which runs the Kartaa service at https://www.kartaa.co.in. By creating an account or using Kartaa, you agree to these terms and to our Privacy policy. If you use Kartaa for a business, you confirm you are allowed to accept these terms for it.`,
   ],
   sections: [
     {

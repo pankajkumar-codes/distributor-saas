@@ -49,7 +49,7 @@ provider "aws" {
 }
 
 variable "domain" {
-  description = "The product's domain (D-148). The site (landing page and app) is https://<domain>, www.<domain> redirects there, and the API is https://api.<domain>. Its Route 53 hosted zone comes from infra/bootstrap."
+  description = "The product's domain (D-148). The site (landing page and app) is https://www.<domain>, <domain> redirects there (#745), and the API is https://api.<domain>. Its Route 53 hosted zone comes from infra/bootstrap."
   type        = string
   default     = "kartaa.co.in"
   validation {
@@ -96,7 +96,7 @@ module "stack" {
   source                   = "../../modules/stack"
   env                      = "prod"
   permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/distsaas-function-boundary"
-  web_origins              = ["https://${var.domain}"]
+  web_origins              = ["https://www.${var.domain}"]
   cdn_aliases              = module.domain.site_aliases
   cdn_certificate_arn      = module.domain.site_certificate_arn
   api_domain               = module.domain.api_name

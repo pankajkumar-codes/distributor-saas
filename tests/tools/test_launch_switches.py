@@ -131,3 +131,6 @@ def test_everything_is_hosted_on_aws_for_the_domain():
     prod = (ROOT / "infra/envs/prod/main.tf").read_text()
     assert re.search(r'variable "domain" \{[^}]*default\s*=\s*"kartaa\.co\.in"', prod, re.S)
     assert "SITE_DOMAIN: kartaa.co.in" in DEPLOY and "TF_VAR_domain: kartaa.co.in" in DEPLOY
+    # #745: the site's one address is www.<domain>; the bare domain only redirects there.
+    assert 'web_origins              = ["https://www.${var.domain}"]' in prod
+    assert 'app="https://www.$SITE_DOMAIN"' in DEPLOY

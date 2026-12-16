@@ -21,7 +21,7 @@ variable "aliases" {
   default = []
 }
 variable "canonical_host" {
-  description = "The site's one public name (the first alias). Any other host name (www, the cloudfront.net name) is redirected to it with a 301, so a browser only ever holds the app on one origin. Empty: no redirect."
+  description = "The site's one public name (the first alias). Any other host name (the bare domain, the cloudfront.net name) is redirected to it with a 301, so a browser only ever holds the app on one origin. Empty: no redirect."
   type        = string
   default     = ""
   validation {

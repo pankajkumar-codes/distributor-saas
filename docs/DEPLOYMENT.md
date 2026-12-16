@@ -89,7 +89,7 @@ a month at Lambda list prices (not verified against an AWS bill).
   keeps 100 of the account quota unreserved, so the apply fails on a smaller quota. The
   increase is requested in Service Quotas and costs nothing. Staging leaves the caps off.
 - The deploy setup below.
-- Prod (D-148): the domain `kartaa.co.in` with its name servers pointed at the Route 53 zone from `infra/bootstrap`;
+- Prod (D-148): the domain `kartaa.co.in` (site at `https://www.kartaa.co.in`, the bare name redirects there, #745) with its name servers pointed at the Route 53 zone from `infra/bootstrap`;
   Terraform makes and validates the certificates (`api.` in ap-south-1, the site's in us-east-1, CloudFront's rule)
   and every record. SES production access for the domain (tech plan §0, §4.5) is still a request Pankaj makes.
   Both names are on the same registrable domain, as the SameSite=Strict refresh cookie needs; prod derives both
