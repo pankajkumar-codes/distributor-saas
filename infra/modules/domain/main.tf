@@ -1,7 +1,8 @@
 # The product's domain on AWS (D-148): certificates and every DNS record, in the Route 53 hosted zone that
 # infra/bootstrap made. The registrar (Spaceship) only points the domain's name servers at that zone.
 #
-#   <domain>, www.<domain>   the site (landing page and app), CloudFront; www redirects to <domain> (../cdn)
+#   www.<domain>, <domain>   the site (landing page and app), CloudFront; www.<domain> is the main address and
+#                            <domain> redirects to it (../cdn, #745)
 #   api.<domain>             the API, regional API Gateway in Mumbai (D-094, D-096): an alias record only,
 #                            so DNS answers with the Mumbai endpoint and no traffic passes anything else
 #   mail.<domain>            SES's custom MAIL FROM (bounces; SPF), so mail passes DMARC on our own name
@@ -197,7 +198,9 @@ resource "aws_route53_record" "dmarc" {
 }
 
 output "zone_id" { value = data.aws_route53_zone.this.zone_id }
-output "site_aliases" { value = [var.domain, local.www_name] }
+# The first name is the site's one public address (the stack makes it CloudFront's canonical host, #745); the
+# other redirects to it. The certificate covers both and does not depend on this order.
+output "site_aliases" { value = [local.www_name, var.domain] }
 output "api_name" { value = local.api_name }
 output "mail_from_domain" { value = local.mail_from }
 # Validated: anything given these waits until the certificate is issued.

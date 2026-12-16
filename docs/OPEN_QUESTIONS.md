@@ -241,7 +241,7 @@ Every row in `refdata/` is `provisional`. Before go-live:
 
 ## Test launch deployment (D-131, 2026-11-29)
 Only Pankaj can do these; each has a recommendation. Steps: `docs/RUNBOOK.md`, "First deploy".
-1. **Final product name and domain: done.** Kartaa, `kartaa.co.in`, bought at Spaceship (2026-12-08); hosting AWS only (D-148).
+1. **Final product name and domain: done.** Kartaa, `kartaa.co.in`, bought at Spaceship (2026-12-08); hosting AWS only (D-148); the site's address is `https://www.kartaa.co.in` and the bare name redirects there (D-170, #745).
 2. **Name servers:** after step 3's bootstrap, set the four Route 53 name servers at Spaceship.
 3. **AWS:** run `infra/bootstrap` once; request the Lambda quota of 156 (deploy with `RESERVE_CONCURRENCY=false` meanwhile); move to a paid plan before 2027-01-25 (P-5). Certificates are now made by Terraform.
 4. **GitHub:** the `prod` environment with required reviewers, main only, and its three variables (no secrets).

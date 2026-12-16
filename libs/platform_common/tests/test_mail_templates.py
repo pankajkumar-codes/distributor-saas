@@ -47,7 +47,7 @@ def _preheader(html: str) -> str:
 
 @pytest.fixture(autouse=True)
 def _site(monkeypatch):
-    monkeypatch.setenv("APP_ORIGIN", "https://kartaa.co.in/")
+    monkeypatch.setenv("APP_ORIGIN", "https://www.kartaa.co.in/")
 
 
 @pytest.mark.parametrize("template", sorted(TEMPLATES))
@@ -61,7 +61,7 @@ def test_every_template_renders_both_parts_and_keeps_codes_out_of_the_subject_an
         assert "042424" in mail.text and "042424" in mail.html
         assert "valid for 10 minutes" in mail.text and "valid for 10 minutes" in mail.html
     # One shared layout: the logo from the site, the support address, no placeholder text (#658).
-    assert f'src="https://kartaa.co.in{LOGO_PATH}"' in mail.html and 'alt="Kartaa"' in mail.html
+    assert f'src="https://www.kartaa.co.in{LOGO_PATH}"' in mail.html and 'alt="Kartaa"' in mail.html
     assert SUPPORT_EMAIL in mail.text and f"mailto:{SUPPORT_EMAIL}" in mail.html
     for marker in ("TODO", "TBD", "lorem", "placeholder", "example.com"):
         assert marker.lower() not in (mail.text + mail.html).lower()
@@ -73,8 +73,8 @@ def test_a_code_mail_queued_before_the_expiry_param_still_renders():
 
 
 def test_links_point_at_the_site():
-    assert "https://kartaa.co.in/reset" in render_email("password_changed", {}).html
-    assert 'href="https://kartaa.co.in/signin"' in render_email("already_registered", {}).html
+    assert "https://www.kartaa.co.in/reset" in render_email("password_changed", {}).html
+    assert 'href="https://www.kartaa.co.in/signin"' in render_email("already_registered", {}).html
     due = render_email("return_due", PARAMS["return_due"])
     assert 'href="https://app.example.in/b/x/filing"' in due.html
     assert 'href="https://app.example.in/b/x/settings/reminders"' in due.html

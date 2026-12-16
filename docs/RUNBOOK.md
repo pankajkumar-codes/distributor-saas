@@ -9,7 +9,7 @@ approval. What was rehearsed, and how, is at the end.
 
 | Piece | Where | Holds tenant data? |
 | --- | --- | --- |
-| Landing page and web app (static files), `https://kartaa.co.in` | S3 (Mumbai, private) behind CloudFront. `www.kartaa.co.in` and the cloudfront.net name redirect to `kartaa.co.in` | No. Static files only; the browser calls the API directly |
+| Landing page and web app (static files), `https://www.kartaa.co.in` | S3 (Mumbai, private) behind CloudFront. The bare `kartaa.co.in` and the cloudfront.net name redirect to `www.kartaa.co.in` (#745) | No. Static files only; the browser calls the API directly |
 | API, `https://api.kartaa.co.in` | API Gateway regional endpoint, Mumbai, not behind CloudFront (D-096) | Yes |
 | API, worker, mailer, renderer, migrator, retention | AWS Lambda, Mumbai (`ap-south-1`) | Yes |
 | Database | RDS PostgreSQL, Mumbai, private subnets, automated backups for `DB_BACKUP_DAYS` days (35 by default; 1 while on the AWS Free plan) | Yes |
@@ -89,11 +89,12 @@ job deploys only after the apply succeeded.
 
 ## Smoke check
 
-The apply job checks `https://api.kartaa.co.in/api/v1/health`, that `https://kartaa.co.in/signin` carries the
-Content-Security-Policy naming the API, and that `https://www.kartaa.co.in` redirects. If it fails, check the name
+The apply job checks `https://api.kartaa.co.in/api/v1/health`, that `https://www.kartaa.co.in/signin` carries the
+Content-Security-Policy naming the API, and that `https://kartaa.co.in/signin` answers a 301 to the www address. If it fails, check the name
 servers at Spaceship first. By hand, after the first deploy and after any risky change:
 
-1. `https://kartaa.co.in/` shows the landing page in a private window; Sign up opens the app.
+1. `https://www.kartaa.co.in/` shows the landing page in a private window; Sign up opens the app. `https://kartaa.co.in/`
+   lands on the www address.
 2. Sign up, sign in, wait 6 minutes (the access token lasts 5) and click around: the session refreshes.
 3. Sign out, and sign in again.
 4. Create a practice invoice and download its PDF (the renderer works).
@@ -243,6 +244,7 @@ on `cert-in.org.in` and the alarm email subscriptions still work.
 - 2026-12-08 (D-148): `terraform test` in `infra/envs/prod` (also in CI): the production root planned with mocked
   AWS for `kartaa.co.in` (site on CloudFront at the domain and www, API on `api.`, both certificates, every DNS
   record including DKIM, MAIL FROM and DMARC), another domain, deploying without reserved concurrency, and a refused
-  malformed domain. `node infra/modules/cdn/routing.test.mjs` (also in CI) for the routing and the www redirect.
+  malformed domain. `node infra/modules/cdn/routing.test.mjs` (also in CI) for the routing and the redirect to the canonical name
+  (www since #745).
 - 2026-11-29: the landing page and app routing on Cloudflare's runtime (since removed, D-148). The app's sign-in
   page rendered in Chromium under the same CSP with no violations.

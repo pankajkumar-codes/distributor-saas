@@ -37,8 +37,8 @@ variables {
 run "site_and_api_are_on_kartaa_co_in_on_aws" {
   command = plan
   assert {
-    condition     = output.app_url == "https://kartaa.co.in"
-    error_message = "The site (landing page and app) is https://kartaa.co.in (D-148)."
+    condition     = output.app_url == "https://www.kartaa.co.in"
+    error_message = "The site (landing page and app) is https://www.kartaa.co.in (D-148, #745)."
   }
   assert {
     condition     = output.api_origin == "https://api.kartaa.co.in"
@@ -53,8 +53,8 @@ run "site_and_api_are_on_kartaa_co_in_on_aws" {
     error_message = "The uploads bucket's Mumbai origin is named in CloudFront's CSP."
   }
   assert {
-    condition     = module.domain.site_aliases == ["kartaa.co.in", "www.kartaa.co.in"]
-    error_message = "CloudFront answers for the domain and www (www redirects to the domain)."
+    condition     = module.domain.site_aliases == ["www.kartaa.co.in", "kartaa.co.in"]
+    error_message = "CloudFront answers for www and the domain; www is first, so the bare domain redirects to it (#745)."
   }
   assert {
     condition     = module.domain.mail_from_domain == "mail.kartaa.co.in"
@@ -68,7 +68,7 @@ run "another_domain_moves_every_name" {
     domain = "example.in"
   }
   assert {
-    condition     = output.app_url == "https://example.in" && output.api_origin == "https://api.example.in"
+    condition     = output.app_url == "https://www.example.in" && output.api_origin == "https://api.example.in"
     error_message = "Every name follows the domain variable."
   }
 }

@@ -21,7 +21,7 @@ from string import Template
 # The support address and the site. SUPPORT_EMAIL is the same value as `support_contact` in landing/site.config.json
 # (a test checks they match).
 SUPPORT_EMAIL = "support@kartaa.co.in"
-DEFAULT_ORIGIN = "https://kartaa.co.in"
+DEFAULT_ORIGIN = "https://www.kartaa.co.in"
 # Served from web/public/email/; versioned, because the site caches everything but index.html for a year.
 LOGO_PATH = "/email/kartaa-logo-v1.png"
 LOGO_WIDTH, LOGO_HEIGHT = 136, 32
@@ -311,7 +311,7 @@ class RenderedEmail:
 
 
 def origin() -> str:
-    """The site the links and the logo point at: APP_ORIGIN (https://kartaa.co.in in production, D-148)."""
+    """The site the links and the logo point at: APP_ORIGIN (https://www.kartaa.co.in in production, D-148, #745)."""
     return (os.environ.get("APP_ORIGIN") or DEFAULT_ORIGIN).rstrip("/")
 
 

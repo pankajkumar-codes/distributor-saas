@@ -8,8 +8,8 @@
 //   /signin, /signup, /b/...  any path whose last segment has no dot is an app route: index.html
 //   anything else          the file of that name (hashed /assets/*, favicon.svg)
 //
-// Before any of that, a request for another host name than CANONICAL_HOST (www.<domain>, the cloudfront.net name)
-// is answered with a 301 to the same path and query on CANONICAL_HOST (D-148): sign-in and its cookies belong to
+// Before any of that, a request for another host name than CANONICAL_HOST (the bare <domain>, the cloudfront.net
+// name) is answered with a 301 to the same path and query on CANONICAL_HOST, www.<domain> (D-148, #745): sign-in and its cookies belong to
 // one origin. Terraform fills CANONICAL_HOST in (infra/modules/cdn/main.tf); empty means no redirect.
 //
 // The function runs before the cache lookup, so the cache key is the rewritten path: the two pages never

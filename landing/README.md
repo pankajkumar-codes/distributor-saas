@@ -1,6 +1,6 @@
 # Kartaa landing page
 
-A static page, separate from the app bundle. For the test launch it is served with the app from S3 + CloudFront at `https://kartaa.co.in` (D-148, `docs/RUNBOOK.md`); not deployed yet.
+A static page, separate from the app bundle. For the test launch it is served with the app from S3 + CloudFront at `https://www.kartaa.co.in` (D-148, #745, `docs/RUNBOOK.md`); not deployed yet.
 
 - `index.template.html` and `styles.css`: the page, in Look C (#685, D-153): grid paper, teal, Fraunces headings, and motion that shows what the product does. Light only; phone and desktop layouts. No third-party fonts, scripts or analytics, no tenant data.
 - `site.js`: the page's one script, our own file on the same origin. It runs the three-step demo, leans the hero scene toward the mouse and keeps the two "Pause motion" boxes in step. It makes no network call and stores nothing. Without it the page still reads in full (all three demo panels show).
@@ -25,6 +25,6 @@ One CloudFront distribution (D-148) serves both the landing page and the app fro
 | `/styles.css`, `/site.js`, `/fonts/*`, `/shots/*` | `_landing/styles.css`, `_landing/site.js`, `_landing/fonts/*`, `_landing/shots/*` |
 | `/signin`, `/signup`, `/b/...` and other routes | `index.html` (the app) |
 | `/assets/*`, `/favicon.svg` | the app's own files |
-| any path on `www.kartaa.co.in` or the cloudfront.net name | a 301 to the same path on `kartaa.co.in` |
+| any path on `kartaa.co.in` (no www) or the cloudfront.net name | a 301 to the same path on `www.kartaa.co.in` |
 
 The Sign in and Sign up buttons on the page link to `/signin` and `/signup`. The deploy workflow builds this site (`node landing/build.mjs --check`) and syncs it to `_landing/` in the bucket with `no-cache`, so a person who just signed in and types the address again gets the app, not a cached landing page. The `kartaa_in` cookie holds no identity or token and grants nothing; it only picks which static page is returned (the app checks the real session itself). The production Content-Security-Policy (`default-src 'self'`) blocks inline styles and inline scripts, so `--check` rejects them; a script file on the same origin is allowed by it, and `site.js` is the only one. The script changes the hero's tilt through the element's style object, which that policy allows. `node infra/modules/cdn/routing.test.mjs` runs the routing function on sample requests. Not yet tried on a real distribution: nothing is deployed.

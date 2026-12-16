@@ -1,7 +1,8 @@
 name: deploy
 
 # TD-20, D-148: GitHub Actions with OIDC into AWS. Everything is on AWS: the API and data in Mumbai, the web app and
-# landing page as static files on S3 + CloudFront at https://kartaa.co.in, DNS in Route 53. Manual only: nothing
+# landing page as static files on S3 + CloudFront at https://www.kartaa.co.in (the bare
+# kartaa.co.in redirects there, #745), DNS in Route 53. Manual only: nothing
 # runs this on a push or merge. It stays inert until Pankaj completes "First deploy" in docs/RUNBOOK.md, and the
 # first production deploy needs his approval (CLAUDE.md approval gates: paid services, public deploy).
 #
@@ -26,7 +27,8 @@ name: deploy
 #   RESERVE_CONCURRENCY    optional, prod only: false until the Lambda quota is at least 156 (default true)
 #   DB_BACKUP_DAYS         optional: days of database backups (default 35); 1 while the AWS account is on the
 #                          Free plan, which refuses more (#653). Remove it once the account is on a paid plan.
-# The domain is SITE_DOMAIN below (D-148); its Route 53 zone comes from infra/bootstrap.
+# The domain is SITE_DOMAIN below (D-148); its Route 53 zone comes from infra/bootstrap. The site is on www.<domain>
+# and the API on api.<domain> (#745).
 
 on:
   workflow_dispatch:
@@ -187,15 +189,16 @@ jobs:
       # name servers at the registrar (docs/RUNBOOK.md, "Smoke check").
       - name: Smoke check
         run: |
-          app="https://$SITE_DOMAIN"
+          app="https://www.$SITE_DOMAIN"
           api="https://api.$SITE_DOMAIN"
           curl -sSf --retry 5 --retry-delay 10 --retry-all-errors "$api/api/v1/health"
           echo
           headers=$(curl -sSf --retry 5 --retry-delay 10 --retry-all-errors -D - -o /dev/null "$app/signin")
           grep -qi "^content-security-policy: default-src 'self'.*$api" <<< "$headers" || { echo "no CSP naming the API on $app" >&2; exit 1; }
           curl -sSf -o /dev/null "$app/"
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://www.$SITE_DOMAIN/signin")
-          test "$code" = 301 || { echo "www.$SITE_DOMAIN answered $code, not a redirect" >&2; exit 1; }
+          # The bare domain is only a redirect to the www name (#745).
+          location=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$SITE_DOMAIN/signin")
+          test "$location" = "301 $app/signin" || { echo "$SITE_DOMAIN answered '$location', not a 301 to $app/signin" >&2; exit 1; }
           echo "site $app and API $api answer"
 
       - name: Remove the saved plan
