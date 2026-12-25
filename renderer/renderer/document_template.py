@@ -7,11 +7,12 @@ the top, in a box and in a PRACTICE watermark on every page: "PRACTICE INVOICE, 
 INVOICE". A live one (`practice` false: live numbering, #477, D-121) is the same layout titled
 TAX INVOICE, CREDIT NOTE or DEBIT NOTE, with its number labelled as such and no practice marks.
 
-Layout (#450, LLM council 2026-11-26, D-112): title and copy label; Seller | Bill to (Ship to
-under it); the invoice details; the line table (template.LINE_HEAD: # Description HSN Qty MRP
-Rate Value Discount Taxable value Tax Total, headings repeated on every page); then, kept
-together on the last page, the tax summary by HSN and rate, the totals, "Amount payable" in
-the largest type, the amount in words and the signatory block. "Page x of y" and the copy label
+Layout (#450, D-112; #759, D-171): title and copy label; the header, which is the logo, the seller (name in large type,
+trade name, GSTIN, PAN, address) and the invoice details; Bill to | Ship to side by side; the line table
+(template.LINE_HEAD: # Description HSN Qty MRP Rate Value Discount Taxable value Tax Total, headings repeated on every
+page); then, kept together after the last item, the tax summary by HSN and rate, the totals, "Amount payable" in large
+type, the amount in words and the signatory block. The rows are dense enough that 15 items and all of that fit on page 1;
+later pages hold only the items. The copy label, the document's number, "Made with Kartaa" and "Page x of y"
 sit in every page's footer. With `copies` (#454, Rule 48(1)) the same page set is made once per copy label, each
 numbered on its own, and the handler joins them into one PDF.
 
@@ -51,17 +52,17 @@ The signature (#601, D-138) is the only picture from outside the template: the b
 signatory block's existing 12 mm space, so the block keeps its size. It is checked here (type, base64, size, and the
 file's first bytes matching its type) and never placed in the page: the page names it by the fixed SIGNATURE_URL, and
 the handler's fetcher hands out those bytes for that one name and still refuses every other URL. With no signature the
-page is exactly what it was before #601, byte for byte (renderer/tests/test_signature.py).
+space stays blank and nothing else on the page changes (renderer/tests/test_signature.py).
 
-The logo (#613) is handled the same way under its own fixed LOGO_URL: checked here, printed at the left of the title row
-at most 18 mm tall and 50 mm wide, and with no logo the page is exactly what it was before, byte for byte
+The logo (#613) is handled the same way under its own fixed LOGO_URL: checked here, printed at the left of the header,
+beside the seller's name, at most 18 mm tall and 50 mm wide; with no logo the header starts with the name
 (renderer/tests/test_logo.py).
 """
 
 import base64
 import binascii
 
-from .template import LINE_STYLE, MAX_LINES, _bill_to, _lines_table, _list, _obj, _party, _t
+from .template import LINE_STYLE, MAX_LINES, _bill_ship, _lines_table, _list, _obj, _t
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -100,66 +101,76 @@ NOTE_COPY_LABELS = ("Original for Recipient", "Duplicate for Supplier")
 
 # The @page footer strings are fixed text here, never input: CSS content is not escaped by `_t`.
 STYLE = """
-@page { size: A4; margin: 10mm 10mm 14mm;
-  @bottom-left { content: string(copylabel); font: 7pt "Noto Sans"; color: #444 }
+@page { size: A4; margin: 8mm 9mm 13mm;
+  @bottom-left { content: string(copylabel) " · " string(docno); font: 7pt "Noto Sans"; color: #444 }
+  @bottom-center { content: "Made with Kartaa · www.kartaa.co.in"; font: 6.5pt "Noto Sans"; color: #666 }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7pt "Noto Sans"; color: #444 } }
-body { font-family: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali"; font-size: 8pt; color: #000;
-  overflow-wrap: break-word }
+body { font-family: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali"; font-size: 7.5pt; line-height: 1.25;
+  color: #000; overflow-wrap: break-word }
 .wm { position: fixed; top: 110mm; left: 15mm; width: 160mm; text-align: center; font-size: 80pt; font-weight: bold;
   color: #000; opacity: 0.06; transform: rotate(-35deg) }
-.top { width: 100%; border-collapse: collapse; margin-bottom: 2mm }
+.top { width: 100%; border-collapse: collapse; margin-bottom: 1.5mm }
 .top td { padding: 0; vertical-align: bottom }
-h1 { font-size: 13pt; margin: 0 }
-.copy { text-align: right; font-size: 8pt; color: #444; string-set: copylabel content() }
-.cancelled { border: 2pt solid #000; padding: 2mm; font-size: 12pt; font-weight: bold; text-align: center;
-  margin-bottom: 3mm }
+h1 { font-size: 11pt; margin: 0 }
+.copy { text-align: right; font-size: 7.5pt; color: #444; string-set: copylabel content() }
+.docno { string-set: docno content() }
+.cancelled { border: 2pt solid #000; padding: 1.5mm; font-size: 12pt; font-weight: bold; text-align: center;
+  margin-bottom: 2mm }
 .wm2 { position: fixed; top: 160mm; left: 15mm; width: 160mm; text-align: center; font-size: 70pt; font-weight: bold;
   color: #000; opacity: 0.1; transform: rotate(-35deg) }
-.practice { border: 1.5pt solid #000; padding: 1.5mm; font-weight: bold; text-align: center; margin-bottom: 3mm }
-.parties { width: 100%; border-collapse: collapse; margin-bottom: 2mm }
+.practice { border: 1.5pt solid #000; padding: 1mm; font-weight: bold; text-align: center; margin-bottom: 2mm }
+.head { width: 100%; border-collapse: collapse; margin-bottom: 1.5mm; border: 0.5pt solid #555 }
+.head td { vertical-align: top; padding: 1.5mm; overflow-wrap: anywhere }
+.head td.meta { width: 62mm; border-left: 0.5pt solid #555 }
+.sname { font-size: 12pt; font-weight: bold; line-height: 1.2 }
+.parties { width: 100%; border-collapse: collapse; margin-bottom: 1.5mm }
 .parties td { vertical-align: top; width: 50%; padding: 1.5mm; border: 0.5pt solid #555; overflow-wrap: anywhere }
-.shipto { margin: 2mm 0 0 }
-.details { width: 100%; border-collapse: collapse; margin-bottom: 3mm }
-.details td { vertical-align: top; width: 50%; padding: 0 1.5mm }
-.end { page-break-inside: avoid; margin-top: 3mm }
+.end { page-break-inside: avoid; margin-top: 2mm }
 .end > table { width: 100%; border-collapse: collapse }
 .end > table > tbody > tr > td { vertical-align: top; padding: 0 }
-.hsn { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 7.5pt }
-.hsn th, .hsn td { border: 0.5pt solid #555; padding: 0.8mm }
+.hsn { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 7pt }
+.hsn th, .hsn td { border: 0.5pt solid #555; padding: 0.6mm }
 .hsn th { background: #eee; text-align: left }
-.hsn caption { text-align: left; font-weight: bold; padding-bottom: 1mm }
+.hsn caption { text-align: left; font-weight: bold; padding-bottom: 0.5mm }
 .totals { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums }
-.totals td { padding: 0.8mm 1.5mm }
+.totals td { padding: 0.3mm 1.5mm }
 td.n, th.n { text-align: right; white-space: nowrap }
-.payable { margin-top: 2mm; border-top: 1pt solid #000; padding-top: 1.5mm; font-size: 13pt; font-weight: bold;
+.payable { margin-top: 1mm; border-top: 1pt solid #000; padding-top: 1mm; font-size: 12pt; font-weight: bold;
   text-align: right }
-.upi { margin-top: 2mm; border-collapse: collapse; page-break-inside: avoid }
-.upi td { vertical-align: middle; padding: 0 1.5mm 0 0; font-size: 7.5pt }
-.upi .qrcell { width: 26mm }
-.qr { width: 26mm; height: 26mm }
-.words { margin: 2mm 0 }
-.sign { margin-top: 3mm; text-align: right }
+.upi { margin-top: 1.5mm; border-collapse: collapse; page-break-inside: avoid }
+.upi td { vertical-align: middle; padding: 0 1.5mm 0 0; font-size: 7pt }
+.upi .qrcell { width: 22mm }
+.qr { width: 22mm; height: 22mm }
+.words { margin: 1.5mm 0 }
+.sign { margin-top: 1mm; text-align: right }
 .sign .space { height: 12mm }
+"""
+# #759: denser item rows than the draft's, so 15 items, the totals and the signatory fit on page 1 and later pages hold
+# the same rows. Only this template adds it; the draft keeps LINE_STYLE as it is.
+DOC_LINE_STYLE = """
+table.lines th { padding: 0.6mm 0.6mm; font-size: 7pt; line-height: 1.15 }
+table.lines th small { font-size: 6pt }
+table.lines td { padding: 0.4mm 0.6mm; line-height: 1.2 }
+table.lines td.tax { font-size: 6.5pt; line-height: 1.15 }
 """
 
 
 # #601: the signature picture. The URL is a fixed name, never input; the fetcher answers it from memory.
 SIGNATURE_URL = "kartaa-signature:image"
 SIGNATURE_TYPES = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
-SIGNATURE_MAX_BYTES = 100 * 1024  # business.signature.MAX_BYTES
+SIGNATURE_MAX_BYTES = 100 * 1024  # above business.signature.MAX_BYTES (50 KB since #760): older saved ones still print
 # Added to the style only when the page has a signature, so a page without one is unchanged.
 SIGNATURE_STYLE = """
-.sign .space img { display: block; margin-left: auto; height: 12mm; width: 60mm; object-fit: contain;
-  object-position: right center }
+.sign .space img { display: block; margin-left: auto; max-height: 12mm; max-width: 60mm; width: auto; height: auto }
 """
 
 
 # #613: the logo, the same way under its own fixed name. Its cell and style are added only when the page has one.
 LOGO_URL = "kartaa-logo:image"
-LOGO_MAX_BYTES = 200 * 1024  # business.logo.MAX_BYTES
+LOGO_MAX_BYTES = 200 * 1024  # above business.logo.MAX_BYTES (100 KB since #760): older saved ones still print
 LOGO_STYLE = """
-.top td.logo { width: 1%; padding-right: 3mm; vertical-align: middle }
-.top td.logo img { display: block; max-height: 18mm; max-width: 50mm; width: auto; height: auto }
+.head td.logo { width: 1%; padding-right: 0; vertical-align: middle }
+.head td.logo img { display: block; max-height: 18mm; max-width: 50mm; width: auto; height: auto }
 """
 
 
@@ -250,11 +261,22 @@ def render_copies(doc: dict) -> list[str]:
 
 
 def _seller(p: dict | None) -> str:
-    """The seller cell with its PAN under the GSTIN, when the input has one."""
-    cell = _party("Seller", p)
-    if p is None or not p.get("pan"):
-        return cell
-    return cell[: -len("</td>")] + f"<br>PAN: {_t(p.get('pan'))}</td>"
+    """The seller's header cell (#759): the legal name in the largest type on the page, the trade name when it differs,
+    the GSTIN and PAN, then the address and state."""
+    p = p or {}
+    rows = [f'<div class="sname">{_t(p.get("name"))}</div>']
+    if p.get("trade_name"):
+        rows.append(_t(p.get("trade_name")))
+    ids = f"<b>GSTIN: {_t(p.get('gstin')) or 'Unregistered'}</b>"
+    if p.get("pan"):
+        ids += f" &nbsp; PAN: {_t(p.get('pan'))}"
+    rows.append(ids)
+    address = ", ".join(_t(line) for line in _list(p.get("address"), 6) if line)
+    if address:
+        rows.append(address)
+    if p.get("state"):
+        rows.append(f"State: {_t(p.get('state'))}")
+    return '<td class="seller">' + rows[0] + "<br>".join(rows[1:]) + "</td>"
 
 
 def _hsn_summary(rows: list) -> str:
@@ -330,31 +352,31 @@ def render_html(doc: dict) -> str:
     number_label = "Practice number" if practice else LIVE_NUMBER_LABEL[kind]
     if not practice:
         title = LIVE_TITLE[kind]
-    details_left = [f"{number_label}: {_t(doc.get('number'), optional=False)}",
-                    f"Date: {_d(doc.get('doc_date'), optional=False)}"]
+    meta = [f'<span class="docno">{number_label}: {_t(doc.get("number"), optional=False)}</span>',
+            f"Date: {_d(doc.get('doc_date'), optional=False)}"]
     if doc.get("due_date") and note is None:
-        details_left.append(f"Due date: {_d(doc.get('due_date'))}")
-    details_right = [f"Place of supply: {_t(doc.get('place_of_supply'), optional=False)}",
-                     f"Reverse charge: {_t(doc.get('reverse_charge'), optional=False)}"]
+        meta.append(f"Due date: {_d(doc.get('due_date'))}")
     if note is not None:
-        details_left.append(f"Against invoice: {_t(note.get('original_number'), optional=False)}"
-                            f" dated {_d(note.get('original_date'), optional=False)}")
-        details_right.append(f"Reason: {_t(note.get('reason'), optional=False)}")
+        meta.append(f"Against invoice: {_t(note.get('original_number'), optional=False)}"
+                    f" dated {_d(note.get('original_date'), optional=False)}")
+    meta += [f"Place of supply: {_t(doc.get('place_of_supply'), optional=False)}",
+             f"Reverse charge: {_t(doc.get('reverse_charge'), optional=False)}"]
+    if note is not None:
+        meta.append(f"Reason: {_t(note.get('reason'), optional=False)}")
     out = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',
-        f"<style>{STYLE}{LINE_STYLE}{SIGNATURE_STYLE if signed else ''}{LOGO_STYLE if logo else ''}</style><body>",
+        f"<style>{STYLE}{LINE_STYLE}{DOC_LINE_STYLE}{SIGNATURE_STYLE if signed else ''}"
+        f"{LOGO_STYLE if logo else ''}</style><body>",
         '<div class="wm">PRACTICE</div>' if practice else "",
         '<div class="wm2">CANCELLED</div>' if cancelled else "",
-        f'<table class="top"><tr>{_LOGO_CELL if logo else ""}<td><h1>{title}</h1></td>'
-        f'<td class="copy">{_t(_copy_label(doc))}</td></tr></table>',
+        f'<table class="top"><tr><td><h1>{title}</h1></td><td class="copy">{_t(_copy_label(doc))}</td></tr></table>',
         cancelled,
         f'<div class="practice">{notice}</div>' if practice else "",
+        f'<table class="head"><tr>{_LOGO_CELL if logo else ""}{_seller(seller)}'
+        f'<td class="meta">{"<br>".join(meta)}</td></tr></table>',
         '<table class="parties"><tr>',
-        _seller(seller),
-        _bill_to(_obj(doc.get("buyer")), _obj(doc.get("ship_to"))),
+        _bill_ship(_obj(doc.get("buyer")), _obj(doc.get("ship_to"))),
         "</tr></table>",
-        '<table class="details"><tr><td>' + "<br>".join(details_left) + "</td><td>"
-        + "<br>".join(details_right) + "</td></tr></table>",
         _lines_table(_list(doc.get("lines"), MAX_LINES), True),
     ]
     rows = [(_t(c.get("label"), optional=False), _t(c.get("amount"), optional=False))

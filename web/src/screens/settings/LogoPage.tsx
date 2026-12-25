@@ -89,9 +89,10 @@ export function LogoPage() {
     // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
     const wrong = await pictureProblem(file, "logo");
     if (wrong) return setProblem(wrong);
-    const image = await logoFileToImage(file);
-    if (image) setPicked(image);
-    else setProblem("Use a PNG or JPG picture of your logo, at least 16 x 16 pixels.");
+    // #760: margins trimmed, then square or wider only.
+    const ready = await logoFileToImage(file);
+    if ("image" in ready) setPicked(ready.image);
+    else setProblem(ready.problem);
   };
 
   return (
@@ -101,7 +102,7 @@ export function LogoPage() {
         <SettingsEyebrow businessId={businessId} here="Invoice logo" />
         <h1>Invoice logo</h1>
         <p className="lead">
-          Optional. Your logo prints at the top left of invoices, credit notes and debit notes you issue from now on.
+          Optional. Your logo prints at the top left of invoices, credit notes and debit notes you issue from now on, beside your business name.
           Documents already issued keep what they had. Without one, the invoice looks as it does today.
         </p>
         {logo.isError && <Banner tone="error">We couldn't load this. {errorText(logo.error)}</Banner>}
@@ -145,7 +146,8 @@ export function LogoPage() {
                 <FilePicker id="logo-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
               </div>
               <p className="hint">
-                A PNG with a transparent background looks best. It prints up to 50 mm wide and 18 mm tall, keeping its shape.
+                Square or wider than tall, up to 4 times as wide, and under 5 MB. A PNG with a transparent background looks best. It
+                prints beside your business name, up to 50 mm wide and 18 mm tall, keeping its shape.
               </p>
               {picked && (
                 <div className="logo-box">

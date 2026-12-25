@@ -27,9 +27,27 @@ def test_a_png_and_a_jpeg_are_read_from_their_own_bytes():
     (b64(png(4000, 40)), "signature_dimensions"),
     (b64(png(120, 900)), "signature_dimensions"),
     (b64(png(4, 4)), "signature_dimensions"),
+    (b64(png(801, 200)), "signature_dimensions"),  # #760: at most 800 x 300
+    (b64(png(600, 301)), "signature_dimensions"),
+    (b64(png(355, 200)), "signature_shape"),  # #760: a photo, not a signature
+    (b64(png(199, 100)), "signature_shape"),
+    (b64(png(800, 99)), "signature_shape"),
+    (b64(jpeg(400, 300)), "signature_shape"),
     (b64(png() + b"\x00" * MAX_BYTES), "signature_too_large"),
 ])
 def test_anything_else_is_refused_with_a_plain_code(raw, code):
     with pytest.raises(Invalid) as e:
         check_image(raw)
     assert e.value.code == code
+
+
+@pytest.mark.parametrize("width, height", [(200, 100), (800, 100), (600, 200), (16, 8), (600, 75)])
+def test_a_signature_shaped_picture_is_taken(width, height):  # #760: 2 to 8 times as wide as tall
+    assert check_image(b64(png(width, height)))[2:] == (width, height)
+
+
+def test_a_signature_is_at_most_50_kb():  # #760
+    assert MAX_BYTES == 50 * 1024
+    with pytest.raises(Invalid) as e:
+        check_image(b64(png() + b"\x00" * (MAX_BYTES - len(png()) + 1)))
+    assert e.value.code == "signature_too_large"

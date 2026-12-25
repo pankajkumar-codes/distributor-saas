@@ -14,7 +14,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
-import { MAX_H, MAX_W, canvasToImage, fileToImage } from "./signatureImage";
+import { MAX_H, MAX_W, fileToImage, prepareSignature } from "./signatureImage";
 import { FilePicker } from "../../kit/FilePicker";
 import { pictureProblem } from "../../kit/limits";
 
@@ -144,8 +144,9 @@ export function SignaturePage() {
       return;
     }
     const pad = document.getElementById("signature-pad") as HTMLCanvasElement | null;
-    const image = pad ? canvasToImage(pad) : null;
-    if (image) save.mutate(image);
+    // #760: trimmed to the ink and widened to the signature shape, like an upload.
+    const ready = pad ? prepareSignature(pad, pad.width, pad.height, false) : null;
+    if (ready && "image" in ready) save.mutate(ready.image);
     else setProblem("We couldn't read the signature. Try drawing it again.");
   };
   const pick = async (file: File | undefined) => {
@@ -155,9 +156,10 @@ export function SignaturePage() {
     // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
     const wrong = await pictureProblem(file, "signature");
     if (wrong) return setProblem(wrong);
-    const image = await fileToImage(file);
-    if (image) setPicked(image);
-    else setProblem("Use a PNG or JPG picture of your signature, under 100 KB once fitted.");
+    // #760: margins trimmed, a photo refused, the shape fitted; the words say what to change.
+    const ready = await fileToImage(file);
+    if ("image" in ready) setPicked(ready.image);
+    else setProblem(ready.problem);
   };
 
   return (
@@ -235,7 +237,10 @@ export function SignaturePage() {
                     <label htmlFor="signature-file">Picture of your signature (PNG or JPG)</label>
                     <FilePicker id="signature-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
                   </div>
-                  <p className="hint">Sign on plain white paper, take a photo and crop it close around the signature.</p>
+                  <p className="hint">
+                    Sign in dark ink on plain white paper, take a photo and crop it close around the signature. Under 5 MB; we trim the
+                    empty edges and shrink it to fit the signature space.
+                  </p>
                   {picked && (
                     <div className="sig-box">
                       <img src={picked} alt="The picture you chose" />

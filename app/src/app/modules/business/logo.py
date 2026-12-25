@@ -11,12 +11,16 @@ PDF builder reads that row back by id (`logo_image`), so a later change or remov
 issued.
 
 The picture is checked from its own bytes (picture.check): PNG or JPEG only, at most MAX_BYTES, and its width and
-height read from the file's header within MIN_SIZE and MAX_SIZE. The renderer checks the type and size again.
+height read from the file's header within MIN_SIZE and MAX_SIZE, and (#760) square or wider than tall: SHAPE, from
+0.9 (a square cropped a little short) to 4 times as wide as tall, since it prints at most 50 mm wide and 18 mm tall
+beside the business's name. The renderer checks the type and size again (with the old 200 KB limit, so a logo saved
+before #760 still prints).
 """
 
 import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime
+from fractions import Fraction
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -30,9 +34,10 @@ from .frequency import BOUND
 from .picture import Rules, check
 
 SWITCH = "invoice.logo.enabled"
-MAX_BYTES = 200 * 1024
+MAX_BYTES = 100 * 1024  # #760: was 200 KB
 MIN_SIZE = (16, 16)
-MAX_SIZE = (2000, 2000)
+MAX_SIZE = (800, 400)  # #760: was 2000 x 2000; the web app sends at most 720 x 360
+SHAPE = (Fraction(9, 10), Fraction(4))
 RULES = Rules(
     prefix="logo",
     max_bytes=MAX_BYTES,
@@ -40,8 +45,11 @@ RULES = Rules(
     max_size=MAX_SIZE,
     missing="Choose your logo first.",
     type="Use a PNG or JPG picture of your logo.",
-    too_large="The logo must be 200 KB or smaller.",
-    dimensions="The logo must be between 16 x 16 and 2000 x 2000 pixels.",
+    too_large="The logo must be 100 KB or smaller.",
+    dimensions="The logo must be between 16 x 16 and 800 x 400 pixels.",
+    shape=SHAPE,
+    wrong_shape=("The logo must be square or wider than it is tall, up to 4 times as wide. Use your business logo,"
+                 " not a photo."),
 )
 MAX_BASE64 = RULES.max_base64
 

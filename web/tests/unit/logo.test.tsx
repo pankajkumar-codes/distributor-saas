@@ -4,13 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
 import { fitLogo } from "../../src/screens/settings/logoImage";
+import { LOGO_SHAPE_PROBLEM } from "../../src/screens/settings/pictureShape";
 import { fakeApi } from "./fakeApi";
 
 // jsdom has no canvas or image decoding: the redrawn picture is stood in for. The real one runs in the browser and the
 // Android app.
+const PICTURE = { image: "data:image/png;base64,iVBORw0KGgo=" };
+const prepared = vi.hoisted(() => ({ next: null as null | { image: string } | { problem: string } }));
 vi.mock("../../src/screens/settings/logoImage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/screens/settings/logoImage")>()),
-  logoFileToImage: async () => "data:image/png;base64,iVBORw0KGgo=",
+  logoFileToImage: async () => prepared.next ?? PICTURE,
 }));
 
 const REFRESH = "/api/v1/auth/refresh";
@@ -28,7 +31,10 @@ beforeEach(() => {
   server = fakeApi();
   server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  prepared.next = null;
+  vi.unstubAllGlobals();
+});
 
 function open(role = "owner", path = "/b/b-1/settings/logo") {
   server.reply(ME, me(role), me(role));
@@ -70,6 +76,19 @@ describe("invoice logo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeInTheDocument();
     expect(server.sent.some((s) => s.method === "DELETE" && s.path === LOGO)).toBe(true);
+  });
+
+  it("says why a portrait photo is refused and keeps Save disabled", async () => {  // #760
+    prepared.next = { problem: LOGO_SHAPE_PROBLEM };
+    server.reply(LOGO, lg(true));
+    open();
+    await screen.findByRole("heading", { name: "Add your logo" });
+    const head = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 100, 0, 0, 0, 200];
+    const file = new File([new Uint8Array(head)], "me.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Logo picture (PNG or JPG)"), { target: { files: [file] } });
+    expect(await screen.findByText(LOGO_SHAPE_PROBLEM)).toBeInTheDocument();
+    expect(screen.queryByAltText("The logo you chose")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save logo" })).toBeDisabled();
   });
 
   it("shows the saved logo read-only to a role that can't change it", async () => {

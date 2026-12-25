@@ -253,3 +253,18 @@ def test_the_handler_refuses_to_run_off_lambda(monkeypatch):
     monkeypatch.setenv("DB_MASTER_PASSWORD_PARAM", "/distsaas-staging/db/master-password")
     with pytest.raises(RuntimeError, match="Lambda only"):
         handler_module.handler({}, None)
+
+
+@pytest.mark.parametrize(("event", "loads"), [({}, True), (None, True), ({"skip_refdata": True}, False),
+                                              ({"skip_refdata": "yes"}, True)])
+def test_only_a_rollback_skips_the_refdata_load(monkeypatch, event, loads):
+    """#756: an earlier commit's refdata files lack the rows loaded since, and the loader refuses that."""
+    import contextlib
+
+    from migrator import handler as handler_module
+
+    seen = []
+    monkeypatch.setattr(handler_module, "_master_connection", lambda: contextlib.nullcontext("conn"))
+    monkeypatch.setattr(handler_module, "migrate", lambda conn, root, refdata: seen.append((root, refdata)) or [])
+    assert handler_module.handler(event, None) == {"applied": []}
+    assert seen == [(handler_module.MIGRATIONS_DIR, handler_module.REFDATA_DIR if loads else None)]
