@@ -22,6 +22,10 @@ date, its own series (DN/YY-MM/NNNNNN live, PR-DN- practice) and, live, goes in 
 credit note (GSTR-1 FAQ 17). What is left to credit on a line is the invoice line plus its debit notes less its credit
 notes.
 
+A note follows its invoice's round-off (D-174), whatever the setting is on the note's day: on an invoice whose total was
+rounded, a note's total is rounded to the nearest rupee too, and the credit note that credits the last of it takes what
+is left of the printed total, so a fully credited invoice always ends at zero. The taxable value and tax stay exact.
+
 A finalized document needs a draft (its draft_id is required): the note writes one as its input record and marks it
 finalized in the same unit of work, exactly as finalize does.
 """
@@ -55,6 +59,7 @@ from platform_common.uow import UnitOfWork
 from . import finalize
 from .drafts import MAX_LINES
 from .compute import words
+from .compute.core import to_rupee
 
 # The s.34(1) grounds (GST CA expert, 2026-11-26), plus a discount given after the sale (#720): Finance Act 2026
 # ss.153-154 (s.15(3)(b) rewritten, the discount added to s.34(1)), in force 1 Nov 2026 by Notification 03/2026-CT.
@@ -130,8 +135,10 @@ class CreditState:
 
     @property
     def remaining_total(self) -> Decimal:
-        return sum((ln.remaining_taxable + sum((ln.remaining_tax(c) for c in ln.taxes), _ZERO) for ln in self.lines),
-                   _ZERO)
+        """The printed totals: the invoice's plus its debit notes' less its credit notes'. Without round-off this is
+        exactly what is left of the lines and their taxes."""
+        return self.invoice["doc_total"] + sum(
+            (n["doc_total"] if n["kind"] == "debit_note" else -n["doc_total"] for n in self.notes), _ZERO)
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -349,6 +356,17 @@ def plan_debit(state: CreditState, body: dict, rounding: str) -> list[NoteLine]:
     return out
 
 
+def note_total(state: CreditState, lines: list[NoteLine], exact: Decimal, *, debit: bool, rounding: str) -> Decimal:
+    """The printed total of a note on an invoice whose total was rounded (D-174). Pure."""
+    rounded = to_rupee(exact, rounding)
+    if debit:
+        return rounded
+    credited = {ln.original.line_id: ln.taxable for ln in lines}
+    if all(ln.remaining_taxable == credited.get(ln.line_id, _ZERO) for ln in state.lines):
+        return state.remaining_total  # the last of it: whatever earlier rounding left
+    return min(rounded, state.remaining_total)
+
+
 def _supply_class(invoice: dict) -> str:
     """CDNR to a registered buyer; CDNUR for a large inter-state sale to a consumer (B2CL); otherwise the note is netted
     in B2CS (LLD-4 §5, GST CA expert v2 §3). The same for a credit and a debit note."""
@@ -371,7 +389,7 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
     state = credit_state(uow, invoice_id)
     inv = tx.execute(
         text("select id, doc_number, doc_date, is_practice, gstin, customer_id, counterparty_gstin, counterparty_name,"
-             " pos_state_code, is_inter_state, supply_class, utgst, rounding_mode, print, supplier_state_code"
+             " pos_state_code, is_inter_state, supply_class, utgst, rounding_mode, print, supplier_state_code, round_off"
              " from sales.documents where id = :d and business_id = :b"),
         {"d": invoice_id, "b": b},
     ).mappings().one()
@@ -423,7 +441,9 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
         return sum((ln.taxes.get(component, _ZERO) for ln in lines), _ZERO)
 
     cgst, sgst, igst = tax("CGST"), tax("SGST") + tax("UTGST"), tax("IGST")
-    total = taxable_total + cgst + sgst + igst
+    exact = total = taxable_total + cgst + sgst + igst
+    if (inv["print"] or {}).get("round_off") or inv["round_off"]:  # a rounded invoice from before D-174 has no mark
+        total = note_total(state, lines, exact, debit=debit, rounding=inv["rounding_mode"])
     print_ = {**(inv["print"] or {}), "original": {"number": inv["doc_number"], "date": inv["doc_date"].isoformat()},
               "reason": reasons[reason], "stock_treatment": stock}
     # #601: a note carries the signature current when it is issued, not the one its invoice printed.
@@ -465,7 +485,7 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
             " amount_in_words, print, rounding_mode, method_version, finalized_by) values (:id, :b, :draft,"
             " :kind, :practice, :series, :number, :doc_date, :fy, :gstin, :supplier_state, :customer, :cp_gstin,"
             " :cp_name, :pos, :inter, :class, :instance, :period, 0, null, :orig, :reason, :stock, :taxable, 0, 0, 0,"
-            " :taxable, :cgst, :sgst, :utgst, :igst, 0, :total, :words, :print, :rounding, :method, :me)"
+            " :taxable, :cgst, :sgst, :utgst, :igst, :round_off, :total, :words, :print, :rounding, :method, :me)"
         ).bindparams(bindparam("print", type_=JSON)),
         {"id": document_id, "b": b, "draft": draft_id, "kind": kind, "practice": practice, "series": series_id, "number": number,
          "doc_date": note_date, "fy": fy, "gstin": inv["gstin"], "supplier_state": inv["supplier_state_code"],
@@ -474,6 +494,7 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
          "instance": None if assigned is None else assigned.id,
          "period": None if assigned is None else assigned.period, "orig": invoice_id, "reason": reason, "stock": stock,
          "taxable": taxable_total, "cgst": cgst, "sgst": sgst, "utgst": inv["utgst"], "igst": igst, "total": total,
+         "round_off": total - exact,
          "words": words.inr(total), "print": print_, "rounding": inv["rounding_mode"], "method": METHOD[kind], "me": me},
     )
     for n, ln in enumerate(lines, start=1):

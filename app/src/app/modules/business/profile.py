@@ -76,6 +76,7 @@ class Profile:
     einvoice_history: str | None
     business_types: list[str]  # R2-M1: zero or more of BUSINESS_TYPES; empty = not chosen
     marketplaces_answered_at: datetime | None
+    round_off_total: bool  # D-174: invoice totals to the nearest rupee, with a round-off line
     version: int  # bumped by every change the company form can see (If-Match)
 
 
@@ -112,7 +113,7 @@ class BusinessSetup:
 _PROFILE = text(
     "select business_id, legal_name, trade_name, registration_kind, gstin, enrolment_number, state_code,"
     " gstin_locked_at is not null as gstin_locked, address_line1, address_line2, city, pin, address_state_code,"
-    " einvoice_history, business_types, marketplaces_answered_at, version from business.profiles"
+    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, version from business.profiles"
     " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 )
 
@@ -151,6 +152,7 @@ class ProfilePatch(BaseModel):
     einvoice_history: Literal["no", "yes", "not_sure"] | None = None
     business_types: list[BusinessType] | None = Field(default=None, max_length=10)  # null or [] clears it
     business_type: Literal["distributor", "retail"] | None = None  # deprecated: use business_types
+    round_off_total: bool | None = None  # D-174; null leaves it as it is
 
 
 _UPDATE = text(
@@ -158,7 +160,7 @@ _UPDATE = text(
     " registration_kind = :registration_kind, gstin = :gstin, enrolment_number = :enrolment_number,"
     " state_code = :state_code, address_line1 = :address_line1, address_line2 = :address_line2, city = :city,"
     " pin = :pin, address_state_code = :address_state_code, einvoice_history = :einvoice_history,"
-    " business_types = :business_types,"
+    " business_types = :business_types, round_off_total = :round_off_total,"
     " version = version + 1, updated_at = now(), updated_by = :by where business_id = :b"
 )
 _ADDRESS = {"line1": "address_line1", "line2": "address_line2", "city": "city", "pin": "pin",
@@ -205,6 +207,8 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
         new["business_types"] = clean_business_types(patch.business_types)
     elif "business_type" in sent:
         new["business_types"] = legacy_to_types(patch.business_type)
+    if patch.round_off_total is not None:
+        new["round_off_total"] = patch.round_off_total
     if "address" in sent:
         # null clears the whole address; an object changes only the fields it carries.
         fields = _ADDRESS if patch.address is None else patch.address.model_fields_set
@@ -220,7 +224,8 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
     if not changed:
         return warnings
     tx.execute(_UPDATE, {**new, "by": uow.principal.user_id, "b": p.business_id})
-    audit.record(uow, "business.profile_update", "business", p.business_id, data={"fields": changed})
+    audit.record(uow, "business.profile_update", "business", p.business_id, data={"fields": changed}
+                 | ({"round_off_total": new["round_off_total"]} if "round_off_total" in changed else {}))
     if p.gstin is not None and new["gstin"] is not None and new["gstin"] != p.gstin:
         if carry_frequency(uow, p.gstin, new["gstin"]):
             warnings.append("frequency_carried")

@@ -194,6 +194,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       {
+        id: "round-off",
+        q: "Can I round my invoice totals to the nearest rupee?",
+        a: [
+          "Yes. In Settings, open Round off and choose Round to the nearest rupee. A total of ₹100.49 becomes ₹100 and ₹100.50 becomes ₹101. The difference prints on its own Round off line, and the taxable value and GST stay exact.",
+          "It is off until you turn it on, and it applies to invoices you issue after that. Invoices already issued don't change. A credit or debit note follows its invoice: if the invoice total was rounded, the note's total is rounded too.",
+        ],
+        link: { label: "Round off", to: "/settings/round-off" },
+      },
+      {
         id: "payments",
         q: "How do I record a payment or remind a customer?",
         a: [

@@ -54,6 +54,7 @@ import { DeleteLoginPage } from "./screens/settings/DeleteLoginPage";
 import { NumberingPage } from "./screens/settings/NumberingPage";
 import { SignaturePage } from "./screens/settings/SignaturePage";
 import { LogoPage } from "./screens/settings/LogoPage";
+import { RoundOffPage } from "./screens/settings/RoundOffPage";
 import { RemindersPage } from "./screens/settings/RemindersPage";
 import { SecurityPage } from "./screens/settings/SecurityPage";
 import { MarketplacesPage } from "./screens/settings/MarketplacesPage";
@@ -125,6 +126,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/numbering", element: <PageTitle title="Invoice numbering"><RequireAuth><NumberingPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/signature", element: <PageTitle title="Invoice signature"><RequireAuth><SignaturePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/logo", element: <PageTitle title="Invoice logo"><RequireAuth><LogoPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/settings/round-off", element: <PageTitle title="Round off"><RequireAuth><RoundOffPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/close", element: <PageTitle title="Close this business"><RequireAuth><ClosePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/data", element: <PageTitle title="Your data"><RequireAuth><DataPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/audit", element: <PageTitle title="Audit log"><RequireAuth><AuditPage /></RequireAuth></PageTitle> },

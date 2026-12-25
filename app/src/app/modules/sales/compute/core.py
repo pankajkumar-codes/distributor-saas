@@ -45,6 +45,12 @@ class _Checks:
         self.warnings.append(Issue(code, fix, field, line_no))
 
 
+def to_rupee(total: Decimal, mode: str) -> Decimal:
+    """The total to the nearest rupee (D-174): 100.49 is 100, 100.50 is 101. A total that would round to nothing keeps
+    its paise: a document for zero rupees would say that nothing is owed."""
+    return total.quantize(RUPEE, rounding=mode).quantize(PAISE) or total
+
+
 def compute(inp: ComputeInput) -> Computation:
     mode = inp.rules.rounding_mode
 
@@ -107,13 +113,13 @@ def compute(inp: ComputeInput) -> Computation:
     taxable_total = sum((ln.taxable for ln in lines), ZERO)
     cgst, sgst, igst = total_of("CGST"), total_of("SGST", "UTGST"), total_of("IGST")
     total = taxable_total + cgst + sgst + igst
-    round_off = total.quantize(RUPEE, rounding=mode) - total if inp.rules.round_off_line else ZERO
-    doc_total = total + round_off
+    doc_total = to_rupee(total, mode) if inp.rules.round_off_line else total
+    round_off = doc_total - total
     if doc_total >= AMOUNT_LIMIT:
         raise Invalid("amount_too_large", TOO_LARGE, field="lines")
 
     supply_class = _classify(inp, inter, doc_total)
-    _document_checks(inp, checks, doc_total, supply_class)
+    _document_checks(inp, checks, max(total, doc_total), supply_class)
     if not inp.lines:
         checks.block("no_lines", "Add at least one line.", field="lines")
 
@@ -133,6 +139,7 @@ def compute(inp: ComputeInput) -> Computation:
         sgst_total=sgst,
         igst_total=igst,
         round_off=round_off,
+        rounds_total=inp.rules.round_off_line,
         doc_total=doc_total,
         amount_in_words=inr(doc_total),
         rounding_mode=mode,
@@ -426,6 +433,7 @@ def _business_not_ready_words(missing: tuple[str, ...]) -> str:
 
 
 def _document_checks(inp: ComputeInput, checks: _Checks, doc_total: Decimal, supply_class) -> None:
+    """`doc_total` is the larger of the exact and the printed total, so rounding never takes an invoice below a limit."""
     b, rules = inp.buyer, inp.rules
     if not b.gstin and doc_total >= rules.unregistered_address_threshold:  # Rule 46(e), G9
         if not (b.name or "").strip() or not b.has_delivery_address:

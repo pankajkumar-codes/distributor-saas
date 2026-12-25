@@ -54,7 +54,7 @@ class Rules:
     """Refdata in force on doc_date (LLD-4 §3, refdata-lld4.md)."""
 
     rounding_mode: str  # invoice.rounding_mode
-    round_off_line: bool  # invoice.round_to_rupee (D-111)
+    round_off_line: bool  # the business's own setting, profile.round_off_total (D-174)
     utgst_state_codes: frozenset[str]  # gst.utgst_state_codes
     b2cl_threshold: Decimal  # gstr1.b2cl_threshold
     unregistered_address_threshold: Decimal  # invoice.unregistered_address_threshold
@@ -165,6 +165,7 @@ class Computation:
     sgst_total: Decimal  # carries UTGST when `utgst`
     igst_total: Decimal
     round_off: Decimal
+    rounds_total: bool  # D-174: the setting this was computed with; notes on the invoice follow it
     doc_total: Decimal
     amount_in_words: str
     rounding_mode: str

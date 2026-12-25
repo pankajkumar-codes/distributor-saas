@@ -117,6 +117,25 @@ def test_patch_changes_only_the_fields_sent_and_audits_their_names(biz):
                            ).status_code == 422
 
 
+def test_round_off_is_off_until_chosen_and_the_change_is_audited_with_its_value(biz):  # D-174
+    pg, bid = biz
+    assert pg.client.get(url(bid, "/profile"), headers=as_user("alice")).json()["round_off_total"] is False
+    r = patch_profile(pg, bid, json={"round_off_total": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["profile"]["round_off_total"] is True
+    with pg.owner.connect() as c:
+        data = c.execute(text("select data from platform.audit_log where action = 'business.profile_update'")).scalar()
+    assert data == {"fields": ["round_off_total"], "round_off_total": True}
+    # Another field's change and a null both leave it on; anything but true or false is refused.
+    assert patch_profile(pg, bid, json={"trade_name": "X"}).json()["profile"]["round_off_total"] is True
+    assert patch_profile(pg, bid, json={"round_off_total": None}).json()["profile"]["round_off_total"] is True
+    assert patch_profile(pg, bid, json={"round_off_total": "maybe"}).status_code == 422
+    stranger = pg.client.patch(url(bid, "/profile"), headers={**as_user("mallory"), "If-Match": version(pg, bid)},
+                               json={"round_off_total": False})
+    assert stranger.status_code == 404
+    assert patch_profile(pg, bid, json={"round_off_total": False}).json()["profile"]["round_off_total"] is False
+
+
 def test_business_types_start_empty_and_are_set_and_cleared_through_patch(biz):  # R2-M1, D-095
     pg, bid = biz
     got = pg.client.get(url(bid, "/profile"), headers=as_user("alice")).json()

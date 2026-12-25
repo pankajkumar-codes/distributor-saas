@@ -76,7 +76,8 @@
   note: "Off again from 2026-11-27 (D-110, Pankaj): the bill shows exact paise; rounding to the nearest rupee charged or lost up to 50 paise. A loaded row is never edited or removed, so the 2026-11-26 row (on) still covers that one day."
 # invoice.round_off_line above is no longer read (D-111): its rows stay, as loaded refdata
 # rows are never edited or removed, but the 2026-11-26 row (on) could not be undone for
-# that day. The compute reads invoice.round_to_rupee instead, off on every date.
+# that day. invoice.round_to_rupee, off on every date, replaced it and is no longer read either (D-174):
+# each business now chooses for itself in Settings (business.profiles.round_off_total).
 - key: invoice.round_to_rupee
   value: "false"
   type: boolean
