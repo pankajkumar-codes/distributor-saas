@@ -31,7 +31,7 @@ RUN npx vite build
 RUN node /srv/landing/build.mjs
 
 # The built app behind nginx, which passes /api through to the API (demo/nginx.conf).
-FROM nginx:1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb AS web
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS web
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=webbuild /srv/web/dist /usr/share/nginx/html
 COPY --from=webbuild /srv/landing/dist /usr/share/nginx/html/_landing
