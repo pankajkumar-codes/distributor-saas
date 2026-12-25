@@ -891,29 +891,42 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   background-color: #f3f7f6; background-image: linear-gradient(#e3eeec 1px, transparent 1px), linear-gradient(90deg, #e3eeec 1px, transparent 1px); background-size: 40px 40px; }
 .auth-side .brand { margin: 0; color: var(--ink); text-decoration: none; align-self: flex-start; }
 .auth-headline { font-family: var(--serif); font-weight: 500; font-size: 34px; line-height: 1.12; letter-spacing: -0.012em; margin: 0 0 22px; max-width: 13em; text-wrap: balance; }
-.auth-flow { position: relative; width: 420px; height: 200px; max-width: 100%; }
+/* The flow drawing (#761): sales on top, purchases (gold) below, joining at GSTR-3B and ending at GSTR-9. */
+.auth-flow { position: relative; width: 420px; height: 262px; max-width: 100%; }
 .auth-flow > svg { position: absolute; inset: 0; }
 .auth-flow > svg path { fill: none; stroke: #b9d2cd; stroke-width: 2; stroke-dasharray: 4 5; }
+.auth-flow > svg path.buy { stroke: #e3c48d; }
 .auth-src, .auth-out { position: absolute; display: flex; align-items: center; background: #fff; border: 1px solid #d5e5e2; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 18px rgba(15, 95, 87, 0.07); }
-.auth-src { left: 0; width: 150px; height: 46px; padding: 0 14px; }
-.auth-src.s1 { top: 10px; } .auth-src.s2 { top: 77px; } .auth-src.s3 { top: 144px; }
-.auth-hub { position: absolute; left: 215px; top: 70px; width: 60px; height: 60px; border-radius: 16px; background: #fff; border: 1px solid #b9d2cd; display: grid; place-items: center; box-shadow: 0 10px 22px rgba(15, 95, 87, 0.12); }
-.auth-out { left: 312px; top: 72px; width: 108px; height: 56px; gap: 8px; padding: 0 12px; border-top: 4px solid var(--accent); font-family: var(--mono); }
+.auth-src { left: 0; width: 128px; height: 34px; padding: 0 12px; white-space: nowrap; }
+.auth-src.s1 { top: 0; } .auth-src.s2 { top: 44px; } .auth-src.s3 { top: 88px; }
+.auth-src.s4 { top: 172px; border-left: 4px solid #d99a2b; } .auth-src.s5 { top: 216px; border-left: 4px solid #d99a2b; font-family: var(--mono); }
+.auth-hub { position: absolute; left: 158px; top: 37px; width: 48px; height: 48px; border-radius: 14px; background: #fff; border: 1px solid #b9d2cd; display: grid; place-items: center; box-shadow: 0 10px 22px rgba(15, 95, 87, 0.12); }
+.auth-match { position: absolute; left: 146px; top: 220px; width: 118px; height: 26px; border-radius: 999px; background: #fff7e6; border: 1px solid #d99a2b; color: #7a4300; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.auth-out { left: 292px; width: 128px; height: 44px; gap: 8px; padding: 0 10px; border-top: 3px solid var(--accent); }
+.auth-out.o1 { top: 39px; } .auth-out.o2 { top: 128px; } .auth-out.o3 { top: 218px; border-top-color: var(--accent-h); }
+.auth-out > span { display: flex; flex-direction: column; line-height: 1.2; }
+.auth-out b { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.auth-out small { font-size: 11px; font-weight: 500; color: #44504e; white-space: nowrap; }
 .auth-out svg { width: 18px; height: 18px; flex: none; }
 .auth-out svg circle { fill: var(--accent); }
 .auth-out svg path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.auth-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent); display: none; offset-rotate: 0deg; }
-.auth-dot.d1 { offset-path: path("M150,33 C190,33 180,100 215,100"); }
-.auth-dot.d2 { offset-path: path("M150,100 L215,100"); }
-.auth-dot.d3 { offset-path: path("M150,167 C190,167 180,100 215,100"); }
-.auth-dot.d4 { offset-path: path("M275,100 L312,100"); }
+.auth-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: none; offset-rotate: 0deg; }
+.auth-dot.d1 { offset-path: path("M128,17 C148,17 140,61 158,61"); }
+.auth-dot.d2 { offset-path: path("M128,105 C148,105 140,61 158,61"); }
+.auth-dot.d3 { offset-path: path("M206,61 L292,61"); }
+.auth-dot.d4 { offset-path: path("M128,189 C226,189 206,150 292,150"); background: #d99a2b; }
+.auth-dot.d5 { offset-path: path("M356,83 L356,128"); }
+.auth-dot.d6 { offset-path: path("M128,233 L146,233"); background: #d99a2b; }
+.auth-dot.d7 { offset-path: path("M356,172 L356,218"); }
+.auth-dot.d8 { offset-path: path("M128,61 L158,61"); }
 @keyframes auth-run { 0% { offset-distance: 0%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 @keyframes auth-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* The dots run three times and stop (under five seconds each, so no pause control is needed), and only for people who have not asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (offset-path: path("M0,0 L1,1")) {
     .auth-dot { display: block; opacity: 0; animation: auth-run 1.5s linear 3 both; }
-    .auth-dot.d2 { animation-delay: 0.35s; } .auth-dot.d3 { animation-delay: 0.7s; } .auth-dot.d4 { animation-delay: 1.05s; }
+    .auth-dot.d2 { animation-delay: 0.2s; } .auth-dot.d3 { animation-delay: 0.6s; } .auth-dot.d4 { animation-delay: 0.3s; }
+    .auth-dot.d5 { animation-delay: 0.9s; } .auth-dot.d6 { animation-delay: 0.7s; } .auth-dot.d7 { animation-delay: 1.05s; } .auth-dot.d8 { animation-delay: 0.1s; }
   }
   .auth .auth-card { animation: auth-in 0.4s var(--ease) both; }
 }
@@ -958,6 +971,8 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   .auth > .page-auth { padding-top: 16px; padding-bottom: 16px; }
   .auth-side { padding-top: 28px; padding-bottom: 28px; }
 }
+/* A small laptop or tablet: the panel is narrower than the 420 px drawing, so the drawing is scaled as one piece. */
+@media (min-width: 761px) and (max-width: 1160px) { .auth-flow { max-width: none; zoom: 0.73; } }
 @media (max-width: 760px) {
   /* Phone: the panel is only its brand row, and the form follows. */
   .auth { display: block; }
