@@ -304,7 +304,9 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
     seller_out["pan"] = pan_of(seller_out.get("gstin"))
     note = None
     # CGST Rule 48(1): goods invoices in triplicate. One PDF holds the three copies, each its own page set (#454).
-    copies = ["Original for Recipient", "Duplicate for Transporter", "Triplicate for Supplier"]
+    # The transporter's is last (#776, D-172), so a seller who doesn't need it prints the first pages. The words stay: the
+    # rule makes the duplicate the transporter's and the triplicate the supplier's.
+    copies = ["Original for Recipient", "Triplicate for Supplier", "Duplicate for Transporter"]
     if doc["kind"] in ("credit_note", "debit_note"):
         # Rule 53(1A) (#456): the note names the invoice it adjusts; an original and a duplicate, no transporter copy.
         original = snap.get("original") or {}
