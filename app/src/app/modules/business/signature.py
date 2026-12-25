@@ -10,13 +10,16 @@ records the current row's id in the document's print snapshot (`signature_for_pr
 back by id (`signature_image`), so a later change or removal never changes a document already issued.
 
 The picture is checked from its own bytes, never from a name or a declared type: PNG or JPEG only, at most
-MAX_BYTES, and its width and height read from the file's header within MAX_WIDTH x MAX_HEIGHT. The renderer checks the
-type and size again before it prints it.
+MAX_BYTES, its width and height read from the file's header within MAX_WIDTH x MAX_HEIGHT, and (#760) shaped like a
+signature: SHAPE, from twice to eight times as wide as tall, since it prints in a 60 x 12 mm space. The web app trims the
+empty margins and fits the picture to 600 x 200 before it sends it, so a fitting signature is far under these limits.
+The renderer checks the type and size again before it prints it.
 """
 
 import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime
+from fractions import Fraction
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -30,9 +33,10 @@ from .frequency import BOUND
 from .picture import Rules, check
 
 SWITCH = "invoice.signature.enabled"
-MAX_BYTES = 100 * 1024
-MAX_WIDTH, MAX_HEIGHT = 1600, 800
+MAX_BYTES = 50 * 1024  # #760: was 100 KB; the space on the PDF is 60 x 12 mm
+MAX_WIDTH, MAX_HEIGHT = 800, 300  # #760: was 1600 x 800; the web app sends at most 600 x 200
 MIN_WIDTH, MIN_HEIGHT = 16, 8
+SHAPE = (Fraction(2), Fraction(8))
 MAX_BASE64 = (MAX_BYTES + 2) // 3 * 4
 RULES = Rules(
     prefix="signature",
@@ -41,9 +45,12 @@ RULES = Rules(
     max_size=(MAX_WIDTH, MAX_HEIGHT),
     missing="Choose or draw a signature first.",
     type="Use a PNG or JPG picture of your signature.",
-    too_large="The signature picture must be 100 KB or smaller.",
+    too_large="The signature picture must be 50 KB or smaller.",
     dimensions=(f"The signature picture must be between {MIN_WIDTH} x {MIN_HEIGHT} and {MAX_WIDTH} x {MAX_HEIGHT}"
                 " pixels. Crop it close around the signature."),
+    shape=SHAPE,
+    wrong_shape=("That picture isn't shaped like a signature. It must be 2 to 8 times as wide as it is tall."
+                 " Sign on plain white paper and crop the photo close around the signature."),
 )
 
 
