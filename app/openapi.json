@@ -13474,6 +13474,10 @@
           "registration": {
             "$ref": "#/components/schemas/RegistrationOut"
           },
+          "round_off_total": {
+            "title": "Round Off Total",
+            "type": "boolean"
+          },
           "trade_name": {
             "anyOf": [
               {
@@ -13512,6 +13516,7 @@
           "turnover_band",
           "previous_turnover_band",
           "ready_for_documents",
+          "round_off_total",
           "version"
         ],
         "title": "ProfileOut",
@@ -13607,6 +13612,17 @@
                 "type": "null"
               }
             ]
+          },
+          "round_off_total": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Off Total"
           },
           "trade_name": {
             "anyOf": [

@@ -194,6 +194,7 @@ export function SettingsPage() {
       links: [
         [member && FEATURES.invoicing, "plan", "Invoicing plan"],
         [member && FEATURES.invoicing, "numbering", "Invoice numbering"],
+        [member && FEATURES.invoicing, "round-off", "Round off"],
         [member && FEATURES.invoicing && Boolean(logo.data?.available), "logo", "Invoice logo"],
         [member && FEATURES.invoicing && Boolean(signature.data?.available), "signature", "Invoice signature"],
         [member && FEATURES.invoicing && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],

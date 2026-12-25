@@ -8308,6 +8308,8 @@ export interface components {
             previous_turnover_band: components["schemas"]["TurnoverBandOut"] | null;
             ready_for_documents: components["schemas"]["ReadinessOut"];
             registration: components["schemas"]["RegistrationOut"];
+            /** Round Off Total */
+            round_off_total: boolean;
             /** Trade Name */
             trade_name: string | null;
             turnover_band: components["schemas"]["TurnoverBandOut"] | null;
@@ -8330,6 +8332,8 @@ export interface components {
             /** Legal Name */
             legal_name?: string | null;
             registration?: components["schemas"]["Registration"] | null;
+            /** Round Off Total */
+            round_off_total?: boolean | null;
             /** Trade Name */
             trade_name?: string | null;
         };

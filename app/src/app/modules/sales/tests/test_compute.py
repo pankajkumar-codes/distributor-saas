@@ -533,7 +533,29 @@ def test_document_blocks_and_warnings():
     assert [b.code for b in run([], registered(MH)).blocks] == ["no_lines"]
 
 
-def test_the_round_off_line_only_when_refdata_says_so():
+@pytest.mark.parametrize("exact, printed", [
+    ("100.49", "100.00"), ("100.50", "101.00"), ("100.00", "100.00"),
+    ("0.49", "0.49"),  # never a document for zero rupees
+])
+def test_round_off_is_half_up_to_the_rupee(exact, printed):  # D-174, Pankaj's own two examples
+    from app.modules.sales.compute.core import to_rupee
+
+    assert to_rupee(D(exact), "ROUND_HALF_UP") == D(printed)
+
+
+def test_rounding_down_never_takes_an_invoice_below_a_limit_and_leaves_value_and_tax_exact():  # D-174
+    on = Rules(**{**RULES.__dict__, "round_off_line": True})
+    c, exact = run(EX1, registered(MH), rules=on), run(EX1, registered(MH))
+    assert (c.taxable_total, c.cgst_total, c.sgst_total, c.igst_total) == (
+        exact.taxable_total, exact.cgst_total, exact.sgst_total, exact.igst_total)
+    assert c.rounds_total and not exact.rounds_total
+    # 1488.42 prints as 1488.00; the limit at 1488.10 is still passed, as it is without rounding.
+    at = {"eway_threshold": D("1488.10")}
+    warned = [w.code for w in run(EX1, registered(MH), rules=Rules(**{**RULES.__dict__, **at})).warnings]
+    assert [w.code for w in run(EX1, registered(MH), rules=Rules(**{**on.__dict__, **at})).warnings] == warned
+
+
+def test_the_round_off_line_only_when_the_business_chose_it():
     on = Rules(**{**RULES.__dict__, "round_off_line": True})
     c = run(EX1, registered(MH), rules=on)
     assert (c.round_off, c.doc_total) == (D("-0.42"), D("1488.00"))

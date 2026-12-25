@@ -77,6 +77,7 @@ test("every screen passes axe with data in it", async ({ page }, info) => {
     ["Monthly and quarterly files", `${b}/period-files`],
     ["Business setup", `${b}/settings`],
     ["Invoice numbering", `${b}/settings/numbering`],
+    ["Round off", `${b}/settings/round-off`],
     ["Invoicing plan", `${b}/settings/plan`],
     ["Your team", `${b}/settings/team`],
     ["Audit log", `${b}/settings/audit`],

@@ -427,7 +427,11 @@ def _insert(
             "round_off": c.round_off,
             "total": c.doc_total,
             "words": c.amount_in_words,
-            "print": {**_print(d, profile, signature_id, logo_id), **payments.print_upi(uow, today)},  # #599: the UPI QR details, only when on
+            "print": {
+                **_print(d, profile, signature_id, logo_id),
+                **payments.print_upi(uow, today),  # #599: the UPI QR details, only when on
+                **({"round_off": True} if c.rounds_total else {}),  # D-174: its notes round too
+            },
             "rounding": c.rounding_mode,
             "method": c.method_version,
             "me": uow.principal.user_id,

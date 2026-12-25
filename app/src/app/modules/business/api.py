@@ -85,6 +85,7 @@ class ProfileOut(BaseModel):
     turnover_band: TurnoverBandOut | None  # the current FY's
     previous_turnover_band: TurnoverBandOut | None  # last FY's; HSN digits and e-invoicing read it ([S4P-1])
     ready_for_documents: ReadinessOut
+    round_off_total: bool  # D-174: new invoices round their total to the nearest rupee
     version: int  # send it back as If-Match on PATCH; also the ETag
 
 
@@ -154,6 +155,7 @@ def _profile_out(uow, today: date) -> ProfileOut:
         turnover_band=None if band is None else _band_out(band),
         previous_turnover_band=None if previous is None else _band_out(previous),
         ready_for_documents=ReadinessOut(ok=ready.ok, missing=ready.missing),
+        round_off_total=p.round_off_total,
         version=p.version,
     )
 
