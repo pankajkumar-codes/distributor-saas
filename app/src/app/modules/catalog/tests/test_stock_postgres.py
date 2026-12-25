@@ -385,3 +385,72 @@ def test_no_stock_route_needs_a_business_type(pg):  # D-095
     assert missing.status_code == 404  # not found, no longer "choose a business type"
     # The R1 product routes are not behind it: a filing-only business keeps its catalog.
     assert pg.client.get(f"{base}/products", headers=as_user("alice")).status_code == 200
+
+
+# --- Opening stock (#797) -----------------------------------------------------------------
+
+
+def test_opening_stock_is_entered_once_and_counts_like_any_movement(shop):
+    pg, biz = shop
+    p = make_product(pg, biz)
+    path = f"/api/v1/b/{biz}/products/{p['id']}/opening-stock"
+    item = pg.client.get(f"/api/v1/b/{biz}/products/{p['id']}/stock", headers=as_user("alice")).json()
+    assert (item["on_hand"], item["has_opening"], item["no_stock"]) == ("0.000", False, True)
+    r = post(pg, path, {"quantity": "40", "occurred_on": "2026-11-01", "unit_cost": "30.50"})
+    assert r.status_code == 201, r.text
+    got = r.json()
+    assert (got["kind"], got["quantity"], got["unit_cost"], got["reason"]) == ("opening", "40.000", "30.50", None)
+    again = post(pg, path, {"quantity": "5", "occurred_on": "2026-11-01"})
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "opening_exists")
+    post(pg, f"/api/v1/b/{biz}/products/{p['id']}/stock-adjustments",
+         {"quantity": "-3", "reason": "Damaged", "occurred_on": "2026-11-18"})
+    item = pg.client.get(f"/api/v1/b/{biz}/products/{p['id']}/stock", headers=as_user("alice")).json()
+    assert (item["on_hand"], item["has_opening"]) == ("37.000", True)
+    assert stock(pg, biz)["SOAP-1"]["has_opening"] is True
+    kinds = [m["kind"] for m in pg.client.get(f"/api/v1/b/{biz}/products/{p['id']}/stock-movements",
+                                              headers=as_user("alice")).json()["items"]]
+    assert kinds == ["adjustment", "opening"]
+    assert "stock.opening_set" in audit_actions(pg, biz)
+
+
+def test_opening_stock_refuses_bad_input_and_writes_nothing(shop):
+    pg, biz = shop
+    p = make_product(pg, biz)
+    path = f"/api/v1/b/{biz}/products/{p['id']}/opening-stock"
+    ok = {"quantity": "1", "occurred_on": "2026-11-18"}
+    assert post(pg, path, {**ok, "quantity": "-1"}).status_code == 422
+    assert post(pg, path, {**ok, "quantity": "0"}).status_code == 422
+    assert post(pg, path, {**ok, "quantity": "1.2345"}).status_code == 422
+    assert post(pg, path, {**ok, "occurred_on": "2026-11-19"}).status_code == 422
+    assert post(pg, path, {**ok, "unit_cost": "1.234"}).status_code == 422
+    assert post(pg, path, {**ok, "unit_cost": "-1"}).status_code == 422
+    assert post(pg, path, {**ok, "extra": 1}).status_code == 422
+    assert movements_in_db(pg, biz) == []
+    r = post(pg, path, ok, key="k1")
+    assert post(pg, path, ok, key="k1").json() == r.json()  # a retry with its key adds nothing
+    assert movements_in_db(pg, biz) == [("opening", D("1.000"))]
+
+
+def test_the_table_keeps_one_opening_per_product(shop):
+    pg, biz = shop
+    p = make_product(pg, biz)
+    post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", {"quantity": "2", "occurred_on": "2026-11-18"})
+    with pytest.raises(DBAPIError), pg.owner.begin() as c:
+        c.execute(text("insert into catalog.stock_movements (id, business_id, product_id, kind, quantity, occurred_on,"
+                       " created_by) select gen_random_uuid(), business_id, product_id, 'opening', 1, occurred_on,"
+                       " created_by from catalog.stock_movements where business_id = :b"), {"b": biz})
+
+
+def test_opening_stock_is_tenant_scoped_and_needs_catalog_edit(shop):
+    pg, biz = shop
+    p = make_product(pg, biz)
+    other = new_business(pg, "mallory")
+    mine = f"/api/v1/b/{other}"
+    body = {"quantity": "1", "occurred_on": "2026-11-18"}
+    assert post(pg, f"{mine}/products/{p['id']}/opening-stock", body, sub="mallory").status_code == 404
+    assert pg.client.get(f"{mine}/products/{p['id']}/stock", headers=as_user("mallory")).status_code == 404
+    assert post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", body, sub="mallory").status_code == 404
+    seed_member(pg, biz, "carl", "ca")
+    assert pg.client.get(f"/api/v1/b/{biz}/products/{p['id']}/stock", headers=as_user("carl")).status_code == 200
+    assert post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", body, sub="carl").status_code == 404
+    assert movements_in_db(pg, biz) == []

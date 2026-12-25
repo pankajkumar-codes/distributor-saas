@@ -2090,6 +2090,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/products/{product_id}/opening-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Opening Stock */
+        post: operations["set_opening_stock_api_v1_b__business_id__products__product_id__opening_stock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/products/{product_id}/rates": {
         parameters: {
             query?: never;
@@ -2152,6 +2169,23 @@ export interface paths {
         put?: never;
         /** Void Rate */
         post: operations["void_rate_api_v1_b__business_id__products__product_id__rates__rate_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/products/{product_id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Product Stock */
+        get: operations["product_stock_api_v1_b__business_id__products__product_id__stock_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7021,7 +7055,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "purchase_in" | "sale_out" | "adjustment" | "reversal";
+            kind: "purchase_in" | "sale_out" | "adjustment" | "reversal" | "return_in" | "written_off" | "opening";
             /**
              * Occurred On
              * Format: date
@@ -7042,7 +7076,7 @@ export interface components {
             /** Source Line Id */
             source_line_id: string | null;
             /** Source Type */
-            source_type: ("purchase_invoice" | "sales_invoice") | null;
+            source_type: ("purchase_invoice" | "sales_invoice" | "sales_credit_note" | "credit_note_write_off" | "sales_debit_note") | null;
             /** Unit Cost */
             unit_cost: string | null;
         };
@@ -7250,6 +7284,18 @@ export interface components {
             name: string | null;
             /** Owed */
             owed: string;
+        };
+        /** OpeningIn */
+        OpeningIn: {
+            /**
+             * Occurred On
+             * Format: date
+             */
+            occurred_on: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Cost */
+            unit_cost?: string | null;
         };
         /** OperatorGstinIn */
         OperatorGstinIn: {
@@ -9385,6 +9431,8 @@ export interface components {
         StockItemOut: {
             /** Code */
             code: string;
+            /** Has Opening */
+            has_opening: boolean;
             /** Name */
             name: string;
             /** No Stock */
@@ -14202,6 +14250,44 @@ export interface operations {
             };
         };
     };
+    set_opening_stock_api_v1_b__business_id__products__product_id__opening_stock_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                product_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_rate_api_v1_b__business_id__products__product_id__rates_post: {
         parameters: {
             query?: never;
@@ -14338,6 +14424,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    product_stock_api_v1_b__business_id__products__product_id__stock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemOut"];
                 };
             };
             /** @description Validation Error */

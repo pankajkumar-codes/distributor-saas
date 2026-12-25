@@ -56,8 +56,6 @@ function open(path: string) {
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const sent = (path: string, method: string) => server.sent.filter((s) => s.path === path && s.method === method);
 
-/** The product page keeps Rate history and Archive or delete on tabs (mocks v16 one-screen rule). */
-const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 
 describe("a new product", () => {
   it("is created once per form, with its first GST rate, and lands on the list", async () => {
@@ -371,16 +369,11 @@ describe("editing a product", () => {
     server.reply(ONE, { status: 200, body: detail() });
     open("/b/b-1/products/p-1");
     await screen.findByRole("heading", { name: "Neem soap" });
-    tab("Archive or delete");
     expect(screen.getByRole("button", { name: "Archive" })).toBeEnabled();
-    tab("Details");
     type("Name", "Neem bath soap");
-    tab("Archive or delete");
     expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled();
     expect(screen.getByText("Save or undo your changes first.")).toBeInTheDocument();
-    tab("Details");
     type("Name", "Neem soap");
-    tab("Archive or delete");
     expect(screen.getByRole("button", { name: "Archive" })).toBeEnabled();
   });
 
@@ -390,7 +383,6 @@ describe("editing a product", () => {
     server.reply(LIST, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/products/p-1");
     await screen.findByRole("heading", { name: "Neem soap" });
-    tab("Archive or delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await screen.findByRole("heading", { name: "Products" });
@@ -401,7 +393,6 @@ describe("editing a product", () => {
     server.reply(ONE, { status: 200, body: detail() });
     open("/b/b-1/products/p-1");
     await screen.findByRole("heading", { name: "Neem soap" });
-    tab("Archive or delete");
     expect(screen.getByText(/Invoices already made keep it/)).toBeInTheDocument();
     expect(screen.getByText(/never been on an invoice/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -418,7 +409,6 @@ describe("editing a product", () => {
     server.reply(`${ONE}/archive`, { status: 200, body: detail({ in_use: true, status: "archived", version: 4 }) });
     open("/b/b-1/products/p-1");
     await screen.findByRole("heading", { name: "Neem soap" });
-    tab("Archive or delete");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     expect(sent(`${ONE}/archive`, "POST")).toHaveLength(0); // asks first

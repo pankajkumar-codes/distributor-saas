@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
@@ -15,11 +15,11 @@ import { ManageRecord } from "../../kit/ManageRecord";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { PageHead } from "../../kit/PageHead";
-import { Tabs } from "../../kit/Tabs";
 import { NotFound } from "../../kit/NotFound";
 import { RadioGroup } from "../../kit/RadioGroup";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
+import { ProductStock } from "../stock/ProductStock";
 import { RateHistory } from "./RateHistory";
 import { mrpProblem, rateFromMrp, saleRateProblem } from "./saleRate";
 import { useGstRates } from "./useGstRates";
@@ -133,7 +133,17 @@ export function ProductPage() {
   });
 
   // Sent here from an invoice line that needs this product's HSN: offer the way back.
-  const fromState = (useLocation().state as { backTo?: unknown } | null)?.backTo;
+  const location = useLocation();
+  const fromState = (location.state as { backTo?: unknown } | null)?.backTo;
+  // /products/:id#stock (the Products list's stock links, #797) scrolls to the Stock section once it is drawn.
+  const stockRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (location.hash === "#stock" && !scrolled && stockRef.current) {
+      stockRef.current.scrollIntoView?.({ block: "start" });
+      setScrolled(true);
+    }
+  });
   const backTo = typeof fromState === "string" && fromState.startsWith(`/b/${businessId}/invoices/`) ? fromState : null;
   const [values, setValues] = useState<Values>(EMPTY);
   // The version the form's edits are against: the diff base and the If-Match. It moves only
@@ -148,7 +158,6 @@ export function ProductPage() {
   const [saleRateChecked, setSaleRateChecked] = useState(false); // a save was tried: a half-typed "10." is now a problem
   // D-107: the sale rate follows the MRP and GST rate (MRP / (1 + GST%)) until the person types a rate of their own.
   const [rateTyped, setRateTyped] = useState(false);
-  const [tab, setTab] = useState(0);
   const latest = product.data ?? null;
 
   useEffect(() => {
@@ -500,30 +509,6 @@ export function ProductPage() {
     </form>
   );
   const showRates = !isNew && base && (base.tax_category === "taxable" || base.rates.length > 0);
-  const tabs = [{ label: "Details", panel: details }];
-  if (showRates)
-    tabs.push({
-      label: "Rate history",
-      panel: <RateHistory businessId={businessId} product={base} canEdit={canEdit} canConfirm={canConfirmRates(business.role)} locked={dirty} onSaved={saved} />,
-    });
-  if (canEdit && !isNew && base)
-    tabs.push({
-      label: base.status === "archived" ? "Unarchive or delete" : "Archive or delete",
-      panel: (
-        <ManageRecord
-          noun="product"
-          name={base.name}
-          archived={base.status === "archived"}
-          inUse={base.in_use}
-          dirty={dirty}
-          archiveBusy={archive.isPending}
-          deleteBusy={remove.isPending}
-          onArchive={(a) => archive.mutate(a)}
-          onDelete={() => remove.mutate(String(opened?.version))}
-        />
-      ),
-    });
-
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
@@ -546,7 +531,29 @@ export function ProductPage() {
           </Banner>
         )}
         {otherError && <Banner tone="error">{otherError.fix ?? (otherError.message || errorText(otherError))}</Banner>}
-        {tabs.length > 1 ? <Tabs label="Product" tabs={tabs} current={tab} onChange={setTab} /> : details}
+        {/* One page (Pankaj, 2026-12-25): details, rate history, stock and archive or delete, one after another. */}
+        {details}
+        {showRates && (
+          <RateHistory businessId={businessId} product={base} canEdit={canEdit} canConfirm={canConfirmRates(business.role)} locked={dirty} onSaved={saved} />
+        )}
+        {!isNew && base && (
+          <div id="stock" ref={stockRef}>
+            <ProductStock businessId={businessId} productId={base.id} canEdit={canEdit} />
+          </div>
+        )}
+        {canEdit && !isNew && base && (
+          <ManageRecord
+            noun="product"
+            name={base.name}
+            archived={base.status === "archived"}
+            inUse={base.in_use}
+            dirty={dirty}
+            archiveBusy={archive.isPending}
+            deleteBusy={remove.isPending}
+            onArchive={(a) => archive.mutate(a)}
+            onDelete={() => remove.mutate(String(opened?.version))}
+          />
+        )}
       </main>
     </>
   );

@@ -45,7 +45,8 @@ test("catalogue screens: MRP, pages of five, one screen each", async ({ page }, 
   await page.goto(`${b}/products`);
   await page.getByRole("link", { name: "Product A" }).click();
   await expect(page.getByLabel("MRP per unit, incl. GST (₹)")).toHaveValue("60.50");
-  await fitsOneScreen(page);
+  // A saved product is one page that scrolls (Pankaj, 2026-12-25, #797): details, rate history, stock, archive.
+  await expect(page.getByRole("heading", { name: "Stock history" })).toBeVisible();
   await page.getByLabel("MRP per unit, incl. GST (₹)").fill("");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter the MRP, the price per unit with GST included.")).toBeVisible();

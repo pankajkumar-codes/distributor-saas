@@ -632,10 +632,12 @@
       "AnnualHsnOut": {
         "properties": {
           "cess": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cess",
             "type": "string"
           },
           "cgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cgst",
             "type": "string"
           },
@@ -644,22 +646,27 @@
             "type": "string"
           },
           "igst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Igst",
             "type": "string"
           },
           "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Quantity",
             "type": "string"
           },
           "rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Rate",
             "type": "string"
           },
           "sgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Sgst",
             "type": "string"
           },
           "taxable_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Taxable Value",
             "type": "string"
           },
@@ -699,10 +706,12 @@
       "AnnualLineOut": {
         "properties": {
           "cess": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cess",
             "type": "string"
           },
           "cgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cgst",
             "type": "string"
           },
@@ -711,6 +720,7 @@
             "type": "string"
           },
           "igst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Igst",
             "type": "string"
           },
@@ -723,6 +733,7 @@
             "type": "integer"
           },
           "sgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Sgst",
             "type": "string"
           },
@@ -737,6 +748,7 @@
           "taxable_value": {
             "anyOf": [
               {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -932,6 +944,7 @@
             "type": "array"
           },
           "held_taxable_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Held Taxable Value",
             "type": "string"
           },
@@ -1005,6 +1018,7 @@
           "exempt_limit": {
             "anyOf": [
               {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
@@ -7190,26 +7204,32 @@
       "Gstr2bAmountsOut": {
         "properties": {
           "cess": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cess",
             "type": "string"
           },
           "cgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cgst",
             "type": "string"
           },
           "igst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Igst",
             "type": "string"
           },
           "sgst": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Sgst",
             "type": "string"
           },
           "tax": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tax",
             "type": "string"
           },
           "taxable_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Taxable Value",
             "type": "string"
           }
@@ -7668,6 +7688,7 @@
       "Gstr2bReportOut": {
         "properties": {
           "at_risk": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "At Risk",
             "type": "string"
           },
@@ -7718,6 +7739,7 @@
       "Gstr2bResultOut": {
         "properties": {
           "at_risk": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "At Risk",
             "type": "string"
           },
@@ -9434,7 +9456,10 @@
               "purchase_in",
               "sale_out",
               "adjustment",
-              "reversal"
+              "reversal",
+              "return_in",
+              "written_off",
+              "opening"
             ],
             "title": "Kind",
             "type": "string"
@@ -9512,7 +9537,10 @@
               {
                 "enum": [
                   "purchase_invoice",
-                  "sales_invoice"
+                  "sales_invoice",
+                  "sales_credit_note",
+                  "credit_note_write_off",
+                  "sales_debit_note"
                 ],
                 "type": "string"
               },
@@ -10135,6 +10163,39 @@
           "invoices"
         ],
         "title": "OpenInvoicesOut",
+        "type": "object"
+      },
+      "OpeningIn": {
+        "additionalProperties": false,
+        "properties": {
+          "occurred_on": {
+            "format": "date",
+            "title": "Occurred On",
+            "type": "string"
+          },
+          "quantity": {
+            "maxLength": 24,
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "required": [
+          "quantity",
+          "occurred_on"
+        ],
+        "title": "OpeningIn",
         "type": "object"
       },
       "OperatorGstinIn": {
@@ -16528,6 +16589,10 @@
             "title": "Code",
             "type": "string"
           },
+          "has_opening": {
+            "title": "Has Opening",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16570,7 +16635,8 @@
           "sale_rate",
           "price_needed",
           "on_hand",
-          "no_stock"
+          "no_stock",
+          "has_opening"
         ],
         "title": "StockItemOut",
         "type": "object"
@@ -25264,6 +25330,83 @@
         ]
       }
     },
+    "/api/v1/b/{business_id}/products/{product_id}/opening-stock": {
+      "post": {
+        "operationId": "set_opening_stock_api_v1_b__business_id__products__product_id__opening_stock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Opening Stock",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
     "/api/v1/b/{business_id}/products/{product_id}/rates": {
       "post": {
         "operationId": "add_rate_api_v1_b__business_id__products__product_id__rates_post",
@@ -25548,6 +25691,57 @@
         "summary": "Void Rate",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/products/{product_id}/stock": {
+      "get": {
+        "operationId": "product_stock_api_v1_b__business_id__products__product_id__stock_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Stock",
+        "tags": [
+          "stock"
         ]
       }
     },

@@ -388,6 +388,9 @@
   value: "0.001"
   reason: "stock quantities have 3 decimal places (the numeric(15,3) column); not a tax rule"
 - path: app/src/app/modules/catalog/inventory.py
+  value: "16"
+  reason: "digits before the point in an opening-stock unit cost (the numeric(18,2) column); a column limit"
+- path: app/src/app/modules/catalog/inventory.py
   value: "999999999999"
   reason: "the largest quantity numeric(15,3) holds (12 digits before the point); a column limit"
 - path: app/src/app/modules/sales/finalize.py
