@@ -80,7 +80,7 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .nav .acts { display: flex; gap: 8px; align-items: center; }
 .nav .signin { color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px 10px; }
 
-/* Hero: the words, then the scene (reports and invoices flow into Kartaa and come out as the two returns). */
+/* Hero: the words, then the scene (sales reports and invoices flow into Kartaa and out as GSTR-1; the sales and the tax credit from purchase bills go on to GSTR-3B, and the year to GSTR-9, #761). */
 .hero { padding: 48px 24px 110px; border-bottom: 1px solid var(--line-teal); overflow: hidden; }
 .hero .in2 { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
 .pill { background: #ffffff; border: 1px solid var(--line-teal2); border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-h); }
@@ -91,31 +91,46 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .mark-line path { fill: none; stroke: var(--gold); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 320; }
 .scene { position: relative; margin-top: 6px; text-align: left; transition: transform 0.25s ease-out; }
 .scene-card { background: rgba(255, 255, 255, 0.7); border: 1px solid var(--line-teal2); border-radius: 20px; padding: 14px 20px 6px; box-shadow: 0 24px 48px rgba(15, 95, 87, 0.12); }
-.flow { position: relative; width: 500px; height: 400px; font-size: 13px; font-weight: 600; }
+.flow { position: relative; width: 560px; height: 420px; font-size: 13px; font-weight: 600; }
 .pipes { position: absolute; inset: 0; }
 .pipes path { fill: none; stroke-linecap: round; }
 .pipes .bed { stroke-width: 16; stroke-opacity: 0.18; }
 .pipes .run { stroke-width: 4; stroke-dasharray: 10 12; }
-.pipes .c1 { stroke: #0f5f57; } .pipes .c2 { stroke: #2f8f84; } .pipes .c3 { stroke: #8fc7be; } .pipes .c4 { stroke: #0b4a44; }
+.pipes .c1 { stroke: #0f5f57; } .pipes .c2 { stroke: #2f8f84; } .pipes .c3 { stroke: #8fc7be; } .pipes .c4 { stroke: #0b4a44; } .pipes .c5 { stroke: #b07a1c; }
+.pipes .yr { stroke: #0b4a44; stroke-dasharray: 3 9; }
 .pipes .held { stroke: #2f8f84; stroke-width: 12; stroke-opacity: 0.25; }
-.dot, .dot-held { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 4px; border: 2px solid var(--ink); offset-rotate: 0deg; opacity: 0; }
-.d1 { background: #0f5f57; offset-path: path("M150 52 C 215 52, 190 200, 250 200"); }
-.d2 { background: #2f8f84; offset-path: path("M150 144 C 215 144, 190 200, 250 200"); }
-.d3 { background: #8fc7be; offset-path: path("M150 236 C 215 236, 190 200, 250 200"); }
-.d4 { background: #0b4a44; offset-path: path("M150 328 C 215 328, 190 200, 250 200"); }
-.d5 { background: #8fd6cb; border-radius: 50%; offset-path: path("M250 200 C 320 200, 300 112, 372 112"); }
-.d6 { background: #8fd6cb; border-radius: 50%; offset-path: path("M250 200 C 320 200, 300 288, 372 288"); }
-.dot-held { border-radius: 50%; background: var(--gold); offset-path: path("M250 200 L250 340"); }
-.src { position: absolute; left: 0; width: 150px; height: 44px; background: #ffffff; border: 1px solid var(--line-teal2); border-left: 6px solid #0f5f57; border-radius: 10px; padding: 0 10px; display: flex; align-items: center; }
-.s1 { top: 30px; } .s2 { top: 122px; border-left-color: #2f8f84; } .s3 { top: 214px; border-left-color: #8fc7be; } .s4 { top: 306px; border-left-color: #0b4a44; }
-.out { position: absolute; left: 372px; width: 128px; height: 56px; background: var(--accent); color: #ffffff; border-radius: 10px; padding: 0 10px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; }
+.dot, .dot-held { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--ink); offset-rotate: 0deg; opacity: 0; }
+.d1 { background: #0f5f57; offset-path: path("M150 36 C 205 36, 195 114, 250 114"); }
+.d2 { background: #2f8f84; offset-path: path("M150 88 C 205 88, 195 114, 250 114"); }
+.d3 { background: #8fc7be; offset-path: path("M150 140 C 205 140, 195 114, 250 114"); }
+.d4 { background: #0b4a44; offset-path: path("M150 192 C 205 192, 195 114, 250 114"); }
+.d5 { background: #8fd6cb; border-radius: 50%; offset-path: path("M250 114 C 320 114, 330 86, 390 86"); }
+.d6 { background: #8fd6cb; border-radius: 50%; offset-path: path("M475 114 L475 196"); }
+.d7 { background: var(--gold); offset-path: path("M150 310 L 270 310 C 360 310, 335 224, 390 224"); }
+.d8 { background: var(--gold); offset-path: path("M150 366 L200 366"); }
+.d9 { background: #8fd6cb; border-radius: 50%; offset-path: path("M475 252 L475 334"); }
+.dot-held { border-radius: 50%; background: var(--gold); offset-path: path("M250 150 L250 200"); }
+.src { position: absolute; left: 0; width: 150px; height: 40px; background: #ffffff; border: 1px solid var(--line-teal2); border-left: 6px solid #0f5f57; border-radius: 10px; padding: 0 10px; display: flex; align-items: center; }
+.s1 { top: 16px; } .s2 { top: 68px; border-left-color: #2f8f84; } .s3 { top: 120px; border-left-color: #8fc7be; } .s4 { top: 172px; border-left-color: #0b4a44; }
+/* The purchases lane: the tax credit of the confirmed bills goes to the GSTR-3B worksheet. GSTR-2B is a check beside that line, not part of it. */
+.lane { position: absolute; left: 0; top: 256px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #7a4300; }
+.p1, .p2 { border-left-color: #d99a2b; } .p1 { top: 290px; } .p2 { top: 344px; height: 44px; flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.2; }
+.p2 b { font-weight: 700; } .p2 small, .out small { font-size: 11px; font-weight: 500; }
+.p2 small { color: var(--muted); }
+.match { position: absolute; left: 200px; top: 348px; width: 150px; height: 36px; background: #fff7e6; border: 2px solid #d99a2b; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #7a4300; }
+.match svg { flex: none; width: 16px; height: 16px; }
+.out { position: absolute; left: 390px; width: 170px; height: 56px; background: var(--accent); color: #ffffff; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.out > span { display: flex; flex-direction: column; line-height: 1.25; }
+.out small { opacity: 0.85; }
 .out svg { flex: none; width: 20px; height: 20px; }
-.o1 { top: 84px; } .o2 { top: 260px; }
-.hub { position: absolute; left: 214px; top: 164px; width: 72px; height: 72px; border-radius: 50%; background: var(--accent); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.o1 { top: 58px; } .o2 { top: 196px; } .o3 { top: 334px; background: #0b4a44; }
+.lbl { position: absolute; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--accent-h); background: rgba(255, 255, 255, 0.9); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+.l1 { left: 484px; top: 146px; } .l2 { left: 190px; top: 276px; color: #7a4300; } .l3 { left: 484px; top: 284px; }
+.hub { position: absolute; left: 214px; top: 78px; width: 72px; height: 72px; border-radius: 50%; background: var(--accent); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
 .hub svg { width: 44px; height: 44px; }
-.ring { position: absolute; left: 196px; top: 146px; }
+.ring { position: absolute; left: 196px; top: 60px; }
 .ring circle { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 9; }
-.heldbox { position: absolute; left: 176px; top: 340px; width: 148px; background: #fff7e6; border: 2px dashed #d99a2b; border-radius: 10px; padding: 7px 8px; text-align: center; font-size: 12px; color: #7a4300; }
+.heldbox { position: absolute; left: 176px; top: 200px; width: 148px; background: #fff7e6; border: 2px dashed #d99a2b; border-radius: 10px; padding: 7px 8px; text-align: center; font-size: 12px; color: #7a4300; }
 .pause { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 999px; background: #ffffff; border: 1px solid var(--line-teal2); }
 .pause input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .scene > .pause { position: absolute; left: 0; bottom: -48px; }
@@ -262,9 +277,11 @@ footer .legal a { font-weight: 500; }
   /* Hero scene */
   @keyframes dash { to { stroke-dashoffset: -44; } }
   .pipes .run { animation: dash 1s linear infinite; }
-  @keyframes travel { 0% { offset-distance: 0%; opacity: 0; scale: 0.4; } 12%, 88% { opacity: 1; scale: 1; } 100% { offset-distance: 100%; opacity: 0; scale: 0.4; } }
+  /* Opacity only: a scale here would also scale the offset-path move, so the dots would start away from their pipes. */
+  @keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 12%, 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
   .dot { animation: travel 2.6s linear infinite both; }
   .d2 { animation-delay: -0.65s; } .d3 { animation-delay: -1.3s; } .d4 { animation-delay: -1.95s; } .d5 { animation-delay: -0.4s; } .d6 { animation-delay: -1.7s; }
+  .d7 { animation-delay: -0.9s; } .d8 { animation-delay: -2.2s; } .d9 { animation-delay: -0.2s; }
   @keyframes drop { 0%, 70% { offset-distance: 0%; opacity: 0; } 76%, 96% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
   .dot-held { animation: drop 5.2s linear infinite both; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(15, 95, 87, 0.4); } 100% { box-shadow: 0 0 0 26px rgba(15, 95, 87, 0); } }
@@ -273,10 +290,10 @@ footer .legal a { font-weight: 500; }
   .ring { animation: spin 8s linear infinite; }
   @keyframes from-left { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
   .src { animation: from-left 0.5s var(--spring) both; }
-  .s2 { animation-delay: 0.12s; } .s3 { animation-delay: 0.24s; } .s4 { animation-delay: 0.36s; }
+  .s2 { animation-delay: 0.12s; } .s3 { animation-delay: 0.24s; } .s4 { animation-delay: 0.36s; } .p1 { animation-delay: 0.48s; } .p2 { animation-delay: 0.6s; }
   @keyframes from-right { from { opacity: 0; transform: translateX(24px) scale(0.9); } to { opacity: 1; transform: none; } }
   .out { animation: from-right 0.6s 0.7s var(--spring) both; }
-  .o2 { animation-delay: 0.9s; }
+  .o2 { animation-delay: 0.9s; } .o3 { animation-delay: 1.1s; }
 
   /* Demo, step 1: the invoice fills in, the total counts up, the pointer presses the button (11 s). */
   @keyframes ia1 { 0%, 4% { opacity: 0; transform: translateY(8px); } 8%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
@@ -363,6 +380,6 @@ footer .legal a { font-weight: 500; }
   .demo-stage { padding: 14px; }
   .block:hover, .lift:hover, .demo-tab:hover { transform: none; }
 }
-/* The hero scene is drawn at 500 px; on a narrow phone it is scaled as one piece. */
-@media (max-width: 600px) { .flow { zoom: 0.8; } }
-@media (max-width: 480px) { .flow { zoom: 0.56; } .sheet { font-size: 13px; padding: 14px; } .press { width: 150px; } }
+/* The hero scene is drawn at 560 px; on a narrow phone it is scaled as one piece. */
+@media (max-width: 640px) { .flow { zoom: 0.74; } }
+@media (max-width: 480px) { .flow { zoom: 0.54; } .sheet { font-size: 13px; padding: 14px; } .press { width: 150px; } }
