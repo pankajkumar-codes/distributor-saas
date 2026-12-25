@@ -110,9 +110,8 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   if (!info.project.name.startsWith("phone")) await fitsOneScreen(page);
   await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("heading", { name: "Draft invoice" })).toBeVisible();
-  // D-107: a product made from a purchase has no MRP yet; the invoice blocks the line and takes it here.
-  await page.getByLabel("MRP per unit, incl. GST, for Neem soap (₹)").fill("94.40");
-  await page.getByRole("button", { name: "Save MRP" }).click();
+  // D-107: the MRP was set on the product page above (#800: the old Stock page's price box is gone), so the line's rate
+  // comes from it.
   await expect(page.getByLabel("Rate of Neem soap, excluding GST")).toHaveValue("80.00"); // 94.40 / 1.18
   await page.getByRole("button", { name: /^Create (practice )?invoice/ }).click();
   await expect(page.getByRole("heading", { name: "Invoice issued" })).toBeVisible({ timeout: 15_000 });
