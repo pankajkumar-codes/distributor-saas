@@ -143,9 +143,9 @@ export function StockSettingPage() {
               for goods you sell add it.
             </li>
             <li>
-              <strong>Off and then on again</strong>: counting starts afresh. Earlier stock entries are kept but no longer
-              count or show, and nothing you sold or bought while it was off is added. Enter opening stock again for each
-              product.
+              <strong>Off and then on again</strong>: counting starts afresh. Earlier stock entries, including the
+              whole earlier period when stock was on, are kept but no longer count or show, and nothing you sold or bought
+              while it was off is added. Enter opening stock again for each product.
             </li>
           </ul>
         </section>

@@ -8,6 +8,7 @@ import uuid
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app.modules.catalog.inventory import receive_confirmed_purchase_line
 
@@ -101,7 +102,11 @@ def test_off_then_on_starts_afresh_and_earlier_entries_stop_counting(shop):  # n
     assert undo.status_code == 409 and undo.json()["error"]["code"] == "before_stock_on"
     # Opening stock can be entered again, once.
     assert pg.client.get(f"{base}/stock", headers=as_user("alice")).json()["has_opening"] is False
-    assert post(pg, f"{base}/opening-stock", {**OPENING, "quantity": "4"}).status_code == 201
+    again = post(pg, f"{base}/opening-stock", {**OPENING, "quantity": "4", "unit_cost": "12.50"})
+    assert again.status_code == 201, again.text
+    # The table keeps one opening row per product ever (#797), so this period's opening is a marked adjustment.
+    assert (again.json()["kind"], again.json()["reason"]) == ("adjustment", "Opening stock (stock turned on again)")
+    assert pg.client.get(f"{base}/stock", headers=as_user("alice")).json()["has_opening"] is True
     second = post(pg, f"{base}/opening-stock", OPENING)
     assert second.status_code == 409 and second.json()["error"]["code"] == "opening_exists"
     assert listed(pg, biz) == [("SOAP-1", "4.000")]
@@ -135,3 +140,14 @@ def test_two_tries_at_opening_stock_at_once_leave_one(shop):  # noqa: F811
     again = post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", OPENING, key=uuid.uuid4().hex)
     assert (first.status_code, again.status_code) == (201, 409)
     assert [k for k, _ in movements_in_db(pg, biz)] == ["opening"]
+
+
+def test_the_table_keeps_one_opening_per_product_each_time_stock_is_turned_on(shop):  # noqa: F811
+    pg, biz = shop
+    p = make_product(pg, biz)
+    assert post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", OPENING).status_code == 201
+    with pytest.raises(DBAPIError), pg.owner.begin() as c:  # a second opening row in the same period
+        c.execute(text("insert into catalog.stock_movements (id, business_id, product_id, kind, quantity, occurred_on,"
+                       " reason, opening_period, created_by) select gen_random_uuid(), business_id, product_id,"
+                       " 'adjustment', 1, occurred_on, :r, opening_period, created_by from catalog.stock_movements"
+                       " where business_id = :b"), {"b": biz, "r": "Opening stock (stock turned on again)"})

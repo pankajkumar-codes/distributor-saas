@@ -38,7 +38,11 @@ export function stockEntry(f: Form, today: string): StockEntry | { problem: stri
 }
 
 /** How a history row reads. */
+// Opening stock entered after stock was turned on again (#800) is stored as an adjustment with this reason.
+const REOPENING = "Opening stock (stock turned on again)";
+
 export function movementLabel(m: Movement): string {
+  if (m.kind === "adjustment" && m.reason === REOPENING) return "Opening stock";
   switch (m.kind) {
     case "opening":
       return "Opening stock";
@@ -202,7 +206,7 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
           </thead>
           <tbody>
             {items.map((m) => {
-              const undoable = canEdit && m.kind === "adjustment" && !m.reversed_by_id;
+              const undoable = canEdit && m.kind === "adjustment" && m.reason !== REOPENING && !m.reversed_by_id;
               return (
                 <tr key={m.id}>
                   <td className="num">{formatDate(m.occurred_on)}</td>
