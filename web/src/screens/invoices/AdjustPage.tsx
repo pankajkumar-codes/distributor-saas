@@ -22,6 +22,7 @@ import { DebitForm } from "./DebitForm";
 import { useCreateCreditNote, useCreditState, type CreditNoteIn } from "./useCredit";
 import { useDocument } from "./useFinalize";
 import { TEXT_MAX } from "../../kit/limits";
+import { useStockOn } from "../stock/useStock";
 
 type Reason = CreditNoteIn["reason"];
 // The server's own rule text for a refused note ("At most 2 can be credited on this line"), else the usual sentence.
@@ -43,6 +44,7 @@ export function AdjustPage() {
   const [mode, setMode] = useState<Mode>(hash === "#cancel" ? "cancel" : hash === "#debit" ? "debit" : "credit");
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
+  const stockOn = useStockOn(businessId, Boolean(business)); // #800: no stock choice while the business doesn't track it
   const allowed = Boolean(business && canCreateDocuments(business.role));
   const doc = useDocument(businessId, documentId);
   const credit = useCreditState(businessId, documentId, allowed);
@@ -68,7 +70,7 @@ export function AdjustPage() {
   const submit = () =>
     once((done) => {
       create
-        .mutateAsync({ reason, stock_treatment: byQty ? stock : null, doc_date: date, lines })
+        .mutateAsync({ reason, stock_treatment: byQty && stockOn ? stock : null, doc_date: date, lines })
         .catch(() => undefined)
         .finally(done);
     });
@@ -202,7 +204,7 @@ export function AdjustPage() {
                   }}
                   hint="Only reasons the GST law allows."
                 />
-                {byQty && (
+                {byQty && stockOn && (
                   <RadioGroup<Stock>
                     legend="Returned goods"
                     name="stock"
@@ -250,7 +252,7 @@ export function AdjustPage() {
                 {s.is_practice
                   ? "Gets a PR-CN- number: practice, not in GST filing."
                   : "Gets the next number in your credit note series and goes in GSTR-1 for its month."}
-                {byQty && stock === "restock" ? " Returned goods go back to stock." : ""}
+                {byQty && stockOn && stock === "restock" ? " Returned goods go back to stock." : ""}
               </span>
             </div>
           </>

@@ -13,6 +13,7 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.business.interface import stock_since
 from app.modules.refdata import value_on
 from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
@@ -147,26 +148,35 @@ def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[li
     return where, params
 
 
+# What is in stock (#800): the product's movements made since stock was last turned on; zero while it is off, when the
+# list leaves the column out.
+_IN_STOCK = ("(select coalesce(sum(m.quantity), 0) from catalog.stock_movements m where m.product_id = p.id"
+             " and m.business_id = p.business_id and m.created_at >= :since)")
+
 # What the list can be sorted by (#796). A product with no GST rate in force sorts with the empty values.
 _SORTS = {"name": "lower(p.name)", "hsn": "p.hsn", "unit": "p.uqc", "sale_rate": "p.sale_rate", "mrp": "p.mrp",
-          "gst_rate": "cr.rate"}
+          "gst_rate": "cr.rate", "in_stock": _IN_STOCK}
 
 
 def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
-           offset: int, sort: str | None = None) -> tuple[list[tuple[Product, dict | None]], bool]:
+           offset: int, sort: str | None = None) -> tuple[list[tuple[Product, dict | None, Decimal | None]], bool]:
     """Name fragment, code prefix or exact barcode (L3-10), the business's rows only; by code unless `sort` says
-    otherwise."""
+    otherwise. Each row comes with what is in stock, None while stock is off (#800)."""
     where, params = _matching(uow, q, status, on)
-    params.update(limit=limit + 1, offset=offset)
+    since = stock_since(uow.tx)
+    params.update(limit=limit + 1, offset=offset, since=since)
     if filter_ == "no_hsn":
         where.append("p.hsn is null")
     elif filter_ == "rate_unconfirmed":
         where.append("p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)")
+    elif filter_ == "price_needed":  # #800: was the Stock page's "Price needed" view
+        where.append("p.price_needed")
     rows = uow.tx.execute(
         text(
             f"select {', '.join('p.' + c for c in _FIELDS)},"
             " p.first_used_at is not null, cr.rate as cr_rate, cr.rate_id as cr_rate_id,"
-            " cr.valid_from as cr_valid_from, cr.confirmed as cr_confirmed"
+            " cr.valid_from as cr_valid_from, cr.confirmed as cr_confirmed,"
+            f" {_IN_STOCK} as in_stock"
             " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
             f" where {' and '.join(where)} order by {order_by(sort, _SORTS, 'lower(p.code), p.id')}"
             " limit :limit offset :offset"
@@ -179,7 +189,7 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
         rate = None if r.cr_rate_id is None else {
             "rate": r.cr_rate, "rate_id": r.cr_rate_id, "valid_from": r.cr_valid_from, "confirmed": r.cr_confirmed,
         }
-        items.append((_product(r), rate))
+        items.append((_product(r), rate, None if since is None else r.in_stock))
     return items, more
 
 
@@ -191,13 +201,15 @@ def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date) -> dict[str
         text(
             "select count(*) as total,"
             " count(*) filter (where p.hsn is null) as no_hsn,"
-            " count(*) filter (where p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)) as rate_unconfirmed"
+            " count(*) filter (where p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)) as rate_unconfirmed,"
+            " count(*) filter (where p.price_needed) as price_needed"
             " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
             f" where {' and '.join(where)}"
         ),
         params,
     ).one()
-    return {"all": row.total, "no_hsn": row.no_hsn, "rate_unconfirmed": row.rate_unconfirmed}
+    return {"all": row.total, "no_hsn": row.no_hsn, "rate_unconfirmed": row.rate_unconfirmed,
+            "price_needed": row.price_needed}
 
 
 # --- Writes ------------------------------------------------------------------------

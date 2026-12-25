@@ -20,6 +20,7 @@ import { RadioGroup } from "../../kit/RadioGroup";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
 import { ProductStock } from "../stock/ProductStock";
+import { useStockOn } from "../stock/useStock";
 import { RateHistory } from "./RateHistory";
 import { mrpProblem, rateFromMrp, saleRateProblem } from "./saleRate";
 import { useGstRates } from "./useGstRates";
@@ -112,6 +113,7 @@ export function ProductPage() {
   const queryClient = useQueryClient();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
+  const stockOn = useStockOn(businessId, Boolean(business) && productId !== undefined); // #800: the section shows only when on
   const formKey = useFormKey(`product:${businessId}`);
   const path = { business_id: businessId };
 
@@ -536,7 +538,7 @@ export function ProductPage() {
         {showRates && (
           <RateHistory businessId={businessId} product={base} canEdit={canEdit} canConfirm={canConfirmRates(business.role)} locked={dirty} onSaved={saved} />
         )}
-        {!isNew && base && (
+        {!isNew && base && stockOn && (
           <div id="stock" ref={stockRef}>
             <ProductStock businessId={businessId} productId={base.id} canEdit={canEdit} />
           </div>

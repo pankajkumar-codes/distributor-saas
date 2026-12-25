@@ -397,7 +397,7 @@ def _stock_warnings(inp: ComputeInput, checks: _Checks) -> None:
     seen = set()
     for i, line in enumerate(inp.lines):
         p = line.product
-        if p is None or line.quantity is None or p.product_id in seen:
+        if p is None or line.quantity is None or p.product_id in seen or p.on_hand is None:  # None: stock is off (#800)
             continue
         seen.add(p.product_id)
         at = f"lines.{i}.quantity"

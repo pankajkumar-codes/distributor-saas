@@ -62,6 +62,38 @@ describe("the products list", () => {
     expect(queries()[0]).toEqual({ status: "active", limit: "25", offset: "0" });
   });
 
+  it("puts the columns in the agreed order and adds In stock, linked to the product's stock, only while stock is on (#800)", async () => {
+    server.reply("/api/v1/b/b-1/profile", { status: 200, body: { stock_tracking: true, stock_since: "2026-11-01T09:00:00Z", version: 1 } });
+    server.reply(LIST, page([product({ in_stock: "12.500" }), product({ id: "p-2", name: "Rose soap", in_stock: "-2.000" })]));
+    open();
+    const row = (await screen.findByText("Neem soap")).closest("tr")!;
+    await vi.waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "HSN", "GST", "MRP", "Rate (excl. GST)", "In stock"]));
+    expect(within(row).getByRole("link", { name: "12.5 NOS" })).toHaveAttribute("href", "/b/b-1/products/p-1#stock");
+    expect(within(screen.getByText("Rose soap").closest("tr")!).getByRole("link", { name: "−2 NOS" })).toHaveClass("bad-text");
+    fireEvent.click(screen.getByRole("button", { name: "In stock" }));
+    await vi.waitFor(() => expect(queries().at(-1)).toMatchObject({ sort: "in_stock" }));
+  });
+
+  it("shows no In stock column while the business doesn't track stock, and leaves an old stock sort out (#800)", async () => {
+    server.reply("/api/v1/b/b-1/profile", { status: 200, body: { stock_tracking: false, stock_since: null, version: 1 } });
+    server.reply(LIST, page([product({ in_stock: null })]), page([product({ in_stock: null })]));
+    open("/b/b-1/products?sort=in_stock");
+    await screen.findByText("Neem soap");
+    await vi.waitFor(() => expect(server.paths()).toContain("/api/v1/b/b-1/profile"));
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "HSN", "GST", "MRP", "Rate (excl. GST)"]);
+    expect(queries().at(-1)).not.toHaveProperty("sort");
+  });
+
+  it("opens the old Stock page's links on Products, with its Price needed view (#800)", async () => {
+    server.reply(LIST, { status: 200, body: { items: [product({ price_needed: true })], has_more: false, rows: 1, counts: { all: 3, no_hsn: 0, rate_unconfirmed: 0, price_needed: 1 } } });
+    open("/b/b-1/stock?only=price_needed");
+    await screen.findByText("Neem soap");
+    expect(window.location.pathname).toBe("/b/b-1/products");
+    expect(queries()[0]).toMatchObject({ filter: "price_needed" });
+    expect(screen.getByRole("button", { name: /Price needed/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByText("Neem soap").closest("tr")!).getByText("Price needed")).toBeInTheDocument();
+  });
+
   it("shows the counts the server sends: beside the title, in the to-fix chips and in the pager (#737)", async () => {
     const items = [1, 2, 3, 4, 5].map((n) => product({ id: `p-${n}`, name: `Soap ${n}` }));
     server.reply(LIST, { status: 200, body: { items, has_more: true, rows: 9, counts: { all: 9, no_hsn: 1, rate_unconfirmed: 2 } } });
@@ -145,13 +177,13 @@ describe("the products list", () => {
     await screen.findByText("Neem soap");
     expect(queries()[0]).toMatchObject({ offset: "100" });
     expect(queries()[0]).not.toHaveProperty("sort");
-    fireEvent.click(screen.getByRole("button", { name: "Sale rate (excl. GST)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rate (excl. GST)" }));
     await vi.waitFor(() => expect(queries()).toHaveLength(2));
     expect(queries()[1]).toEqual({ status: "active", filter: "no_hsn", q: "neem", sort: "sale_rate", limit: "25", offset: "0" });
     expect(window.location.search).toBe("?view=no_hsn&q=neem&sort=sale_rate");
-    expect(screen.getByRole("columnheader", { name: "Sale rate (excl. GST)" })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByRole("columnheader", { name: "Rate (excl. GST)" })).toHaveAttribute("aria-sort", "ascending");
     expect(screen.getByRole("columnheader", { name: "MRP" })).not.toHaveAttribute("aria-sort");
-    fireEvent.click(screen.getByRole("button", { name: "Sale rate (excl. GST)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rate (excl. GST)" }));
     await vi.waitFor(() => expect(queries()[2]).toMatchObject({ sort: "-sale_rate", offset: "0" }));
     fireEvent.click(screen.getByRole("button", { name: "Next" })); // the next page of the same order
     await vi.waitFor(() => expect(queries()[3]).toMatchObject({ sort: "-sale_rate", offset: "25" }));

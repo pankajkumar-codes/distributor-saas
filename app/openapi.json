@@ -9425,6 +9425,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_opening": {
+            "title": "Is Opening",
+            "type": "boolean"
+          },
           "is_practice": {
             "title": "Is Practice",
             "type": "boolean"
@@ -9555,7 +9559,8 @@
           "reversed_by_id",
           "reason",
           "created_at",
-          "created_by"
+          "created_by",
+          "is_opening"
         ],
         "title": "MovementOut",
         "type": "object"
@@ -12890,6 +12895,10 @@
             "title": "No Hsn",
             "type": "integer"
           },
+          "price_needed": {
+            "title": "Price Needed",
+            "type": "integer"
+          },
           "rate_unconfirmed": {
             "title": "Rate Unconfirmed",
             "type": "integer"
@@ -12898,7 +12907,8 @@
         "required": [
           "all",
           "no_hsn",
-          "rate_unconfirmed"
+          "rate_unconfirmed",
+          "price_needed"
         ],
         "title": "ProductCountsOut",
         "type": "object"
@@ -12938,6 +12948,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock"
           },
           "in_use": {
             "title": "In Use",
@@ -13176,6 +13197,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock"
           },
           "in_use": {
             "title": "In Use",
@@ -13517,6 +13549,22 @@
             "title": "Round Off Total",
             "type": "boolean"
           },
+          "stock_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Since"
+          },
+          "stock_tracking": {
+            "title": "Stock Tracking",
+            "type": "boolean"
+          },
           "trade_name": {
             "anyOf": [
               {
@@ -13556,6 +13604,8 @@
           "previous_turnover_band",
           "ready_for_documents",
           "round_off_total",
+          "stock_tracking",
+          "stock_since",
           "version"
         ],
         "title": "ProfileOut",
@@ -13662,6 +13712,17 @@
               }
             ],
             "title": "Round Off Total"
+          },
+          "stock_tracking": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Tracking"
           },
           "trade_name": {
             "anyOf": [
@@ -16590,8 +16651,15 @@
             "type": "boolean"
           },
           "on_hand": {
-            "title": "On Hand",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Hand"
           },
           "price_needed": {
             "title": "Price Needed",
@@ -24976,7 +25044,8 @@
                 {
                   "enum": [
                     "no_hsn",
-                    "rate_unconfirmed"
+                    "rate_unconfirmed",
+                    "price_needed"
                   ],
                   "type": "string"
                 },
@@ -25023,7 +25092,9 @@
                     "mrp",
                     "-mrp",
                     "gst_rate",
-                    "-gst_rate"
+                    "-gst_rate",
+                    "in_stock",
+                    "-in_stock"
                   ],
                   "type": "string"
                 },

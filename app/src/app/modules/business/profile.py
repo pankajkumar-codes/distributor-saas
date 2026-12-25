@@ -77,6 +77,7 @@ class Profile:
     business_types: list[str]  # R2-M1: zero or more of BUSINESS_TYPES; empty = not chosen
     marketplaces_answered_at: datetime | None
     round_off_total: bool  # D-174: invoice totals to the nearest rupee, with a round-off line
+    stock_since: datetime | None  # #800: stock tracking on since then; None = off
     version: int  # bumped by every change the company form can see (If-Match)
 
 
@@ -113,7 +114,7 @@ class BusinessSetup:
 _PROFILE = text(
     "select business_id, legal_name, trade_name, registration_kind, gstin, enrolment_number, state_code,"
     " gstin_locked_at is not null as gstin_locked, address_line1, address_line2, city, pin, address_state_code,"
-    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, version from business.profiles"
+    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, stock_since, version from business.profiles"
     " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 )
 
@@ -153,6 +154,7 @@ class ProfilePatch(BaseModel):
     business_types: list[BusinessType] | None = Field(default=None, max_length=10)  # null or [] clears it
     business_type: Literal["distributor", "retail"] | None = None  # deprecated: use business_types
     round_off_total: bool | None = None  # D-174; null leaves it as it is
+    stock_tracking: bool | None = None  # #800: true turns stock on afresh (from now), false turns it off; null leaves it
 
 
 _UPDATE = text(
@@ -183,7 +185,7 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
                        fix="Reload to see their changes, then make yours again")
     sent = patch.model_fields_set
     new = {k: v for k, v in p.__dict__.items()
-           if k not in ("business_id", "gstin_locked", "marketplaces_answered_at", "version")}
+           if k not in ("business_id", "gstin_locked", "marketplaces_answered_at", "stock_since", "version")}
     warnings: list[str] = []
 
     if "registration" in sent:
@@ -221,11 +223,19 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
         warnings.append("address_state_mismatch")  # a warning, not a refusal (L1-12)
 
     changed = sorted(k for k, v in new.items() if getattr(p, k) != v)
+    stock = patch.stock_tracking is not None and patch.stock_tracking != (p.stock_since is not None)
+    if stock:
+        changed = sorted([*changed, "stock_tracking"])
     if not changed:
         return warnings
     tx.execute(_UPDATE, {**new, "by": uow.principal.user_id, "b": p.business_id})
+    if stock:
+        # The database's clock, as stock entries' created_at is: on counts entries made from now on, off stops them.
+        tx.execute(text("update business.profiles set stock_since = case when :on then now() end where business_id = :b"),
+                   {"on": patch.stock_tracking, "b": p.business_id})
     audit.record(uow, "business.profile_update", "business", p.business_id, data={"fields": changed}
-                 | ({"round_off_total": new["round_off_total"]} if "round_off_total" in changed else {}))
+                 | ({"round_off_total": new["round_off_total"]} if "round_off_total" in changed else {})
+                 | ({"stock_tracking": patch.stock_tracking} if stock else {}))
     if p.gstin is not None and new["gstin"] is not None and new["gstin"] != p.gstin:
         if carry_frequency(uow, p.gstin, new["gstin"]):
             warnings.append("frequency_carried")

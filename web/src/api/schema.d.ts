@@ -7064,6 +7064,8 @@ export interface components {
             created_by: string;
             /** Id */
             id: string;
+            /** Is Opening */
+            is_opening: boolean;
             /** Is Practice */
             is_practice: boolean;
             /**
@@ -8214,6 +8216,8 @@ export interface components {
             all: number;
             /** No Hsn */
             no_hsn: number;
+            /** Price Needed */
+            price_needed: number;
             /** Rate Unconfirmed */
             rate_unconfirmed: number;
         };
@@ -8229,6 +8233,8 @@ export interface components {
             hsn: string | null;
             /** Id */
             id: string;
+            /** In Stock */
+            in_stock?: string | null;
             /** In Use */
             in_use: boolean;
             /** Mrp */
@@ -8297,6 +8303,8 @@ export interface components {
             hsn: string | null;
             /** Id */
             id: string;
+            /** In Stock */
+            in_stock?: string | null;
             /** In Use */
             in_use: boolean;
             /** Mrp */
@@ -8371,6 +8379,10 @@ export interface components {
             registration: components["schemas"]["RegistrationOut"];
             /** Round Off Total */
             round_off_total: boolean;
+            /** Stock Since */
+            stock_since: string | null;
+            /** Stock Tracking */
+            stock_tracking: boolean;
             /** Trade Name */
             trade_name: string | null;
             turnover_band: components["schemas"]["TurnoverBandOut"] | null;
@@ -8395,6 +8407,8 @@ export interface components {
             registration?: components["schemas"]["Registration"] | null;
             /** Round Off Total */
             round_off_total?: boolean | null;
+            /** Stock Tracking */
+            stock_tracking?: boolean | null;
             /** Trade Name */
             trade_name?: string | null;
         };
@@ -9457,7 +9471,7 @@ export interface components {
             /** No Stock */
             no_stock: boolean;
             /** On Hand */
-            on_hand: string;
+            on_hand: string | null;
             /** Price Needed */
             price_needed: boolean;
             /** Product Id */
@@ -14036,9 +14050,9 @@ export interface operations {
             query?: {
                 q?: string | null;
                 status?: "active" | "archived" | "all";
-                filter?: ("no_hsn" | "rate_unconfirmed") | null;
+                filter?: ("no_hsn" | "rate_unconfirmed" | "price_needed") | null;
                 on?: string | null;
-                sort?: ("name" | "-name" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate") | null;
+                sort?: ("name" | "-name" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate" | "in_stock" | "-in_stock") | null;
                 limit?: number;
                 offset?: number;
             };

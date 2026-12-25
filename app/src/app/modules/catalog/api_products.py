@@ -120,6 +120,7 @@ class ProductOut(BaseModel):
     in_use: bool
     rate_on: RateOnOut | None
     warnings: list[Warning]
+    in_stock: str | None = None  # #800: 3 decimals, may be negative; only on the list, and None while stock is off
 
 
 class Confirmation(BaseModel):
@@ -147,6 +148,7 @@ class ProductCountsOut(BaseModel):
     all: int  # every product the search and status pick, whatever the filter
     no_hsn: int
     rate_unconfirmed: int
+    price_needed: int  # #800: products a purchase bill added that still need a selling price
 
 
 class ProductPageOut(BaseModel):
@@ -242,7 +244,7 @@ def list_units(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
 
 
 ProductSort = Literal["name", "-name", "hsn", "-hsn", "unit", "-unit", "sale_rate", "-sale_rate", "mrp", "-mrp",
-                      "gst_rate", "-gst_rate"]
+                      "gst_rate", "-gst_rate", "in_stock", "-in_stock"]
 
 
 @router.get("/b/{business_id}/products", response_model=ProductPageOut, dependencies=VIEW)
@@ -252,7 +254,7 @@ def list_products(
     page: Annotated[PageParams, Depends(page_params)],
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: Literal["active", "archived", "all"] = "active",
-    filter: Literal["no_hsn", "rate_unconfirmed"] | None = None,  # noqa: A002 (the API's name)
+    filter: Literal["no_hsn", "rate_unconfirmed", "price_needed"] | None = None,  # noqa: A002 (the API's name)
     on: date | None = None,
     sort: ProductSort | None = None,
 ):
@@ -261,7 +263,8 @@ def list_products(
     items, more = products.search(uow, q=q, status=status, filter_=filter, on=day, limit=page.limit, offset=page.offset,
                                  sort=sort)
     counts = products.counts(uow, q=q, status=status, on=day)
-    return {"items": [_out(p, rate) for p, rate in items], "has_more": more,
+    return {"items": [_out(p, rate) | {"in_stock": None if held is None else f"{held:.3f}"} for p, rate, held in items],
+            "has_more": more,
             "rows": counts[filter or "all"], "counts": counts}
 
 

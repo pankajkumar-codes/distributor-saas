@@ -32,7 +32,8 @@ import { CustomersPage } from "./screens/customers/CustomersPage";
 import { AcceptInvitePage } from "./screens/team/AcceptInvitePage";
 import { TeamPage } from "./screens/team/TeamPage";
 import { PlanPage } from "./screens/plan/PlanPage";
-import { StockPage } from "./screens/stock/StockPage";
+import { StockRedirect } from "./screens/stock/StockRedirect";
+import { StockSettingPage } from "./screens/settings/StockSettingPage";
 import { AdjustPage } from "./screens/invoices/AdjustPage";
 import { DocumentPage } from "./screens/invoices/DocumentPage";
 import { DocumentsPage } from "./screens/invoices/DocumentsPage";
@@ -99,7 +100,8 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/products/:productId", element: <PageTitle title="Product"><RequireAuth><ProductPage /></RequireAuth></PageTitle> },
   ...(FEATURES.invoicing
     ? [
-        { path: "/b/:businessId/stock", element: <PageTitle title="Stock"><RequireAuth><StockPage /></RequireAuth></PageTitle> },
+        // #800: Stock is part of Products now; old links and bookmarks land there.
+        { path: "/b/:businessId/stock", element: <StockRedirect /> },
         { path: "/b/:businessId/settings/plan", element: <PageTitle title="Invoicing plan"><RequireAuth><PlanPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents", element: <PageTitle title="Issued invoices"><RequireAuth><DocumentsPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/documents/:documentId", element: <PageTitle title="Invoice"><RequireAuth><DocumentPage /></RequireAuth></PageTitle> },
@@ -126,6 +128,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/numbering", element: <PageTitle title="Invoice numbering"><RequireAuth><NumberingPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/signature", element: <PageTitle title="Invoice signature"><RequireAuth><SignaturePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/logo", element: <PageTitle title="Invoice logo"><RequireAuth><LogoPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/settings/stock", element: <PageTitle title="Stock"><RequireAuth><StockSettingPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/round-off", element: <PageTitle title="Round off"><RequireAuth><RoundOffPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/close", element: <PageTitle title="Close this business"><RequireAuth><ClosePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/data", element: <PageTitle title="Your data"><RequireAuth><DataPage /></RequireAuth></PageTitle> },

@@ -8,7 +8,7 @@ Writers that record an audit row (lock_gstin, add_frequency_row) take the unit o
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -63,6 +63,7 @@ from ..thresholds import (
 
 __all__ = [
     "export_tables",
+    "stock_since",
     "Address",
     "BusinessCard",
     "BusinessSetup",
@@ -209,5 +210,15 @@ def display_name(tx: Session) -> str | None:
     profile. For invitation mails and previews, which snapshot it (LLD-2)."""
     return tx.execute(
         text("select coalesce(trade_name, legal_name, gstin, enrolment_number) from business.profiles"
+             " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid")
+    ).scalar()
+
+
+def stock_since(tx: Session) -> datetime | None:
+    """#800: when the bound business last turned stock tracking on, or None while it is off (every business starts
+    off). Catalog reads it: while off no stock entry is written, and while on only entries made since count. Read
+    under the tenant policy; None for a business with no profile."""
+    return tx.execute(
+        text("select stock_since from business.profiles"
              " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid")
     ).scalar()

@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, seed_member
+from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, seed_member, stock_on
 from .test_drafts_api_postgres import create, make_customer, make_product, put
 from .test_finalize_postgres import counts, fin, switch
 
@@ -20,8 +20,11 @@ pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 @pytest.fixture()
 def shop(pg):
     biz = new_business(pg, "alice")
+    stock_on(pg, biz)  # #800
     seed_member(pg, biz, "cathy", "ca")
-    return pg, biz, new_business(pg, "bob")
+    other = new_business(pg, "bob")
+    stock_on(pg, other)
+    return pg, biz, other
 
 
 def product(pg, biz, **extra):

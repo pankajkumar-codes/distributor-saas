@@ -36,9 +36,9 @@ class StockItemOut(BaseModel):
     status: str
     sale_rate: str  # per 1 qty, excluding GST
     price_needed: bool
-    on_hand: str  # 3 decimals; may be negative
-    no_stock: bool  # on hand is zero or less; a sale is still allowed
-    has_opening: bool  # opening stock is already entered; it is allowed once per product (#797)
+    on_hand: str | None  # 3 decimals; may be negative. None while stock is off (#800)
+    no_stock: bool  # on hand is zero or less; a sale is still allowed. False while stock is off
+    has_opening: bool  # opening stock is entered; once per product each time stock is turned on (#797, #800)
 
 
 class StockPageOut(BaseModel):
@@ -63,6 +63,7 @@ class MovementOut(BaseModel):
     reason: str | None
     created_at: str
     created_by: str
+    is_opening: bool  # opening stock (#797), including a later period's opening stored as an adjustment (#800); never undone
 
 
 class MovementPageOut(BaseModel):
@@ -95,7 +96,8 @@ def _qty(value) -> str:
 
 def _item(r: inventory.StockRow) -> dict:
     return {"product_id": str(r.product_id), "code": r.code, "name": r.name, "uqc": r.uqc, "status": r.status,
-            "sale_rate": f"{r.sale_rate:.2f}", "price_needed": r.price_needed, "on_hand": _qty(r.on_hand),
+            "sale_rate": f"{r.sale_rate:.2f}", "price_needed": r.price_needed,
+            "on_hand": None if r.on_hand is None else _qty(r.on_hand),
             "no_stock": r.no_stock, "has_opening": r.has_opening}
 
 
@@ -107,7 +109,7 @@ def _movement(m: inventory.Movement) -> dict:
             "occurred_on": m.occurred_on, "source_type": m.source_type, "source_id": s(m.source_id),
             "source_line_id": s(m.source_line_id), "unit_cost": None if m.unit_cost is None else f"{m.unit_cost:.2f}", "is_practice": m.is_practice,
             "reverses_id": s(m.reverses_id), "reversed_by_id": s(m.reversed_by_id), "reason": m.reason,
-            "created_at": m.created_at.isoformat(), "created_by": str(m.created_by)}
+            "created_at": m.created_at.isoformat(), "created_by": str(m.created_by), "is_opening": m.is_opening}
 
 
 def _once(request: Request, uow, key: str | None, payload: dict, operation):

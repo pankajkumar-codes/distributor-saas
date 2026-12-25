@@ -39,6 +39,8 @@ export function stockEntry(f: Form, today: string): StockEntry | { problem: stri
 
 /** How a history row reads. */
 export function movementLabel(m: Movement): string {
+  // A later period's opening stock is stored as an adjustment (#800); the server marks it, never the reason's words.
+  if (m.is_opening) return "Opening stock";
   switch (m.kind) {
     case "opening":
       return "Opening stock";
@@ -73,7 +75,7 @@ export function ProductStock({ businessId, productId, canEdit }: { businessId: s
     <>
       <section className="panel pad" aria-labelledby="onhand-h">
         <h2 id="onhand-h">In stock now</h2>
-        <p className="num" style={{ fontSize: 22, margin: "4px 0 0" }}>
+        <p className="num stock-now">
           {item.on_hand} {item.uqc}{" "}
           {item.no_stock && <span className="chip chip-warn">No stock</span>}
         </p>
@@ -202,7 +204,7 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
           </thead>
           <tbody>
             {items.map((m) => {
-              const undoable = canEdit && m.kind === "adjustment" && !m.reversed_by_id;
+              const undoable = canEdit && m.kind === "adjustment" && !m.is_opening && !m.reversed_by_id;
               return (
                 <tr key={m.id}>
                   <td className="num">{formatDate(m.occurred_on)}</td>
@@ -218,7 +220,7 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
                     <td className="r">
                       {undoable &&
                         (asking === m.id ? (
-                          <span className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+                          <span className="row undo-ask">
                             <Button
                               variant="secondary"
                               busy={undo.isPending}

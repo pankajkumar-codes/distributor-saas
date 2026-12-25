@@ -158,6 +158,7 @@ describe("purchase invoices", () => {
   });
 
   it("shows what was read, and confirms exactly what is on the screen", async () => {
+    server.reply(`${B}/profile`, { status: 200, body: { stock_tracking: true, stock_since: "2026-11-01T09:00:00Z", version: 1 } });
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft() });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/purchases/d-1");
