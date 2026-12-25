@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 # Every runtime dependency is pinned exactly (security audit item 20): scripts/ci_checks/python_pins.py checks it,
 # Dependabot proposes upgrades, and the pip-audit CI job checks the resolved set for known vulnerabilities.
 dependencies = [
-    "fastapi==0.168.3",
+    "fastapi==0.168.4",
     "mangum==0.22.0",
     "sqlalchemy==2.1.10",
     "psycopg[binary]==3.3.10",
@@ -19,7 +19,7 @@ dependencies = [
     "pyjwt[crypto]==2.15.1",  # platform_common verifies access tokens (LLD-1 §7.3)
     # SQS and S3 adapters (platform_common.aws), loaded only in AWS. Pinned exactly, so
     # the zip never runs whatever boto3 the Lambda runtime happens to bundle.
-    "boto3==1.45.3",
+    "boto3==1.45.6",
     # Reads the text layer of own-invoice PDFs (R1-M6). MIT licence. Pure Python; it needs cryptography and
     # charset-normalizer, which are already installed or small. Pinned exactly: it parses untrusted files.
     "pdfminer.six==20260107",
@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "httpx==0.29.0", "uvicorn==0.58.0", "pytest-cov==7.1.0", "python-multipart==0.0.36"]  # multipart: dev upload route
+dev = ["pytest==9.2.0", "httpx==0.29.0", "uvicorn==0.58.0", "pytest-cov==7.1.0", "python-multipart==0.0.37"]  # multipart: dev upload route
 
 [tool.setuptools.packages.find]
 where = ["src"]
