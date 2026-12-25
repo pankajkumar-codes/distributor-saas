@@ -286,7 +286,7 @@ const NOTE_NAME: Record<string, string> = { credit: "Credit notes from suppliers
  */
 function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined; error: ApiError | null; onCopy: (values: Record<string, string>) => void }) {
   if (error) return <Banner tone="error">{errorText(error)}</Banner>;
-  if (!data) return <p aria-busy="true">Loading…</p>;
+  if (!data) return <Loading />;
   const notes = data.notes ?? [];
   const counted = data.sections.reduce((n, s) => n + s.bills, 0) + notes.reduce((n, s) => n + (s.notes ?? 0), 0);
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -568,7 +568,7 @@ export function WorksheetPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

@@ -35,7 +35,7 @@ export function ReceivablesPage() {
   const on = settings.data?.enabled === true;
   const list = useReceivables(businessId, allowed && on);
   const [remind, setRemind] = useState<Customer | null>(null);
-  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed || !on) return <NotFound />;
   const r = list.data;
   return (

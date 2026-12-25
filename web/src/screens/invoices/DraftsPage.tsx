@@ -9,6 +9,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
@@ -37,7 +38,7 @@ export function DraftsPage() {
         }),
       ),
   });
-  if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed) return <NotFound />;
   const drafts = list.data?.items ?? [];
   return (
@@ -57,9 +58,9 @@ export function DraftsPage() {
         {list.isSuccess && (
           <section className="panel" aria-label="Drafts">
             {drafts.length === 0 && pages.page === 0 ? (
-              <p className="pad">
-                No drafts. <Link to={`/b/${businessId}/invoices/new`}>Start a new invoice</Link>
-              </p>
+              <EmptyState title="No drafts" action={{ to: `/b/${businessId}/invoices/new`, label: "Start a new invoice" }}>
+                An invoice you start and don't finish is kept here until you issue or delete it.
+              </EmptyState>
             ) : (
               <table className="products">
                 <thead>

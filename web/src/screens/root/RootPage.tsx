@@ -6,6 +6,7 @@ import type { ApiError } from "../../api/errors";
 import { useAuthStatus } from "../../auth/AuthProvider";
 import { landingPath } from "../../auth/landing";
 import { SigninRedirectNotice } from "./SigninRedirectNotice";
+import { Loading } from "../../kit/Loading";
 
 /**
  * "/": the Kartaa landing page is a separate static site that the web server shows at this address for visitors
@@ -32,7 +33,7 @@ function GoHome() {
   if (mine.error) return <Navigate to="/signin" replace />;
   return (
     <main className="page" aria-busy="true">
-      <p>Loading…</p>
+      <Loading />
     </main>
   );
 }

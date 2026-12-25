@@ -13,6 +13,7 @@ import { BUSINESS_TYPES, BusinessTypeField, orderedTypes, type BusinessType } fr
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { RadioGroup } from "../../kit/RadioGroup";
 import { Tabs } from "../../kit/Tabs";
@@ -218,7 +219,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
   if (businesses.isPending || (business && profile.isPending)) {
     return (
       <SetupFrame embedded={embedded} busy>
-        <p>Loading…</p>
+        <Loading />
       </SetupFrame>
     );
   }
