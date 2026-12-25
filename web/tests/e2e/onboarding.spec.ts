@@ -92,10 +92,11 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   await expect(page.getByText("Added Neem soap.")).toBeVisible();
   await page.getByRole("link", { name: "Neem soap" }).click();
   await expect(page.getByRole("heading", { name: "Neem soap" })).toBeVisible();
-  await page.getByRole("tab", { name: "Rate history" }).click();
+  // The product page is one page (#797): the rate history sits below the details.
+  const rates = page.locator("section", { has: page.getByRole("heading", { name: "GST rate history" }) });
 
   // The owner marks the first rate confirmed in the rate history; the list then has no chip.
-  const history = page.getByRole("table").getByRole("row").filter({ hasText: "18%" });
+  const history = rates.getByRole("table").getByRole("row").filter({ hasText: "18%" });
   await expect(history.getByText("Not confirmed")).toBeVisible();
   await history.getByRole("button", { name: "Mark confirmed" }).click();
   await page.getByLabel("Your note (optional)").fill("Checked with our CA");
