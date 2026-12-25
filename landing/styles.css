@@ -221,7 +221,7 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .fact > span:last-child { color: #c4ddd9; font-size: 14px; line-height: 1.45; }
 .count { counter-reset: n var(--n); }
 .count::after { content: counter(n); }
-.to0 { --n: 0; } .to2 { --n: 2; } .to3 { --n: 3; }
+.to0 { --n: 0; } .to3 { --n: 3; }
 .dashes { height: 2px; background-image: linear-gradient(90deg, var(--accent) 50%, transparent 50%); background-size: 16px 2px; }
 .stepn { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 18px; }
 #how .card h3 { font-size: 20px; }
