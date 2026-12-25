@@ -10,6 +10,7 @@ import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { PaymentsPanel } from "../payments/PaymentsPanel";
 import { usePaymentSettings } from "../payments/usePayments";
+import { pdfFile } from "./share";
 import { ShareDialog } from "./ShareDialog";
 import { useCreditState } from "./useCredit";
 import { downloadDocumentPdf, useDocumentPdfRequest, type DocumentDetail } from "./useFinalize";
@@ -35,8 +36,8 @@ const Kv = ({ k, children, total }: { k: ReactNode; children: ReactNode; total?:
  * one, and says so here and on the PDF. Every figure is the server's string and the PDF state is the server's; nothing
  * is worked out in the page. The button downloads the file (#422): a signed link lasts a minute, so the page never shows
  * one it read earlier; it reads a fresh one on each press, and offers it as a link only right after a download started.
- * Send to customer (#614) downloads the same way and opens WhatsApp or the mail app; it is not offered on practice or
- * cancelled documents, which are not for customers.
+ * Send to customer (#614, #793) shares the PDF from a phone's share menu, or downloads it the same way and opens WhatsApp or
+ * the mail app; it is not offered on practice or cancelled documents, which are not for customers.
  */
 export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust = true, payments }: {
   businessId: string;
@@ -68,17 +69,28 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
   const upiId = usePaymentSettings(businessId, Boolean(payments) && mayShare && !isNote).data?.upi_id; // #599: only while payments are on
   const working = busy || ask.isPending;
   const download = () =>
-    once((done) => {
-      setBusy(true);
-      setStarted(null);
-      downloadDocumentPdf(queryClient, businessId, doc.id, () => ask.mutateAsync(), () => alive.current)
-        .then((url) => alive.current && setStarted(url))
-        .catch(() => undefined) // the request's error is shown from `ask`, a failed read from the page's own query
-        .finally(() => {
-          if (alive.current) setBusy(false);
-          done();
-        });
-    });
+    new Promise<boolean>((settled) =>
+      once((done) => {
+        setBusy(true);
+        setStarted(null);
+        downloadDocumentPdf(queryClient, businessId, doc.id, () => ask.mutateAsync(), () => alive.current)
+          .then((url) => {
+            if (alive.current) setStarted(url);
+            settled(url !== null);
+          })
+          .catch(() => settled(false)) // the request's error is shown from `ask`, a failed read from the page's own query
+          .finally(() => {
+            if (alive.current) setBusy(false);
+            done();
+          });
+      }),
+    );
+  // #793: the same PDF read into the page for a phone's share menu, so nothing is saved to the device.
+  const getFile = async () => {
+    const url = await downloadDocumentPdf(queryClient, businessId, doc.id, () => ask.mutateAsync(), () => alive.current, () => undefined);
+    if (!url) throw new Error("no PDF");
+    return pdfFile(url, doc.doc_number);
+  };
   return (
     <>
       <p className="eyebrow">
@@ -114,6 +126,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
           doc={{ kind: doc.kind, doc_number: doc.doc_number, doc_date: doc.doc_date, doc_total: doc.doc_total, buyer: doc.buyer?.name ?? doc.counterparty_name, business: businessName }}
           upiId={upiId}
           onDownload={download}
+          getFile={getFile}
           onClose={() => setSharing(false)}
         />
       )}
@@ -246,7 +259,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
                       <td data-label="Rate" className="r num">{l.unit_price ? formatRupees(l.unit_price) : "—"}</td>
                       <td data-label="Taxable" className="r num">
                         {formatRupees(l.taxable)}
-                        {l.discount && <div className="sub2">after discount {formatRupees(l.discount)}</div>}
+                        {l.discount && <div className="sub2">Discount {formatRupees(l.discount)}</div>}
                       </td>
                       <td data-label="Tax" className="r num">
                         {l.taxes.length === 0 ? "—" : l.taxes.map((t) => <span key={t.component} className="taxpart">{t.component} {t.rate}% {formatRupees(t.amount)}</span>)}

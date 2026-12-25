@@ -159,12 +159,14 @@ resource "aws_s3_bucket_policy" "objects" {
   depends_on = [aws_s3_bucket_public_access_block.objects]
 }
 
-# Browser uploads are a presigned POST (H-4); downloads are a redirect, which needs no CORS.
+# Browser uploads are a presigned POST (H-4). GET lets our own site read a PDF it has a one-minute signed link for, so a
+# phone can share the file itself (#793, D-177); a plain download needs no CORS. CORS opens nothing by itself: the bucket
+# stays private and every read still needs a signed link.
 resource "aws_s3_bucket_cors_configuration" "objects" {
   count  = length(var.cors_origins) > 0 ? 1 : 0
   bucket = aws_s3_bucket.objects.id
   cors_rule {
-    allowed_methods = ["POST"]
+    allowed_methods = ["GET", "POST"]
     allowed_origins = var.cors_origins
     allowed_headers = ["*"]
     max_age_seconds = 3000

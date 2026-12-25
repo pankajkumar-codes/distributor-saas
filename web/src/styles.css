@@ -735,6 +735,7 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .scrim { position: fixed; inset: 0; background: rgba(17, 17, 17, 0.35); z-index: 80; display: grid; place-items: center; padding: 16px; }
 .dlg { background: var(--bg); border-radius: var(--r-lg); padding: 22px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 64px rgba(17, 17, 17, 0.25); }
 .dlg h2 { margin: 0; }
+.dlg > .banner { margin: 12px 0; }
 .dlg .field { margin-bottom: 10px; }
 .dlg .radio { min-height: 36px; font-size: 14px; }
 @media (max-width: 760px) {
