@@ -1,6 +1,7 @@
 """The API Lambda: every module's router, mounted under /api/v1."""
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -41,7 +42,8 @@ from app.modules.filing.api_table13 import router as table13_router
 from app.modules.filing.api_worksheet import router as worksheet_router
 from app.modules.refdata.api import router as refdata_router
 from app.ratelimits import throttle
-from platform_common.auth import debug_env
+from platform_common import db
+from platform_common.auth import debug_env, on_lambda
 from platform_common.errors import install_error_handlers
 from platform_common.jobs_api import router as jobs_router
 from platform_common.bodylimit import BodyLimit
@@ -255,3 +257,34 @@ app.openapi = _openapi_with_required_headers  # type: ignore[method-assign]
 # uvicorn run `asgi`; `app` stays for the OpenAPI export and the tests of single routes.
 asgi = SecurityHeaders(CompressAnswers(InFlightLimit(app)))
 handler = Mangum(asgi, lifespan="off")
+
+
+# A health check as API Gateway sends it (HTTP API, payload 2.0).
+_WARM_UP_EVENT = {
+    "version": "2.0",
+    "routeKey": f"GET {API_PREFIX}/health",
+    "rawPath": f"{API_PREFIX}/health",
+    "rawQueryString": "",
+    "headers": {"host": "warm-up"},
+    "requestContext": {
+        "http": {"method": "GET", "path": f"{API_PREFIX}/health", "protocol": "HTTP/1.1", "sourceIp": "127.0.0.1"},
+        "stage": "$default",
+    },
+    "isBase64Encoded": False,
+}
+
+
+def warm_up() -> None:
+    """On Lambda, do the one-time work of a first request while the instance starts, not while a person waits: FastAPI
+    prepares its routes on the first request it matches, and the database engine loads its AWS client. No connection is
+    opened. A failure here is logged and left for the first real request to report, so it never stops a start."""
+    if not on_lambda():
+        return
+    try:
+        handler(_WARM_UP_EVENT, None)
+        db.engine()
+    except Exception:
+        logging.getLogger(__name__).exception("warm-up failed; the first request will do this work instead")
+
+
+warm_up()

@@ -43,6 +43,16 @@ build() {
     mkdir -p "$out/refdata" && cp -r "$ROOT/refdata/templates" "$out/refdata/"
   fi
   find "$out" -name '__pycache__' -prune -exec rm -rf {} +
+  # Ship Python's compiled files. Lambda's code folder is read-only, so without them every new instance compiled the
+  # whole app again before its first answer, more than half of its start-up time. unchecked-hash: Python uses them
+  # whatever file times the zip carries. The parts of SQLAlchemy the app never loads stay source only, for the size
+  # budget; they would still work. The compiled files only count for the Python that made them, so check that too.
+  python3 -m compileall -q -j 0 --invalidation-mode unchecked-hash -s "$out" -p /var/task \
+    -x '/sqlalchemy/(testing|dialects/(mssql|mysql|oracle|sqlite))/' "$out"
+  if ! ls "$out/$name"/__pycache__/*.cpython-312.pyc >/dev/null 2>&1; then
+    echo "build/$name has no Python 3.12 compiled files: run this script with Python 3.12, the Lambda runtime." >&2
+    exit 1
+  fi
   (cd "$out" && python3 -c "import shutil; shutil.make_archive('$out', 'zip', '.')")
   size=$(wc -c < "$out.zip")
   echo "built build/$name.zip: $size bytes"

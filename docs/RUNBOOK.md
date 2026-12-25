@@ -156,9 +156,23 @@ Alarms email `BUDGET_ALERT_EMAILS` through the SNS topic `distsaas-prod-alarms`:
 | `*-jobs-dlq`, `*-mail-dlq`, `*-render-dlq` | A job, email or PDF failed five times | The worker, mailer or renderer log |
 | `*-api-errors`, `*-worker-errors`, `*-renderer-errors` | A function crashed (not a handled 4xx/5xx) | That function's log |
 | `*-api-5xx` | More than 5 server errors in 5 minutes, twice running | API log; the database |
+| `*-api-p95-latency` | The slowest 5% of API answers took over 3 seconds in 3 of 5 five-minute periods (#755) | New instances or a slow request: the check below |
 | `*-db-cpu` | Database above 80% CPU for 15 minutes | RDS console > Monitoring; a heavy report or a loop |
 | `*-retention-errors` | A retention run failed | The retention log names the rule |
 | Budget | Spend forecast above 80% or actual above 100% of USD 60 | Billing > Cost Explorer by service |
+
+**Slow answers (`*-api-p95-latency`).** With few users, a handful of requests set this number, so new Lambda instances
+after a quiet spell or a deploy can trip it (#788). To tell them from a slow request, run this in CloudShell (Mumbai),
+which prints time, start-up ms, answer ms and memory used for each request of the last hour. It shows no customer data.
+
+```
+aws logs filter-log-events --region ap-south-1 --log-group-name /aws/lambda/distsaas-prod-api \
+  --start-time $(( ($(date +%s) - 3600) * 1000 )) --filter-pattern '{ $.type = "platform.report" }' \
+  --query 'events[].message' --output json |
+  jq -r '.[] | fromjson | [.time, (.record.metrics.initDurationMs // 0), .record.metrics.durationMs, .record.metrics.maxMemoryUsedMB] | @tsv'
+```
+
+Start-up above 0 is a new instance. A high answer time with start-up 0 is a slow request: look for its time in the API log.
 
 Logs: CloudWatch > Log groups > `/aws/lambda/distsaas-prod-<function>`, and `/aws/apigateway/distsaas-prod` for the
 API access log. Both are kept for **365 days** in Mumbai (D-155, #697). Do not shorten this: CERT-In's directions of
