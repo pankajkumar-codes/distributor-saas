@@ -55,7 +55,7 @@ describe("file limits (#738)", () => {
     expect(await pictureProblem(new File([pngHead(600, 200)], "sig.png"), "signature")).toBeUndefined();
     expect(await pictureProblem(new File([jpegHead(4000, 3000)], "sig.jpg"), "signature")).toBeUndefined();
     expect(await pictureProblem(new File(["%PDF-1.7"], "sig.jpg"), "signature")).toBe("Use a PNG or JPG picture of your signature.");
-    expect(await pictureProblem(sized("big.jpg", 40 * MB, jpegHead(100, 100)), "logo")).toBe("That picture is 40 MB. Choose one under 10 MB.");
+    expect(await pictureProblem(sized("big.jpg", 40 * MB, jpegHead(100, 100)), "logo")).toBe("That picture is 40 MB. Choose one under 5 MB.");
     // A plain 30000 x 30000 PNG is only a few KB on disk but would need gigabytes to draw.
     expect(await pictureProblem(new File([pngHead(30000, 30000)], "bomb.png"), "logo")).toBe(
       "That picture is 30000 x 30000 pixels, too big to fit here. Use a smaller picture of your logo.",

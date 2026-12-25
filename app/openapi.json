@@ -8940,7 +8940,7 @@
         "additionalProperties": false,
         "properties": {
           "image": {
-            "maxLength": 273132,
+            "maxLength": 136600,
             "title": "Image",
             "type": "string"
           }
@@ -16317,7 +16317,7 @@
         "additionalProperties": false,
         "properties": {
           "image": {
-            "maxLength": 136600,
+            "maxLength": 68332,
             "title": "Image",
             "type": "string"
           }
@@ -22075,7 +22075,7 @@
         ]
       },
       "put": {
-        "description": "Saves a logo (owner and admin): PNG or JPEG, at most 200 KB and 2000 x 2000 pixels, checked from the file's own\nbytes. It prints on documents finalized from now on; documents already issued keep what they had.",
+        "description": "Saves a logo (owner and admin): PNG or JPEG, at most 100 KB and 800 x 400 pixels, square or up to 4 times as wide\nas tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.",
         "operationId": "put_logo_api_v1_b__business_id__logo_put",
         "parameters": [
           {
@@ -28821,7 +28821,7 @@
         ]
       },
       "put": {
-        "description": "Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the\nfile's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.",
+        "description": "Saves a signature picture (owner and admin): PNG or JPEG, at most 50 KB and 800 x 300 pixels, 2 to 8 times as wide\nas tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.",
         "operationId": "put_signature_api_v1_b__business_id__signature_put",
         "parameters": [
           {

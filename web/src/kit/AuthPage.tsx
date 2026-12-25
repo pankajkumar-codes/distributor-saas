@@ -49,32 +49,70 @@ function TrustLines() {
   );
 }
 
-/** A small drawing: reports and invoices go into Kartaa and a GSTR-1 comes out. Decoration, so hidden from screen readers. */
+function Done() {
+  return (
+    <svg viewBox="0 0 24 24" focusable="false">
+      <circle cx="12" cy="12" r="11" />
+      <path d="M7 12.5l3.2 3.2L17 9" />
+    </svg>
+  );
+}
+
+/**
+ * A small drawing of the path through Kartaa (#761): reports and your invoices go into Kartaa and come out as GSTR-1;
+ * the same sales go on to GSTR-3B with the tax credit from your purchase bills; GSTR-2B is a
+ * check on those bills, beside that line and not part of it; once a year the filed months add up to GSTR-9. Only switched-on features are drawn. Decoration, so hidden from screen readers.
+ */
 function FlowScene() {
   return (
     <div className="auth-flow" aria-hidden="true">
-      <svg width="420" height="200" viewBox="0 0 420 200" focusable="false">
-        <path d="M150,33 C190,33 180,100 215,100" />
-        <path d="M150,100 L215,100" />
-        <path d="M150,167 C190,167 180,100 215,100" />
-        <path d="M275,100 L312,100" />
+      <svg width="420" height="262" viewBox="0 0 420 262" focusable="false">
+        <path d="M128,17 C148,17 140,61 158,61" />
+        <path d="M128,61 L158,61" />
+        <path d="M128,105 C148,105 140,61 158,61" />
+        <path d="M206,61 L292,61" />
+        <path className="buy" d="M128,189 C226,189 206,150 292,150" />
+        <path className="buy" d="M128,233 L146,233" />
+        <path d="M356,83 L356,128" />
+        <path d="M356,172 L356,218" />
       </svg>
       <span className="auth-dot d1" />
       <span className="auth-dot d2" />
       <span className="auth-dot d3" />
       <span className="auth-dot d4" />
+      <span className="auth-dot d5" />
+      <span className="auth-dot d6" />
+      <span className="auth-dot d7" />
+      <span className="auth-dot d8" />
       <span className="auth-src s1">Amazon report</span>
       <span className="auth-src s2">Flipkart report</span>
       <span className="auth-src s3">Your invoices</span>
+      <span className="auth-src s4">Purchase bills</span>
+      <span className="auth-src s5">GSTR-2B</span>
       <span className="auth-hub">
-        <KartaaMark size={38} />
+        <KartaaMark size={30} />
       </span>
-      <span className="auth-out">
-        <svg viewBox="0 0 24 24" focusable="false">
-          <circle cx="12" cy="12" r="11" />
-          <path d="M7 12.5l3.2 3.2L17 9" />
-        </svg>
-        GSTR-1
+      <span className="auth-match">Checks your bills</span>
+      <span className="auth-out o1">
+        <Done />
+        <span>
+          <b>GSTR-1</b>
+          <small>Sales return</small>
+        </span>
+      </span>
+      <span className="auth-out o2">
+        <Done />
+        <span>
+          <b>GSTR-3B</b>
+          <small>Summary return</small>
+        </span>
+      </span>
+      <span className="auth-out o3">
+        <Done />
+        <span>
+          <b>GSTR-9</b>
+          <small>Once a year</small>
+        </span>
       </span>
     </div>
   );
