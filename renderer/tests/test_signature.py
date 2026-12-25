@@ -2,7 +2,7 @@
 
 Without a signature the page must be exactly what it is without one, byte for byte: the golden hashes below were first
 taken from main at 76a831b (before #601, after #604 added the UPI QR style) and retaken for the #759 layout (seller
-header, Bill to and Ship to side by side, denser rows, Kartaa footer line) over the fixtures in
+header, Bill to and Ship to side by side, denser rows, Kartaa footer line) and again for the #790 footer over the fixtures in
 test_document_template.py. If a later change to the template or to those fixtures is meant to change the page, take
 the hashes again from that change and say so in its PR.
 
@@ -25,16 +25,16 @@ from test_document_template import CANCELLED, NOTE, doc, full_doc
 INVOICE_COPIES = ["Original for Recipient", "Triplicate for Supplier", "Duplicate for Transporter"]
 NOTE_COPIES = ["Original for Recipient", "Duplicate for Supplier"]
 
-GOLDEN = {  # sha256 of the page sets joined by NUL, retaken for the #759 layout; live_invoice_copies again for #776
-    "practice_invoice": (lambda: full_doc(), "13eb9d5d1e3d4e4fe5104e491bbefc9e9753a512dd6e69bbc04f25f716a648ca"),
+GOLDEN = {  # sha256 of the page sets joined by NUL, retaken for the #790 footer line
+    "practice_invoice": (lambda: full_doc(), "e5487fc289a94c2b2ec3918d3b1f7fa653e9e72763bf1527d7d49764ef5fcd08"),
     "live_invoice_copies": (lambda: full_doc(practice=False, copies=INVOICE_COPIES),
-                            "16ea3cd16640680830e9727185bded722b78f64786e4797687eed22c74abaca1"),
+                            "4d63ad4fc016cfad8d600f1ca3691a272cce85eeaa44d1ccf762b104533b3c66"),
     "credit_note": (lambda: full_doc(note=NOTE, copies=NOTE_COPIES),
-                    "84d3f839c826ea5ac1a72ab991a0ba7af0862c29fcfc608ccd8de659a1f80a64"),
+                    "2e3ad39db0a897e4d86611af0e3bef2a48974d4c882c438755a2dc68e3462f93"),
     "debit_note_live": (lambda: full_doc(practice=False, note={**NOTE, "kind": "debit_note"}),
-                        "0d89c695effa5f093473d6e8a8df7b0255b481c532a986a534dab84bda67fd0e"),
-    "cancelled": (lambda: full_doc(cancelled=CANCELLED), "3a75c1715496ef23e1c6b48520d4ef4cd430b5a9f6f2a628f403e69b8636b441"),
-    "minimal": (lambda: doc(), "f7a0812cce5f052ddad2aaa7a7b867d552a93b62dd7b4dd38915389cc922736c"),
+                        "274cb5bfdeadbd944e1697cbdf74d1c7189ff12beed15ea9f58d2a72d80f77eb"),
+    "cancelled": (lambda: full_doc(cancelled=CANCELLED), "782af16af4e1df7bfcbe9fd240d4de2e34ad4b6ece4a2c0c9f02c25289d62685"),
+    "minimal": (lambda: doc(), "cf3603b3fb33cdd0cdb3f4350c34ba9a52cfe98f81c85ef639d33e95d4148017"),
 }
 
 
