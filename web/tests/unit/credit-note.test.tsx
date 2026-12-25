@@ -81,6 +81,18 @@ describe("a CA reads issued invoices (#522)", () => {
   });
 });
 
+describe("round off on an issued document (#782)", () => {
+  it.each([
+    ["doc-1", { ...invoice, round_off: "-0.49" }, "-₹0.49"],
+    ["cn-1", { ...note, round_off: "0.20" }, "+₹0.20"],
+  ])("shows how much %s was rounded, with its sign", async (id, body, shown) => {
+    server.reply(`GET ${B}/documents/${id}`, { status: 200, body });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit() });
+    go(`/b/b-1/documents/${id}`);
+    expect((await screen.findByText("Round off")).parentElement).toHaveTextContent(shown);
+  });
+});
+
 describe("credit notes", () => {
   it("offers Adjust invoice on an issued invoice and lists its notes with what is left", async () => {
     server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });

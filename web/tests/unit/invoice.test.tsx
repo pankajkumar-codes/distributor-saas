@@ -47,6 +47,14 @@ const open = (path: string) => {
 };
 const sent = (path: string, method: string) => server.sent.filter((s) => s.path === path && s.method === method);
 
+describe("round off on the new invoice screen (#782)", () => {
+  it.each([["-0.49", "-₹0.49"], ["0.50", "+₹0.50"]])("shows %s with its sign above the total", async (round_off, shown) => {
+    server.reply(ONE, { status: 200, body: draft({ computation: computation({ round_off }) }) });
+    open("/b/b-1/invoices/d-1");
+    expect((await screen.findByText("Round off")).parentElement).toHaveTextContent(shown);
+  });
+});
+
 describe("a product with no HSN used on an invoice", () => {
   it("links the check to the product, which offers the way back to the invoice", async () => {
     server.reply("/api/v1/b/b-1/products/p-1", { status: 200, body: { ...product, hsn: null, uqc: "NOS", barcode: null, tax_category: "taxable", has_cess: false, in_use: true, rate_on: null, rate_changed_within_warning_window: false, rates: [] } });

@@ -37,6 +37,7 @@ from platform_common.uow import UnitOfWork
 
 from . import drafts
 from .compute import Computation
+from .document_pdf import signed_money
 
 JOB = "sales.draft_preview"
 MAX_BLOCKS = 50  # the template prints at most this many (renderer template MAX_LIST)
@@ -107,7 +108,7 @@ def _totals(comp: Computation) -> dict:
     return {
         "taxable": _money(comp.taxable_total),
         "taxes": [{"component": c, "amount": _money(a)} for c, a in _components(comp)],
-        "round_off": None if not comp.round_off else _money(comp.round_off),
+        "round_off": signed_money(comp.round_off),
         "total": _money(comp.doc_total),
         "in_words": comp.amount_in_words,
     }
