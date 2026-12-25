@@ -6,7 +6,7 @@
 # (memory=16GB) or the build is killed. Later starts reuse the built image.
 # Pinned to one emulator commit so every machine runs the same emulator. To move it, change EMULATOR_COMMIT and rerun
 # the smoke test and the practice apply.
-FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
+FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 ARG EMULATOR_COMMIT=96996ff548d771d992d512709b10ef647dc44007
 RUN apt-get update && apt-get install -y --no-install-recommends python3 clang && rm -rf /var/lib/apt/lists/*
 # One commit, no history (about 1.6 GB of sources).
@@ -19,7 +19,7 @@ WORKDIR /src
 # The router crate only registers the services; optimising it buys nothing and costs memory, so it is built at opt-level 0.
 RUN cargo build --release -p aws-emulator-router --config 'profile.release.package.aws-emulator-router.opt-level=0'
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/aws-emulator /usr/local/bin/aws-emulator
 # Usage reporting to AWS is on by default in the emulator; we always turn it off (D-075).
