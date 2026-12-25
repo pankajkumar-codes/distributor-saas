@@ -33,7 +33,7 @@ def _iam_engine() -> Engine:
     engine = create_engine(
         f"postgresql+psycopg://{user}@{host}:{port}/{os.environ['DB_NAME']}",
         hide_parameters=True,  # an error message never carries the bound values (logsafe.py does the rest)
-        connect_args={"sslmode": "require"},
+        connect_args=lambda_connect_args(),
         pool_pre_ping=True,
         pool_size=1,
         max_overflow=0,
@@ -48,6 +48,21 @@ def _iam_engine() -> Engine:
         cparams["password"] = rds.generate_db_auth_token(host, port, user)
 
     return engine
+
+
+def lambda_connect_args() -> dict:
+    """Connection settings on Lambda (item 29, #753). A connection attempt gives up after 5 seconds. Each statement,
+    and each transaction left idle, is stopped after DB_STATEMENT_TIMEOUT_MS, which the Terraform function module
+    sets 4 seconds under the function's own timeout (25 s for the API, under API Gateway's 29 s). Without it a stuck
+    query kept running, and kept its locks, after Lambda had already given up on the request."""
+    args: dict = {"sslmode": "require", "connect_timeout": 5}
+    ms = os.environ.get("DB_STATEMENT_TIMEOUT_MS", "")
+    if ms:
+        limit = int(ms)
+        if limit <= 0:
+            raise RuntimeError("DB_STATEMENT_TIMEOUT_MS must be a positive number of milliseconds")
+        args["options"] = f"-c statement_timeout={limit} -c idle_in_transaction_session_timeout={limit}"
+    return args
 
 
 @lru_cache(maxsize=1)

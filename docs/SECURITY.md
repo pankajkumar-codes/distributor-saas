@@ -130,3 +130,10 @@ Use synthetic data in development and tests. Do not upload production customer r
 Optional and off by default (TD-4a), required only for support staff. Home asks owners and CAs to turn it on; "Not
 now" hides the prompt for 30 days on every device (`identity.users.totp_nudge_dismissed_at`,
 `POST /api/v1/me/totp-nudge/dismiss`). Each dismissal is a user-level audit row, `auth.totp_nudge_dismissed` (#509).
+
+## Compressed API answers (production-ready item 7)
+
+The API gzips answers over 1 KB (`CompressAnswers` in `app/src/app/api.py`), because API Gateway HTTP APIs don't.
+Answers that carry a secret are never compressed: everything under `/api/v1/auth/` (tokens) and `/api/v1/me/totp/`
+(the two-step secret). A compressed secret beside text the caller chose is what the BREACH attack measures. A new
+route that returns a token or secret must go under one of those paths or be added to `_NEVER_COMPRESS`.

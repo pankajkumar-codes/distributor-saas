@@ -19,6 +19,20 @@ variable "web_origins" {
   description = "The app's origin first (APP_ORIGIN), e.g. https://app.example.in. Before a domain exists, the CloudFront URL from the first apply."
   type        = list(string)
 }
+variable "skip_refdata" {
+  description = "Set by a rollback deploy only (#756): the migrator leaves the loaded refdata as it is, because an earlier commit's files would be refused."
+  type        = bool
+  default     = false
+}
+variable "api_p95_alarm_ms" {
+  description = "Alarm when the API's p95 answer time stays above this many milliseconds (#755)."
+  type        = number
+  default     = 3000
+  validation {
+    condition     = var.api_p95_alarm_ms >= 500 && var.api_p95_alarm_ms <= 29000
+    error_message = "Between 500 ms and API Gateway's 29 s limit."
+  }
+}
 variable "cdn_aliases" {
   type    = list(string)
   default = []
@@ -440,7 +454,7 @@ module "migrator" {
 resource "aws_lambda_invocation" "migrate" {
   count         = var.emulator ? 0 : 1
   function_name = module.migrator.function_name
-  input         = jsonencode({})
+  input         = jsonencode(var.skip_refdata ? { skip_refdata = true } : {})
   triggers = {
     code    = module.migrator.source_code_hash
     git_sha = var.git_sha
@@ -648,6 +662,26 @@ resource "aws_cloudwatch_metric_alarm" "api_5xx" {
   alarm_actions       = [aws_sns_topic.alarms.arn]
 }
 
+# Item 32 (#755): the API is slow, not broken. API Gateway's Latency (the whole answer time, Lambda included) at the 95th
+# percentile over 3 seconds in 3 of 5 five-minute periods. One slow request never trips it; a quiet hour (no data) is
+# fine, not slow. About USD 0.10 a month like the others (CEO agreed 2026-12-25).
+resource "aws_cloudwatch_metric_alarm" "api_p95_latency" {
+  alarm_name          = "${local.name}-api-p95-latency"
+  alarm_description   = "API p95 answer time over ${var.api_p95_alarm_ms} ms in 3 of 5 five-minute periods (#755)."
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "Latency"
+  dimensions          = { ApiId = module.api.api_id, Stage = "$default" }
+  extended_statistic  = "p95"
+  period              = 300
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  threshold           = var.api_p95_alarm_ms
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
 resource "aws_cloudwatch_metric_alarm" "db_cpu" {
   count               = var.emulator ? 0 : 1
   alarm_name          = "${local.name}-db-cpu"
@@ -710,3 +744,11 @@ output "api_target" {
 # The identity's id (its name), which is only known once it exists, so the DNS module reads its DKIM tokens
 # after it is made (on the first apply), not before.
 output "mail_identity" { value = var.mail_domain == "" ? "" : aws_sesv2_email_identity.mail[0].id }
+output "migrate_input" { value = one(aws_lambda_invocation.migrate[*].input) }
+output "api_p95_latency_alarm" { value = aws_cloudwatch_metric_alarm.api_p95_latency }
+output "db_statement_timeouts" {
+  value = { for k, f in { api = module.api_function, worker = module.worker, retention = module.retention } : k => f.statement_timeout_ms }
+}
+output "log_formats" {
+  value = [for f in [module.api_function, module.worker, module.mailer, module.migrator, module.retention, module.renderer] : f.log_format]
+}

@@ -5,7 +5,7 @@ while every thread waited for a connection, until the pool's 30 second timeout f
 
 import asyncio
 
-from app.api import MAX_IN_FLIGHT, InFlightLimit, asgi
+from app.api import MAX_IN_FLIGHT, CompressAnswers, InFlightLimit, asgi
 
 
 async def _run(limit: int, paths: list[str]) -> tuple[int, int]:
@@ -55,5 +55,6 @@ def test_every_request_is_answered_and_a_new_event_loop_works():
 
 
 def test_the_app_is_wrapped_and_the_limit_fits_the_local_pool():
-    assert isinstance(asgi.inner, InFlightLimit)
+    assert isinstance(asgi.inner, CompressAnswers)  # security headers, then compression (item 7), then this limit
+    assert isinstance(asgi.inner.inner, InFlightLimit)
     assert MAX_IN_FLIGHT <= 15  # SQLAlchemy's default pool: 5 connections + 10 overflow (platform_common.db)

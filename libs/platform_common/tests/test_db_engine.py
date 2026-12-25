@@ -41,7 +41,7 @@ def test_the_engine_builds_for_sqlite_with_no_connect_arg(monkeypatch):
         db.engine.cache_clear()
 
 
-def test_the_url_branch_passes_connect_timeout_and_the_iam_branch_does_not(monkeypatch):
+def test_both_branches_pass_connect_timeout_and_only_the_url_branch_keepalives(monkeypatch):
     seen = []
     real = db.create_engine
     monkeypatch.setattr(db, "create_engine", lambda url, **kw: (seen.append((str(url), kw)), real(url, **kw))[1])
@@ -62,5 +62,49 @@ def test_the_url_branch_passes_connect_timeout_and_the_iam_branch_does_not(monke
         db.engine.cache_clear()
     (_, url_kwargs), (_, iam_kwargs) = seen
     assert url_kwargs["connect_args"]["connect_timeout"] == 5 and url_kwargs["connect_args"]["tcp_user_timeout"] == 5000
-    assert "connect_timeout" not in iam_kwargs["connect_args"] and "tcp_user_timeout" not in iam_kwargs["connect_args"]
-    assert iam_kwargs["pool_size"] == 1 and iam_kwargs["pool_pre_ping"] is True  # the Lambda engine is left as it was
+    # Lambda: the connect timeout (item 29, #753), but no keepalives; its one pooled connection is pre-pinged instead.
+    assert iam_kwargs["connect_args"]["connect_timeout"] == 5 and "tcp_user_timeout" not in iam_kwargs["connect_args"]
+    assert iam_kwargs["pool_size"] == 1 and iam_kwargs["pool_pre_ping"] is True
+
+
+def test_lambda_connections_time_out(monkeypatch):
+    """Item 29 (#753): on Lambda a connection attempt gives up in 5 s, and a statement or an idle transaction is stopped
+    at DB_STATEMENT_TIMEOUT_MS (set by Terraform 4 s under the function's timeout)."""
+    monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", "25000")
+    args = db.lambda_connect_args()
+    assert args["sslmode"] == "require" and args["connect_timeout"] == 5
+    assert args["options"] == "-c statement_timeout=25000 -c idle_in_transaction_session_timeout=25000"
+
+
+def test_lambda_without_a_statement_limit_still_has_the_connect_timeout(monkeypatch):
+    monkeypatch.delenv("DB_STATEMENT_TIMEOUT_MS", raising=False)
+    assert db.lambda_connect_args() == {"sslmode": "require", "connect_timeout": 5}
+
+
+@pytest.mark.parametrize("bad", ["0", "-5"])
+def test_a_zero_or_negative_statement_limit_is_refused(monkeypatch, bad):
+    monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", bad)
+    with pytest.raises(RuntimeError, match="positive"):
+        db.lambda_connect_args()
+
+
+def test_the_statement_limit_really_stops_a_slow_query(monkeypatch):
+    """The options string is what PostgreSQL applies: a query longer than the limit is cancelled."""
+    import os
+
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import OperationalError
+
+    url = os.environ.get("PG_ADMIN_URL")
+    if not url:
+        pytest.skip("PG_ADMIN_URL not set")
+    monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", "200")
+    options = db.lambda_connect_args()["options"]
+    eng = create_engine(url, connect_args={"options": options})
+    try:
+        with eng.connect() as conn:
+            assert conn.execute(text("show statement_timeout")).scalar() == "200ms"
+            with pytest.raises(OperationalError, match="statement timeout"):
+                conn.execute(text("select pg_sleep(2)"))
+    finally:
+        eng.dispose()

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from mangum import Mangum
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from app import runtime
 from app.account.api import router as account_router
@@ -121,6 +122,37 @@ class InFlightLimit:
             await self.inner(scope, receive, send)
 
 
+# Production-ready item 7: API Gateway HTTP APIs never compress, so the app does. Answers under 1 KB stay as they
+# are (gzip plus Lambda's base64 would make them bigger). Level 6 is gzip's own default: close to 9 in size for
+# much less CPU. PDFs, ZIPs and pictures are already compressed and are passed through.
+COMPRESS_MIN_BYTES = 1024
+COMPRESS_LEVEL = 6
+_ALREADY_COMPRESSED = (*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf")
+_NEVER_COMPRESS = (f"{API_PREFIX}/auth/", f"{API_PREFIX}/me/totp/")
+
+
+class CompressAnswers:
+    """Pure ASGI middleware: gzip /api/v1 answers over COMPRESS_MIN_BYTES when the caller accepts gzip.
+
+    Answers that carry a secret are never compressed: the sign-in routes (tokens) and two-step setup (the TOTP
+    secret). A compressed secret next to text the caller chose is what the BREACH attack measures."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.gzip = GZipMiddleware(
+            inner,
+            minimum_size=COMPRESS_MIN_BYTES,
+            compresslevel=COMPRESS_LEVEL,
+            exclude_content_types=_ALREADY_COMPRESSED,
+        )
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if not path.startswith(API_PREFIX) or path.startswith(_NEVER_COMPRESS):
+            return await self.inner(scope, receive, send)
+        await self.gzip(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Local only (uvicorn): build the fake IdP now, so its keys verify bearer tokens from
@@ -221,5 +253,5 @@ app.openapi = _openapi_with_required_headers  # type: ignore[method-assign]
 # The whole app is wrapped, not added with add_middleware: Starlette answers an unhandled exception (the 500) in
 # a layer outside every added middleware, which would leave that response without the headers. Lambda and
 # uvicorn run `asgi`; `app` stays for the OpenAPI export and the tests of single routes.
-asgi = SecurityHeaders(InFlightLimit(app))
+asgi = SecurityHeaders(CompressAnswers(InFlightLimit(app)))
 handler = Mangum(asgi, lifespan="off")
