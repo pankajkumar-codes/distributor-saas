@@ -9,7 +9,8 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
-import { ROWS_PER_PAGE, useUrlPage, useUrlSearch } from "../../kit/lists";
+import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
+import { useUrlPage, useUrlSearch, useUrlSort } from "../../kit/lists";
 import { PageHead, SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
 import { NotFound } from "../../kit/NotFound";
@@ -18,6 +19,13 @@ import { saleRateProblem } from "../products/saleRate";
 import { useSetPrice, useStockList, type Only, type StockItem } from "./useStock";
 import { Loading } from "../../kit/Loading";
 import { TEXT_MAX } from "../../kit/limits";
+
+const SORTS = [
+  { key: "name", label: "Product" },
+  { key: "on_hand", label: "On hand" },
+  { key: "sale_rate", label: "Price" },
+] as const;
+const SORT_KEYS = SORTS.map((s) => s.key);
 
 const FILTERS: { value: Only; label: string }[] = [
   { value: "no_stock", label: "No stock" },
@@ -65,8 +73,10 @@ export function StockPage() {
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const only = FILTERS.find((f) => f.value === params.get("only"))?.value ?? null;
   const { search, setSearch, q } = useUrlSearch(params, setParams);
-  const { page, setPage } = useUrlPage(params, setParams);
-  const list = useStockList(businessId, { q, only, page, size: ROWS_PER_PAGE, enabled: Boolean(business) });
+  const { page, setPage, per, setPer } = useUrlPage(params, setParams);
+  const sorting = useUrlSort(params, setParams, SORT_KEYS);
+  const { sort } = sorting;
+  const list = useStockList(businessId, { q, only, page, sort, size: per, enabled: Boolean(business) });
 
   if (businesses.isPending) {
     return (
@@ -91,7 +101,7 @@ export function StockPage() {
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
-      <main className="page page-wide">
+      <main className="page page-wide list-page">
         <PageHead
           crumbs={[{ label: "Sell" }, { label: "Stock" }]}
           title="Stock"
@@ -121,23 +131,20 @@ export function StockPage() {
           <section className="panel" aria-labelledby="stock-h">
             <div className="panel-h">
               <h2 id="stock-h">{only ? FILTERS.find((f) => f.value === only)!.label : "On hand today"}</h2>
+              {items.length > 0 && <SortSelect options={SORTS} state={sorting} />}
             </div>
             {items.length === 0 && page === 0 && !q && !only ? (
               <EmptyState title="No products yet">Confirm a purchase invoice or add a product to see stock here.</EmptyState>
             ) : items.length === 0 ? (
               <p className="empty">{page > 0 ? "No more products." : "No products match."}</p>
             ) : (
-              <div className="tablewrap">
+              <ListScroll at={`${only} ${q} ${page} ${per} ${sort}`}>
                 <table className="ltable">
                   <thead>
                     <tr>
-                      <th scope="col">Product</th>
-                      <th scope="col" className="r">
-                        On hand
-                      </th>
-                      <th scope="col" className="r">
-                        Price per 1 qty (excl. GST)
-                      </th>
+                      <SortTh column="name" state={sorting}>Product</SortTh>
+                      <SortTh column="on_hand" state={sorting} right>On hand</SortTh>
+                      <SortTh column="sale_rate" state={sorting} right>Price per 1 qty (excl. GST)</SortTh>
                     </tr>
                   </thead>
                   <tbody>
@@ -172,10 +179,10 @@ export function StockPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ListScroll>
             )}
-            {(page > 0 || list.data.has_more) && (
-              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} hasMore={list.data.has_more} noun="products" onPage={setPage} />
+            {(page > 0 || items.length > 0) && (
+              <Pager page={page} size={per} onSize={setPer} shown={items.length} hasMore={list.data.has_more} noun="products" onPage={setPage} />
             )}
           </section>
         )}

@@ -334,8 +334,10 @@ def discard_draft(draft_id: str, uow: BusinessUoW, request: Request,
 
 @router.get("/b/{business_id}/purchase-invoices", response_model=PurchaseConfirmedListOut, dependencies=VIEW)
 def list_purchase_invoices(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)],
-                           purpose: Purpose | None = None):
-    found, more = purchases.list_confirmed(uow, page.limit, page.offset, purpose)
+                           purpose: Purpose | None = None,
+                           sort: Literal["number", "-number", "date", "-date", "tax", "-tax"] | None = None):
+    """Confirmed bills, newest bill date first or by one column over the whole list (`-` for descending, #796)."""
+    found, more = purchases.list_confirmed(uow, page.limit, page.offset, purpose, sort)
     return PurchaseConfirmedListOut(invoices=[_confirmed_out(c) for c in found], has_more=more)
 
 

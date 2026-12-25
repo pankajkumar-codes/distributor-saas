@@ -2,23 +2,25 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
-import type { components } from "../../api/schema";
+import type { components, paths } from "../../api/schema";
 
 export type StockItem = components["schemas"]["StockItemOut"];
 type StockPage = components["schemas"]["StockPageOut"];
 export type Only = "no_stock" | "price_needed";
 export const stockKey = (businessId: string) => ["b", businessId, "stock"] as const;
 
-/** One page of the stock list (pages of five, mocks v16). Filter and search are the server's. */
-export function useStockList(businessId: string, opts: { q: string; only: Only | null; page: number; size: number; enabled: boolean }) {
+type StockQuery = NonNullable<paths["/api/v1/b/{business_id}/stock"]["get"]["parameters"]["query"]>;
+
+/** One page of the stock list. Filter, search and sort are the server's. */
+export function useStockList(businessId: string, opts: { q: string; only: Only | null; page: number; size: number; sort: StockQuery["sort"]; enabled: boolean }) {
   return useQuery<StockPage, ApiError>({
-    queryKey: [...stockKey(businessId), "list", { q: opts.q, only: opts.only, page: opts.page }],
+    queryKey: [...stockKey(businessId), "list", { q: opts.q, only: opts.only, page: opts.page, size: opts.size, sort: opts.sort }],
     enabled: opts.enabled && Boolean(businessId),
     placeholderData: keepPreviousData,
     queryFn: () =>
       call(() =>
         api.GET("/api/v1/b/{business_id}/stock", {
-          params: { path: { business_id: businessId }, query: { q: opts.q || undefined, only: opts.only ?? undefined, limit: opts.size, offset: opts.page * opts.size } },
+          params: { path: { business_id: businessId }, query: { q: opts.q || undefined, only: opts.only ?? undefined, sort: opts.sort, limit: opts.size, offset: opts.page * opts.size } },
         }),
       ),
   });

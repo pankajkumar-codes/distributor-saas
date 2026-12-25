@@ -203,6 +203,48 @@ def test_list_filters_by_buyer_name_and_pages(shop):
     assert len(both["items"]) == 1 and both["has_more"] is True
 
 
+def test_the_list_sorts_by_every_column_and_pages_with_an_offset(shop):  # #796
+    from decimal import Decimal
+
+    pg, biz, _ = shop
+    p = make_product(pg, biz)
+    big = {"lines": [{"product_id": p, "quantity": "100"}]}
+    made = {
+        "sharma": create(pg, biz, draft_body(p, customer_id=make_customer(pg, biz, "sharma"), doc_date="2026-11-02")),
+        "cash": create(pg, biz, {**big, "cash_buyer": {"state_code": "27"}, "doc_date": "2026-11-01"}),
+        "none": create(pg, biz, {}),
+    }
+    assert [r.status_code for r in made.values()] == [201] * 3, [r.text for r in made.values()]
+    key = {r.json()["id"]: k for k, r in made.items()}
+
+    def page(**params):
+        r = pg.client.get(f"/api/v1/b/{biz}/drafts", params=params, headers=h())
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def order(sort, **params):
+        return [key[d["id"]] for d in page(sort=sort, **params)["items"]]
+
+    assert order("buyer") == ["cash", "sharma", "none"]  # "Cash sale"; no buyer yet is last both ways
+    assert order("-buyer") == ["sharma", "cash", "none"]
+    assert order("doc_date") == ["cash", "sharma", "none"]
+    assert order("-doc_date") == ["sharma", "cash", "none"]
+    assert order("updated_at") == ["sharma", "cash", "none"]
+    assert order("-updated_at") == ["none", "cash", "sharma"]
+    totals = [Decimal(d["total"]) for d in page(sort="total")["items"] if d["total"] is not None]
+    assert totals == sorted(totals)
+    assert order("-total")[0] == "cash"
+    ready = [d["ready"] for d in page(sort="status")["items"]]
+    assert ready == sorted(ready, reverse=True)
+    assert order("-buyer", limit=1, offset=1) == ["cash"]
+    assert [key[d["id"]] for d in page(limit=2, offset=1)["items"]] == ["cash", "sharma"]  # the usual order too
+    assert page(sort="buyer", limit=1)["next_cursor"] is None
+    cursor = page(limit=1)["next_cursor"]
+    for extra in ({"sort": "buyer"}, {"offset": 1}):
+        r = pg.client.get(f"/api/v1/b/{biz}/drafts", params={"cursor": cursor, **extra}, headers=h())
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "cursor_with_sort")
+
+
 def test_delete_needs_the_current_version_and_removes_lines(shop):
     pg, biz, _ = shop
     d = create(pg, biz, draft_body(make_product(pg, biz))).json()

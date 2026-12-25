@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createBusiness, fitsOneScreen, signUp } from "./helpers";
+import { createBusiness, fitsOneScreen, noSeriousAxeFindings, signUp } from "./helpers";
 
 // Mocks v16 catalogue screens (#398): the product form saves an MRP (required since D-107), the lists page five at a
 // time, and every catalogue screen fits one laptop screen. Laptop only: phone views may scroll.
@@ -20,7 +20,7 @@ async function addProduct(page: Page, businessId: string, name: string, code: st
   await expect(page.getByText(`Added ${name}.`)).toBeVisible();
 }
 
-test("catalogue screens: MRP, pages of five, one screen each", async ({ page }, info) => {
+test("catalogue screens: MRP, sorting, rows per page, one screen each", async ({ page }, info) => {
   test.skip(info.project.name.startsWith("phone"), "the one-screen rule is for laptops");
   test.setTimeout(180_000);
   await signUp(page, `e2e-catalogue-${Date.now()}@example.com`);
@@ -28,18 +28,35 @@ test("catalogue screens: MRP, pages of five, one screen each", async ({ page }, 
   const businessId = page.url().match(/\/b\/([0-9a-f-]{36})\//)![1];
   const b = `/b/${businessId}`;
 
-  // Six products: one more than a page, each with its MRP.
+  // Eleven products: one more than the smallest page, each with its MRP.
   await addProduct(page, businessId, "Product A", "E2E-A", "60.50");
-  for (const x of ["B", "C", "D", "E", "F"]) await addProduct(page, businessId, `Product ${x}`, `E2E-${x}`, "55");
+  for (const x of ["B", "C", "D", "E", "F", "G", "H", "I", "J", "K"]) await addProduct(page, businessId, `Product ${x}`, `E2E-${x}`, "55");
 
   await page.goto(`${b}/products`);
   await expect(page.getByRole("row").filter({ hasText: "Product A" }).getByText("₹60.50")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Product B" }).getByText("₹55.00")).toBeVisible();
-  await expect(page.getByRole("row")).toHaveCount(6); // the head and five rows
-  await fitsOneScreen(page);
+  await expect(page.getByRole("row")).toHaveCount(12); // the head and every product (#795)
+  await fitsOneScreen(page); // the rows scroll inside the panel; the headings and page buttons stay on the screen
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("link", { name: "Product K" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "MRP" })).toBeInViewport();
+  await expect(page.getByLabel("Rows per page")).toBeInViewport();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(page.getByRole("link", { name: "Product K" })).toBeInViewport(); // a big screen shows them all
+
+  // From page 2, a sort covers the whole list and starts on page 1; Next keeps it (#796).
+  await page.getByLabel("Rows per page").selectOption("10");
+  await expect(page.getByRole("row")).toHaveCount(11);
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page).toHaveURL(/\?page=2$/);
+  await expect(page).toHaveURL(/page=2/);
   await expect(page.getByRole("row")).toHaveCount(2);
+  await page.getByRole("button", { name: "MRP" }).click();
+  await page.getByRole("button", { name: "MRP" }).click();
+  await expect(page).toHaveURL(/\?per=10&sort=-mrp$/);
+  await expect(page.getByRole("row").nth(1)).toContainText("Product A"); // ₹60.50, the highest
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("row").nth(1)).toContainText("Product K"); // equal MRPs keep the code order
+  await noSeriousAxeFindings(page);
 
   // The product form keeps the MRP, and it can't be cleared (D-107).
   await page.goto(`${b}/products`);

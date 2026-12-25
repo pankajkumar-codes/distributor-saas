@@ -480,7 +480,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-PAY-2 (Pankaj, paid):** automatic or scheduled WhatsApp reminders need the WhatsApp Business API through a provider (paid, an external service); not built.
 - **OQ-PAY-3 (PO, later):** advance or unallocated payments, one payment across several invoices, and saving a customer's WhatsApp number.
 - **OQ-PAY-4 (CA, later):** TDS deducted by the buyer (s.194Q / 194C) shown against an invoice's balance; not modelled.
-- **OQ-PAY-5 (Eng, later):** Money owed sums every issued invoice per request with no paging or cache; add a summary table or paging if a business passes a few thousand open invoices.
+- **OQ-PAY-5 (Eng, later):** Money owed sums every issued invoice per request with no cache (the customer rows are paged since #796, after the sum); add a summary table if a business passes a few thousand open invoices.
 
 ## Invoice signature (2026-12-06, #601, D-138)
 - **OQ-SIG-1 (CA):** CGST Rule 46(q) asks for the "signature or digital signature" of the supplier or an authorised representative. Is a printed picture of a handwritten signature enough on a PDF invoice sent by email or WhatsApp, or only on a printed copy? Kartaa does not claim that the picture is a digital signature under the IT Act, and the blank space for a hand signature stays when there is none. (Rule 46's proviso on e-invoices is not relevant until e-invoicing is built.)

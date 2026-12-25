@@ -5,6 +5,7 @@ Use as FastAPI dependencies:
     def list_x(page: PageParams = Depends(page_params), dates: DateRange = Depends(date_range)): ...
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -15,6 +16,7 @@ from .errors import Invalid
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
+MAX_OFFSET = 1_000_000
 MAX_RANGE_DAYS = 366
 
 
@@ -32,9 +34,24 @@ class DateRange:
 
 def page_params(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
-    offset: int = Query(0, ge=0, le=1_000_000),
+    offset: int = Query(0, ge=0, le=MAX_OFFSET),
 ) -> PageParams:
     return PageParams(limit=limit, offset=offset)
+
+
+def order_by(sort: str | None, columns: Mapping[str, str], default: str) -> str:
+    """The ORDER BY of a list the user can sort by column (#796): `sort` is a key of `columns`, with a leading "-" for
+    descending, and None keeps the list's usual order.
+
+    `columns` maps each allowed key to a SQL expression written in the code; `sort` itself never reaches the SQL, and an
+    unknown key raises KeyError (routes declare the allowed values, so a request with one is refused before this).
+    Empty values come last both ways. `default` follows as the tie-break and must end in a unique column, so that pages
+    of one sort never repeat or skip a row.
+    """
+    if sort is None:
+        return default
+    key, direction = (sort[1:], "desc") if sort.startswith("-") else (sort, "asc")
+    return f"{columns[key]} {direction} nulls last, {default}"
 
 
 def date_range(

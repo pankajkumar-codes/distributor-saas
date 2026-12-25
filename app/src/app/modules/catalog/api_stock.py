@@ -112,8 +112,11 @@ def list_stock(
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: Literal["active", "archived", "all"] = "active",
     only: Literal["no_stock", "price_needed"] | None = None,
+    sort: Literal["name", "-name", "on_hand", "-on_hand", "sale_rate", "-sale_rate"] | None = None,
 ):
-    rows, more = inventory.stock_page(uow, q=q, status=status, only=only, limit=page.limit, offset=page.offset)
+    """By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796)."""
+    rows, more = inventory.stock_page(uow, q=q, status=status, only=only, limit=page.limit, offset=page.offset,
+                                      sort=sort)
     return {"items": [_item(r) for r in rows], "has_more": more}
 
 

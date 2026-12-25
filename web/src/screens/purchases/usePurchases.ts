@@ -5,7 +5,7 @@ import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
 import { uploadTo } from "../../api/upload";
 import { pollDelay } from "../../api/useJob";
-import type { components } from "../../api/schema";
+import type { components, paths } from "../../api/schema";
 
 export type PurchaseFile = components["schemas"]["PurchaseFileOut"];
 export type Draft = components["schemas"]["PurchaseDraftOut"];
@@ -49,13 +49,15 @@ export function useOpenDrafts(businessId: string, purpose: Purpose, enabled = tr
   });
 }
 
-/** Confirmed bills of one section, newest bill date first (a page). */
-export function useConfirmedPurchases(businessId: string, purpose: Purpose, enabled = true) {
-  return useQuery<Confirmed[], ApiError>({
-    queryKey: [...purchasesKey(businessId), "confirmed", purpose],
-    queryFn: async () =>
-      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices", { params: { path: { business_id: businessId }, query: { purpose, limit: 20, offset: 0 } } }))).invoices,
-    enabled: enabled && Boolean(businessId),
+type ConfirmedQuery = NonNullable<paths["/api/v1/b/{business_id}/purchase-invoices"]["get"]["parameters"]["query"]>;
+
+/** One page of a section's confirmed bills, newest bill date first unless sorted. */
+export function useConfirmedPurchases(businessId: string, purpose: Purpose, { page, per, sort }: { page: number; per: number; sort: ConfirmedQuery["sort"] }) {
+  return useQuery<components["schemas"]["PurchaseConfirmedListOut"], ApiError>({
+    queryKey: [...purchasesKey(businessId), "confirmed", purpose, { page, per, sort }],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/purchase-invoices", { params: { path: { business_id: businessId }, query: { purpose, sort, limit: per, offset: page * per } } })),
+    placeholderData: (previous, query) => (query?.queryKey[4] === purpose ? previous : undefined), // never the other section's bills
+    enabled: Boolean(businessId),
   });
 }
 

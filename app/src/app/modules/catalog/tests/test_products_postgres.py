@@ -580,6 +580,52 @@ def test_list_totals_and_filter_counts_cover_the_callers_business_only(shop):
     assert past_the_end["items"] == [] and past_the_end["rows"] == 3
 
 
+def test_the_list_sorts_by_every_column_over_the_whole_list(shop):  # #796
+    """Amounts and rates sort as numbers, names ignore case, an empty value is last both ways, equal values keep the
+    code order, and another business's products never join the list."""
+    pg, biz = shop
+    make(pg, biz, code="A", name="rose", hsn="3401", uqc="PCS", sale_rate="100.00", mrp="118.00", rate="18")
+    make(pg, biz, code="B", name="Coconut", hsn=None, uqc="BOX", sale_rate="9.50", mrp="1000.00", rate="5")
+    exempt = product(code="C", name="Neem", hsn="1513", sale_rate="20.00", mrp="30.00", tax_category="exempt")
+    del exempt["rate"]
+    assert post(pg, url(biz), exempt).status_code == 201
+    make(pg, new_business(pg, "bob"), sub="bob", code="Z", name="Aaa")
+
+    def codes(sort, extra=""):
+        r = pg.client.get(url(biz, f"?sort={sort}{extra}"), headers=as_user("alice"))
+        assert r.status_code == 200, r.text
+        return "".join(i["code"] for i in r.json()["items"])
+
+    assert (codes("name"), codes("-name")) == ("BCA", "ACB")
+    assert (codes("hsn"), codes("-hsn")) == ("CAB", "ACB")  # B has no HSN: last both ways
+    assert (codes("unit"), codes("-unit")) == ("BAC", "ACB")
+    assert (codes("sale_rate"), codes("-sale_rate")) == ("BCA", "ACB")
+    assert (codes("mrp"), codes("-mrp")) == ("CAB", "BAC")
+    assert (codes("gst_rate"), codes("-gst_rate")) == ("BAC", "ABC")  # C is exempt, no rate: last both ways
+    assert codes("-sale_rate", "&q=n") == "CB"  # a search keeps the sort
+    assert codes("name", "&filter=no_hsn") == "B"
+
+
+def test_pages_of_a_sort_never_repeat_or_skip_a_product(shop):  # #796: many equal values
+    pg, biz = shop
+    for n in range(7):
+        make(pg, biz, code=f"P{n}", name="Same", sale_rate="10.00" if n % 2 else "20.00")
+    for sort in ("name", "-name", "unit", "sale_rate", "-sale_rate", "gst_rate"):
+        def page(limit, offset, by=sort):
+            r = pg.client.get(url(biz, f"?sort={by}&limit={limit}&offset={offset}"), headers=as_user("alice"))
+            return [i["code"] for i in r.json()["items"]]
+        assert page(2, 0) + page(2, 2) + page(2, 4) + page(2, 6) == page(50, 0)
+        assert len(set(page(50, 0))) == 7
+
+
+@pytest.mark.parametrize("sort", ["cost", "--name", "name desc", "p.id;select 1", ""])
+def test_an_unknown_sort_is_refused(shop, sort):  # #796
+    pg, biz = shop
+    for path in ("products", "customers", "stock", "drafts", "documents"):
+        r = pg.client.get(f"/api/v1/b/{biz}/{path}", params={"sort": sort}, headers=as_user("alice"))
+        assert r.status_code == 422, (path, r.text)
+
+
 def test_current_rates_on_a_date_for_the_callers_business_only(shop):
     """AC3-19: the date is the caller's, and RLS limits the rows."""
     pg, biz = shop

@@ -1,8 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
-import type { components } from "../../api/schema";
+import type { components, paths } from "../../api/schema";
 
 export type PaymentSettings = components["schemas"]["PaymentSettingsOut"];
 export type InvoicePayments = components["schemas"]["InvoicePaymentsOut"];
@@ -100,10 +100,13 @@ export function useRemovePayment(businessId: string, documentId: string, key: ()
   });
 }
 
-export function useReceivables(businessId: string, enabled: boolean) {
+type OwedQuery = NonNullable<paths["/api/v1/b/{business_id}/receivables"]["get"]["parameters"]["query"]>;
+
+export function useReceivables(businessId: string, { page, per, sort }: { page: number; per: number; sort: OwedQuery["sort"] }, enabled: boolean) {
   return useQuery<Receivables, ApiError>({
-    queryKey: ["b", businessId, "receivables"],
-    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/receivables", { params: { path: { business_id: businessId } } })),
+    queryKey: ["b", businessId, "receivables", "list", { page, per, sort }],
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/receivables", { params: { path: { business_id: businessId }, query: { sort, limit: per, offset: page * per } } })),
+    placeholderData: keepPreviousData,
     enabled: Boolean(businessId && enabled),
   });
 }

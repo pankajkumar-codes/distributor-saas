@@ -241,6 +241,10 @@ def list_units(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
     return [{"code": c, "name": n} for c, n in uqc_codes(uow.tx, clock.today()).items()]
 
 
+ProductSort = Literal["name", "-name", "hsn", "-hsn", "unit", "-unit", "sale_rate", "-sale_rate", "mrp", "-mrp",
+                      "gst_rate", "-gst_rate"]
+
+
 @router.get("/b/{business_id}/products", response_model=ProductPageOut, dependencies=VIEW)
 def list_products(
     uow: BusinessUoW,
@@ -250,9 +254,12 @@ def list_products(
     status: Literal["active", "archived", "all"] = "active",
     filter: Literal["no_hsn", "rate_unconfirmed"] | None = None,  # noqa: A002 (the API's name)
     on: date | None = None,
+    sort: ProductSort | None = None,
 ):
+    """By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796)."""
     day = on or clock.today()
-    items, more = products.search(uow, q=q, status=status, filter_=filter, on=day, limit=page.limit, offset=page.offset)
+    items, more = products.search(uow, q=q, status=status, filter_=filter, on=day, limit=page.limit, offset=page.offset,
+                                 sort=sort)
     counts = products.counts(uow, q=q, status=status, on=day)
     return {"items": [_out(p, rate) for p, rate in items], "has_more": more,
             "rows": counts[filter or "all"], "counts": counts}

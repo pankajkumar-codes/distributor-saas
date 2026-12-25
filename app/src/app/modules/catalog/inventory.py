@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
 from . import products
@@ -172,9 +173,14 @@ def get_movement(uow: UnitOfWork, movement_id: uuid.UUID) -> Movement:
     return _movement(row)
 
 
+# What the stock list can be sorted by (#796). A product that still needs its price sorts with the empty values.
+_STOCK_SORTS = {"name": "lower(p.name)", "on_hand": "coalesce(sum(m.quantity), 0)",
+                "sale_rate": "case when p.price_needed then null else p.sale_rate end"}
+
+
 def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None, limit: int,
-               offset: int) -> tuple[list[StockRow], bool]:
-    """Products with what is on hand, by code. `only` narrows to no_stock (balance at or
+               offset: int, sort: str | None = None) -> tuple[list[StockRow], bool]:
+    """Products with what is on hand, by code unless `sort` says otherwise. `only` narrows to no_stock (balance at or
     below zero) or price_needed."""
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
     params: dict = {"b": uow.principal.business_id, "limit": limit + 1, "offset": offset}
@@ -195,7 +201,7 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
             " from catalog.products p left join catalog.stock_movements m"
             "   on m.product_id = p.id and m.business_id = p.business_id"
             f" where {' and '.join(where)} group by p.id {having}"
-            " order by lower(p.code), p.id limit :limit offset :offset"
+            f" order by {order_by(sort, _STOCK_SORTS, 'lower(p.code), p.id')} limit :limit offset :offset"
         ),
         params,
     ).all()
