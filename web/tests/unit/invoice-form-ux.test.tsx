@@ -118,15 +118,65 @@ describe("adding a product that is already on the invoice (#427)", () => {
     open("/b/b-1/invoices/d-1");
     expect(await screen.findByLabelText("Quantity of Face cream")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Add a product"), { target: { value: "c" } });
-    const taken = await screen.findByRole("button", { name: /Face cream.*Already on this invoice\. Change its quantity in the list below\./ }, { timeout: 3000 });
-    expect(taken).toHaveAttribute("aria-disabled", "true");
-    expect(taken).toHaveClass("taken");
-    const free = screen.getByRole("button", { name: /^Neem soap/ });
-    expect(free).not.toHaveAttribute("aria-disabled");
+    const taken = await screen.findByRole("checkbox", { name: /Face cream.*Already on this invoice\. Change its quantity in the list below\./ }, { timeout: 3000 });
+    expect(taken).toBeChecked();
+    expect(taken).toBeDisabled();
     fireEvent.click(taken);
     expect(screen.getAllByLabelText(/^Quantity of /)).toHaveLength(1);
-    fireEvent.click(free);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Neem soap/ }));
     expect(await screen.findAllByLabelText(/^Quantity of /)).toHaveLength(2);
+  });
+
+  // #784: one search, several products.
+  const oil = product("p-3", "OIL", "Coconut oil");
+  const search = async () => {
+    server.reply(ONE, { status: 200, body: { ...draft, lines: [] } });
+    server.reply("/api/v1/b/b-1/customers/c-1", { status: 200, body: delhi });
+    server.reply("/api/v1/b/b-1/products", { status: 200, body: { items: [cream, soap, oil], has_more: true } });
+    for (const p of [cream, soap, oil]) server.reply(`/api/v1/b/b-1/products/${p.id}`, { status: 200, body: p });
+    open("/b/b-1/invoices/d-1");
+    fireEvent.change(await screen.findByLabelText("Add a product"), { target: { value: "o" } });
+    return screen.findByRole("checkbox", { name: /^Neem soap/ }, { timeout: 3000 });
+  };
+  const lines = () => screen.queryAllByLabelText(/^Quantity of /).map((e) => e.getAttribute("aria-label"));
+  const results = () => screen.queryByRole("region", { name: "Add a product results" });
+
+  it("adds several products from one search, in the order ticked, and takes one off again when unticked", async () => {
+    fireEvent.click(await search());
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Face cream/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Coconut oil/ }));
+    expect(lines()).toEqual(["Quantity of Neem soap", "Quantity of Face cream", "Quantity of Coconut oil"]);
+    expect(results()).toHaveTextContent("3 products added. Showing the first 3. Type more to find others.");
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Face cream/ }));
+    expect(lines()).toEqual(["Quantity of Neem soap", "Quantity of Coconut oil"]);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(results()).toBeNull();
+    expect(screen.getByLabelText("Add a product")).toHaveValue("");
+    expect(screen.getByLabelText("Add a product")).toHaveFocus();
+    expect(lines()).toHaveLength(2);
+    // Searching again: what is on the invoice is locked, so a typed quantity can't be lost by unticking.
+    fireEvent.change(screen.getByLabelText("Add a product"), { target: { value: "o" } });
+    expect(await screen.findByRole("checkbox", { name: /^Neem soap/ }, { timeout: 3000 })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /^Face cream/ })).toBeEnabled();
+  });
+
+  it.each<[string, () => void]>([
+    ["Escape", () => fireEvent.keyDown(screen.getByRole("checkbox", { name: /^Neem soap/ }), { key: "Escape" })],
+    ["a click elsewhere", () => fireEvent.pointerDown(document.body)],
+    ["tabbing away", () => fireEvent.blur(screen.getByLabelText("Add a product"), { relatedTarget: screen.getByLabelText("Quantity of Neem soap") })],
+  ])("closes the list on %s and keeps what was ticked", async (_, leave) => {
+    fireEvent.click(await search());
+    fireEvent.pointerDown(screen.getByRole("checkbox", { name: /^Face cream/ })); // inside: stays open
+    expect(results()).not.toBeNull();
+    leave();
+    expect(results()).toBeNull();
+    expect(lines()).toEqual(["Quantity of Neem soap"]);
+  });
+
+  it("ticks with Enter instead of saving the draft", async () => {
+    const box = await search();
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false); // the browser's own submit is stopped
+    expect(lines()).toEqual(["Quantity of Neem soap"]);
   });
 });
 

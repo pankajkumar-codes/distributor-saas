@@ -52,7 +52,7 @@ Sources are web summaries only; I did not run TallyPrime. Confidence is marked. 
 ## 5. Recommended flow (see mocks v14)
 
 1. Home: tap **New invoice** (or Continue draft).
-2. One screen: customer (search, cash sale, or new inline), items (search, qty, rate, new product inline), live totals from the server, preview.
+2. One screen: customer (search, cash sale, or new inline), items (search with a tick box on each result, so one search can add several, D-175; qty, rate, new product inline), live totals from the server, preview.
 3. A missing HSN shows an inline box on that line. Save it, the warning clears.
 4. Tap **Create practice invoice**. Confirmation shows the PR- number, "not for your customer", Download PDF, Copy link, and "New invoice for the same customer".
 5. "Save draft" remains for work in progress.

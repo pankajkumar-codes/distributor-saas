@@ -30,6 +30,8 @@
   --r-lg: 16px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --side-w: 244px;
+  --app-w: 1440px; /* the widest a page gets beside the sidebar, its padding included (#785) */
+  --app-gap: max(0px, (100% - var(--side-w) - var(--app-w)) / 2); /* what is left over on a wide or zoomed-out screen, half on each side */
   --display: var(--serif);
   --body: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, monospace;
@@ -401,7 +403,7 @@ table.products td select { max-width: 100%; }
 .side-link[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: inset 2px 0 0 var(--accent); }
 .side-link[aria-current="page"] svg { stroke: var(--ink); }
 .top { position: sticky; top: 0; z-index: 15; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 32px; border-bottom: 1px solid var(--line); background: var(--bg); }
-.top-app { margin-left: var(--side-w); }
+.top-app { margin-left: var(--side-w); padding: 0 calc(32px + var(--app-gap)); }
 .top .sp { flex: 1; }
 .top .bizname { display: none; font-weight: 600; font-size: 15px; margin-right: auto; }
 .top-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; margin-right: auto; }
@@ -419,8 +421,9 @@ table.products td select { max-width: 100%; }
 .search-pop a:hover, .search-pop a:focus-visible { background: var(--panel); outline-offset: -2px; }
 .sub2 { font-size: 12px; color: var(--muted); }
 .top ~ .page, .top ~ main { padding: 18px 32px 16px; }
-.top-app ~ .page, .top-app ~ main { margin: 0 0 0 var(--side-w); max-width: 1180px; }
-.top-app ~ .page.page-wide, .top-app ~ main.page-wide { max-width: 1180px; }
+/* Beside the sidebar, every page has the same widest size and sits in the middle of the space, so nothing jumps between pages. */
+.top-app ~ .page, .top-app ~ main { margin: 0 0 0 calc(var(--side-w) + var(--app-gap)); max-width: var(--app-w); }
+.top-app ~ .page.page-wide, .top-app ~ main.page-wide { max-width: var(--app-w); }
 .support-view { z-index: 25; }
 .tabbar { display: none; }
 
@@ -507,7 +510,7 @@ td.num .chip, td .chip { font-family: var(--body); }
 }
 @media (max-width: 760px) {
   .side { display: none; }
-  .top { padding: 0 16px; height: 56px; }
+  .top, .top-app { padding: 0 16px; height: 56px; }
   .top-app, .top-app ~ .page, .top-app ~ main { margin-left: 0; }
   .top .bizname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .top .search, .top .practice, .top .sp { display: none; }
@@ -619,7 +622,7 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
 .inline { display: inline !important; }
 .warn-text { color: var(--warn); }
 .bad-text { color: var(--bad); }
-.invpage { height: calc(100vh - 60px); min-height: 470px; display: flex; flex-direction: column; padding-bottom: 8px !important; max-width: 1320px !important; }
+.invpage { height: calc(100vh - 60px); min-height: 470px; display: flex; flex-direction: column; padding-bottom: 8px !important; }
 .invhead { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .invhead h1 { font-size: 24px; margin: 0; }
 .invhead .hint { margin: 0; }
@@ -654,17 +657,22 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
 .invtop .seg2 label { min-height: 0; }
 .invtop .seg2-field > legend { margin-bottom: 4px; }
 .results { border: 1px solid var(--line2); border-radius: var(--r-md); overflow: hidden; }
-.results button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: var(--bg); padding: 8px 12px; cursor: pointer; font-size: 14px; }
-.results button:last-child { border-bottom: 0; }
-.results button:hover, .results button:focus-visible { background: var(--sunk); outline-offset: -2px; }
-/* A product already on the invoice (#427): listed so the seller sees it is there, but greyed out and not pickable. */
-.results button.taken { color: var(--muted); background: var(--sunk); cursor: not-allowed; }
-.results button.taken b { color: var(--muted); }
+.results > button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: var(--bg); padding: 8px 12px; cursor: pointer; font-size: 14px; }
+.results > button:last-child { border-bottom: 0; }
+.results > button:hover, .results > button:focus-visible { background: var(--sunk); outline-offset: -2px; }
 .results .taken-note { color: var(--muted); font-style: italic; }
 .results b { font-weight: 500; }
 .results .sub2 { display: block; }
 .results .empty { margin: 0; padding: 10px 12px; font-size: 14px; }
 .drop-res { position: absolute; left: 0; right: 0; top: 40px; z-index: 12; background: var(--bg); box-shadow: 0 14px 36px rgba(17, 17, 17, 0.14); max-height: 260px; overflow: auto; }
+/* The product search (#784): a tick box on each result, and a foot that stays in view while the results scroll. */
+.drop-multi { display: flex; flex-direction: column; max-height: clamp(220px, calc(100vh - 344px), 420px); overflow: hidden; } /* the foot stays on a laptop screen */
+.drop-list { flex: 1; min-height: 0; overflow: auto; }
+.results .tick { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; font-weight: 400; }
+.results .tick:hover, .results .tick:focus-within { background: var(--sunk); }
+.results .tick input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--accent); cursor: inherit; }
+.results .tick.taken { color: var(--muted); background: var(--sunk); cursor: not-allowed; }
+.drop-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .posline { display: flex; gap: 10px; align-items: center; font-size: 13px; flex-wrap: wrap; min-height: 26px; }
 .posline .btn-link { min-height: 26px; font-size: 13px; }
 .invleft > .banner { margin: 6px 0 0; padding: 6px 12px; font-size: 13px; }

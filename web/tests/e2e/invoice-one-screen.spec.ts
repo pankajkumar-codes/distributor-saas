@@ -48,8 +48,8 @@ test("New invoice with many lines and a check still fits one screen; the items b
   await page.getByLabel("Find a customer").fill("Kiran");
   await page.getByRole("button", { name: /Kiran Traders/ }).click();
   for (const name of names) {
-    await page.getByLabel("Add a product").fill(name);
-    await page.getByRole("button", { name: new RegExp(name) }).first().click();
+    await page.getByRole("searchbox", { name: "Add a product" }).fill(name);
+    await page.getByRole("checkbox", { name: new RegExp(name) }).check();
     await expect(page.getByLabel(`Quantity of ${name}`)).toBeVisible();
   }
   const items = page.getByRole("region", { name: "Items" });
