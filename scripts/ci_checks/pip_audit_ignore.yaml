@@ -1,4 +1,4 @@
-# Advisories pip-audit skips (scripts/ci_checks/pip_audit.py, #509). Empty is the normal state.
+# Advisories pip-audit skips (scripts/ci_checks/pip_audit.py, #509). Empty ([]) is the normal state.
 # Add an entry only for an advisory with no fixed version yet, or one that can't reach our code, and say which.
 # Each entry needs all four fields; `expires` is at most 90 days ahead, and an expired entry fails lint.
 #
@@ -6,4 +6,7 @@
 #   package: example-package
 #   reason: "No fixed version yet; we never call the affected function (example.parse_untrusted)."
 #   expires: 2027-01-31
-[]
+- id: CVE-2026-137940 # GHSA-rr9w-vmjp-9cg9
+  package: pillow
+  reason: "No fixed version yet (13.0.0 is the newest). A crash in ImageMath divide and modulo only; neither our code nor the renderer's other packages use ImageMath. Approved by Pankaj 2026-12-25 (PR #762). Remove when Pillow releases a fix."
+  expires: 2027-01-31
