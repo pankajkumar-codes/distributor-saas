@@ -13,6 +13,7 @@ import { APP_NAME } from "../../brand";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { DemoTwoStepNote } from "../../kit/DemoNote";
+import { Loading as KitLoading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { OtpInput } from "../../kit/OtpInput";
 import { TopBar } from "../../kit/TopBar";
@@ -261,8 +262,8 @@ export function SecurityPage() {
 
 function Loading() {
   return (
-    <main className="page" aria-busy="true">
-      <p>Loading…</p>
+    <main className="page">
+      <KitLoading />
     </main>
   );
 }

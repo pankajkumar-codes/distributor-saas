@@ -15,6 +15,7 @@ import { canCreateDocuments, canEditCatalog } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import {
@@ -295,7 +296,7 @@ export function InvoicePage() {
   if (businesses.isPending)
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   if (!business) return <NotFound />;
@@ -311,7 +312,7 @@ export function InvoicePage() {
   if (!form)
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
 

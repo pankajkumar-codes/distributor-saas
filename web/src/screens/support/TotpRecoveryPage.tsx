@@ -9,6 +9,7 @@ import { useMe } from "../../auth/useMe";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { OtpInput } from "../../kit/OtpInput";
 import { TopBar } from "../../kit/TopBar";
@@ -52,7 +53,7 @@ export function TotpRecoveryPage() {
   if (me.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

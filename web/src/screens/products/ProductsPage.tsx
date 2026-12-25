@@ -8,6 +8,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { canEditCatalog } from "../../auth/roles";
 import { formatRate, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
@@ -74,7 +75,7 @@ export function ProductsPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
@@ -139,10 +140,12 @@ export function ProductsPage() {
             <div className="panel-h">
               <h2 id="products-h">{view.key === "all" ? "All products" : view.label}</h2>
             </div>
-            {items.length === 0 ? (
-              <p className="empty">
-                {page > 0 ? "No more products." : narrowed ? "No products match." : canEdit ? "No products yet. Add your first with New product." : "No products yet."}
-              </p>
+            {items.length === 0 && page === 0 && !narrowed ? (
+              <EmptyState title="No products yet" action={canEdit ? { to: `/b/${businessId}/products/new`, label: "Add your first product" } : undefined}>
+                Add the goods you sell once, with their HSN code and GST rate, and pick them on every invoice.
+              </EmptyState>
+            ) : items.length === 0 ? (
+              <p className="empty">{page > 0 ? "No more products." : "No products match."}</p>
             ) : (
               <div className="tablewrap">
                 <table className="ltable">

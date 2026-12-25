@@ -6,6 +6,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { Loading } from "../../kit/Loading";
 
 type NumberingOut = components["schemas"]["NumberingOut"];
 type SeriesOut = components["schemas"]["SeriesOut"];
@@ -103,7 +104,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
           <h2 id="numbering">Your series</h2>
           {n && <span className="hint">Letters and digits, up to {n.max_prefix_length}</span>}
         </div>
-        {saved.isPending && <p className="pad hint">Loading…</p>}
+        {saved.isPending && <Loading rows={3} />}
         {saved.isError && (
           <div className="pad">
             <Banner tone="error">We couldn't load this. {errorText(saved.error)}</Banner>

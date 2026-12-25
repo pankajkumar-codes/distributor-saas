@@ -12,6 +12,7 @@ import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { addressOf } from "../../kit/AddressFields";
 import { Banner } from "../../kit/Banner";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { BAND_OPTIONS, PLATFORM_OPTIONS } from "../onboarding/BusinessPage";
@@ -75,7 +76,7 @@ function CompanySummary({ businessId, canEdit }: { businessId: string; canEdit: 
       title="Business details"
       action={canEdit && <Link className="btn btn-secondary btn-sm" to="#company" aria-label="Change business details">Change</Link>}
     >
-      {profile.isPending && <p className="pad hint">Loading…</p>}
+      {profile.isPending && <Loading rows={3} />}
       {profile.isError && <p className="pad">{errorText(profile.error)}</p>}
       {p && (
         <>
@@ -105,7 +106,7 @@ function FilingSummary({ businessId, canEdit }: { businessId: string; canEdit: b
       title="Filing frequency"
       action={canEdit && profile.data?.gstin && <Link className="btn btn-secondary btn-sm" to="#filing" aria-label="Change filing frequency">Change</Link>}
     >
-      {profile.isPending && <p className="pad hint">Loading…</p>}
+      {profile.isPending && <Loading rows={3} />}
       {profile.isError && <p className="pad">{errorText(profile.error)}</p>}
       {profile.data && (
         <Kv label="How often you file">
@@ -134,7 +135,7 @@ function PlatformsSummary({ businessId }: { businessId: string }) {
       title="Marketplaces you sell on"
       action={<Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/onboarding/marketplaces`} aria-label="Change marketplaces you sell on">Change</Link>}
     >
-      {channels.isPending && <p className="pad hint">Loading…</p>}
+      {channels.isPending && <Loading rows={3} />}
       {channels.isError && <p className="pad">{errorText(channels.error)}</p>}
       {channels.data && <Kv label="Where you sell">{ticked.length ? ticked.join(", ") : "Not chosen yet"}</Kv>}
     </Panel>
@@ -164,7 +165,7 @@ export function SettingsPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

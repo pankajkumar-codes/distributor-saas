@@ -7,6 +7,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { PageHead } from "../../kit/PageHead";
@@ -106,7 +107,7 @@ export function OwnAiReviewPage() {
   if (businesses.isPending || (business && draft.isPending)) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

@@ -93,7 +93,8 @@ describe("a read-only role", () => {
     server.reply(ME, as("ca"));
     server.reply(PRODUCTS, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/products");
-    expect(await screen.findByText("No products yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No products yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add your first product" })).toBeNull();
     expect(screen.queryByRole("link", { name: "New product" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Import from a file" })).toBeNull();
   });

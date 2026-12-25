@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -23,7 +24,7 @@ export function MarketplacesPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

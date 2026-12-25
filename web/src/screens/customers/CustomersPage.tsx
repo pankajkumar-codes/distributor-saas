@@ -8,6 +8,7 @@ import { useStateCodes } from "../../api/useStateCodes";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { canEditCatalog } from "../../auth/roles";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
@@ -69,7 +70,7 @@ export function CustomersPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
@@ -135,10 +136,12 @@ export function CustomersPage() {
             <div className="panel-h">
               <h2 id="customers-h">{status === "active" ? "All customers" : status === "archived" ? "Archived customers" : "Active and archived"}</h2>
             </div>
-            {items.length === 0 ? (
-              <p className="empty">
-                {page > 0 ? "No more customers." : q || status !== "active" ? "No customers match." : canEdit ? "No customers yet. Add your first with New customer." : "No customers yet."}
-              </p>
+            {items.length === 0 && page === 0 && !q && status === "active" ? (
+              <EmptyState title="No customers yet" action={canEdit ? { to: `/b/${businessId}/customers/new`, label: "Add your first customer" } : undefined}>
+                Save a buyer once, with their GSTIN and address, and pick them on every invoice.
+              </EmptyState>
+            ) : items.length === 0 ? (
+              <p className="empty">{page > 0 ? "No more customers." : "No customers match."}</p>
             ) : (
               <div className="tablewrap">
                 <table className="ltable">
