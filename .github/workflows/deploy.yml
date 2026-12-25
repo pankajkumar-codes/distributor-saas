@@ -38,6 +38,11 @@ on:
         type: choice
         options: [prod]
         default: prod
+      commit:
+        description: "Roll back: an earlier commit of main to deploy (leave empty for the latest main)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -51,7 +56,6 @@ env:
   SITE_DOMAIN: kartaa.co.in
   TF_VAR_domain: kartaa.co.in
   TF_IN_AUTOMATION: "1"
-  TF_VAR_git_sha: ${{ github.sha }}
 
 jobs:
   plan:
@@ -63,6 +67,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
     env:
       AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       TF_VAR_budget_alert_emails: ${{ vars.BUDGET_ALERT_EMAILS }}
@@ -81,6 +87,16 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole of main, so a rollback commit can be checked against it
+      # Item 31 (#756): empty deploys main as it is now. A commit deploys that earlier version of main, through the same
+      # plan, review and apply. Only a commit already on main is accepted. Migrations only go forward, so going back
+      # never undoes one (every migration is additive), and the refdata already loaded, switches included, stays.
+      - name: Pick the commit to deploy
+        id: pick
+        env:
+          WANTED: ${{ inputs.commit }}
+        run: scripts/deploy/pick_commit.sh "$WANTED"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12.15" # the renderer zip's pinned toolchain (renderer/README.md)
@@ -142,8 +158,11 @@ jobs:
       AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       PREFIX: s3://${{ vars.TF_STATE_BUCKET }}/plans/${{ inputs.target }}/${{ github.run_id }}
       TF_DIR: infra/envs/${{ inputs.target }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }} # the commit the plan was made from
       - run: scripts/deploy/install_terraform.sh
       - run: scripts/deploy/aws_oidc_login.sh
 
@@ -200,6 +219,19 @@ jobs:
           location=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$SITE_DOMAIN/signin")
           test "$location" = "301 $app/signin" || { echo "$SITE_DOMAIN answered '$location', not a 301 to $app/signin" >&2; exit 1; }
           echo "site $app and API $api answer"
+          echo "Deployed commit \`$COMMIT\` to ${{ inputs.target }}." >> "$GITHUB_STEP_SUMMARY"
+
+      # Item 31 (#756): a failed check says how to go back. Every deploy run's summary names its commit, so the last
+      # green run of this workflow shows the commit to roll back to.
+      - name: How to roll back
+        if: failure()
+        run: |
+          {
+            echo "### The deploy of \`$COMMIT\` failed"
+            echo "To put the last good version back: open the last green run of this workflow (Actions > deploy),"
+            echo "copy the commit from its summary, then Run workflow with that commit in the rollback box."
+            echo "Then revert the bad change on main with a normal PR (docs/RUNBOOK.md, Rollback)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the saved plan
         if: always()
