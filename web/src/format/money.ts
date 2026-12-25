@@ -14,6 +14,12 @@ export function formatRupees(amount: string): string {
   return `${zero ? "" : sign}₹${rest ? `${rest},` : ""}${last3}.${fraction.slice(0, 2).padEnd(2, "0")}`;
 }
 
+/** An amount added to or taken from a total, with its sign: "+₹0.50", "-₹0.49" (#782, the Round off line). */
+export function formatSigned(amount: string): string {
+  const shown = formatRupees(amount);
+  return shown.startsWith("₹") && /[1-9]/.test(amount) ? `+${shown}` : shown;
+}
+
 /** A GST rate string such as "18" or "0.25" as "18%". */
 export function formatRate(rate: string): string {
   return /^\d+(\.\d+)?$/.test(rate.trim()) ? `${rate.trim()}%` : rate;

@@ -129,6 +129,11 @@ def _money(value) -> str | None:
     return None if value is None else str(Decimal(value).quantize(Decimal("0.01")))
 
 
+def signed_money(value) -> str | None:
+    """The Round off amount with its sign, +0.50 or -0.49 (#782); nothing when the total was not changed."""
+    return f"{Decimal(value).quantize(Decimal('0.01')):+f}" if value else None
+
+
 def _qty(value) -> str:
     return format(Decimal(value).normalize(), "f")
 
@@ -340,7 +345,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
         "totals": {
             "taxable": _money(doc["taxable_total"]),
             "taxes": [{"component": c, "amount": _money(a)} for c, a in heads],
-            "round_off": _money(doc["round_off"]) if doc["round_off"] else None,
+            "round_off": signed_money(doc["round_off"]),
             "total": _money(doc["doc_total"]),
             "in_words": doc["amount_in_words"],
         },

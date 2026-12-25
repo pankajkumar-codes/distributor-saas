@@ -8,6 +8,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
+import segno
 from sqlalchemy import text
 
 from .conftest import PG_ADMIN_URL, as_user
@@ -151,14 +152,39 @@ def test_the_return_carries_the_printed_total_with_exact_value_and_tax(live):  #
     assert rows[cn["id"]].doc_value == D("12.00") and rows[cn["id"]].taxable_value + rows[cn["id"]].tax == exact(cn)
 
 
-def test_the_note_pdf_prints_the_round_off_line(shop):  # noqa: F811
+def test_the_pdf_of_an_invoice_and_its_notes_prints_the_signed_round_off(shop):  # noqa: F811
     from app.modules.sales import document_pdf
 
     pg, biz, _ = shop
     switch(pg, True)
     round_off(pg, biz, True)
-    inv = invoice(pg, biz, qty="1", price="85.16")
-    cn = note(pg, biz, inv["id"], credit_value(line_of(pg, biz, inv), "10.00")).json()
+    down, up, even = (invoice(pg, biz, qty="1", price=p) for p in ("85.16", "85.17", "100.00"))
+    line = line_of(pg, biz, down)
+    cn = note(pg, biz, down["id"], credit_value(line, "10.00")).json()
+    dn = debit(pg, biz, down["id"], by_value(line, "10.50")).json()  # 12.39 -> 12
     with pg.owner.connect() as c:
-        for doc in (inv, cn):
-            assert "Round off" in rendered(document_pdf.build(c, biz, uuid.UUID(doc["id"])))[0]
+        pages = {d["id"]: rendered(document_pdf.build(c, biz, uuid.UUID(d["id"])))[0] for d in (down, up, even, cn, dn)}
+    for doc, amount in ((down, "-0.49"), (up, "+0.50"), (cn, "+0.20"), (dn, "-0.39")):
+        assert f'<tr><td>Round off</td><td class="n">{amount}</td></tr>' in pages[doc["id"]]
+    assert "Round off" not in pages[even["id"]]  # 118.00 needed no rounding
+
+
+@pytest.mark.parametrize("price, total", [("85.16", "100.00"), ("85.17", "101.00")])
+def test_the_upi_qr_asks_for_the_rounded_total(shop, price, total):  # noqa: F811
+    """The QR on the PDF carries the printed total, so the buyer pays what the invoice says (Pankaj, 2026-12-25)."""
+    from app.modules.sales import document_pdf
+
+    pg, biz, _ = shop
+    switch(pg, True)
+    payments_switch(pg, True)
+    round_off(pg, biz, True)
+    r = pg.client.put(f"/api/v1/b/{biz}/payments/settings", headers=as_user("alice"),
+                      json={"upi_id": "shop@okhdfc", "upi_name": "Test Shop", "version": 0})
+    assert r.status_code == 200, r.text
+    inv = invoice(pg, biz, qty="1", price=price)
+    with pg.owner.connect() as c:
+        body = document_pdf.build(c, biz, uuid.UUID(inv["id"]))
+    link = document_pdf.upi_link("shop@okhdfc", "Test Shop", total, inv["doc_number"])
+    matrix = ["".join("1" if m else "0" for m in row) for row in segno.make(link, error="m", micro=False).matrix]
+    assert (body["totals"]["total"], body["upi"]["amount"]) == (total, total)
+    assert body["upi"]["qr"] == matrix

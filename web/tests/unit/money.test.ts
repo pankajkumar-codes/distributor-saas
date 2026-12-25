@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { addAmounts, formatRupees } from "../../src/format/money";
+import { addAmounts, formatRupees, formatSigned } from "../../src/format/money";
+
+describe("formatSigned (#782)", () => {
+  it("shows what was added or taken off, and no sign on nothing", () => {
+    expect(formatSigned("0.50")).toBe("+₹0.50");
+    expect(formatSigned("-0.49")).toBe("-₹0.49");
+    expect(formatSigned("0.00")).toBe("₹0.00");
+  });
+});
 
 describe("addAmounts (#737)", () => {
   it("adds decimal strings exactly, never through binary floating point", () => {

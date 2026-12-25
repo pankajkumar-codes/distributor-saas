@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { formatDate } from "../../format/dates";
-import { formatRupees } from "../../format/money";
+import { formatRupees, formatSigned } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
@@ -278,7 +278,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
                 </>
               )}
               {nonzero(doc.cess_total) && <Kv k="Cess">{formatRupees(doc.cess_total)}</Kv>}
-              {nonzero(doc.round_off) && <Kv k="Round off">{formatRupees(doc.round_off)}</Kv>}
+              {nonzero(doc.round_off) && <Kv k="Round off">{formatSigned(doc.round_off)}</Kv>}
               <Kv k={isDebit ? "Added" : isNote ? "Credited" : "Total"} total>
                 {formatRupees(doc.doc_total)}
               </Kv>

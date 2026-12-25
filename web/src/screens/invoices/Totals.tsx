@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 
 import type { components } from "../../api/schema";
 import { formatDate } from "../../format/dates";
-import { formatRupees as rupees } from "../../format/money";
+import { formatRupees as rupees, formatSigned } from "../../format/money";
 
 type Computation = components["schemas"]["ComputationOut"];
 export type Issue = components["schemas"]["IssueOut"];
@@ -177,7 +177,7 @@ export function Paper({ c, from, to, lines, date, practice, states, stale }: {
         {c && /[1-9]/.test(c.round_off) && (
           <div>
             <span>Round off</span>
-            <span>{money(c.round_off)}</span>
+            <span>{formatSigned(c.round_off)}</span>
           </div>
         )}
         <div className="grand">
