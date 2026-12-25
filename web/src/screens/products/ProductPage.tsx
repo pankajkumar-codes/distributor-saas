@@ -10,6 +10,7 @@ import { canConfirmRates, canEditCatalog } from "../../auth/roles";
 import { todayIst } from "../../format/dates";
 import { formatRate } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { Loading } from "../../kit/Loading";
 import { ManageRecord } from "../../kit/ManageRecord";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
@@ -272,7 +273,7 @@ export function ProductPage() {
   if (businesses.isPending || (!isNew && product.isPending && business)) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

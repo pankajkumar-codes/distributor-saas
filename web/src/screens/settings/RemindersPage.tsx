@@ -9,6 +9,7 @@ import { useMe } from "../../auth/useMe";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -43,7 +44,7 @@ export function RemindersPage() {
   if (businesses.isPending || me.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

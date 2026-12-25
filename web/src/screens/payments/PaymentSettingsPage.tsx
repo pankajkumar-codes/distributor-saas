@@ -7,6 +7,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { TopBar } from "../../kit/TopBar";
@@ -34,7 +35,7 @@ export function PaymentSettingsPage() {
     }
   }, [s, business?.display_name]);
   const save = useSavePaymentSettings(businessId, () => setSaved(true));
-  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed || !s?.enabled) return <NotFound />;
   const go = () =>
     once((done) => {

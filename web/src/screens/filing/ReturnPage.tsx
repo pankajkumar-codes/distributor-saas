@@ -272,7 +272,7 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
         </Banner>
       ) : (
         <>
-          {rows.isPending && count > 0 && <p className="pad" aria-busy="true">Loading…</p>}
+          {rows.isPending && count > 0 && <Loading rows={2} />}
           {shown.length > 0 && (
             // Wide sections scroll sideways, so the box takes keyboard focus to scroll with the arrow keys (axe
             // scrollable-region-focusable, #486).
@@ -306,7 +306,7 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
               </table>
             </div>
           )}
-          {rows.isFetchingNextPage && <p className="pad" aria-busy="true">Loading…</p>}
+          {rows.isFetchingNextPage && <Loading rows={2} />}
           <Pager page={page} size={ROWS_PAGE} shown={shown.length} total={count} noun="rows" onPage={setPage} />
         </>
       )}
@@ -434,7 +434,7 @@ export function ReturnPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

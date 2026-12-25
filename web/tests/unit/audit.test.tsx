@@ -150,7 +150,7 @@ describe("the audit log", () => {
   ])("says what to do when the export is %o", async (body, words) => {
     server.reply(LOG, page([]));
     open();
-    await screen.findByText("No entries yet.");
+    await screen.findByText("No entries yet");
     server.reply(EXPORTS, { status: 202, body: { job_id: "j-2" } });
     server.reply(`${EXPORTS}/j-2`, { status: 200, body });
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));

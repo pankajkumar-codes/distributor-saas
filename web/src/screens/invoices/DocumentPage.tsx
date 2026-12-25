@@ -19,7 +19,7 @@ export function DocumentPage() {
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const doc = useDocument(businessId, documentId);
   const paymentsOn = usePaymentsOn(businessId, Boolean(business && canViewDocuments(business.role)));
-  if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!business) return <NotFound />;
   if (!canViewDocuments(business.role)) return <NoAccess businessId={businessId} />; // documents.view (#522)
   if (doc.error?.status === 404) return <NotFound />;

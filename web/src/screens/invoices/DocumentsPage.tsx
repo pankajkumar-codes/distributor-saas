@@ -10,6 +10,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
@@ -37,7 +38,7 @@ export function DocumentsPage() {
         api.GET("/api/v1/b/{business_id}/documents", { params: { path: { business_id: businessId }, query: { limit: DOCUMENTS_PER_PAGE, offset: page * DOCUMENTS_PER_PAGE } } }),
       ),
   });
-  if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed) return <NotFound />;
   const docs = list.data?.documents ?? [];
   return (
@@ -61,7 +62,9 @@ export function DocumentsPage() {
         {list.isSuccess && (
           <section className="panel" aria-label="Invoices">
             {docs.length === 0 && page === 0 ? (
-              <p className="pad">No invoices issued yet. Create a draft to see it here.</p>
+              <EmptyState title="No invoices issued yet" action={mayCreate ? { to: `/b/${businessId}/invoices/new`, label: "Start your first invoice" } : undefined}>
+                Every invoice you issue shows here, newest first, ready to share or download as a PDF.
+              </EmptyState>
             ) : (
               <table className="products">
                 <thead>

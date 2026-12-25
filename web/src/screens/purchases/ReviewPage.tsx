@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { PRACTICE_READER, readByAi } from "./usePurchases";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
@@ -158,7 +159,7 @@ export function ReviewPage() {
   if (businesses.isPending || (business && draft.isPending)) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

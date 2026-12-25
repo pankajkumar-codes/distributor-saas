@@ -9,6 +9,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { useChannels } from "../uploads/useChannels";
@@ -162,7 +163,7 @@ export function FilingHomePage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
@@ -211,7 +212,7 @@ export function FilingHomePage() {
             </>
           }
         />
-        {now.isPending && business && <p aria-busy="true">Loading…</p>}
+        {now.isPending && business && <Loading />}
         {notSet && (
           <Panel title="How often you file">
             <div className="pad">

@@ -74,7 +74,7 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
   if (businesses.isPending) {
     return (
       <SetupFrame embedded={embedded} busy>
-        <p>Loading…</p>
+        <Loading />
       </SetupFrame>
     );
   }

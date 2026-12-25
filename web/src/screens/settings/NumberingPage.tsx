@@ -4,6 +4,7 @@ import { errorText } from "../../api/errors";
 import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
 import { FEATURES } from "../../features";
 import { Banner } from "../../kit/Banner";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
@@ -18,7 +19,7 @@ export function NumberingPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
