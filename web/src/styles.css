@@ -901,7 +901,7 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth-src.s1 { top: 0; } .auth-src.s2 { top: 44px; } .auth-src.s3 { top: 88px; }
 .auth-src.s4 { top: 172px; border-left: 4px solid #d99a2b; } .auth-src.s5 { top: 216px; border-left: 4px solid #d99a2b; font-family: var(--mono); }
 .auth-hub { position: absolute; left: 158px; top: 37px; width: 48px; height: 48px; border-radius: 14px; background: #fff; border: 1px solid #b9d2cd; display: grid; place-items: center; box-shadow: 0 10px 22px rgba(15, 95, 87, 0.12); }
-.auth-match { position: absolute; left: 146px; top: 198px; width: 72px; height: 26px; border-radius: 999px; background: #fff7e6; border: 1px solid #d99a2b; color: #7a4300; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+.auth-match { position: absolute; left: 146px; top: 220px; width: 118px; height: 26px; border-radius: 999px; background: #fff7e6; border: 1px solid #d99a2b; color: #7a4300; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
 .auth-out { left: 292px; width: 128px; height: 44px; gap: 8px; padding: 0 10px; border-top: 3px solid var(--accent); }
 .auth-out.o1 { top: 39px; } .auth-out.o2 { top: 128px; } .auth-out.o3 { top: 218px; border-top-color: var(--accent-h); }
 .auth-out > span { display: flex; flex-direction: column; line-height: 1.2; }
@@ -910,13 +910,13 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth-out svg { width: 18px; height: 18px; flex: none; }
 .auth-out svg circle { fill: var(--accent); }
 .auth-out svg path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.auth-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent); display: none; offset-rotate: 0deg; }
+.auth-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: none; offset-rotate: 0deg; }
 .auth-dot.d1 { offset-path: path("M128,17 C148,17 140,61 158,61"); }
 .auth-dot.d2 { offset-path: path("M128,105 C148,105 140,61 158,61"); }
 .auth-dot.d3 { offset-path: path("M206,61 L292,61"); }
-.auth-dot.d4 { offset-path: path("M128,189 C140,189 134,211 146,211"); background: #d99a2b; }
+.auth-dot.d4 { offset-path: path("M128,189 C226,189 206,150 292,150"); background: #d99a2b; }
 .auth-dot.d5 { offset-path: path("M356,83 L356,128"); }
-.auth-dot.d6 { offset-path: path("M218,211 C258,211 252,150 292,150"); background: #d99a2b; }
+.auth-dot.d6 { offset-path: path("M128,233 L146,233"); background: #d99a2b; }
 .auth-dot.d7 { offset-path: path("M356,172 L356,218"); }
 @keyframes auth-run { 0% { offset-distance: 0%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 @keyframes auth-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

@@ -99,26 +99,25 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .pipes .c1 { stroke: #0f5f57; } .pipes .c2 { stroke: #2f8f84; } .pipes .c3 { stroke: #8fc7be; } .pipes .c4 { stroke: #0b4a44; } .pipes .c5 { stroke: #b07a1c; }
 .pipes .yr { stroke: #0b4a44; stroke-dasharray: 3 9; }
 .pipes .held { stroke: #2f8f84; stroke-width: 12; stroke-opacity: 0.25; }
-.dot, .dot-held { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 4px; border: 2px solid var(--ink); offset-rotate: 0deg; opacity: 0; }
+.dot, .dot-held { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--ink); offset-rotate: 0deg; opacity: 0; }
 .d1 { background: #0f5f57; offset-path: path("M150 36 C 205 36, 195 114, 250 114"); }
 .d2 { background: #2f8f84; offset-path: path("M150 88 C 205 88, 195 114, 250 114"); }
 .d3 { background: #8fc7be; offset-path: path("M150 140 C 205 140, 195 114, 250 114"); }
 .d4 { background: #0b4a44; offset-path: path("M150 192 C 205 192, 195 114, 250 114"); }
 .d5 { background: #8fd6cb; border-radius: 50%; offset-path: path("M250 114 C 320 114, 330 86, 390 86"); }
 .d6 { background: #8fd6cb; border-radius: 50%; offset-path: path("M475 114 L475 196"); }
-.d7 { background: var(--gold); offset-path: path("M150 310 C 180 310, 175 338, 200 338"); }
-.d8 { background: var(--gold); offset-path: path("M150 366 C 180 366, 175 338, 200 338"); }
-.d9 { background: var(--gold); border-radius: 50%; offset-path: path("M300 338 C 350 338, 340 224, 390 224"); }
-.d10 { background: #8fd6cb; border-radius: 50%; offset-path: path("M475 252 L475 334"); }
+.d7 { background: var(--gold); offset-path: path("M150 310 L 270 310 C 360 310, 335 224, 390 224"); }
+.d8 { background: var(--gold); offset-path: path("M150 366 L200 366"); }
+.d9 { background: #8fd6cb; border-radius: 50%; offset-path: path("M475 252 L475 334"); }
 .dot-held { border-radius: 50%; background: var(--gold); offset-path: path("M250 150 L250 200"); }
 .src { position: absolute; left: 0; width: 150px; height: 40px; background: #ffffff; border: 1px solid var(--line-teal2); border-left: 6px solid #0f5f57; border-radius: 10px; padding: 0 10px; display: flex; align-items: center; }
 .s1 { top: 16px; } .s2 { top: 68px; border-left-color: #2f8f84; } .s3 { top: 120px; border-left-color: #8fc7be; } .s4 { top: 172px; border-left-color: #0b4a44; }
-/* The purchases lane: bills are checked against GSTR-2B, and their tax credit goes to the GSTR-3B worksheet. */
+/* The purchases lane: the tax credit of the confirmed bills goes to the GSTR-3B worksheet. GSTR-2B is a check beside that line, not part of it. */
 .lane { position: absolute; left: 0; top: 256px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #7a4300; }
 .p1, .p2 { border-left-color: #d99a2b; } .p1 { top: 290px; } .p2 { top: 344px; height: 44px; flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.2; }
 .p2 b { font-weight: 700; } .p2 small, .out small { font-size: 11px; font-weight: 500; }
 .p2 small { color: var(--muted); }
-.match { position: absolute; left: 200px; top: 320px; width: 100px; height: 36px; background: #fff7e6; border: 2px solid #d99a2b; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #7a4300; }
+.match { position: absolute; left: 200px; top: 348px; width: 150px; height: 36px; background: #fff7e6; border: 2px solid #d99a2b; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #7a4300; }
 .match svg { flex: none; width: 16px; height: 16px; }
 .out { position: absolute; left: 390px; width: 170px; height: 56px; background: var(--accent); color: #ffffff; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .out > span { display: flex; flex-direction: column; line-height: 1.25; }
@@ -126,7 +125,7 @@ h3 { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .out svg { flex: none; width: 20px; height: 20px; }
 .o1 { top: 58px; } .o2 { top: 196px; } .o3 { top: 334px; background: #0b4a44; }
 .lbl { position: absolute; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--accent-h); background: rgba(255, 255, 255, 0.9); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
-.l1 { left: 484px; top: 146px; } .l2 { left: 336px; top: 286px; color: #7a4300; } .l3 { left: 484px; top: 284px; }
+.l1 { left: 484px; top: 146px; } .l2 { left: 190px; top: 276px; color: #7a4300; } .l3 { left: 484px; top: 284px; }
 .hub { position: absolute; left: 214px; top: 78px; width: 72px; height: 72px; border-radius: 50%; background: var(--accent); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
 .hub svg { width: 44px; height: 44px; }
 .ring { position: absolute; left: 196px; top: 60px; }
@@ -282,7 +281,7 @@ footer .legal a { font-weight: 500; }
   @keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 12%, 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
   .dot { animation: travel 2.6s linear infinite both; }
   .d2 { animation-delay: -0.65s; } .d3 { animation-delay: -1.3s; } .d4 { animation-delay: -1.95s; } .d5 { animation-delay: -0.4s; } .d6 { animation-delay: -1.7s; }
-  .d7 { animation-delay: -0.9s; } .d8 { animation-delay: -2.2s; } .d9 { animation-delay: -1.5s; } .d10 { animation-delay: -0.2s; }
+  .d7 { animation-delay: -0.9s; } .d8 { animation-delay: -2.2s; } .d9 { animation-delay: -0.2s; }
   @keyframes drop { 0%, 70% { offset-distance: 0%; opacity: 0; } 76%, 96% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
   .dot-held { animation: drop 5.2s linear infinite both; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(15, 95, 87, 0.4); } 100% { box-shadow: 0 0 0 26px rgba(15, 95, 87, 0); } }

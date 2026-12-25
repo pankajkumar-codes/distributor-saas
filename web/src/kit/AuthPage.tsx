@@ -60,8 +60,8 @@ function Done() {
 
 /**
  * A small drawing of the path through Kartaa (#761): reports and your invoices go into Kartaa and come out as GSTR-1;
- * the same sales go on to GSTR-3B with the tax credit from your purchase bills, which are checked against GSTR-2B; once
- * a year the filed months add up to GSTR-9. Only switched-on features are drawn. Decoration, so hidden from screen readers.
+ * the same sales go on to GSTR-3B with the tax credit from your purchase bills; GSTR-2B is a
+ * check on those bills, beside that line and not part of it; once a year the filed months add up to GSTR-9. Only switched-on features are drawn. Decoration, so hidden from screen readers.
  */
 function FlowScene() {
   return (
@@ -71,9 +71,8 @@ function FlowScene() {
         <path d="M128,61 L158,61" />
         <path d="M128,105 C148,105 140,61 158,61" />
         <path d="M206,61 L292,61" />
-        <path className="buy" d="M128,189 C140,189 134,211 146,211" />
-        <path className="buy" d="M128,233 C140,233 134,211 146,211" />
-        <path className="buy" d="M218,211 C258,211 252,150 292,150" />
+        <path className="buy" d="M128,189 C226,189 206,150 292,150" />
+        <path className="buy" d="M128,233 L146,233" />
         <path d="M356,83 L356,128" />
         <path d="M356,172 L356,218" />
       </svg>
@@ -92,7 +91,7 @@ function FlowScene() {
       <span className="auth-hub">
         <KartaaMark size={30} />
       </span>
-      <span className="auth-match">Checked</span>
+      <span className="auth-match">Checks your bills</span>
       <span className="auth-out o1">
         <Done />
         <span>
