@@ -17,6 +17,7 @@ from app.modules.refdata import value_on
 from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.permissions import require_reason
 from platform_common.uow import UnitOfWork
 
@@ -146,9 +147,15 @@ def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[li
     return where, params
 
 
+# What the list can be sorted by (#796). A product with no GST rate in force sorts with the empty values.
+_SORTS = {"name": "lower(p.name)", "hsn": "p.hsn", "unit": "p.uqc", "sale_rate": "p.sale_rate", "mrp": "p.mrp",
+          "gst_rate": "cr.rate"}
+
+
 def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
-           offset: int) -> tuple[list[tuple[Product, dict | None]], bool]:
-    """Name fragment, code prefix or exact barcode (L3-10), the business's rows only."""
+           offset: int, sort: str | None = None) -> tuple[list[tuple[Product, dict | None]], bool]:
+    """Name fragment, code prefix or exact barcode (L3-10), the business's rows only; by code unless `sort` says
+    otherwise."""
     where, params = _matching(uow, q, status, on)
     params.update(limit=limit + 1, offset=offset)
     if filter_ == "no_hsn":
@@ -161,7 +168,8 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
             " p.first_used_at is not null, cr.rate as cr_rate, cr.rate_id as cr_rate_id,"
             " cr.valid_from as cr_valid_from, cr.confirmed as cr_confirmed"
             " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
-            f" where {' and '.join(where)} order by lower(p.code), p.id limit :limit offset :offset"
+            f" where {' and '.join(where)} order by {order_by(sort, _SORTS, 'lower(p.code), p.id')}"
+            " limit :limit offset :offset"
         ),
         params,
     ).all()

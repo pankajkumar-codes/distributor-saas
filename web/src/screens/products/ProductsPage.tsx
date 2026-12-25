@@ -15,7 +15,8 @@ import { NotFound } from "../../kit/NotFound";
 import { PageHead, SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
 import { TopBar } from "../../kit/TopBar";
-import { ROWS_PER_PAGE, useUrlPage, useUrlSearch } from "../../kit/lists";
+import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
+import { useUrlPage, useUrlSearch, useUrlSort } from "../../kit/lists";
 import { Loading } from "../../kit/Loading";
 
 type Page = components["schemas"]["ProductPageOut"];
@@ -30,9 +31,19 @@ const VIEWS: { key: string; label: string; status: Status; filter: Filter | null
   { key: "archived", label: "Archived", status: "archived", filter: null },
 ];
 
+const SORTS = [
+  { key: "name", label: "Product" },
+  { key: "hsn", label: "HSN" },
+  { key: "unit", label: "Unit" },
+  { key: "sale_rate", label: "Sale rate" },
+  { key: "mrp", label: "MRP" },
+  { key: "gst_rate", label: "GST rate" },
+] as const;
+const SORT_KEYS = SORTS.map((s) => s.key);
+
 /**
- * M8 list (LLD-3 §10) in the v16 Ledger look: search, view chips and pages of five, so the
- * screen never scrolls. View, search and page live in the URL, so a Home link or a reload
+ * M8 list (LLD-3 §10) in the v16 Ledger look: search, view chips, sortable columns and pages
+ * whose rows scroll inside the panel, so the page never does. View, search, sort and page live in the URL, so a Home link or a reload
  * lands on the same rows. Rates and money are shown from the server's strings.
  */
 export function ProductsPage() {
@@ -47,7 +58,9 @@ export function ProductsPage() {
     VIEWS.find((v) => v.filter && v.filter === params.get("filter")) ??
     (params.get("status") === "archived" ? VIEWS[3] : VIEWS[0]);
   const { search, setSearch, q } = useUrlSearch(params, setParams);
-  const { page, setPage } = useUrlPage(params, setParams);
+  const { page, setPage, per, setPer } = useUrlPage(params, setParams);
+  const sorting = useUrlSort(params, setParams, SORT_KEYS);
+  const { sort } = sorting;
 
   const pick = (key: string) =>
     setParams((prev) => {
@@ -58,13 +71,13 @@ export function ProductsPage() {
     });
 
   const list = useQuery<Page, ApiError>({
-    queryKey: ["b", businessId, "products", { status: view.status, filter: view.filter, q, page }],
+    queryKey: ["b", businessId, "products", { status: view.status, filter: view.filter, q, page, per, sort }],
     queryFn: () =>
       call(() =>
         api.GET("/api/v1/b/{business_id}/products", {
           params: {
             path: { business_id: businessId },
-            query: { status: view.status, filter: view.filter, q: q || undefined, limit: ROWS_PER_PAGE, offset: page * ROWS_PER_PAGE },
+            query: { status: view.status, filter: view.filter, q: q || undefined, sort, limit: per, offset: page * per },
           },
         }),
       ),
@@ -99,7 +112,7 @@ export function ProductsPage() {
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
-      <main className="page page-wide">
+      <main className="page page-wide list-page">
         <PageHead crumbs={[{ label: "Sell" }, { label: "Products" }]} title="Products" count={view.key === "all" && !q ? counts?.all : undefined}>
           {canEdit && (
             <>
@@ -139,6 +152,7 @@ export function ProductsPage() {
           <section className="panel" aria-labelledby="products-h">
             <div className="panel-h">
               <h2 id="products-h">{view.key === "all" ? "All products" : view.label}</h2>
+              {items.length > 0 && <SortSelect options={SORTS} state={sorting} />}
             </div>
             {items.length === 0 && page === 0 && !narrowed ? (
               <EmptyState title="No products yet" action={canEdit ? { to: `/b/${businessId}/products/new`, label: "Add your first product" } : undefined}>
@@ -147,22 +161,16 @@ export function ProductsPage() {
             ) : items.length === 0 ? (
               <p className="empty">{page > 0 ? "No more products." : "No products match."}</p>
             ) : (
-              <div className="tablewrap">
+              <ListScroll at={`${view.key} ${q} ${page} ${per} ${sort}`}>
                 <table className="ltable">
                   <thead>
                     <tr>
-                      <th scope="col">Product</th>
-                      <th scope="col">HSN</th>
-                      <th scope="col">Unit</th>
-                      <th scope="col" className="r">
-                        Sale rate (excl. GST)
-                      </th>
-                      <th scope="col" className="r">
-                        MRP
-                      </th>
-                      <th scope="col" className="r">
-                        GST rate
-                      </th>
+                      <SortTh column="name" state={sorting}>Product</SortTh>
+                      <SortTh column="hsn" state={sorting}>HSN</SortTh>
+                      <SortTh column="unit" state={sorting}>Unit</SortTh>
+                      <SortTh column="sale_rate" state={sorting} right>Sale rate (excl. GST)</SortTh>
+                      <SortTh column="mrp" state={sorting} right>MRP</SortTh>
+                      <SortTh column="gst_rate" state={sorting} right>GST rate</SortTh>
                     </tr>
                   </thead>
                   <tbody>
@@ -192,10 +200,10 @@ export function ProductsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ListScroll>
             )}
-            {(page > 0 || list.data.has_more) && (
-              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="products" onPage={setPage} />
+            {(page > 0 || items.length > 0) && (
+              <Pager page={page} size={per} onSize={setPer} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="products" onPage={setPage} />
             )}
           </section>
         )}

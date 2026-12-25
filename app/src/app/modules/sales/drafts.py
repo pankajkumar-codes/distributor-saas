@@ -26,6 +26,7 @@ from platform_common import audit
 from platform_common.money import to_decimal
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
 from .compute import Computation, DraftIn, DraftLineIn, compute, load_inputs
@@ -202,12 +203,25 @@ def get(uow: UnitOfWork, draft_id: uuid.UUID, *, lock: bool = False) -> dict:
     return {**row, "lines": _lines(uow, draft_id)}
 
 
+# What the list can be sorted by (#796), as the screen shows it: a cash sale without a name reads "Cash sale", and a draft
+# with no buyer or no date yet sorts with the empty values. Status: ready, then needs fixes, then not checked yet.
+_SORTS = {
+    "buyer": "lower(case when jsonb_typeof(cash_buyer) = 'object' then coalesce(nullif(btrim(cash_buyer ->> 'name'), ''),"
+             " 'Cash sale') else nullif(btrim(bill_to ->> 'name'), '') end)",
+    "doc_date": "doc_date",
+    "status": "case when block_count is null then null when block_count = 0 then 1 else 2 end",
+    "updated_at": "updated_at",
+    "total": "total",
+}
+
+
 def search(uow: UnitOfWork, *, kind: str | None, q: str | None, ready: bool | None, limit: int,
-           after: tuple | None) -> tuple[list[dict], bool]:
-    """Open drafts newest first by (updated_at, id), `limit` of them after the cursor
-    position `after`, and whether more follow. `ready` filters on the block count stored at
+           after: tuple | None, offset: int = 0, sort: str | None = None) -> tuple[list[dict], bool]:
+    """Open drafts newest first by (updated_at, id), or by `sort`: `limit` of them after the cursor
+    position `after` (the usual order only) or from `offset`, and whether more follow. `ready` filters on the block count stored at
     the last save; a draft never computed (saved before S5-a) counts as not ready."""
-    where, params = ["business_id = :b", "status = 'open'"], {"b": _business(uow), "limit": limit + 1}
+    where, params = ["business_id = :b", "status = 'open'"], {"b": _business(uow), "limit": limit + 1,
+                                                                         "offset": offset}
     if kind:
         where.append("kind = :kind")
         params["kind"] = kind
@@ -222,7 +236,7 @@ def search(uow: UnitOfWork, *, kind: str | None, q: str | None, ready: bool | No
         params["after_at"], params["after_id"] = after
     rows = uow.tx.execute(
         text(f"select {_COLUMNS} from sales.drafts where {' and '.join(where)}"
-             " order by updated_at desc, id desc limit :limit"), params).mappings().all()
+             f" order by {order_by(sort, _SORTS, 'updated_at desc, id desc')} limit :limit offset :offset"), params).mappings().all()
     return [{**r, "lines": []} for r in rows[:limit]], len(rows) > limit
 
 

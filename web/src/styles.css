@@ -1147,3 +1147,40 @@ ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
 .empty-state-title { margin: 0; font-weight: 600; color: var(--ink); }
 .empty-state-hint { margin: 0; color: var(--muted); max-width: 60ch; }
 .empty-state .btn { margin-top: 6px; }
+
+/* The main lists (#795, #796): the page is one laptop screen. The list panel takes the height that is left and only its
+   rows scroll, under headings and above page buttons that stay put. On a phone the page scrolls. */
+@media (min-width: 761px) {
+  .top ~ main.list-page { height: calc(100vh - 60px); min-height: 460px; display: flex; flex-direction: column; }
+  .list-page > * { flex: none; }
+  .list-page > .panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .list-page > .panel > * { flex: none; }
+  .list-page > .panel > .listscroll { flex: 0 1 auto; min-height: 0; }
+  .listscroll { overflow: auto; }
+  .cols2 > .panel > .listscroll { max-height: max(160px, calc(100vh - 500px)); } /* Purchase invoices: what the upload box above leaves */
+  .listscroll table.products { margin: 0; }
+  .listscroll thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
+}
+@media (min-width: 601px) { .listscroll table.products th, .listscroll table.products td { padding-left: 16px; padding-right: 16px; } }
+.sort-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; margin: -4px 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.sort-btn:hover, th[aria-sort] .sort-btn { color: var(--ink); }
+th[aria-sort] .sort-btn { font-weight: 600; }
+.sort-arrow { width: 8px; height: 12px; flex: none; fill: #b5b5b5; }
+.sort-arrow.ascending .up, .sort-arrow.descending .down { fill: var(--accent); }
+.sort-arrow.ascending .down, .sort-arrow.descending .up { fill: none; }
+.sort-select { display: none; }
+.sort-select select, .per-page select { min-height: 32px; padding: 0 8px; border: 1px solid var(--control); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+.per-page { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+@media (max-width: 760px) {
+  .pager { flex-wrap: wrap; }
+  .pager .row-actions { margin-left: auto; }
+  .per-page select, .sort-select select { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 600px) {
+  .sort-select { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .panel > .sort-select { padding: 9px 16px; }
+  .listscroll table.products { padding: 0 12px; }
+  .listscroll table.products thead { display: none; } /* each card names its values, and the Sort by box sorts */
+}
+/* The camera picker on Purchase invoices took the full width of a field while hidden, so the page scrolled sideways. */
+.top ~ .page .field input.visually-hidden { width: 1px; height: 1px; min-height: 0; padding: 0; }

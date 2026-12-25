@@ -509,7 +509,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Customers */
+        /**
+         * List Customers
+         * @description By name, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
+         */
         get: operations["list_customers_api_v1_b__business_id__customers_get"];
         put?: never;
         /** Create Customer */
@@ -637,7 +640,8 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description The business's finalized documents, newest first (practice ones included, each says `is_practice`). Read-only.
+         * @description The business's finalized documents, newest first or by one column over the whole list (`-` for descending, empty
+         *     values last both ways, #796) (practice ones included, each says `is_practice`). Read-only.
          *     `q` narrows them to a number or buyer name containing it, or a buyer GSTIN starting with it.
          */
         get: operations["list_documents_api_v1_b__business_id__documents_get"];
@@ -835,9 +839,10 @@ export interface paths {
         };
         /**
          * List Drafts
-         * @description Open drafts, most recently saved first, with each one's total and readiness as of
-         *     its last save. A cursor, not an offset: saving a draft moves it to the top, and an offset
-         *     would then show a row twice or skip one.
+         * @description Open drafts, most recently saved first or by one column over the whole list (`-` for descending, empty values
+         *     last both ways, #796), with each one's total and readiness as of its last save.
+         *     Page with `offset`, or, in the usual order, with `cursor`: saving a draft moves it to the top, and only a cursor
+         *     never shows a row twice or skips one then.
          */
         get: operations["list_drafts_api_v1_b__business_id__drafts_get"];
         put?: never;
@@ -2023,7 +2028,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Products */
+        /**
+         * List Products
+         * @description By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
+         */
         get: operations["list_products_api_v1_b__business_id__products_get"];
         put?: never;
         /** Create Product */
@@ -2443,7 +2451,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Purchase Invoices */
+        /**
+         * List Purchase Invoices
+         * @description Confirmed bills, newest bill date first or by one column over the whole list (`-` for descending, #796).
+         */
         get: operations["list_purchase_invoices_api_v1_b__business_id__purchase_invoices_get"];
         put?: never;
         post?: never;
@@ -2501,7 +2512,8 @@ export interface paths {
         /**
          * Get Receivables
          * @description What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per
-         *     customer with a balance due. Read-only.
+         *     customer with a balance due. Read-only. `limit` and `offset` page the customers (all of them without a limit) and
+         *     `sort` orders them (`-` for descending, #796); the totals and buckets always cover every customer.
          */
         get: operations["get_receivables_api_v1_b__business_id__receivables_get"];
         put?: never;
@@ -3107,7 +3119,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Stock */
+        /**
+         * List Stock
+         * @description By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
+         */
         get: operations["list_stock_api_v1_b__business_id__stock_get"];
         put?: never;
         post?: never;
@@ -8980,8 +8995,12 @@ export interface components {
         /** ReceivablesOut */
         ReceivablesOut: {
             buckets: components["schemas"]["AgeBucketsOut"];
+            /** Customer Count */
+            customer_count: number;
             /** Customers */
             customers: components["schemas"]["CustomerOwedOut"][];
+            /** Has More */
+            has_more: boolean;
             /** Open Invoices */
             open_invoices: number;
             /** Overdue */
@@ -10947,6 +10966,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 status?: "active" | "archived" | "all";
+                sort?: ("name" | "-name" | "gstin" | "-gstin" | "state" | "-state" | "credit_days" | "-credit_days") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11281,6 +11301,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                sort?: ("number" | "-number" | "date" | "-date" | "buyer" | "-buyer" | "total" | "-total" | "payment" | "-payment") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11633,6 +11654,8 @@ export interface operations {
                 ready?: boolean | null;
                 limit?: number;
                 cursor?: string | null;
+                offset?: number;
+                sort?: ("buyer" | "-buyer" | "doc_date" | "-doc_date" | "status" | "-status" | "updated_at" | "-updated_at" | "total" | "-total") | null;
             };
             header?: never;
             path: {
@@ -14015,6 +14038,7 @@ export interface operations {
                 status?: "active" | "archived" | "all";
                 filter?: ("no_hsn" | "rate_unconfirmed") | null;
                 on?: string | null;
+                sort?: ("name" | "-name" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -14999,6 +15023,7 @@ export interface operations {
         parameters: {
             query?: {
                 purpose?: ("resale" | "business_use") | null;
+                sort?: ("number" | "-number" | "date" | "-date" | "tax" | "-tax") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -15134,7 +15159,11 @@ export interface operations {
     };
     get_receivables_api_v1_b__business_id__receivables_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                offset?: number;
+                sort?: ("customer" | "-customer" | "open_invoices" | "-open_invoices" | "overdue" | "-overdue" | "owed" | "-owed") | null;
+            };
             header?: never;
             path: {
                 business_id: string;
@@ -16300,6 +16329,7 @@ export interface operations {
                 q?: string | null;
                 status?: "active" | "archived" | "all";
                 only?: ("no_stock" | "price_needed") | null;
+                sort?: ("name" | "-name" | "on_hand" | "-on_hand" | "sale_rate" | "-sale_rate") | null;
                 limit?: number;
                 offset?: number;
             };

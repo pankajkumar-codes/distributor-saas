@@ -30,6 +30,7 @@ from platform_common import audit, storage
 from platform_common.clock import get_clock
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 from platform_common.uow import side_session_factory as uow_side_factory
 
@@ -740,10 +741,14 @@ def _confirmed(row) -> Confirmed:
                      received_on=received_on)
 
 
-def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[Confirmed], bool]:
+_CONFIRMED_SORTS = {"number": "lower(r.doc_number)", "date": "r.doc_date", "tax": "t.tax"}  # #796
+
+
+def list_confirmed(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None,
+                   sort: str | None = None) -> tuple[list[Confirmed], bool]:
     rows = uow.tx.execute(
         text(_CONFIRMED_SQL + " and (cast(:p as text) is null or r.purpose = :p)"
-             " order by r.doc_date desc, r.id desc limit :n offset :o"),
+             f" order by {order_by(sort, _CONFIRMED_SORTS, 'r.doc_date desc, r.id desc')} limit :n offset :o"),
         {"b": _business(uow), "p": _purpose(purpose), "n": limit + 1, "o": offset}).all()
     return [_confirmed(r) for r in rows[:limit]], len(rows) > limit
 

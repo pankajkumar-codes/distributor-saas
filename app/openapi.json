@@ -15232,12 +15232,20 @@
           "buckets": {
             "$ref": "#/components/schemas/AgeBucketsOut"
           },
+          "customer_count": {
+            "title": "Customer Count",
+            "type": "integer"
+          },
           "customers": {
             "items": {
               "$ref": "#/components/schemas/CustomerOwedOut"
             },
             "title": "Customers",
             "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
           },
           "open_invoices": {
             "title": "Open Invoices",
@@ -15268,7 +15276,9 @@
           "open_invoices",
           "overdue_invoices",
           "buckets",
-          "customers"
+          "customers",
+          "customer_count",
+          "has_more"
         ],
         "title": "ReceivablesOut",
         "type": "object"
@@ -19424,6 +19434,7 @@
     },
     "/api/v1/b/{business_id}/customers": {
       "get": {
+        "description": "By name, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).",
         "operationId": "list_customers_api_v1_b__business_id__customers_get",
         "parameters": [
           {
@@ -19465,6 +19476,32 @@
               ],
               "title": "Status",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "name",
+                    "-name",
+                    "gstin",
+                    "-gstin",
+                    "state",
+                    "-state",
+                    "credit_days",
+                    "-credit_days"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {
@@ -20026,7 +20063,7 @@
     },
     "/api/v1/b/{business_id}/documents": {
       "get": {
-        "description": "The business's finalized documents, newest first (practice ones included, each says `is_practice`). Read-only.\n`q` narrows them to a number or buyer name containing it, or a buyer GSTIN starting with it.",
+        "description": "The business's finalized documents, newest first or by one column over the whole list (`-` for descending, empty\nvalues last both ways, #796) (practice ones included, each says `is_practice`). Read-only.\n`q` narrows them to a number or buyer name containing it, or a buyer GSTIN starting with it.",
         "operationId": "list_documents_api_v1_b__business_id__documents_get",
         "parameters": [
           {
@@ -20053,6 +20090,34 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "number",
+                    "-number",
+                    "date",
+                    "-date",
+                    "buyer",
+                    "-buyer",
+                    "total",
+                    "-total",
+                    "payment",
+                    "-payment"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {
@@ -20688,7 +20753,7 @@
     },
     "/api/v1/b/{business_id}/drafts": {
       "get": {
-        "description": "Open drafts, most recently saved first, with each one's total and readiness as of\nits last save. A cursor, not an offset: saving a draft moves it to the top, and an offset\nwould then show a row twice or skip one.",
+        "description": "Open drafts, most recently saved first or by one column over the whole list (`-` for descending, empty values\nlast both ways, #796), with each one's total and readiness as of its last save.\nPage with `offset`, or, in the usual order, with `cursor`: saving a draft moves it to the top, and only a cursor\nnever shows a row twice or skips one then.",
         "operationId": "list_drafts_api_v1_b__business_id__drafts_get",
         "parameters": [
           {
@@ -20780,6 +20845,46 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "buyer",
+                    "-buyer",
+                    "doc_date",
+                    "-doc_date",
+                    "status",
+                    "-status",
+                    "updated_at",
+                    "-updated_at",
+                    "total",
+                    "-total"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           }
         ],
@@ -24818,6 +24923,7 @@
     },
     "/api/v1/b/{business_id}/products": {
       "get": {
+        "description": "By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).",
         "operationId": "list_products_api_v1_b__business_id__products_get",
         "parameters": [
           {
@@ -24896,6 +25002,36 @@
                 }
               ],
               "title": "On"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "name",
+                    "-name",
+                    "hsn",
+                    "-hsn",
+                    "unit",
+                    "-unit",
+                    "sale_rate",
+                    "-sale_rate",
+                    "mrp",
+                    "-mrp",
+                    "gst_rate",
+                    "-gst_rate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {
@@ -26747,6 +26883,7 @@
     },
     "/api/v1/b/{business_id}/purchase-invoices": {
       "get": {
+        "description": "Confirmed bills, newest bill date first or by one column over the whole list (`-` for descending, #796).",
         "operationId": "list_purchase_invoices_api_v1_b__business_id__purchase_invoices_get",
         "parameters": [
           {
@@ -26776,6 +26913,30 @@
                 }
               ],
               "title": "Purpose"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "number",
+                    "-number",
+                    "date",
+                    "-date",
+                    "tax",
+                    "-tax"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {
@@ -27011,7 +27172,7 @@
     },
     "/api/v1/b/{business_id}/receivables": {
       "get": {
-        "description": "What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per\ncustomer with a balance due. Read-only.",
+        "description": "What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per\ncustomer with a balance due. Read-only. `limit` and `offset` page the customers (all of them without a limit) and\n`sort` orders them (`-` for descending, #796); the totals and buckets always cover every customer.",
         "operationId": "get_receivables_api_v1_b__business_id__receivables_get",
         "parameters": [
           {
@@ -27021,6 +27182,62 @@
             "schema": {
               "title": "Business Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "customer",
+                    "-customer",
+                    "open_invoices",
+                    "-open_invoices",
+                    "overdue",
+                    "-overdue",
+                    "owed",
+                    "-owed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           }
         ],
@@ -29065,6 +29282,7 @@
     },
     "/api/v1/b/{business_id}/stock": {
       "get": {
+        "description": "By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).",
         "operationId": "list_stock_api_v1_b__business_id__stock_get",
         "parameters": [
           {
@@ -29126,6 +29344,30 @@
                 }
               ],
               "title": "Only"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "name",
+                    "-name",
+                    "on_hand",
+                    "-on_hand",
+                    "sale_rate",
+                    "-sale_rate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
             }
           },
           {

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from platform_common.clock import Clock, get_clock
 from platform_common.errors import Deny
 from platform_common.idempotency import run_once
+from platform_common.paging import MAX_LIMIT, MAX_OFFSET
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
@@ -210,16 +211,29 @@ class ReceivablesOut(BaseModel):
     open_invoices: int
     overdue_invoices: int
     buckets: AgeBucketsOut  # by days past the due date
-    customers: list[CustomerOwedOut]  # most overdue first
+    customers: list[CustomerOwedOut]  # the page asked for; most overdue first unless sorted
+    customer_count: int  # every customer who owes, whatever the page
+    has_more: bool
+
+
+OwedSort = Literal["customer", "-customer", "open_invoices", "-open_invoices", "overdue", "-overdue", "owed", "-owed"]
 
 
 @router.get("/b/{business_id}/receivables", response_model=ReceivablesOut, dependencies=VIEW)
-def get_receivables(uow: BusinessUoW, clock: Today):
+def get_receivables(
+    uow: BusinessUoW,
+    clock: Today,
+    limit: Annotated[int | None, Query(ge=1, le=MAX_LIMIT)] = None,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+    sort: OwedSort | None = None,
+):
     """What customers still owe on issued invoices after notes and payments: totals, age buckets and one row per
-    customer with a balance due. Read-only."""
+    customer with a balance due. Read-only. `limit` and `offset` page the customers (all of them without a limit) and
+    `sort` orders them (`-` for descending, #796); the totals and buckets always cover every customer."""
     _on(uow, clock)
     uow.become_read_only()
-    r = payments.receivables(uow.tx, uow.principal.business_id, clock.today())
+    r = payments.receivables(uow.tx, uow.principal.business_id, clock.today(), sort=sort, limit=limit,
+                             offset=offset)
     return {**r, "total": _m(r["total"]), "overdue": _m(r["overdue"]),
             "buckets": {k: _m(v) for k, v in r["buckets"].items()},
             "customers": [{**c, "customer_id": None if c["customer_id"] is None else str(c["customer_id"]),

@@ -59,7 +59,7 @@ describe("the products list", () => {
     const rose = screen.getByText("Rose soap").closest("tr")!;
     expect(within(rose).getByText("HSN missing")).toBeInTheDocument();
     expect(within(rose).getByText("Not confirmed")).toBeInTheDocument();
-    expect(queries()[0]).toEqual({ status: "active", limit: "5", offset: "0" });
+    expect(queries()[0]).toEqual({ status: "active", limit: "25", offset: "0" });
   });
 
   it("shows the counts the server sends: beside the title, in the to-fix chips and in the pager (#737)", async () => {
@@ -123,7 +123,7 @@ describe("the products list", () => {
     expect(queries().map((q) => q.q)).toEqual([undefined, "neem"]);
   });
 
-  it("pages five at a time with Previous and Next, and keeps the page in the URL", async () => {
+  it("pages 25 at a time with Previous and Next, and keeps the page in the URL", async () => {
     server.reply(LIST, page([product()], true), page([product({ id: "p-2", name: "Rose soap" })]), page([product()], true));
     open();
     await screen.findByText("Neem soap");
@@ -131,7 +131,7 @@ describe("the products list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Rose soap")).toBeInTheDocument();
     expect(screen.queryByText("Neem soap")).toBeNull(); // a page replaces the last one
-    expect(queries()[1]).toMatchObject({ limit: "5", offset: "5" });
+    expect(queries()[1]).toMatchObject({ limit: "25", offset: "25" });
     expect(window.location.search).toBe("?page=2");
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));
@@ -139,11 +139,52 @@ describe("the products list", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("sorts the whole list from a heading: from page 5 back to page 1, then the other way round (#796)", async () => {
+    server.reply(LIST, ...Array.from({ length: 6 }, () => page([product()], true)));
+    open("/b/b-1/products?view=no_hsn&page=5&q=neem");
+    await screen.findByText("Neem soap");
+    expect(queries()[0]).toMatchObject({ offset: "100" });
+    expect(queries()[0]).not.toHaveProperty("sort");
+    fireEvent.click(screen.getByRole("button", { name: "Sale rate (excl. GST)" }));
+    await vi.waitFor(() => expect(queries()).toHaveLength(2));
+    expect(queries()[1]).toEqual({ status: "active", filter: "no_hsn", q: "neem", sort: "sale_rate", limit: "25", offset: "0" });
+    expect(window.location.search).toBe("?view=no_hsn&q=neem&sort=sale_rate");
+    expect(screen.getByRole("columnheader", { name: "Sale rate (excl. GST)" })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByRole("columnheader", { name: "MRP" })).not.toHaveAttribute("aria-sort");
+    fireEvent.click(screen.getByRole("button", { name: "Sale rate (excl. GST)" }));
+    await vi.waitFor(() => expect(queries()[2]).toMatchObject({ sort: "-sale_rate", offset: "0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" })); // the next page of the same order
+    await vi.waitFor(() => expect(queries()[3]).toMatchObject({ sort: "-sale_rate", offset: "25" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" })); // another view keeps the sort
+    await vi.waitFor(() => expect(queries()[4]).toEqual({ status: "active", q: "neem", sort: "-sale_rate", limit: "25", offset: "0" }));
+    fireEvent.change(screen.getByLabelText("Search by name, code or barcode"), { target: { value: "rose" } }); // and so does a search
+    await vi.waitFor(() => expect(queries()[5]).toMatchObject({ q: "rose", sort: "-sale_rate" }));
+  });
+
+  it("changes the rows per page, keeping the sort, search and view, from page 1 (#795)", async () => {
+    server.reply(LIST, page([product()], true), page([product()], true));
+    open("/b/b-1/products?view=no_hsn&page=3&q=neem&sort=-mrp");
+    await screen.findByText("Neem soap");
+    const size = screen.getByLabelText("Rows per page");
+    expect(within(size).getAllByRole("option").map((o) => o.textContent)).toEqual(["10", "25", "50", "100"]);
+    expect(size).toHaveValue("25");
+    fireEvent.change(size, { target: { value: "50" } });
+    await vi.waitFor(() => expect(queries()[1]).toEqual({ status: "active", filter: "no_hsn", q: "neem", sort: "-mrp", limit: "50", offset: "0" }));
+    expect(window.location.search).toBe("?view=no_hsn&q=neem&sort=-mrp&per=50");
+  });
+
+  it("ignores a sort or a page size in the address that it doesn't know", async () => {
+    server.reply(LIST, page([product()]));
+    open("/b/b-1/products?sort=cost&per=7");
+    await screen.findByText("Neem soap");
+    expect(queries()[0]).toEqual({ status: "active", limit: "25", offset: "0" });
+  });
+
   it("goes back to the first page when the search changes", async () => {
     server.reply(LIST, page([product()]), page([product()]));
     open("/b/b-1/products?page=3");
     await screen.findByText("Neem soap");
-    expect(queries()[0]).toMatchObject({ offset: "10" });
+    expect(queries()[0]).toMatchObject({ offset: "50" });
     fireEvent.change(screen.getByLabelText("Search by name, code or barcode"), { target: { value: "neem" } });
     await vi.waitFor(() => expect(window.location.search).toBe("?q=neem"));
   });

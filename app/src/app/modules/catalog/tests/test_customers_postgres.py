@@ -271,6 +271,31 @@ def test_list_total_covers_the_search_and_the_callers_business_only(shop):
     assert pg.client.get(url(biz), params={"q": "sharma"}, headers=h).json()["rows"] == 1
 
 
+def test_the_list_sorts_by_every_column(shop):  # #796
+    """The state sorts by its name, as the screen shows it, a customer with no GSTIN is last both ways, and equal
+    values keep the name order."""
+    pg, biz = shop
+    make(pg, biz, name="bose", gstin=KA, credit_days=7)  # Karnataka, 29
+    make(pg, biz, name="Asha", gstin=None, billing={"state_code": "07"}, credit_days=30)  # Delhi, 07
+    make(pg, biz, name="Sharma", credit_days=30)  # Maharashtra, 27
+    make(pg, new_business(pg, "bob"), sub="bob", name="Aaa")
+
+    def names(sort):
+        r = pg.client.get(url(biz), params={"sort": sort}, headers=as_user("alice"))
+        assert r.status_code == 200, r.text
+        return [c["name"] for c in r.json()["items"]]
+
+    assert names("name") == ["Asha", "bose", "Sharma"]
+    assert names("-name") == ["Sharma", "bose", "Asha"]
+    assert names("gstin") == ["Sharma", "bose", "Asha"]
+    assert names("-gstin") == ["bose", "Sharma", "Asha"]
+    assert names("state") == ["Asha", "bose", "Sharma"]
+    assert names("-state") == ["Sharma", "bose", "Asha"]
+    assert names("credit_days") == ["bose", "Asha", "Sharma"]
+    assert names("-credit_days") == ["Asha", "Sharma", "bose"]
+
+
+
 # --- Roles and tenant isolation ----------------------------------------------------
 
 

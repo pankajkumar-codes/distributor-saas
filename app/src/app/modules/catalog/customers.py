@@ -14,10 +14,11 @@ from datetime import date
 from sqlalchemy import text
 
 from app.modules.business.interface import check_gstin, check_state, get_profile, gstin_message
-from app.modules.refdata import value_on
+from app.modules.refdata import state_codes, value_on
 from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
 from . import checks
@@ -122,14 +123,22 @@ def _matching(uow: UnitOfWork, q: str | None, status: str) -> tuple[list[str], d
     return where, params
 
 
-def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: int) -> tuple[list[Customer], bool]:
-    """Name fragment or GSTIN prefix (§6.2), the business's rows only."""
+# What the list can be sorted by (#796). The screen shows the state's name, so the state sorts by name, not by code.
+_SORTS = {"name": "lower(c.name)", "gstin": "c.gstin", "credit_days": "c.credit_days",
+          "state": "array_position(cast(:states as text[]), cast(c.billing_state_code as text))"}
+
+
+def search(uow: UnitOfWork, *, q: str | None, status: str, limit: int, offset: int, today: date,
+           sort: str | None = None) -> tuple[list[Customer], bool]:
+    """Name fragment or GSTIN prefix (§6.2), the business's rows only; by name unless `sort` says otherwise."""
     where, params = _matching(uow, q, status)
     params.update(limit=limit + 1, offset=offset)
+    if sort in ("state", "-state"):
+        params["states"] = [code for code, name in sorted(state_codes(uow.tx, today), key=lambda s: s[1].lower())]
     rows = uow.tx.execute(
         text(
             f"select {_SELECT} from catalog.customers c where {' and '.join(where)}"
-            " order by lower(c.name), c.id limit :limit offset :offset"
+            f" order by {order_by(sort, _SORTS, 'lower(c.name), c.id')} limit :limit offset :offset"
         ),
         params,
     ).all()

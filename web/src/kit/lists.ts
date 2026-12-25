@@ -45,19 +45,42 @@ export function useUrlSearch(params: URLSearchParams, setParams: SetURLSearchPar
   return { search, setSearch, q };
 }
 
-/** Rows per page on the v16 lists (mocks v16: a list pages so the screen never scrolls). */
-export const ROWS_PER_PAGE = 5;
+/** Rows a page of a list can have, and how many it has until the user chooses (#795). */
+export const PER_PAGE_CHOICES = [10, 25, 50, 100];
+export const PER_PAGE = 25;
 
-/** A list's page kept in ?page (1-based in the URL, 0-based here); page 1 leaves the URL clean. */
+/** Changes some of the URL's parameters and leaves the others; `undefined` takes one out. */
+function withParams(prev: URLSearchParams, changes: Record<string, string | undefined>) {
+  const next = new URLSearchParams(prev);
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === undefined) next.delete(k);
+    else next.set(k, v);
+  }
+  return next;
+}
+
+/**
+ * A list's page and its rows per page, kept in ?page (1-based in the URL, 0-based here) and ?per. Page 1 and the usual
+ * size leave the URL clean. A new size starts on page 1: the old page number would point at other rows.
+ */
 export function useUrlPage(params: URLSearchParams, setParams: SetURLSearchParams) {
   const raw = Number(params.get("page"));
   const page = Number.isInteger(raw) && raw > 1 ? raw - 1 : 0;
-  const setPage = (to: number) =>
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (to > 0) next.set("page", String(to + 1));
-      else next.delete("page");
-      return next;
-    });
-  return { page, setPage };
+  const asked = Number(params.get("per"));
+  const per = PER_PAGE_CHOICES.includes(asked) ? asked : PER_PAGE;
+  const setPage = (to: number) => setParams((prev) => withParams(prev, { page: to > 0 ? String(to + 1) : undefined }));
+  const setPer = (to: number) => setParams((prev) => withParams(prev, { per: to === PER_PAGE ? undefined : String(to), page: undefined }));
+  return { page, setPage, per, setPer };
+}
+
+/**
+ * A list's sort, kept in ?sort as a column key, with "-" in front for descending. The server sorts the whole list, so a
+ * new sort starts on page 1 (#796). `usual` names the order the list has without ?sort when a column shows it, so that
+ * heading carries its arrow from the start. `sort` is what to send; `shown` is what the headings show.
+ */
+export function useUrlSort<K extends string>(params: URLSearchParams, setParams: SetURLSearchParams, columns: readonly K[], usual?: K | `-${K}`) {
+  const raw = params.get("sort") ?? "";
+  const sort = (columns as readonly string[]).includes(raw.replace(/^-/, "")) ? (raw as K | `-${K}`) : undefined;
+  const setSort = (to: K | `-${K}` | undefined) => setParams((prev) => withParams(prev, { sort: to === usual ? undefined : to, page: undefined }));
+  return { sort, shown: sort ?? usual, setSort };
 }

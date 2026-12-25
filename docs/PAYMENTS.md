@@ -143,5 +143,6 @@ gateway (Razorpay); bank statement matching; customer statements PDF; TDS deduct
 ## Limitations
 
 - Money owed and a customer's open invoices are worked out on each request from every issued invoice of the business
-  (one query, summed in the database). That is fine for the expected size (thousands of invoices) but has no paging or
-  cache yet; a later change can add a summary table or paging if a business grows past that (OQ-PAY-5).
+  (one query, summed in the database). That is fine for the expected size (thousands of invoices) but has no
+  cache yet. Since #796 the screen asks for a page of customers and can sort them, but the server still works out every
+  customer first, because the totals need them all; a later change can add a summary table (OQ-PAY-5).

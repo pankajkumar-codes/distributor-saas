@@ -332,6 +332,22 @@ def test_a_product_with_no_movements_has_zero_on_hand_and_no_stock(shop):
 # --- Tenant scoping and permissions ----------------------------------------------------------
 
 
+def test_the_stock_list_sorts_by_every_column(shop):  # #796
+    """On hand sorts as a number, and a product still waiting for its price is last both ways."""
+    pg, biz = shop
+    a, b = make_product(pg, biz, "A"), make_product(pg, biz, "B")
+    receive(pg, biz, line(a["id"], quantity="9"))
+    receive(pg, biz, line(b["id"], quantity="10"))
+    receive(pg, biz, line(new_item=new_item("C"), quantity="2"))  # "Fresh item", price needed
+
+    def codes(sort):
+        return "".join(stock(pg, biz, sort=sort))
+
+    assert (codes("on_hand"), codes("-on_hand")) == ("CAB", "BAC")
+    assert (codes("name"), codes("-name")) == ("CAB", "ABC")
+    assert (codes("sale_rate"), codes("-sale_rate")) == ("ABC", "ABC")
+
+
 def test_another_business_sees_none_of_it_and_cannot_write_to_it(shop):
     pg, biz = shop
     p = make_product(pg, biz)

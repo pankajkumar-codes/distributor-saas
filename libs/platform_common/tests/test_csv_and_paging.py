@@ -109,3 +109,15 @@ def test_bounded_range_rules():
         with pytest.raises(Invalid) as e:
             rng(*args)
         assert e.value.code == code
+
+
+def test_order_by_keeps_the_usual_order_as_the_tie_break_and_takes_only_known_columns():  # #796
+    from platform_common.paging import order_by
+
+    columns = {"name": "lower(p.name)"}
+    assert order_by(None, columns, "p.code, p.id") == "p.code, p.id"
+    assert order_by("name", columns, "p.code, p.id") == "lower(p.name) asc nulls last, p.code, p.id"
+    assert order_by("-name", columns, "p.code, p.id") == "lower(p.name) desc nulls last, p.code, p.id"
+    for bad in ("id; drop table x", "--name", "", "-"):
+        with pytest.raises(KeyError):
+            order_by(bad, columns, "p.id")

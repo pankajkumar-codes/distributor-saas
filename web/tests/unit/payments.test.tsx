@@ -168,6 +168,7 @@ describe("with the switch on", () => {
       buckets: { not_due: "1200.00", d1_30: "680.00", d31_60: "0.00", d61_90: "0.00", d90_plus: "0.00" },
       customers: [{ customer_id: "c-1", name: "Sharma Traders", gstin: "19AAAAA0000A1Z5", open_invoices: 1, owed: "680.00", overdue: "680.00", oldest_overdue_days: 3, practice: true },
         { customer_id: null, name: null, gstin: null, open_invoices: 1, owed: "1200.00", overdue: "0.00", oldest_overdue_days: 0, practice: false }],
+      customer_count: 30, has_more: true,
     } }); // fmt: skip
     server.reply(`GET ${B}/receivables/invoices`, { status: 200, body: { customer_id: "c-1", name: "Sharma Traders", gstin: "19AAAAA0000A1Z5", owed: "680.00",
       invoices: [{ document_id: "doc-1", doc_number: "PR-0042", doc_date: "2026-11-18", due_on: "2026-12-03", is_practice: true, total: "1180.00", received: "500.00", balance: "680.00", overdue_days: 3 }] } }); // fmt: skip
@@ -177,6 +178,8 @@ describe("with the switch on", () => {
     expect(rows[1]).toHaveTextContent(/Sharma Traders.*3 days.*₹680.00/);
     expect(rows[2]).toHaveTextContent(/Cash sales.*not due.*₹1,200.00/);
     expect(screen.getByText("₹1,880.00")).toBeInTheDocument();
+    expect(screen.getByText("2 invoices, 30 customers")).toBeInTheDocument(); // everyone, not the page
+    expect(screen.getByRole("columnheader", { name: "Overdue" })).toHaveAttribute("aria-sort", "descending");
     fireEvent.click(screen.getByRole("link", { name: "Sharma Traders" }));
     expect(await screen.findByRole("heading", { name: /Sharma Traders owes ₹680.00/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "PR-0042" })).toHaveAttribute("href", "/b/b-1/documents/doc-1");

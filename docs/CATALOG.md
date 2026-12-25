@@ -88,6 +88,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 - Home's `first_product` and `first_customer` steps still read "not done"; wiring them to `setup_counts` is Home's change.
 - The HSN-digits-by-turnover warning (`hsn_min_digits`), which needs business refdata.
 - Usage events (`setup.first_product`, `setup.first_customer`): there is no usage-event table yet.
+- `GET /products`, `/customers` and `/stock` take `sort`: a column key, with `-` in front for descending (#796). The allowed keys are listed in the API schema; anything else is a 422. The database sorts the whole list before it is paged, empty values come last both ways, and equal values keep the list's usual order. The same parameter works on the drafts, documents, receivables and purchase-invoices lists.
 - Lists use `limit` and `offset`, the platform's paging, rather than the cursor LLD-3 §6 mentions.
 - The product list computes `current_rates` for the whole business before paging, which is fine at R1 sizes; revisit with the NF-6 load check (S7).
 - A rate that has dropped off `gst.allowed_rates` by the date it is read for comes back unflagged; LLD-4 decides the flag (`OPEN_QUESTIONS.md`).
