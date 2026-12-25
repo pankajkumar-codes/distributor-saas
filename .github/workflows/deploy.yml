@@ -91,7 +91,7 @@ jobs:
           fetch-depth: 0 # the whole of main, so a rollback commit can be checked against it
       # Item 31 (#756): empty deploys main as it is now. A commit deploys that earlier version of main, through the same
       # plan, review and apply. Only a commit already on main is accepted. Migrations only go forward, so going back
-      # never undoes one (every migration is additive); refdata and switches go back to that commit's files.
+      # never undoes one (every migration is additive), and the refdata already loaded, switches included, stays.
       - name: Pick the commit to deploy
         id: pick
         env:

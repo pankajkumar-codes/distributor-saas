@@ -60,7 +60,7 @@ def test_an_earlier_commit_of_main_is_checked_out(repo):
     clone, c1, _, _, _ = repo
     r, out, env = run(repo, c1[:10])
     assert r.returncode == 0, r.stderr
-    assert out == f"commit={c1}\n" and env == f"TF_VAR_git_sha={c1}\n"
+    assert out == f"commit={c1}\n" and env == f"TF_VAR_skip_refdata=true\nTF_VAR_git_sha={c1}\n"
     assert git(clone, "rev-parse", "HEAD") == c1
 
 
@@ -79,3 +79,23 @@ def test_anything_but_a_commit_id_is_refused(repo, bad):
 def test_an_unknown_commit_is_refused(repo):
     r, _, _ = run(repo, "deadbeefdeadbeef")
     assert r.returncode == 1 and "No commit" in r.stderr
+
+
+def add_to_main(repo, files: dict[str, str]) -> str:
+    origin = repo[0].parent / "origin"
+    for name, body in files.items():
+        (origin / name).parent.mkdir(parents=True, exist_ok=True)
+        (origin / name).write_text(body)
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "more")
+    return git(origin, "rev-parse", "HEAD")
+
+
+def test_a_commit_whose_migrator_would_refuse_the_loaded_refdata_is_refused(repo):
+    old = add_to_main(repo, {"migrator/migrator/handler.py": "load()", "refdata/values.yaml": "a: 1"})
+    new = add_to_main(repo, {"migrator/migrator/handler.py": "skip_refdata", "refdata/values.yaml": "a: 1\nb: 2"})
+    add_to_main(repo, {"refdata/values.yaml": "a: 1\nb: 2\nc: 3"})
+    r, out, env = run(repo, old)
+    assert r.returncode == 1 and "too old" in r.stderr and out == "" and env == ""
+    r, out, _ = run(repo, new)  # can skip the load, so different refdata is fine
+    assert r.returncode == 0 and out == f"commit={new}\n", r.stderr

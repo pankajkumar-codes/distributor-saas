@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import Response
 from mangum import Mangum
 
-from app.api import COMPRESS_MIN_BYTES, CompressAnswers, asgi
+from app.api import COMPRESS_MIN_BYTES, CompressAnswers, SecurityHeaders
 
 BIG = {"rows": [{"name": f"Product {i}", "hsn": "33049910", "rate": "18"} for i in range(200)]}
 SMALL = {"ok": True}
@@ -106,24 +106,18 @@ def test_only_api_routes_are_compressed():
     assert "content-encoding" not in headers
 
 
-def test_the_real_stack_compresses_and_lambda_sends_it_as_base64():
-    """Through Mangum as on Lambda: the gzip body can't be sent as text, so it goes base64 and API Gateway decodes it."""
+def test_lambda_sends_a_gzipped_answer_as_base64():
+    """Through Mangum as on Lambda: a gzip body can't be sent as text, so it goes base64 and API Gateway decodes it."""
     event = {
-        "version": "2.0", "routeKey": "$default", "rawPath": "/api/v1/refdata/state-codes", "rawQueryString": "",
+        "version": "2.0", "routeKey": "$default", "rawPath": "/api/v1/b/x/big", "rawQueryString": "",
         "headers": {"accept-encoding": "gzip", "host": "api.example"},
-        "requestContext": {"http": {"method": "GET", "path": "/api/v1/refdata/state-codes", "sourceIp": "1.2.3.4",
+        "requestContext": {"http": {"method": "GET", "path": "/api/v1/b/x/big", "sourceIp": "1.2.3.4",
                                     "protocol": "HTTP/1.1", "userAgent": "t"},
                            "stage": "$default", "requestId": "r", "accountId": "1", "apiId": "a",
                            "domainName": "api.example", "time": "", "timeEpoch": 0},
         "isBase64Encoded": False,
     }
-
-    class Ctx:
-        aws_request_id = "r"
-
-    out = Mangum(asgi, lifespan="off")(event, Ctx())
-    if out["headers"].get("content-encoding") == "gzip":
-        assert out["isBase64Encoded"] is True
-        json.loads(gzip.decompress(base64.b64decode(out["body"])))
-    else:  # an answer under the limit (or an error) is sent as it is
-        assert len(out["body"].encode()) < COMPRESS_MIN_BYTES or out["statusCode"] >= 400
+    out = Mangum(SecurityHeaders(CompressAnswers(inner)), lifespan="off")(event, None)
+    assert out["statusCode"] == 200 and out["headers"]["content-encoding"] == "gzip"
+    assert out["isBase64Encoded"] is True
+    assert json.loads(gzip.decompress(base64.b64decode(out["body"]))) == BIG

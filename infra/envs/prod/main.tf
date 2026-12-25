@@ -62,6 +62,11 @@ variable "git_sha" {
   type    = string
   default = "unknown"
 }
+variable "skip_refdata" {
+  description = "Set by the deploy workflow on a rollback only (#756): leave the loaded refdata as it is."
+  type        = bool
+  default     = false
+}
 variable "db_backup_retention_days" {
   description = "Days of automated database backups. TD-22 wants 35 (RDS's maximum); 1 only while the AWS account is on the Free plan, which refuses more (#653, Pankaj 2026-12-08). Back to 35 when the account moves to a paid plan (P-5, before 2027-01-25)."
   type        = number
@@ -108,6 +113,7 @@ module "stack" {
   db_instance_class        = "db.t4g.micro"
   db_multi_az              = false # switch on before live invoices
   db_backup_retention_days = var.db_backup_retention_days
+  skip_refdata             = var.skip_refdata
   deletion_protection      = true
   # TD-6. Needs an account Lambda concurrency quota of at least 156 (these 56 plus the
   # 100 Lambda keeps unreserved); request the increase before the first prod apply.

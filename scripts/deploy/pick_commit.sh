@@ -22,7 +22,17 @@ else
     echo "Commit $commit is not on main. Only a commit that is already on main can be deployed." >&2
     exit 1
   fi
+  # Refdata rows are never deleted, so the migrator refuses an earlier commit's files once later rows are loaded.
+  # A rollback therefore skips the refdata load. A commit from before that option existed can't, so it is accepted
+  # only when its refdata is the same as main's.
+  if ! git grep -q skip_refdata "$commit" -- migrator/migrator/handler.py &&
+    ! git diff --quiet "$commit" origin/main -- refdata; then
+    echo "Commit $commit is too old for a one-click rollback: its refdata differs from main's and its migrator" \
+      "would refuse to load it. Revert the bad change on main with a normal PR instead (docs/RUNBOOK.md, Rollback)." >&2
+    exit 1
+  fi
   git checkout --quiet --detach "$commit"
+  echo "TF_VAR_skip_refdata=true" >> "${GITHUB_ENV:-/dev/null}"
   echo "Rolling back: deploying $commit ($(git log -1 --format='%cs %s' "$commit"))"
 fi
 

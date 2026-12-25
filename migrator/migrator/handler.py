@@ -129,6 +129,9 @@ def _master_connection():
 
 
 def handler(event, context):  # noqa: ARG001
+    """`skip_refdata` is set only by a rollback (#756): refdata rows are never deleted, so an earlier commit's files,
+    which lack the later rows, would be refused and the rollback with them. The loaded refdata stays as it is."""
+    refdata_dir = None if (event or {}).get("skip_refdata") is True else REFDATA_DIR
     with _master_connection() as conn:
-        applied = migrate(conn, MIGRATIONS_DIR, REFDATA_DIR)
+        applied = migrate(conn, MIGRATIONS_DIR, refdata_dir)
     return {"applied": applied}

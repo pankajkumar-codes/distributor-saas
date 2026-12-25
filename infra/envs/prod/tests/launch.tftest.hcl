@@ -134,3 +134,22 @@ run "every_database_function_has_a_statement_limit_and_json_logs" {
     error_message = "Every function writes JSON log lines (#754)."
   }
 }
+
+run "a_normal_deploy_loads_refdata" {
+  command = plan
+  assert {
+    condition     = module.stack.migrate_input == "{}"
+    error_message = "A normal deploy runs the migrator with its refdata load."
+  }
+}
+
+run "a_rollback_leaves_the_loaded_refdata" {
+  command = plan
+  variables {
+    skip_refdata = true
+  }
+  assert {
+    condition     = jsondecode(module.stack.migrate_input).skip_refdata == true
+    error_message = "A rollback skips the refdata load: an earlier commit's files would be refused (#756)."
+  }
+}

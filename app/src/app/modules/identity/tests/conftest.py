@@ -111,9 +111,9 @@ def pg_client(monkeypatch):
         raw = c.connection.driver_connection  # psycopg, without placeholder parsing (bootstrap has %rowtype)
         for sql in [BOOTSTRAP, *MIGRATIONS, BOOTSTRAP, LOCAL_ONLY]:
             raw.execute(sql.read_text())
-        c.execute(text("alter role app_rw password 'test-only'"))
+        c.execute(text("alter role app_rw password 'local-only'"))  # cluster-wide: the same one migrator.local sets, or a later suite's app_rw is refused
     PG_OWNER["engine"] = owner
-    svc = create_engine(admin_url.set(username="app_rw", password="test-only", database=dbname))
+    svc = create_engine(admin_url.set(username="app_rw", password="local-only", database=dbname))
 
     from fastapi.testclient import TestClient
 

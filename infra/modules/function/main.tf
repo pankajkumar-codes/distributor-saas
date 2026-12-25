@@ -196,7 +196,7 @@ resource "aws_lambda_function" "this" {
     log_format            = "JSON"
     log_group             = aws_cloudwatch_log_group.this.name
     application_log_level = "INFO"
-    system_log_level      = "WARN"
+    system_log_level      = "INFO" # keeps Lambda's own REPORT lines (duration, memory); WARN would drop them
   }
 
   depends_on = [aws_cloudwatch_log_group.this, aws_iam_role_policy_attachment.base]
