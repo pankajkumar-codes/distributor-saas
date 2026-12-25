@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
@@ -65,6 +66,90 @@ export function useSetPrice(businessId: string) {
       queryClient.invalidateQueries({ queryKey: stockKey(businessId) });
       queryClient.invalidateQueries({ queryKey: ["b", businessId, "products"] });
       queryClient.invalidateQueries({ queryKey: ["b", businessId, "product", v.productId] });
+    },
+  });
+}
+
+export type Movement = components["schemas"]["MovementOut"];
+type MovementPage = components["schemas"]["MovementPageOut"];
+const productStockKey = (businessId: string, productId: string) => [...stockKey(businessId), "product", productId] as const;
+
+/** One product's stock line: on hand, its unit, and whether opening stock is entered yet (#797). */
+export function useProductStock(businessId: string, productId: string) {
+  return useQuery<StockItem, ApiError>({
+    queryKey: productStockKey(businessId, productId),
+    enabled: Boolean(businessId && productId),
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/products/{product_id}/stock", { params: { path: { business_id: businessId, product_id: productId } } })),
+  });
+}
+
+/** The product's stock history, newest first (the server's order); the first 50 entries. */
+export function useMovements(businessId: string, productId: string) {
+  return useQuery<MovementPage, ApiError>({
+    queryKey: [...productStockKey(businessId, productId), "movements"],
+    enabled: Boolean(businessId && productId),
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/b/{business_id}/products/{product_id}/stock-movements", {
+          params: { path: { business_id: businessId, product_id: productId }, query: { limit: 50 } },
+        }),
+      ),
+  });
+}
+
+export type StockEntry =
+  | { kind: "opening"; quantity: string; occurred_on: string; unit_cost: string | null }
+  | { kind: "adjustment"; quantity: string; occurred_on: string; reason: string };
+
+/**
+ * Opening stock or an adjustment. One Idempotency-Key per attempt: a retry after a dropped answer returns the first
+ * entry instead of adding a second; a refusal from the server starts a fresh key for the corrected entry.
+ */
+export function useAddStock(businessId: string, productId: string) {
+  const queryClient = useQueryClient();
+  const key = useRef(crypto.randomUUID());
+  return useMutation<Movement, ApiError, StockEntry>({
+    mutationFn: (entry) => {
+      const params = { path: { business_id: businessId, product_id: productId }, header: { "Idempotency-Key": key.current } };
+      return entry.kind === "opening"
+        ? call(() =>
+            api.POST("/api/v1/b/{business_id}/products/{product_id}/opening-stock", {
+              params,
+              body: { quantity: entry.quantity, occurred_on: entry.occurred_on, unit_cost: entry.unit_cost },
+            }),
+          )
+        : call(() =>
+            api.POST("/api/v1/b/{business_id}/products/{product_id}/stock-adjustments", {
+              params,
+              body: { quantity: entry.quantity, occurred_on: entry.occurred_on, reason: entry.reason },
+            }),
+          );
+    },
+    onSuccess: () => {
+      key.current = crypto.randomUUID();
+      queryClient.invalidateQueries({ queryKey: stockKey(businessId) });
+      queryClient.invalidateQueries({ queryKey: ["b", businessId, "products"] });
+    },
+    onError: (e) => {
+      if (e.status !== 0) key.current = crypto.randomUUID();
+    },
+  });
+}
+
+/** Undo one entry: a reversal row of the opposite sign; the original stays in the history. */
+export function useUndoMovement(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<Movement, ApiError, { movementId: string; reason: string }>({
+    mutationFn: ({ movementId, reason }) =>
+      call(() =>
+        api.POST("/api/v1/b/{business_id}/stock-movements/{movement_id}/reversals", {
+          params: { path: { business_id: businessId, movement_id: movementId }, header: { "Idempotency-Key": `undo-${movementId}` } },
+          body: { reason },
+        }),
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: stockKey(businessId) });
+      queryClient.invalidateQueries({ queryKey: ["b", businessId, "products"] });
     },
   });
 }

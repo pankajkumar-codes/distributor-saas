@@ -108,6 +108,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     # Stock ledger (R2-M3): the product code and the signed quantity only; no cost or price.
     "stock.received": frozenset({"code", "quantity"}),
     "stock.adjusted": frozenset({"code", "quantity"}),
+    "stock.opening_set": frozenset({"code", "quantity"}),
     "stock.reversed": frozenset({"code", "quantity"}),
     "catalog.import_applied": frozenset({"counts"}),  # row counts only
     "catalog.import_superseded": frozenset({"superseded_by"}),

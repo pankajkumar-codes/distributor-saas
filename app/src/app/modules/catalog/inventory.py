@@ -101,6 +101,7 @@ class StockRow:
     sale_rate: Decimal
     price_needed: bool
     on_hand: Decimal
+    has_opening: bool = False  # opening stock is already entered (once per product, #797)
 
     @property
     def no_stock(self) -> bool:
@@ -197,7 +198,7 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
     rows = uow.tx.execute(
         text(
             "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
-            " coalesce(sum(m.quantity), 0) as on_hand"
+            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening'), false) as has_opening"
             " from catalog.products p left join catalog.stock_movements m"
             "   on m.product_id = p.id and m.business_id = p.business_id"
             f" where {' and '.join(where)} group by p.id {having}"
@@ -206,6 +207,22 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
         params,
     ).all()
     return [StockRow(*r) for r in rows[:limit]], len(rows) > limit
+
+
+def product_stock(uow: UnitOfWork, product_id: uuid.UUID) -> StockRow:
+    """One product's stock line, as on the stock list (404 for an unknown, deleted or another business's product)."""
+    products._get(uow, product_id)
+    row = uow.tx.execute(
+        text(
+            "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
+            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening'), false) as has_opening"
+            " from catalog.products p left join catalog.stock_movements m"
+            "   on m.product_id = p.id and m.business_id = p.business_id"
+            " where p.id = :p and p.business_id = :b group by p.id"
+        ),
+        {"p": product_id, "b": uow.principal.business_id},
+    ).one()
+    return StockRow(*row)
 
 
 def movements(uow: UnitOfWork, product_id: uuid.UUID, *, limit: int, offset: int,
@@ -324,6 +341,35 @@ def _create_item(uow: UnitOfWork, item: NewCatalogItem, today: date) -> uuid.UUI
         {"p": product_id, "b": uow.principal.business_id},
     )
     return product_id
+
+
+def set_opening(uow: UnitOfWork, product_id: uuid.UUID, quantity, on: date, *, unit_cost=None,
+                today: date) -> uuid.UUID:
+    """Opening stock (#797, E3-2): what the business held before it started, as of `on`. Positive, once per product;
+    a later change is an adjustment. `unit_cost` (per 1 qty, excluding GST, 2 decimals) is stored only, like a
+    purchase's: no cost or profit is worked out from it."""
+    qty = parse_quantity(quantity)
+    _check_date(on, today, "occurred_on")
+    cost = None
+    if unit_cost is not None and str(unit_cost).strip() != "":
+        try:
+            cost = Decimal(str(unit_cost).strip())
+        except (InvalidOperation, ValueError):
+            cost = None
+        if (cost is None or isinstance(unit_cost, float) or not cost.is_finite() or cost < 0
+                or cost != cost.quantize(Decimal("0.01")) or cost.adjusted() >= 16):  # numeric(18,2)
+            raise Invalid("unit_cost_invalid", "Use a price with at most 2 decimals", field="unit_cost")
+    p = products._get(uow, product_id)
+    try:
+        with uow.tx.begin_nested():
+            movement_id = _post(uow, product_id, "opening", qty, on, unit_cost=cost)
+    except IntegrityError as exc:
+        if "stock_movements_opening_uq" not in str(exc.orig):
+            raise
+        raise Conflict("opening_exists", "Opening stock is already entered for this product",
+                       fix="Add or remove stock with a reason instead") from None
+    audit.record(uow, "stock.opening_set", "product", product_id, data={"code": p.code, "quantity": f"{qty:f}"})
+    return movement_id
 
 
 def adjust(uow: UnitOfWork, product_id: uuid.UUID, quantity, reason, on: date, *, today: date) -> uuid.UUID:

@@ -1,6 +1,7 @@
 """Stock routes (R2-M3) under /api/v1/b/{business_id}, on business_uow.
 
-The stock list, a product's movements, a count correction (adjustment) and a reversal.
+The stock list, one product's stock line, its movements, opening stock (#797), a count correction (adjustment)
+and a reversal.
 Quantities travel as decimal strings with 3 decimals; dates as YYYY-MM-DD. POSTs take an
 Idempotency-Key. Business type never gates a stock route (D-095). Setting the selling price per 1 qty is the existing
 PATCH /products/{id} (sale_rate, If-Match). Nothing here ever blocks a sale: "no stock" is
@@ -37,6 +38,7 @@ class StockItemOut(BaseModel):
     price_needed: bool
     on_hand: str  # 3 decimals; may be negative
     no_stock: bool  # on hand is zero or less; a sale is still allowed
+    has_opening: bool  # opening stock is already entered; it is allowed once per product (#797)
 
 
 class StockPageOut(BaseModel):
@@ -47,10 +49,11 @@ class StockPageOut(BaseModel):
 class MovementOut(BaseModel):
     id: str
     product_id: str
-    kind: Literal["purchase_in", "sale_out", "adjustment", "reversal"]
+    kind: Literal["purchase_in", "sale_out", "adjustment", "reversal", "return_in", "written_off", "opening"]
     quantity: str  # signed, 3 decimals
     occurred_on: date
-    source_type: Literal["purchase_invoice", "sales_invoice"] | None
+    source_type: Literal["purchase_invoice", "sales_invoice", "sales_credit_note", "credit_note_write_off",
+                         "sales_debit_note"] | None
     source_id: str | None
     source_line_id: str | None
     unit_cost: str | None
@@ -74,6 +77,13 @@ class AdjustmentIn(BaseModel):
     occurred_on: date
 
 
+class OpeningIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    quantity: Annotated[str, Field(max_length=24)]  # more than zero, at most 3 decimals
+    occurred_on: date  # the day the business held this stock
+    unit_cost: Annotated[str | None, Field(max_length=24)] = None  # per 1 qty, excluding GST; stored only
+
+
 class ReversalIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: Annotated[str, Field(max_length=300)]
@@ -86,7 +96,7 @@ def _qty(value) -> str:
 def _item(r: inventory.StockRow) -> dict:
     return {"product_id": str(r.product_id), "code": r.code, "name": r.name, "uqc": r.uqc, "status": r.status,
             "sale_rate": f"{r.sale_rate:.2f}", "price_needed": r.price_needed, "on_hand": _qty(r.on_hand),
-            "no_stock": r.no_stock}
+            "no_stock": r.no_stock, "has_opening": r.has_opening}
 
 
 def _movement(m: inventory.Movement) -> dict:
@@ -118,6 +128,31 @@ def list_stock(
     rows, more = inventory.stock_page(uow, q=q, status=status, only=only, limit=page.limit, offset=page.offset,
                                       sort=sort)
     return {"items": [_item(r) for r in rows], "has_more": more}
+
+
+@router.get("/b/{business_id}/products/{product_id}/stock", response_model=StockItemOut, dependencies=VIEW)
+def product_stock(product_id: str, uow: BusinessUoW):
+    return _item(inventory.product_stock(uow, parse_id(product_id)))
+
+
+@router.post("/b/{business_id}/products/{product_id}/opening-stock", status_code=http.HTTP_201_CREATED,
+             response_model=MovementOut, dependencies=EDIT)
+def set_opening_stock(
+    product_id: str,
+    body: OpeningIn,
+    request: Request,
+    uow: BusinessUoW,
+    clock: Annotated[Clock, Depends(get_clock)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+):
+    pid = parse_id(product_id)
+
+    def opening():
+        movement_id = inventory.set_opening(uow, pid, body.quantity, body.occurred_on, unit_cost=body.unit_cost,
+                                            today=clock.today())
+        return _movement(_one(uow, movement_id))
+
+    return _once(request, uow, idempotency_key, {"product_id": str(pid), **body.model_dump(mode="json")}, opening)
 
 
 @router.get("/b/{business_id}/products/{product_id}/stock-movements", response_model=MovementPageOut,
