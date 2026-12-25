@@ -22,6 +22,7 @@ The zip is deterministic: sorted entries, fixed timestamps and modes. It needs P
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -29,6 +30,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -50,6 +53,7 @@ ARCHES = {
                "base": GLIBC_LIBS | {"ld-linux-x86-64.so.2"}, "zip": "renderer-x86_64.zip"},
 }
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
+RETRY_WAITS = (2, 4, 8, 16)  # seconds between tries of one download
 # The toolchain the deployed zip is built with (CI and deploy.yml pin both). Another
 # 3.12 builds a working zip, but its bytes may differ.
 PYTHON_PIN, PIP_PIN = "3.12.15", "26.2.2"
@@ -75,12 +79,26 @@ def closure(libdir: Path, base: set[str]) -> list[str]:
     return sorted(seen)
 
 
+def download(url: str) -> bytes:
+    """Asks again when the server is busy or the connection drops (#787); any other answer fails at once."""
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 - fixed https URLs from the locks
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:  # HTTPError and URLError are OSErrors
+            refused = isinstance(e, urllib.error.HTTPError) and e.code != 429 and e.code < 500
+            if refused or wait is None:
+                raise
+            print(f"{url}: {e}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def fetch(url: str, sha256: str) -> bytes:
     cached = CACHE / sha256
     if cached.exists() and hashlib.sha256(cached.read_bytes()).hexdigest() == sha256:
         return cached.read_bytes()
-    with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310 - fixed https URLs from the locks
-        data = r.read()
+    data = download(url)
     got = hashlib.sha256(data).hexdigest()
     if got != sha256:
         sys.exit(f"sha256 mismatch for {url}: lock says {sha256}, got {got}")
