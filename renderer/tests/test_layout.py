@@ -5,6 +5,8 @@ and later pages holding only the items table. Pictures (logo, signature) shrink 
 The page-count tests lay out real PDFs with the bundled WeasyPrint and fonts, so they say what a customer gets."""
 
 import base64
+import re
+from pathlib import Path
 
 from renderer import document_template, template
 
@@ -76,12 +78,37 @@ def test_bill_to_and_ship_to_sit_side_by_side():
 
 
 def test_every_page_footer_says_made_with_kartaa_and_names_the_document():
-    assert '@bottom-center { content: "Made with Kartaa · www.kartaa.co.in"' in document_template.STYLE
-    document = _layout(busy(60, copies=INVOICE_COPIES))
-    for page in document.pages:
-        text = _texts(page)
-        assert "Made with Kartaa · www.kartaa.co.in" in text
-        assert "Invoice number: INV/26-12/000001" in text
+    for note, copies, words, number in (
+        (None, INVOICE_COPIES, "Invoice made with", "Invoice number: INV/26-12/000001"),
+        (NOTE, NOTE_COPIES, "Credit note made with", "Credit note number: INV/26-12/000001"),
+        ({**NOTE, "kind": "debit_note"}, NOTE_COPIES, "Debit note made with", "Debit note number: INV/26-12/000001"),
+    ):
+        document = _layout(busy(60, note=note, upi=None, copies=copies))
+        assert len(document.pages) > len(copies)
+        for page in document.pages:
+            text = _texts(page)
+            assert text.count(words) == 1 and text.count("www.kartaa.co.in") == 1
+            assert number in text
+
+
+def test_the_kartaa_line_is_only_in_the_footer_and_smaller_than_the_seller():
+    page = _layout(busy(1)).pages[0]._page_box
+    line = [b for b in _walk(page) if getattr(b, "text", None) and "Invoice made with" in b.text][0]
+    seller = [b for b in _walk(page) if getattr(b, "text", None) and b.text.startswith("Vaashi Essentials")][0]
+    assert line.position_y > page.margin_top + page.height  # below the page's content area
+    assert line.style["font_size"] < seller.style["font_size"]
+
+
+def test_the_kartaa_drawing_is_the_app_s_and_nothing_is_fetched_for_it():
+    from renderer import handler
+
+    kit = Path(__file__).parents[2] / "web" / "src" / "kit"
+    for name in ("KartaaMark.tsx", "KartaaWordmark.tsx"):
+        paths = re.findall(r'<path [^>]*?d="([^"]+)"', (kit / name).read_text())
+        assert paths and all(f'd="{d}"' in document_template.BRAND_ART for d in paths)
+    fetcher = handler.DenyAllFetcher({})
+    handler.render_pdf(template.render_htmls(full_doc())[0], fetcher)
+    assert fetcher.refused == []
 
 
 def _long(n: int, **over) -> dict:
