@@ -199,7 +199,7 @@ describe("held rows screen", () => {
 
   it("says nothing is held when there are no rows", async () => {
     open("owner", []);
-    expect(await screen.findByText("No rows are held. Nothing to decide.")).toBeInTheDocument();
+    expect(await screen.findByText("No rows are held")).toBeInTheDocument();
   });
 
   it("offers Show more rows when the server has more", async () => {

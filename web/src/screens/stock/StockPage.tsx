@@ -7,6 +7,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { ROWS_PER_PAGE, useUrlPage, useUrlSearch } from "../../kit/lists";
 import { PageHead, SearchBox } from "../../kit/PageHead";
@@ -121,8 +122,10 @@ export function StockPage() {
             <div className="panel-h">
               <h2 id="stock-h">{only ? FILTERS.find((f) => f.value === only)!.label : "On hand today"}</h2>
             </div>
-            {items.length === 0 ? (
-              <p className="empty">{page > 0 ? "No more products." : q || only ? "No products match." : "No products yet. Confirm a purchase invoice or add a product to see stock here."}</p>
+            {items.length === 0 && page === 0 && !q && !only ? (
+              <EmptyState title="No products yet">Confirm a purchase invoice or add a product to see stock here.</EmptyState>
+            ) : items.length === 0 ? (
+              <p className="empty">{page > 0 ? "No more products." : "No products match."}</p>
             ) : (
               <div className="tablewrap">
                 <table className="ltable">

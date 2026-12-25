@@ -9,6 +9,7 @@ import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { EmptyState } from "../../kit/EmptyState";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
@@ -181,7 +182,7 @@ export function HeldRowsPage() {
         {!closed && !mayDecide && rows.data && list.length > 0 && <Banner>Only an owner or admin can decide these rows.</Banner>}
         {rows.data && list.length === 0 && (
           <section className="panel">
-            <p className="pad">No rows are held. Nothing to decide.</p>
+            <EmptyState title="No rows are held">There is nothing to decide.</EmptyState>
           </section>
         )}
         {run.data && rows.data && undecided.length === 0 && !rows.hasNextPage && (

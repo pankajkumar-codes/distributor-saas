@@ -8,6 +8,7 @@ import type { components } from "../../api/schema";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
@@ -300,7 +301,10 @@ export function AuditPage() {
           </Banner>
         )}
         {list.isPending && <Loading query={list} />}
-        {list.isSuccess && rows.length === 0 && <p>{narrowed ? "No entries match." : "No entries yet."}</p>}
+        {list.isSuccess && rows.length === 0 && narrowed && <p>No entries match.</p>}
+        {list.isSuccess && rows.length === 0 && !narrowed && (
+          <EmptyState title="No entries yet">Changes your team makes in this business are listed here, newest first.</EmptyState>
+        )}
 
         {rows.length > 0 && (
           <table className="products audit">

@@ -212,7 +212,7 @@ export function FilingHomePage() {
             </>
           }
         />
-        {now.isPending && business && <p aria-busy="true">Loading…</p>}
+        {now.isPending && business && <Loading />}
         {notSet && (
           <Panel title="How often you file">
             <div className="pad">

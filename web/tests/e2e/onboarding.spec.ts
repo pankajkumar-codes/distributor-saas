@@ -73,7 +73,7 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   // The checklist's product step opens the (still empty) products list.
   await setup.getByRole("link", { name: "Add your first product" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
-  await expect(page.getByText("No products yet. Add your first with New product.")).toBeVisible();
+  await expect(page.getByText("No products yet", { exact: true })).toBeVisible();
   await noSeriousAxeFindings(page);
 
   // Add one, then find it in the list (cards at 360 px, a table at 1280 px).

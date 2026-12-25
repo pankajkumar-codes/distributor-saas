@@ -5,6 +5,7 @@ import { errorText } from "../../api/errors";
 import { canUpload, canViewUploads } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
@@ -137,7 +138,7 @@ export function Gstr2bPage() {
 
         {periods.length === 0 ? (
           <section className="panel">
-            <p className="empty">No GSTR-2B uploaded yet. Upload one month's file to see which of your bills your suppliers reported.</p>
+            <EmptyState title="No GSTR-2B uploaded yet">Upload one month's file to see which of your bills your suppliers reported.</EmptyState>
           </section>
         ) : (
           <section className="panel pad" aria-label="Months">

@@ -5,6 +5,7 @@ import { errorText } from "../../api/errors";
 import { canPrepareReturns, canUpload, canViewUploads } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { EmptyState } from "../../kit/EmptyState";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
@@ -172,7 +173,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
           {drafts.isPending && <Loading query={drafts} />}
           {drafts.error && <Banner tone="error">{errorText(drafts.error)}</Banner>}
           {files.error && <Banner tone="error">{errorText(files.error)}</Banner>}
-          {drafts.data?.length === 0 && notRead.length === 0 && <p className="empty">Nothing waiting. Uploaded bills appear here once they are read.</p>}
+          {drafts.data?.length === 0 && notRead.length === 0 && <EmptyState title="Nothing waiting">Uploaded bills appear here once they are read.</EmptyState>}
           {(!!drafts.data?.length || notRead.length > 0) && (
             <div className="scrollpanel short" tabIndex={0} role="region" aria-label="Bills to check">
               <table className="ltable">
@@ -227,7 +228,11 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
           </div>
           {confirmed.isPending && <Loading query={confirmed} />}
           {confirmed.error && <Banner tone="error">{errorText(confirmed.error)}</Banner>}
-          {confirmed.data?.length === 0 && <p className="empty">{purpose === "resale" ? "No bills confirmed yet." : "No setup or business-use bills confirmed yet."}</p>}
+          {confirmed.data?.length === 0 && (
+            <EmptyState title={purpose === "resale" ? "No bills confirmed yet" : "No setup or business-use bills confirmed yet"}>
+              Check a bill above and confirm it, and it moves here.
+            </EmptyState>
+          )}
           {!!confirmed.data?.length && (
             <div className="scrollpanel short" tabIndex={0} role="region" aria-label="Confirmed bills">
               <table className="ltable">
