@@ -63,7 +63,7 @@ export function PurchaseInvoicePage() {
   const [form, setForm] = useState(blank);
   const [saved, setSaved] = useState<string | null>(null);
 
-  if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!business) return <NotFound />;
   if (!canViewUploads(business.role)) return <NoAccess businessId={businessId} />;
   if (bill.error?.status === 404) return <NotFound />;

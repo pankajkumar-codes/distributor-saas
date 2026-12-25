@@ -31,7 +31,7 @@ export function AcceptInvitePage() {
   if (status === "checking") {
     return (
       <AuthPage busy>
-        <p>Loading…</p>
+        <Loading />
       </AuthPage>
     );
   }

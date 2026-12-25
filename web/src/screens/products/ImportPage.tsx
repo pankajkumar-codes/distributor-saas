@@ -10,6 +10,7 @@ import { finished, useJob } from "../../api/useJob";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { canEditCatalog } from "../../auth/roles";
 import { Banner } from "../../kit/Banner";
+import { Loading } from "../../kit/Loading";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
@@ -148,7 +149,7 @@ export function ImportPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

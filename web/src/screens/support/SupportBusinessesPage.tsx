@@ -46,7 +46,7 @@ export function SupportBusinessesPage() {
   if (refused) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

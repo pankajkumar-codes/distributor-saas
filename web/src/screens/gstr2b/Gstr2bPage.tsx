@@ -74,7 +74,7 @@ export function Gstr2bPage() {
   if (businesses.isPending || (allowed && overview.isPending)) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

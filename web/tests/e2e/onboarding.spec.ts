@@ -52,7 +52,7 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   const homeUrl = page.url();
   await page.goto(homeUrl.replace(/\/home$/, "/customers"));
   await expect(page.getByRole("heading", { level: 1, name: "Customers" })).toBeVisible();
-  await expect(page.getByText("No customers yet. Add your first with New customer.")).toBeVisible();
+  await expect(page.getByText("No customers yet", { exact: true })).toBeVisible();
   await noSeriousAxeFindings(page);
   await page.getByRole("link", { name: "New customer" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Asha Stores");
