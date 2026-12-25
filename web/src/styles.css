@@ -918,6 +918,7 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth-dot.d5 { offset-path: path("M356,83 L356,128"); }
 .auth-dot.d6 { offset-path: path("M128,233 L146,233"); background: #d99a2b; }
 .auth-dot.d7 { offset-path: path("M356,172 L356,218"); }
+.auth-dot.d8 { offset-path: path("M128,61 L158,61"); }
 @keyframes auth-run { 0% { offset-distance: 0%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 @keyframes auth-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* The dots run three times and stop (under five seconds each, so no pause control is needed), and only for people who have not asked for less motion. */
@@ -925,7 +926,7 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   @supports (offset-path: path("M0,0 L1,1")) {
     .auth-dot { display: block; opacity: 0; animation: auth-run 1.5s linear 3 both; }
     .auth-dot.d2 { animation-delay: 0.2s; } .auth-dot.d3 { animation-delay: 0.6s; } .auth-dot.d4 { animation-delay: 0.3s; }
-    .auth-dot.d5 { animation-delay: 0.9s; } .auth-dot.d6 { animation-delay: 0.7s; } .auth-dot.d7 { animation-delay: 1.05s; }
+    .auth-dot.d5 { animation-delay: 0.9s; } .auth-dot.d6 { animation-delay: 0.7s; } .auth-dot.d7 { animation-delay: 1.05s; } .auth-dot.d8 { animation-delay: 0.1s; }
   }
   .auth .auth-card { animation: auth-in 0.4s var(--ease) both; }
 }

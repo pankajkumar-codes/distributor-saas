@@ -83,6 +83,7 @@ function FlowScene() {
       <span className="auth-dot d5" />
       <span className="auth-dot d6" />
       <span className="auth-dot d7" />
+      <span className="auth-dot d8" />
       <span className="auth-src s1">Amazon report</span>
       <span className="auth-src s2">Flipkart report</span>
       <span className="auth-src s3">Your invoices</span>
