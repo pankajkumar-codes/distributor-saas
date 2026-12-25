@@ -203,6 +203,16 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { label: "Round off", to: "/settings/round-off" },
       },
       {
+        id: "send-invoice",
+        q: "How do I send an invoice to a customer?",
+        a: [
+          "Open the issued invoice and press Send to customer. On most phones, Share PDF opens the phone's share menu with the PDF attached: choose WhatsApp or your email, then the customer.",
+          "On a computer, the PDF downloads first. WhatsApp or your email then opens with the message typed in, and you attach the PDF yourself before you press Send. Kartaa can't attach it for you.",
+          "Kartaa sends nothing itself and doesn't save the customer's number or email address you type there.",
+        ],
+        link: { label: "Issued invoices", to: "/documents" },
+      },
+      {
         id: "payments",
         q: "How do I record a payment or remind a customer?",
         a: [
