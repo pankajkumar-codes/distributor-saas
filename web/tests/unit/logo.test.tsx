@@ -10,7 +10,7 @@ import { fakeApi } from "./fakeApi";
 // jsdom has no canvas or image decoding: the redrawn picture is stood in for. The real one runs in the browser and the
 // Android app.
 const PICTURE = { image: "data:image/png;base64,iVBORw0KGgo=" };
-const prepared = vi.hoisted(() => ({ next: null as null | { image: string } | { problem: string } }));
+const prepared = vi.hoisted(() => ({ next: null as null | { image: string; original?: string; notCleaned?: boolean } | { problem: string } }));
 vi.mock("../../src/screens/settings/logoImage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/screens/settings/logoImage")>()),
   logoFileToImage: async () => prepared.next ?? PICTURE,
@@ -89,6 +89,44 @@ describe("invoice logo", () => {
     expect(await screen.findByText(LOGO_SHAPE_PROBLEM)).toBeInTheDocument();
     expect(screen.queryByAltText("The logo you chose")).toBeNull();
     expect(screen.getByRole("button", { name: "Save logo" })).toBeDisabled();
+  });
+
+  const choose = async () => {
+    server.reply(LOGO, lg(true));
+    open();
+    await screen.findByRole("heading", { name: "Add your logo" });
+    const head = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 100, 0, 0, 0, 50];
+    fireEvent.change(screen.getByLabelText("Logo picture (PNG or JPG)"),
+      { target: { files: [new File([new Uint8Array(head)], "logo.png", { type: "image/png" })] } });
+  };
+  const sent = () => server.sent.find((s) => s.method === "PUT" && s.path === LOGO)?.body;
+
+  it("shows the logo without its background beside the original and saves the cleaned one", async () => {  // D-173
+    prepared.next = { image: "data:image/png;base64,Y2xlYW4=", original: "data:image/png;base64,b3JpZw==" };
+    await choose();
+    expect(await screen.findByRole("radio", { name: /Background removed/ })).toBeChecked();
+    expect(screen.getByAltText("Your logo as you uploaded it")).toBeInTheDocument();
+    server.reply(`PUT ${LOGO}`, lg(true, saved));
+    fireEvent.click(screen.getByRole("button", { name: "Save logo" }));
+    await screen.findByAltText("Your saved logo");
+    expect(sent()).toEqual({ image: "data:image/png;base64,Y2xlYW4=" });
+  });
+
+  it("saves the original when the person picks it", async () => {  // D-173
+    prepared.next = { image: "data:image/png;base64,Y2xlYW4=", original: "data:image/png;base64,b3JpZw==" };
+    await choose();
+    fireEvent.click(await screen.findByRole("radio", { name: /Original/ }));
+    server.reply(`PUT ${LOGO}`, lg(true, saved));
+    fireEvent.click(screen.getByRole("button", { name: "Save logo" }));
+    await screen.findByAltText("Your saved logo");
+    expect(sent()).toEqual({ image: "data:image/png;base64,b3JpZw==" });
+  });
+
+  it("says when a logo's background was left in place", async () => {  // D-173
+    prepared.next = { ...PICTURE, notCleaned: true };
+    await choose();
+    expect(await screen.findByText(/We didn't remove a background/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save logo" })).toBeEnabled();
   });
 
   it("shows the saved logo read-only to a role that can't change it", async () => {

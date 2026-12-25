@@ -35,7 +35,8 @@ address, then the invoice details.
    type), at most 100 KB, between 16 x 16 and 800 x 400 pixels, and square (0.9 allowed) up to 4 times as wide as tall,
    read from the file's header (`business/picture.py`, shared with the signature; #760). A logo saved under the older,
    larger limits still prints. The renderer checks type, base64 and size again before using it.
-   The web page takes a file up to 5 MB, trims its empty margins, refuses a wrong shape, and redraws it on a canvas no
+   The web page takes a file up to 5 MB, removes a plain light background (`cleanPicture.ts`, D-173; the original is
+   offered too, and a logo on a dark or patterned background is left as it is), trims its empty margins, refuses a wrong shape, and redraws it on a canvas no
    larger than 720 x 360; only that is sent. This drops camera details and other
    hidden data, and keeps a transparent PNG transparent.
 4. **Per business and in India.** `business.logos` is insert-only (an upload or a removal adds a new row), with

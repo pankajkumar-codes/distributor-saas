@@ -15,6 +15,8 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { logoFileToImage } from "./logoImage";
+import { PictureChoice } from "./PictureChoice";
+import type { Ready } from "./signatureImage";
 import { pictureProblem } from "../../kit/limits";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { FilePicker } from "../../kit/FilePicker";
@@ -45,7 +47,8 @@ export function LogoPage() {
   const logo = useLogo(businessId, member && FEATURES.invoicing);
   const queryClient = useQueryClient();
   const [replacing, setReplacing] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Ready | null>(null);
+  const [keepOriginal, setKeepOriginal] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const done = (out: LogoOut) => {
@@ -86,13 +89,14 @@ export function LogoPage() {
   const pick = async (file: File | undefined) => {
     setProblem(null);
     setPicked(null);
+    setKeepOriginal(false);
     if (!file) return;
     // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
     const wrong = await pictureProblem(file, "logo");
     if (wrong) return setProblem(wrong);
-    // #760: margins trimmed, then square or wider only.
+    // #760, D-173: a plain light background removed, margins trimmed, then square or wider only.
     const ready = await logoFileToImage(file);
-    if ("image" in ready) setPicked(ready.image);
+    if ("image" in ready) setPicked(ready);
     else setProblem(ready.problem);
   };
 
@@ -147,18 +151,20 @@ export function LogoPage() {
                 <FilePicker id="logo-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
               </div>
               <p className="hint">
-                Square or wider than tall, up to 4 times as wide, and under 5 MB. A PNG with a transparent background looks best. It
-                prints beside your business name, up to 50 mm wide and 18 mm tall, keeping its shape.
+                Square or wider than tall, up to 4 times as wide, and under 5 MB. We remove a plain white or
+                light background, and you see the result before you save. It prints beside your business name, up to 50 mm wide and 18 mm tall, keeping its shape.
               </p>
-              {picked && (
-                <div className="logo-box">
-                  <img src={picked} alt="The logo you chose" />
-                </div>
-              )}
+              {picked && <PictureChoice ready={picked} keep={keepOriginal} onKeep={setKeepOriginal} what="logo" />}
               {problem && <Banner tone="error">{problem}</Banner>}
               {save.isError && <Banner tone="error">{errorText(save.error)}</Banner>}
               <div className="sig-actions">
-                <Button type="button" variant="primary" busy={save.isPending} disabled={!picked} onClick={() => picked && save.mutate(picked)}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  busy={save.isPending}
+                  disabled={!picked}
+                  onClick={() => picked && save.mutate((keepOriginal && picked.original) || picked.image)}
+                >
                   Save logo
                 </Button>
                 {saved && (

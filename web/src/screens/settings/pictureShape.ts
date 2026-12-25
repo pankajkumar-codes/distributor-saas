@@ -19,6 +19,8 @@ export const LOGO_SHAPE_PROBLEM =
   "The logo must be square or wider than it is tall, up to 4 times as wide. Use your business logo, not a photo.";
 export const SIGNATURE_PHOTO_PROBLEM =
   "That picture looks like a photo, not a signature. Sign on plain white paper and crop the photo close around the signature.";
+export const SIGNATURE_BUSY_PROBLEM =
+  "We couldn't tell your signature from the background. Sign on plain white paper and take the photo so that only the paper shows around it.";
 export const SIGNATURE_EMPTY_PROBLEM = "We couldn't find a signature in that picture. Sign in dark ink on plain white paper.";
 
 /** RGBA pixels, as a canvas's ImageData has them. */
@@ -87,11 +89,15 @@ export function inkBox(p: Pixels): { box: Box | null; background: number } {
   return { box, background: 1 - ink / (box.width * box.height) };
 }
 
+/** Whether the background is clear, or light enough to be paper. */
+export function onPaper(p: Pixels): boolean {
+  const [r, g, b, a] = backgroundOf(p);
+  return a < 32 || (r + g + b) / 3 >= MIN_PAPER;
+}
+
 /** Whether an uploaded signature looks like a photo: not on light paper (or a clear background), or mostly not paper. */
 export function looksLikePhoto(p: Pixels): boolean {
-  const [r, g, b, a] = backgroundOf(p);
-  if (a >= 32 && (r + g + b) / 3 < MIN_PAPER) return true;
-  return inkBox(p).background < MIN_SIGNATURE_BACKGROUND;
+  return !onPaper(p) || inkBox(p).background < MIN_SIGNATURE_BACKGROUND;
 }
 
 /** Whether a width x height picture is within the shape. */
