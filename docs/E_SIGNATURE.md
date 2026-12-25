@@ -19,10 +19,10 @@ there it should be same as now."
 
 The finalized document PDF's signatory block (D-112) is `For <seller>`, a 12 mm space, `Authorised Signatory`.
 
-- **With a signature:** the picture fills that 12 mm space, at most 60 mm wide, aligned right, keeping its proportions.
+- **With a signature:** the whole picture shrinks to fit that 12 mm space, at most 60 mm wide, aligned right, never cut.
   The block keeps its size, so nothing else on the page moves.
-- **Without one:** the page is byte for byte what it was before #601 (golden hashes in `renderer/tests/test_signature.py`)
-  and the render input has no signature key at all.
+- **Without one:** the space stays blank (golden hashes in `renderer/tests/test_signature.py`) and the render input has no
+  signature key at all.
 - Every copy (Rule 48 originals, duplicates, triplicates) carries the same signature. The draft preview never has one.
 
 ## Rules
@@ -32,9 +32,11 @@ The finalized document PDF's signatory block (D-112) is `For <seller>`, a 12 mm 
    (`print.signature_id`), like the seller's address. Replacing or removing the signature affects later documents only.
    A credit or debit note carries the signature current when the note is issued, not its invoice's.
 3. **The picture is checked from its bytes:** PNG or JPEG only (the first bytes decide, not the name or a declared type),
-   at most 100 KB, between 16 x 8 and 1600 x 800 pixels read from the file's header. The renderer checks type, base64 and
-   size again before using it. The web page redraws every picture on a canvas no larger than 600 x 200 first, which drops
-   camera details and other hidden data.
+   at most 50 KB, between 16 x 8 and 800 x 300 pixels, and 2 to 8 times as wide as tall, read from the file's header
+   (#760). A signature saved under the older, larger limits still prints. The renderer checks type, base64 and
+   size again before using it. The web page takes a file up to 5 MB, refuses one that looks like a photo (not on
+   light paper, or mostly not paper; only the browser checks this), trims the empty margins, widens a short one to 2:1 and
+   redraws it on a canvas no larger than 600 x 200, which drops camera details and other hidden data; only that is sent.
 4. **Per business and in India.** `business.signatures`, insert-only (an upload or a removal is a new row), row-level
    security per business, in the app's PostgreSQL in AWS Mumbai (D-094). Audit rows record the type and size only.
 5. **Rendering still fetches nothing.** The page names the picture by a fixed internal name; the renderer's fetcher hands
@@ -57,7 +59,7 @@ Local demo: `./demo.sh --signature` (Windows: `.\demo.ps1 -Signature`), usually 
 | `PUT /api/v1/b/{id}/signature` | owner, admin | body `{"image": "<base64 or data URL>"}`; saves a new version unless it is the same picture |
 | `DELETE /api/v1/b/{id}/signature` | owner, admin | removes it for later documents |
 
-Errors (422): `signature_missing`, `signature_unreadable`, `signature_type`, `signature_too_large`, `signature_dimensions`.
+Errors (422): `signature_missing`, `signature_unreadable`, `signature_type`, `signature_too_large`, `signature_dimensions`, `signature_shape`.
 
 ## Not in scope
 

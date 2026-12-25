@@ -208,7 +208,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         id: "signature",
         q: "Can I add my signature to invoices?",
         a: [
-          "Yes. In Settings, open Invoice signature and draw it or upload a picture. It prints in the Authorised Signatory box of invoices you issue after that. Invoices already issued don't change.",
+          "Yes. In Settings, open Invoice signature and draw it or upload a picture. Use a clear photo of your signature on white paper. It prints in the Authorised Signatory box of invoices you issue after that. Invoices already issued don't change.",
           "It is a picture of your signature, not a digital signature.",
         ],
         link: { label: "Invoice signature", to: "/settings/signature" },

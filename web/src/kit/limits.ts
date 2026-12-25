@@ -17,8 +17,11 @@ export const FILE_MAX = {
   zip: 100 * MB,
   /** A product list to import (catalog.import.max_bytes). */
   productImport: 2 * MB,
-  /** A signature or logo picture before it is fitted; the fitted one sent is at most 100 KB / 200 KB. */
-  picture: 10 * MB,
+  /**
+   * A signature or logo picture as picked (#760: was 10 MB; 5 MB still takes a phone photo). It is trimmed and shrunk
+   * in the browser and only the fitted picture is sent: at most 50 KB for a signature, 100 KB for a logo.
+   */
+  picture: 5 * MB,
 } as const;
 
 /** The most pixels a picture may have before the browser is asked to draw it (about a 50 megapixel photo). */

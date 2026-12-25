@@ -1234,8 +1234,8 @@ export interface paths {
         get: operations["get_logo_api_v1_b__business_id__logo_get"];
         /**
          * Put Logo
-         * @description Saves a logo (owner and admin): PNG or JPEG, at most 200 KB and 2000 x 2000 pixels, checked from the file's own
-         *     bytes. It prints on documents finalized from now on; documents already issued keep what they had.
+         * @description Saves a logo (owner and admin): PNG or JPEG, at most 100 KB and 800 x 400 pixels, square or up to 4 times as wide
+         *     as tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.
          */
         put: operations["put_logo_api_v1_b__business_id__logo_put"];
         post?: never;
@@ -3051,8 +3051,8 @@ export interface paths {
         get: operations["get_signature_api_v1_b__business_id__signature_get"];
         /**
          * Put Signature
-         * @description Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the
-         *     file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.
+         * @description Saves a signature picture (owner and admin): PNG or JPEG, at most 50 KB and 800 x 300 pixels, 2 to 8 times as wide
+         *     as tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had.
          */
         put: operations["put_signature_api_v1_b__business_id__signature_put"];
         post?: never;

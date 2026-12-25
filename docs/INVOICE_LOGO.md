@@ -16,14 +16,13 @@ signature (`docs/E_SIGNATURE.md`, #601, D-138).
 
 ## What the PDF shows
 
-The finalized document PDF's title row (D-112) has the document title on the left and the copy label on the right.
+The finalized document PDF's header (D-171, #759) is under the title row: the logo, the seller's name, GSTIN, PAN and
+address, then the invoice details.
 
-- **With a logo:** the logo sits at the left of the title row, before the title, on the first page of every copy. It is
+- **With a logo:** the logo sits at the left of the header, before the seller's name, on the first page of every copy. It is
   at most 18 mm tall and 50 mm wide and keeps its proportions. A small logo prints at its own size and is never
-  enlarged. The title row grows to the logo's height, so a logo up to 18 mm adds about 12 mm at the top of page 1.
-- **Without one:** the page is byte for byte what it was before #613 (the golden hashes in
-  `renderer/tests/test_signature.py`, checked again in `renderer/tests/test_logo.py`). The render input has no logo key
-  at all.
+  enlarged.
+- **Without one:** the header starts with the seller's name. The render input has no logo key at all.
 - Every copy (Rule 48 originals, duplicates, triplicates) carries the same logo. The draft preview never has one.
 
 ## Rules
@@ -33,9 +32,11 @@ The finalized document PDF's title row (D-112) has the document title on the lef
    (`print.logo_id`), like the seller's address. Replacing or removing the logo affects later documents only. A credit
    or debit note carries the logo current when the note is issued, not its invoice's.
 3. **The picture is checked from its bytes:** PNG or JPEG only (the first bytes decide, not the name or a declared
-   type), at most 200 KB, and between 16 x 16 and 2000 x 2000 pixels, read from the file's header
-   (`business/picture.py`, shared with the signature). The renderer checks type, base64 and size again before using it.
-   The web page first redraws every picture on a canvas no larger than 720 x 360. This drops camera details and other
+   type), at most 100 KB, between 16 x 16 and 800 x 400 pixels, and square (0.9 allowed) up to 4 times as wide as tall,
+   read from the file's header (`business/picture.py`, shared with the signature; #760). A logo saved under the older,
+   larger limits still prints. The renderer checks type, base64 and size again before using it.
+   The web page takes a file up to 5 MB, trims its empty margins, refuses a wrong shape, and redraws it on a canvas no
+   larger than 720 x 360; only that is sent. This drops camera details and other
    hidden data, and keeps a transparent PNG transparent.
 4. **Per business and in India.** `business.logos` is insert-only (an upload or a removal adds a new row), with
    row-level security per business, in the app's PostgreSQL in AWS Mumbai (D-094). It is not in S3 or a CDN. Audit rows
@@ -65,7 +66,7 @@ Local demo: `./demo.sh --logo` (Windows: `.\demo.ps1 -Logo`), usually with `--fi
 | `PUT /api/v1/b/{id}/logo` | owner, admin | body `{"image": "<base64 or data URL>"}`; saves a new version unless it is the same picture |
 | `DELETE /api/v1/b/{id}/logo` | owner, admin | removes it for later documents |
 
-Errors (422): `logo_missing`, `logo_unreadable`, `logo_type`, `logo_too_large`, `logo_dimensions`.
+Errors (422): `logo_missing`, `logo_unreadable`, `logo_type`, `logo_too_large`, `logo_dimensions`, `logo_shape`.
 
 ## Not in scope
 

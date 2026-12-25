@@ -39,7 +39,6 @@ h1 { font-size: 14pt; margin: 0 0 2mm }
 .draft { border: 1pt solid #000; padding: 1.5mm; font-size: 7pt; text-align: center; margin-bottom: 3mm }
 .parties { width: 100%; border-collapse: collapse; margin-bottom: 3mm }
 .parties td { vertical-align: top; width: 50%; padding: 1mm; overflow-wrap: anywhere }
-.shipto { margin: 2mm 0 0 }
 td.n { text-align: right; white-space: nowrap }
 .totals { margin-top: 3mm; width: 60%; margin-left: 40%; border-collapse: collapse }
 .totals td { padding: 0.8mm }
@@ -90,16 +89,18 @@ def _party(title: str, p: dict | None) -> str:
     return "<td>" + "<br>".join(rows) + "</td>"
 
 
-def _bill_to(buyer: dict | None, ship: dict | None) -> str:
-    """The Bill to cell, with the Ship to address under it in the same right-hand column (#444)."""
-    cell = _party("Bill to", buyer)
+def _bill_ship(buyer: dict | None, ship: dict | None) -> str:
+    """Bill to and Ship to side by side, two cells of one row (#759; under each other before, #444). Without a ship-to
+    (the customer collects, or there is no delivery address) Bill to takes the whole row and the page claims no other."""
     if ship is None:
-        return cell
-    address = "<br>".join(_t(line) for line in _list(ship.get("address"), 6))
+        return _party("Bill to", buyer).replace("<td>", '<td colspan="2">', 1)
+    rows = ["<b>Ship to</b>"]
     if ship.get("name"):  # #452: who the goods go to
-        address = f"<b>{_t(ship.get('name'))}</b><br>" + address
-    state = f"<br>State: {_t(ship.get('state'))}" if ship.get("state") else ""
-    return cell[: -len("</td>")] + f'<p class="shipto"><b>Ship to</b><br>{address}{state}</p></td>'
+        rows.append(f"<b>{_t(ship.get('name'))}</b>")
+    rows += [_t(line) for line in _list(ship.get("address"), 6)]
+    if ship.get("state"):
+        rows.append(f"State: {_t(ship.get('state'))}")
+    return _party("Bill to", buyer) + "<td>" + "<br>".join(rows) + "</td>"
 
 
 # The line table both invoice templates print (#450, council 2026-11-26): every money column says which side of GST it
@@ -216,7 +217,7 @@ def render_html(doc: dict) -> str:
         '<div class="draft">No invoice number until you finalize. Do not give this to a customer as an invoice.</div>',
         '<table class="parties"><tr>',
         _party("Seller", _obj(doc.get("seller"))),
-        _bill_to(_obj(doc.get("buyer")), _obj(doc.get("ship_to"))),
+        _bill_ship(_obj(doc.get("buyer")), _obj(doc.get("ship_to"))),
         "</tr></table>",
         "<p>",
         f"Date: {_t(doc.get('doc_date')) or 'not set'}<br>",

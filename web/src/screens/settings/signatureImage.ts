@@ -1,11 +1,27 @@
 /**
- * Turns a drawn or uploaded signature into the picture the server takes (#601): redrawn on a canvas no larger than
- * MAX_W x MAX_H, which also drops anything but the pixels (camera details, hidden data), then PNG, or JPEG when a photo
- * makes the PNG too big. The server checks type, size and dimensions again from the bytes.
+ * Turns a drawn or uploaded signature into the picture the server takes (#601): the empty margins trimmed and a photo
+ * refused (#760, pictureShape.ts), widened to at least 2:1, redrawn on a canvas no larger than MAX_W x MAX_H, which also
+ * drops anything but the pixels (camera details, hidden data), then PNG, or JPEG when a photo makes the PNG too big.
+ * The server checks type, size, dimensions and shape again from the bytes.
  */
+import {
+  SIGNATURE_EMPTY_PROBLEM,
+  SIGNATURE_PHOTO_PROBLEM,
+  SIGNATURE_SHAPE,
+  backgroundOf,
+  inkBox,
+  looksLikePhoto,
+  padToShape,
+  withMargin,
+  type Box,
+  type Pixels,
+} from "./pictureShape";
+
 export const MAX_W = 600;
 export const MAX_H = 200;
-export const MAX_BYTES = 100 * 1024;
+export const MAX_BYTES = 50 * 1024; // #760: was 100 KB; the server's business.signature.MAX_BYTES
+/** Pictures are looked at for margins at most this many pixels on their longer side, so a big photo is quick. */
+const LOOK_AT = 400;
 
 /** The size to draw a w x h picture at so it fits MAX_W x MAX_H without stretching or enlarging it. */
 export function fitSize(w: number, h: number): { width: number; height: number } {
@@ -19,7 +35,7 @@ export function dataUrlBytes(url: string): number {
   return Math.floor((b64.length * 3) / 4) - (b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0);
 }
 
-/** The canvas as a data URL the server will take, or null when even a JPEG is over 100 KB. */
+/** The canvas as a data URL the server will take, or null when even a JPEG is over 50 KB. */
 export function canvasToImage(canvas: HTMLCanvasElement): string | null {
   const png = canvas.toDataURL("image/png");
   if (png.startsWith("data:image/png") && dataUrlBytes(png) <= MAX_BYTES) return png;
@@ -39,27 +55,84 @@ export function canvasToImage(canvas: HTMLCanvasElement): string | null {
   return null;
 }
 
-/** An uploaded file redrawn to fit, as a data URL, or null if the browser can't read it as a picture. */
-export async function fileToImage(file: File): Promise<string | null> {
+export type Prepared = { image: string } | { problem: string };
+
+/**
+ * The picture's pixels at most LOOK_AT on its longer side, and how much smaller that is than the picture, or null when
+ * the browser can't draw it.
+ */
+export function lookAt(source: CanvasImageSource, width: number, height: number): { pixels: Pixels; scale: number } | null {
+  const scale = Math.min(1, LOOK_AT / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return { pixels: ctx.getImageData(0, 0, canvas.width, canvas.height), scale };
+}
+
+/** A box found on the smaller look-at copy, in the picture's own pixels. */
+export function scaleBox(box: Box, scale: number, width: number, height: number): Box {
+  const x = Math.max(0, Math.floor(box.x / scale)), y = Math.max(0, Math.floor(box.y / scale));
+  return {
+    x, y,
+    width: Math.min(width, Math.ceil((box.x + box.width) / scale)) - x,
+    height: Math.min(height, Math.ceil((box.y + box.height) / scale)) - y,
+  };
+}
+
+/**
+ * A drawn or uploaded signature made ready to send: trimmed to its ink with a small margin, refused when it looks like
+ * a photo (`photo`, for uploads: a drawn one is ink on a clear pad), widened with its own background to at least
+ * 2:1 (or heightened past 8:1), and fitted to MAX_W x MAX_H.
+ */
+export function prepareSignature(source: CanvasImageSource, width: number, height: number, photo: boolean): Prepared {
+  const looked = lookAt(source, width, height);
+  if (!looked) return { problem: SIGNATURE_EMPTY_PROBLEM };
+  const { box } = inkBox(looked.pixels);
+  if (!box) return { problem: SIGNATURE_EMPTY_PROBLEM };
+  if (photo && looksLikePhoto(looked.pixels)) return { problem: SIGNATURE_PHOTO_PROBLEM };
+  const crop = scaleBox(withMargin(box, looked.pixels.width, looked.pixels.height), looked.scale, width, height);
+  const padded = padToShape(crop.width, crop.height, SIGNATURE_SHAPE);
+  const out = fitSize(padded.width, padded.height);
+  const k = out.width / padded.width;
+  const canvas = document.createElement("canvas");
+  canvas.width = out.width;
+  canvas.height = out.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return { problem: SIGNATURE_EMPTY_PROBLEM };
+  const [r, g, b, a] = backgroundOf(looked.pixels);
+  if (a >= 32) {
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const w = crop.width * k, h = crop.height * k;
+  ctx.drawImage(source, crop.x, crop.y, crop.width, crop.height, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  const image = canvasToImage(canvas);
+  return image ? { image } : { problem: "That picture is too detailed to fit in 50 KB. Use a plainer picture of your signature." };
+}
+
+/** A picked file as a loaded picture, or null if the browser can't read it. */
+export async function loadPicture(file: File): Promise<HTMLImageElement | null> {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
       el.onerror = () => reject(new Error("unreadable"));
       el.src = url;
     });
-    const { width, height } = fitSize(img.naturalWidth, img.naturalHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, width, height);
-    return canvasToImage(canvas);
   } catch {
     return null;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** An uploaded signature made ready to send, or the problem in words. */
+export async function fileToImage(file: File): Promise<Prepared> {
+  const img = await loadPicture(file);
+  if (!img || !img.naturalWidth || !img.naturalHeight) return { problem: "Use a PNG or JPG picture of your signature." };
+  return prepareSignature(img, img.naturalWidth, img.naturalHeight, true);
 }
