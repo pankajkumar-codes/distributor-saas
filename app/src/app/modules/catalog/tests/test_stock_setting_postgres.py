@@ -106,7 +106,10 @@ def test_off_then_on_starts_afresh_and_earlier_entries_stop_counting(shop):  # n
     assert again.status_code == 201, again.text
     # The table keeps one opening row per product ever (#797), so this period's opening is a marked adjustment.
     assert (again.json()["kind"], again.json()["reason"]) == ("adjustment", "Opening stock (stock turned on again)")
+    assert again.json()["is_opening"] is True
     assert pg.client.get(f"{base}/stock", headers=as_user("alice")).json()["has_opening"] is True
+    undo = post(pg, f"/api/v1/b/{biz}/stock-movements/{again.json()['id']}/reversals", {"reason": "Mistake"})
+    assert undo.status_code == 409 and undo.json()["error"]["code"] == "cannot_reverse_opening"
     second = post(pg, f"{base}/opening-stock", OPENING)
     assert second.status_code == 409 and second.json()["error"]["code"] == "opening_exists"
     assert listed(pg, biz) == [("SOAP-1", "4.000")]
@@ -151,3 +154,16 @@ def test_the_table_keeps_one_opening_per_product_each_time_stock_is_turned_on(sh
                        " reason, opening_period, created_by) select gen_random_uuid(), business_id, product_id,"
                        " 'adjustment', 1, occurred_on, :r, opening_period, created_by from catalog.stock_movements"
                        " where business_id = :b"), {"b": biz, "r": "Opening stock (stock turned on again)"})
+
+
+def test_a_hand_entry_with_the_reopening_words_is_only_an_adjustment(shop):  # noqa: F811
+    """Only set_opening marks opening stock (opening_period); the words of a reason can't."""
+    pg, biz = shop
+    p = make_product(pg, biz)
+    base = f"/api/v1/b/{biz}/products/{p['id']}"
+    fake = post(pg, f"{base}/stock-adjustments", {"quantity": "3", "reason": "Opening stock (stock turned on again)",
+                                                   "occurred_on": "2026-11-18"})
+    assert fake.status_code == 201 and fake.json()["is_opening"] is False
+    assert pg.client.get(f"{base}/stock", headers=as_user("alice")).json()["has_opening"] is False
+    assert post(pg, f"{base}/opening-stock", OPENING).status_code == 201  # the real opening is still allowed
+    assert post(pg, f"/api/v1/b/{biz}/stock-movements/{fake.json()['id']}/reversals", {"reason": "Mistake"}).status_code == 201

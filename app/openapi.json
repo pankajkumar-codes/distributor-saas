@@ -9425,6 +9425,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_opening": {
+            "title": "Is Opening",
+            "type": "boolean"
+          },
           "is_practice": {
             "title": "Is Practice",
             "type": "boolean"
@@ -9555,7 +9559,8 @@
           "reversed_by_id",
           "reason",
           "created_at",
-          "created_by"
+          "created_by",
+          "is_opening"
         ],
         "title": "MovementOut",
         "type": "object"

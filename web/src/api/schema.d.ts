@@ -7064,6 +7064,8 @@ export interface components {
             created_by: string;
             /** Id */
             id: string;
+            /** Is Opening */
+            is_opening: boolean;
             /** Is Practice */
             is_practice: boolean;
             /**

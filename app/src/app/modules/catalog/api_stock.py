@@ -63,6 +63,7 @@ class MovementOut(BaseModel):
     reason: str | None
     created_at: str
     created_by: str
+    is_opening: bool  # opening stock (#797), including a later period's opening stored as an adjustment (#800); never undone
 
 
 class MovementPageOut(BaseModel):
@@ -108,7 +109,7 @@ def _movement(m: inventory.Movement) -> dict:
             "occurred_on": m.occurred_on, "source_type": m.source_type, "source_id": s(m.source_id),
             "source_line_id": s(m.source_line_id), "unit_cost": None if m.unit_cost is None else f"{m.unit_cost:.2f}", "is_practice": m.is_practice,
             "reverses_id": s(m.reverses_id), "reversed_by_id": s(m.reversed_by_id), "reason": m.reason,
-            "created_at": m.created_at.isoformat(), "created_by": str(m.created_by)}
+            "created_at": m.created_at.isoformat(), "created_by": str(m.created_by), "is_opening": m.is_opening}
 
 
 def _once(request: Request, uow, key: str | None, payload: dict, operation):

@@ -95,6 +95,7 @@ class Movement:
     reason: str | None
     created_at: object
     created_by: uuid.UUID
+    is_opening: bool = False  # opening stock: the `opening` kind, or a later period's opening (#800)
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,9 @@ class StockRow:
 # --- The setting (#800) -------------------------------------------------------------------
 
 # Opening stock entered after stock was turned on again. The table keeps one `opening` row per product ever (#797), so a
-# later opening is an adjustment with this reason; it counts as that period's opening stock everywhere.
+# later opening is an adjustment with this reason. What marks it as opening stock is its opening_period, which only
+# set_opening writes; the reason is for people reading the history, and a hand entry with the same words is just an
+# adjustment.
 REOPENING = "Opening stock (stock turned on again)"
 
 
@@ -171,7 +174,8 @@ def _check_date(on: date, today: date, field: str) -> None:
 
 _MOVEMENT = (
     "select m.id, m.product_id, m.kind, m.quantity, m.occurred_on, m.source_type, m.source_id, m.source_line_id,"
-    " m.unit_cost, m.is_practice, m.reverses_id, r.id as reversed_by_id, m.reason, m.created_at, m.created_by"
+    " m.unit_cost, m.is_practice, m.reverses_id, r.id as reversed_by_id, m.reason, m.created_at, m.created_by,"
+    " (m.kind = 'opening' or m.opening_period is not null) as is_opening"
     " from catalog.stock_movements m"
     " left join catalog.stock_movements r on r.reverses_id = m.id and r.business_id = m.business_id"
 )
@@ -214,8 +218,7 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
     below zero) or price_needed."""
     since = stock_since(uow.tx)  # None while off: nothing is joined, and on_hand comes back None
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
-    params: dict = {"b": uow.principal.business_id, "limit": limit + 1, "offset": offset, "since": since,
-                    "reopening": REOPENING}
+    params: dict = {"b": uow.principal.business_id, "limit": limit + 1, "offset": offset, "since": since}
     if since is None and only == "no_stock":
         where.append("false")
     if status in ("active", "archived"):
@@ -231,7 +234,7 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
     rows = uow.tx.execute(
         text(
             "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
-            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening' or (m.kind = 'adjustment' and m.reason = :reopening)), false) as has_opening"
+            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening' or m.opening_period is not null), false) as has_opening"
             " from catalog.products p left join catalog.stock_movements m"
             "   on m.product_id = p.id and m.business_id = p.business_id and m.created_at >= :since"
             f" where {' and '.join(where)} group by p.id {having}"
@@ -254,12 +257,12 @@ def product_stock(uow: UnitOfWork, product_id: uuid.UUID) -> StockRow:
     row = uow.tx.execute(
         text(
             "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
-            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening' or (m.kind = 'adjustment' and m.reason = :reopening)), false) as has_opening"
+            " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening' or m.opening_period is not null), false) as has_opening"
             " from catalog.products p left join catalog.stock_movements m"
             "   on m.product_id = p.id and m.business_id = p.business_id and m.created_at >= :since"
             " where p.id = :p and p.business_id = :b group by p.id"
         ),
-        {"p": product_id, "b": uow.principal.business_id, "since": since, "reopening": REOPENING},
+        {"p": product_id, "b": uow.principal.business_id, "since": since},
     ).one()
     return _row(row, since)
 
@@ -412,8 +415,8 @@ def set_opening(uow: UnitOfWork, product_id: uuid.UUID, quantity, on: date, *, u
     earlier = uow.tx.execute(
         text("select coalesce(bool_or(created_at >= :since), false) as now, count(*) > 0 as ever"
              " from catalog.stock_movements where business_id = :b and product_id = :p"
-             " and (kind = 'opening' or (kind = 'adjustment' and reason = :reopening))"),
-        {"b": uow.principal.business_id, "p": product_id, "since": since, "reopening": REOPENING},
+             " and (kind = 'opening' or opening_period is not null)"),
+        {"b": uow.principal.business_id, "p": product_id, "since": since},
     ).one()
     if earlier.now:
         raise Conflict("opening_exists", "Opening stock is already entered for this product",
@@ -453,7 +456,8 @@ def reverse(uow: UnitOfWork, movement_id: uuid.UUID, reason, *, today: date) -> 
     A movement is reversed once, and a reversal itself is not reversed (post the movement again)."""
     why = _reason(reason)
     row = uow.tx.execute(
-        text("select id, product_id, kind, quantity, is_practice, created_at from catalog.stock_movements"
+        text("select id, product_id, kind, quantity, is_practice, created_at,"
+             " (kind = 'opening' or opening_period is not null) as is_opening from catalog.stock_movements"
              " where id = :m and business_id = :b"),
         {"m": movement_id, "b": uow.principal.business_id},
     ).one_or_none()
@@ -461,6 +465,9 @@ def reverse(uow: UnitOfWork, movement_id: uuid.UUID, reason, *, today: date) -> 
         raise Deny("not_found")
     if row.created_at < _require_on(uow):
         raise Conflict("before_stock_on", "That entry was made before stock was last turned on, so it no longer counts",
+                       fix="Add or remove stock with a reason instead")
+    if row.is_opening:  # opening stock is corrected by adding or removing stock, never undone (#797, #800)
+        raise Conflict("cannot_reverse_opening", "Opening stock can't be undone",
                        fix="Add or remove stock with a reason instead")
     if row.kind == "reversal":
         raise Conflict("cannot_reverse_a_reversal", "A reversal can't be reversed",
