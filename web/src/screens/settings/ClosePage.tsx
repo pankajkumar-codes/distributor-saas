@@ -13,6 +13,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { CheckboxGroup } from "../../kit/CheckboxGroup";
 import { Field } from "../../kit/Field";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -88,7 +89,7 @@ export function ClosePage() {
   if (businesses.isPending || (allowed && state.isPending)) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

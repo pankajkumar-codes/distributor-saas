@@ -56,7 +56,7 @@ export function AdjustPage() {
     key.reset();
     navigate(`/b/${businessId}/documents/${note.id}`);
   });
-  if (businesses.isPending) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!business) return <NotFound />;
   if (!allowed) return <NoAccess businessId={businessId} />;
   if (doc.error?.status === 404 || credit.error?.status === 404) return <NotFound />;

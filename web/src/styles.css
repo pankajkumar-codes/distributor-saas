@@ -1113,3 +1113,22 @@ ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
 .tl-figs div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .tl-figs dt { color: var(--muted); }
 .tl-figs dd { margin: 0; }
+
+/* Item 8 (#757): placeholder rows while a page loads. The shimmer runs only for people who have not asked for less
+   motion; the rows stay as plain grey bars otherwise. */
+.loading { margin: 0; }
+.skeleton { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.skeleton-row { display: block; height: 14px; border-radius: 6px; background: var(--line); }
+.skeleton-row:nth-child(3n + 1) { width: 92%; }
+.skeleton-row:nth-child(3n + 2) { width: 78%; }
+.skeleton-row:nth-child(3n) { width: 64%; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-row { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+}
+
+/* Item 12 (#758): an empty list. */
+.empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 16px; }
+.empty-state-title { margin: 0; font-weight: 600; color: var(--ink); }
+.empty-state-hint { margin: 0; color: var(--muted); max-width: 60ch; }
+.empty-state .btn { margin-top: 6px; }

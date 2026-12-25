@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useFeatures } from "../../auth/useFeatures";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { AuthPage } from "../../kit/AuthPage";
+import { Loading } from "../../kit/Loading";
 import { TopBar } from "../../kit/TopBar";
 import { supportContact } from "../../support";
 import { FILING_STEPS, HELP_INTRO, visibleGroups, type HelpLink } from "./helpContent";
@@ -130,7 +131,7 @@ function BusinessHelp({ businessId }: { businessId: string }) {
       <TopBar title={mine?.display_name} gstin={mine?.gstin} />
       {businesses.isPending ? (
         <main className="page" aria-busy="true">
-          <p>Loading…</p>
+          <Loading />
         </main>
       ) : (
         // The switches arrive with the business list, so the answers are chosen once it has loaded (or failed: all off).

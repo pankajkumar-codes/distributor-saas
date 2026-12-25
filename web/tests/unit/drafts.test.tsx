@@ -88,7 +88,7 @@ describe("draft invoices", () => {
   it("says there are none, with a way to start one", async () => {
     server.reply(DRAFTS, { status: 200, body: { items: [], has_more: false, next_cursor: null } });
     open("/b/b-1/drafts");
-    expect(await screen.findByText(/No drafts\./)).toBeInTheDocument();
+    expect(await screen.findByText("No drafts")).toBeInTheDocument();
     for (const link of screen.getAllByRole("link", { name: "Start a new invoice" })) expect(link).toHaveAttribute("href", "/b/b-1/invoices/new");
   });
 
