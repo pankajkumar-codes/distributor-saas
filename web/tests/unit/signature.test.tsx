@@ -9,7 +9,7 @@ import { fakeApi } from "./fakeApi";
 // jsdom has no canvas: the drawn picture is stood in for. The real conversion runs in the browser and the Android app.
 vi.mock("../../src/screens/settings/signatureImage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/screens/settings/signatureImage")>()),
-  canvasToImage: () => "data:image/png;base64,iVBORw0KGgo=",
+  prepareSignature: () => ({ image: "data:image/png;base64,iVBORw0KGgo=" }),
 }));
 
 const REFRESH = "/api/v1/auth/refresh";

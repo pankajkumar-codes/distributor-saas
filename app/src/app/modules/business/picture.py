@@ -1,11 +1,13 @@
 """Checks a small picture a business uploads (#601 signature, #613 logo) from its own bytes, never from a name or a
-declared type: PNG or JPEG only, a byte limit, and its width and height read from the file's header within bounds.
+declared type: PNG or JPEG only, a byte limit, and its width and height read from the file's header within bounds, and
+(#760) its shape, width divided by height, within the bounds of the space it fills on the PDF.
 """
 
 import base64
 import binascii
 import struct
 from dataclasses import dataclass
+from fractions import Fraction
 
 from platform_common.errors import Invalid
 
@@ -29,6 +31,9 @@ class Rules:
     too_large: str
     dimensions: str
     unreadable: str = "That file isn't a picture we can read."
+    # #760: the smallest and largest width / height, and the words for a picture outside them (code `<prefix>_shape`).
+    shape: tuple[Fraction, Fraction] | None = None
+    wrong_shape: str = ""
 
     @property
     def max_base64(self) -> int:
@@ -97,4 +102,6 @@ def check(raw: str, rules: Rules) -> tuple[str, bytes, int, int]:
     (min_w, min_h), (max_w, max_h) = rules.min_size, rules.max_size
     if not (min_w <= width <= max_w and min_h <= height <= max_h):
         raise Invalid(f"{p}_dimensions", rules.dimensions, field="image")
+    if rules.shape is not None and not (rules.shape[0] <= Fraction(width, height) <= rules.shape[1]):
+        raise Invalid(f"{p}_shape", rules.wrong_shape, field="image")
     return content_type, data, width, height

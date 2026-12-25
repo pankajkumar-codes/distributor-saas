@@ -1,8 +1,8 @@
 """The optional invoice logo (#613, D-142) in the invoice-document template and the renderer.
 
 Without a logo the page is exactly what it was before: test_signature.py's golden hashes (taken before #601 and #613)
-still hold, and they are checked here once more with a null logo. With one, the picture prints at the left of the title
-row, at most 18 mm tall and 50 mm wide and keeping its proportions; it is checked before it is used, and nothing is
+still hold, and they are checked here once more with a null logo. With one, the picture prints at the left of the seller
+header (#759), at most 18 mm tall and 50 mm wide and keeping its proportions; it is checked before it is used, and nothing is
 fetched: the fetcher answers only the fixed LOGO_URL (and SIGNATURE_URL) from memory."""
 
 import base64
@@ -43,11 +43,12 @@ def test_without_a_logo_every_page_is_byte_for_byte_what_it_was_before(case):
     assert hashlib.sha256(pages({**make(), "logo": None}).encode()).hexdigest() == digest  # null = none
 
 
-def test_with_a_logo_only_the_title_row_and_its_style_change():
+def test_with_a_logo_only_the_header_row_and_its_style_change():  # #759: beside the seller's name
     plain, logo = pages(full_doc(copies=INVOICE_COPIES)), pages(with_logo(full_doc(copies=INVOICE_COPIES)))
     cell = f'<td class="logo"><img src="{document_template.LOGO_URL}" alt="Logo"></td>'
     assert logo.count(cell) == 3  # one per copy
-    expected = plain.replace('<table class="top"><tr><td><h1>', f'<table class="top"><tr>{cell}<td><h1>').replace(
+    expected = plain.replace('<table class="head"><tr><td class="seller">',
+                             f'<table class="head"><tr>{cell}<td class="seller">').replace(
         "</style>", f"{document_template.LOGO_STYLE}</style>")
     assert logo == expected
 

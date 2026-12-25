@@ -313,7 +313,7 @@ class SignatureImageOut(BaseModel):
     width: int
     height: int
     saved_at: str  # ISO 8601 date-time
-    image: str  # a data: URL of the picture, for the preview (at most 100 KB)
+    image: str  # a data: URL of the picture, for the preview (at most 100 KB; 50 KB for one saved since #760)
 
 
 class SignatureOut(BaseModel):
@@ -348,8 +348,8 @@ def get_signature(uow: BusinessUoW, clock: Today) -> SignatureOut:
 
 @router.put("/signature", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
 def put_signature(body: SignatureIn, uow: BusinessUoW, clock: Today) -> SignatureOut:
-    """Saves a signature picture (owner and admin): PNG or JPEG, at most 100 KB and 1600 x 800 pixels, checked from the
-    file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
+    """Saves a signature picture (owner and admin): PNG or JPEG, at most 50 KB and 800 x 300 pixels, 2 to 8 times as wide
+    as tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
     sig.require_enabled(uow.tx, clock.today())
     sig.save(uow, body.image)
     return _signature_out(uow, clock.today())
@@ -370,7 +370,7 @@ class LogoImageOut(BaseModel):
     width: int
     height: int
     saved_at: str  # ISO 8601 date-time
-    image: str  # a data: URL of the picture, for the preview (at most 200 KB)
+    image: str  # a data: URL of the picture, for the preview (at most 200 KB; 100 KB for one saved since #760)
 
 
 class LogoOut(BaseModel):
@@ -405,8 +405,8 @@ def get_logo(uow: BusinessUoW, clock: Today) -> LogoOut:
 
 @router.put("/logo", dependencies=EDIT, responses={404: {"description": "the feature is switched off"}})
 def put_logo(body: LogoIn, uow: BusinessUoW, clock: Today) -> LogoOut:
-    """Saves a logo (owner and admin): PNG or JPEG, at most 200 KB and 2000 x 2000 pixels, checked from the file's own
-    bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
+    """Saves a logo (owner and admin): PNG or JPEG, at most 100 KB and 800 x 400 pixels, square or up to 4 times as wide
+    as tall, checked from the file's own bytes. It prints on documents finalized from now on; documents already issued keep what they had."""
     logo_mod.require_enabled(uow.tx, clock.today())
     logo_mod.save(uow, body.image)
     return _logo_out(uow, clock.today())
