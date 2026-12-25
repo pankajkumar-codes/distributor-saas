@@ -266,7 +266,7 @@ describe("the draft invoice form", () => {
     fireEvent.change(await screen.findByLabelText("Find a customer"), { target: { value: "sharma" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sharma Traders.*19AAAAA0000A1Z5/ }, { timeout: 3000 }));
     fireEvent.change(screen.getByLabelText("Add a product"), { target: { value: "aloe" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Aloe Vera Gel 200 ml.*HSN 3304/ }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Aloe Vera Gel 200 ml.*HSN 3304/ }, { timeout: 3000 }));
     fireEvent.change(screen.getByLabelText(/^Quantity of /), { target: { value: " 10 " } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText(/Something went wrong on our side/)).toBeInTheDocument();
@@ -294,7 +294,7 @@ describe("the draft invoice form", () => {
     fireEvent.change(await screen.findByLabelText("Find a customer"), { target: { value: "sharma" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sharma Traders.*19AAAAA0000A1Z5/ }, { timeout: 3000 }));
     fireEvent.change(screen.getByLabelText("Add a product"), { target: { value: "aloe" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Aloe Vera Gel 200 ml.*HSN 3304/ }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Aloe Vera Gel 200 ml.*HSN 3304/ }, { timeout: 3000 }));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));

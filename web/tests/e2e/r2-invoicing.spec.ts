@@ -92,7 +92,7 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await page.getByLabel("Find a customer").fill("Asha");
   await page.getByRole("button", { name: "Asha Stores" }).click();
   await page.getByLabel("Add a product").fill("Neem");
-  await page.getByRole("button", { name: /Neem soap/ }).first().click();
+  await page.getByRole("checkbox", { name: /Neem soap/ }).check();
   await page.getByLabel("Quantity of Neem soap").fill("3");
   // Mocks v16: the product shows its HSN, GST and unit under the name, and the whole form fits one laptop screen.
   await expect(page.getByRole("region", { name: "Items" }).getByRole("row").filter({ hasText: "Neem soap" })).toContainText("HSN 340111 · GST 18% · NOS");

@@ -50,7 +50,7 @@ async function issueInvoice(page: Page, businessId: string, qty: string): Promis
   await page.getByLabel("Find a customer").fill("Howrah");
   await page.getByRole("button", { name: "Howrah Wholesale Pvt Ltd" }).click();
   await page.getByLabel("Add a product").fill("Neem");
-  await page.getByRole("button", { name: /Neem soap/ }).first().click();
+  await page.getByRole("checkbox", { name: /Neem soap/ }).check();
   await page.getByLabel("Quantity of Neem soap").fill(qty);
   await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("heading", { name: "Draft invoice" })).toBeVisible();

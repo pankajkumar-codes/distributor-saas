@@ -389,10 +389,9 @@ export function InvoicePage() {
     set({
       lines: form.lines.map((l, n) => (n === i ? { ...l, ...patch } : l)),
     });
-  const pickProduct = (p: Product) =>
-    set({
-      lines: [...form.lines, { ...newLine(), product_id: p.id, name: p.name }],
-    });
+  const addProduct = (p: Product) =>
+    setForm((f) => f && { ...f, lines: [...f.lines, { ...newLine(), product_id: p.id, name: p.name }] });
+  const removeProduct = (id: string) => setForm((f) => f && { ...f, lines: f.lines.filter((l) => l.product_id !== id) });
   const finalizeError = finalize.error;
   const finalizeWords = !finalizeError
     ? null
@@ -731,8 +730,9 @@ export function InvoicePage() {
                       Add a new product
                     </Link>
                   }
-                  onPick={pickProduct}
-                  taken={new Set(form.lines.map((l) => l.product_id))}
+                  chosen={new Set(form.lines.map((l) => l.product_id))}
+                  onAdd={addProduct}
+                  onRemove={removeProduct}
                 />
               </div>
               <div className="itemscroll">
