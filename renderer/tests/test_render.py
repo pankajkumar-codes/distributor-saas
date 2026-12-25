@@ -313,7 +313,7 @@ def test_three_copies_become_one_pdf_each_numbered_on_its_own():  # #454, CGST R
             ' @bottom-right { content: "Page " counter(page) " of " counter(pages) } }'
             '.copy { string-set: copylabel content() }</style><p class="copy">{label}</p>'
             '<p>one</p><p style="break-before: page">two</p>')
-    labels = ["Original for Recipient", "Duplicate for Transporter", "Triplicate for Supplier"]
+    labels = ["Original for Recipient", "Triplicate for Supplier", "Duplicate for Transporter"]
     htmls = [page.replace("{label}", label) for label in labels]
     pdf = handler.render_pdfs(htmls)
     assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")

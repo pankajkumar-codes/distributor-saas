@@ -96,7 +96,8 @@ PRACTICE_DEBIT_NOTICE = (
 COPY_LABEL = "Original for Recipient"
 # CGST Rule 48(1): a goods invoice is prepared in triplicate, each copy marked (#454). A document's PDF carries
 # every copy in `copies`, in this order; each copy is its own page set with its own "Page x of y" (handler.render_pdfs).
-COPY_LABELS = ("Original for Recipient", "Duplicate for Transporter", "Triplicate for Supplier")
+# The transporter's copy is last (#776, D-172); the rule fixes each copy's words, not the order of the pages.
+COPY_LABELS = ("Original for Recipient", "Triplicate for Supplier", "Duplicate for Transporter")
 NOTE_COPY_LABELS = ("Original for Recipient", "Duplicate for Supplier")
 
 # The @page footer strings are fixed text here, never input: CSS content is not escaped by `_t`.

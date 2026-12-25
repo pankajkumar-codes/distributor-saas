@@ -22,13 +22,13 @@ from renderer import document_template, template
 
 from test_document_template import CANCELLED, NOTE, doc, full_doc
 
-INVOICE_COPIES = ["Original for Recipient", "Duplicate for Transporter", "Triplicate for Supplier"]
+INVOICE_COPIES = ["Original for Recipient", "Triplicate for Supplier", "Duplicate for Transporter"]
 NOTE_COPIES = ["Original for Recipient", "Duplicate for Supplier"]
 
-GOLDEN = {  # sha256 of the page sets joined by NUL, retaken for the #759 layout
+GOLDEN = {  # sha256 of the page sets joined by NUL, retaken for the #759 layout; live_invoice_copies again for #776
     "practice_invoice": (lambda: full_doc(), "13eb9d5d1e3d4e4fe5104e491bbefc9e9753a512dd6e69bbc04f25f716a648ca"),
     "live_invoice_copies": (lambda: full_doc(practice=False, copies=INVOICE_COPIES),
-                            "2ddf2ea8c6d5466413b71e7f8639faf0763dc271d0744c706ed51ead20547795"),
+                            "16ea3cd16640680830e9727185bded722b78f64786e4797687eed22c74abaca1"),
     "credit_note": (lambda: full_doc(note=NOTE, copies=NOTE_COPIES),
                     "84d3f839c826ea5ac1a72ab991a0ba7af0862c29fcfc608ccd8de659a1f80a64"),
     "debit_note_live": (lambda: full_doc(practice=False, note={**NOTE, "kind": "debit_note"}),
