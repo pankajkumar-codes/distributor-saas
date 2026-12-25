@@ -15,7 +15,8 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
-import { MAX_H, MAX_W, fileToImage, prepareSignature } from "./signatureImage";
+import { PictureChoice } from "./PictureChoice";
+import { MAX_H, MAX_W, fileToImage, prepareSignature, type Ready } from "./signatureImage";
 import { FilePicker } from "../../kit/FilePicker";
 import { pictureProblem } from "../../kit/limits";
 
@@ -98,7 +99,8 @@ export function SignaturePage() {
   const [replacing, setReplacing] = useState(false);
   const [drawn, setDrawn] = useState(false);
   const [padKey, setPadKey] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Ready | null>(null);
+  const [keepOriginal, setKeepOriginal] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const done = (out: SignatureOut) => {
@@ -141,7 +143,7 @@ export function SignaturePage() {
   const submit = () => {
     setProblem(null);
     if (mode === "upload") {
-      if (picked) save.mutate(picked);
+      if (picked) save.mutate((keepOriginal && picked.original) || picked.image);
       return;
     }
     const pad = document.getElementById("signature-pad") as HTMLCanvasElement | null;
@@ -153,13 +155,14 @@ export function SignaturePage() {
   const pick = async (file: File | undefined) => {
     setProblem(null);
     setPicked(null);
+    setKeepOriginal(false);
     if (!file) return;
     // #738: type, size and pixel count first, so a huge photo is never drawn in the browser.
     const wrong = await pictureProblem(file, "signature");
     if (wrong) return setProblem(wrong);
-    // #760: margins trimmed, a photo refused, the shape fitted; the words say what to change.
+    // #760, D-173: the paper removed, a photo refused, the shape fitted; the words say what to change.
     const ready = await fileToImage(file);
-    if ("image" in ready) setPicked(ready.image);
+    if ("image" in ready) setPicked(ready);
     else setProblem(ready.problem);
   };
 
@@ -239,14 +242,10 @@ export function SignaturePage() {
                     <FilePicker id="signature-file" accept="image/png,image/jpeg" onChange={(e) => void pick(e.target.files?.[0])} />
                   </div>
                   <p className="hint">
-                    Sign in dark ink on plain white paper, take a photo and crop it close around the signature. Under 5 MB; we trim the
-                    empty edges and shrink it to fit the signature space.
+                    Sign in dark ink on plain white paper and take a photo with only the paper around it. Under 5 MB. We remove the paper
+                    and shadows, trim the empty edges and shrink it to fit the signature space. You see the result before you save.
                   </p>
-                  {picked && (
-                    <div className="sig-box">
-                      <img src={picked} alt="The picture you chose" />
-                    </div>
-                  )}
+                  {picked && <PictureChoice ready={picked} keep={keepOriginal} onKeep={setKeepOriginal} what="signature" />}
                 </>
               )}
               {problem && <Banner tone="error">{problem}</Banner>}

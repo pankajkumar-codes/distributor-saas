@@ -9,7 +9,8 @@ there it should be same as now."
 - **Settings > Invoice signature** (a link in the "Invoices and payments" tile), shown only while the feature is switched on.
   Mock: `team/design/esignature-601-mock.png` in the project files.
 - **Add a signature:** *Draw* (a signing pad for a mouse, a finger on Android or a stylus) or *Upload a picture* (PNG or
-  JPG; a photo of a signature on white paper, cropped close). Save, or Clear and draw again.
+  JPG; a photo of a signature on white paper). An upload shows the ink alone beside the original, and the person picks one
+  (D-173). Save, or Clear and draw again.
 - **Saved:** the signature, the date saved, *Replace* and *Remove*. Owners and admins change it; billing and CA members see
   it read-only. Support staff do not see the page.
 - The page says that the signature prints on documents issued from now on and that documents already issued keep what
@@ -35,7 +36,8 @@ The finalized document PDF's signatory block (D-112) is `For <seller>`, a 12 mm 
    at most 50 KB, between 16 x 8 and 800 x 300 pixels, and 2 to 8 times as wide as tall, read from the file's header
    (#760). A signature saved under the older, larger limits still prints. The renderer checks type, base64 and
    size again before using it. The web page takes a file up to 5 MB, refuses one that looks like a photo (not on
-   light paper, or mostly not paper; only the browser checks this), trims the empty margins, widens a short one to 2:1 and
+   light paper, or mostly not paper; only the browser checks this), removes the paper and its shadows
+   (`cleanPicture.ts`, D-173; the original is offered too), trims the empty margins, widens a short one to 2:1 and
    redraws it on a canvas no larger than 600 x 200, which drops camera details and other hidden data; only that is sent.
 4. **Per business and in India.** `business.signatures`, insert-only (an upload or a removal is a new row), row-level
    security per business, in the app's PostgreSQL in AWS Mumbai (D-094). Audit rows record the type and size only.
