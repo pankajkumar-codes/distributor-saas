@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from .conftest import PG_ADMIN_URL, new_business, scalar
-from .test_purchases_postgres import SUPPLIER, confirm_body, invoice, shop  # noqa: F401  (shop is a fixture)
+from .test_purchases_postgres import SUPPLIER, confirm_body, invoice, item, line, shop  # noqa: F401  (shop is a fixture)
 from .test_uploads_postgres import get, post
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture shop needs)
 from .test_purchase_sections_postgres import read_as
@@ -91,3 +91,27 @@ def test_notes_are_scoped_to_the_business_and_insert_only(shop):  # noqa: F811
         with pg.owner.begin() as c:
             c.execute(text("update imports.purchase_notes set cgst = 0"))
     assert SUPPLIER
+
+
+def test_confirmed_bills_sort_by_every_column_and_page(shop):  # noqa: F811  (#796)
+    pg, biz, _ = shop
+    (a,) = read_as(shop, "a.pdf", invoice("G-1"), "resale")
+    (b,) = read_as(shop, "b.pdf", invoice("G-2"), "resale")
+    bodies = [confirm_body(a), confirm_body(b)]
+    bodies[0].update(doc_number="b-20", doc_date="2026-07-03")
+    bodies[1].update(doc_number="A-10", doc_date="2026-07-05")
+    bodies[1]["lines"] = [line(b["lines"][0]["id"], "TEE-9"), {**bodies[1]["lines"][1], "new_item": item("TEE-8"), "taxable_value": "50.00",
+                                                                 "cgst": "4.50", "sgst": "4.50"}]
+    for d, body in zip((a, b), bodies, strict=True):
+        r = post(pg, f"/api/v1/b/{biz}/purchase-drafts/{d['id']}/confirm", body)
+        assert r.status_code == 201, r.text
+
+    def numbers(query):
+        return [i["doc_number"] for i in get(pg, f"/api/v1/b/{biz}/purchase-invoices?{query}").json()["invoices"]]
+
+    assert numbers("") == ["A-10", "b-20"]  # newest bill date first
+    assert (numbers("sort=number"), numbers("sort=-number")) == (["A-10", "b-20"], ["b-20", "A-10"])
+    assert (numbers("sort=date"), numbers("sort=-date")) == (["b-20", "A-10"], ["A-10", "b-20"])
+    assert (numbers("sort=tax"), numbers("sort=-tax")) == (["A-10", "b-20"], ["b-20", "A-10"])
+    assert numbers("sort=tax&limit=1&offset=1") == ["b-20"]
+    assert get(pg, f"/api/v1/b/{biz}/purchase-invoices?sort=supplier").status_code == 422

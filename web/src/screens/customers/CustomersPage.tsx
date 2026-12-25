@@ -15,12 +15,20 @@ import { NotFound } from "../../kit/NotFound";
 import { PageHead, SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
 import { TopBar } from "../../kit/TopBar";
-import { ROWS_PER_PAGE, useUrlPage, useUrlSearch } from "../../kit/lists";
+import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
+import { useUrlPage, useUrlSearch, useUrlSort } from "../../kit/lists";
 import { Loading } from "../../kit/Loading";
 
 type Page = components["schemas"]["CustomerPageOut"];
 type Status = "active" | "archived" | "all";
 
+const SORTS = [
+  { key: "name", label: "Customer" },
+  { key: "gstin", label: "GSTIN" },
+  { key: "state", label: "Billing state" },
+  { key: "credit_days", label: "Credit days" },
+] as const;
+const SORT_KEYS = SORTS.map((s) => s.key);
 const STATUSES: { value: Status; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "archived", label: "Archived" },
@@ -28,7 +36,7 @@ const STATUSES: { value: Status; label: string }[] = [
 ];
 
 /**
- * M9 list (LLD-3 §6.2) in the v16 Ledger look: search, status chips and pages of five, so the
+ * M9 list (LLD-3 §6.2) in the v16 Ledger look: search, status chips and sortable pages, so the
  * screen never scrolls. Status, search and page live in the URL. GSTINs and warnings are shown
  * as the server sends them: the web applies no GST rule here.
  */
@@ -41,7 +49,9 @@ export function CustomersPage() {
   const added = (useLocation().state as { added?: string } | null)?.added;
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "active") as Status;
   const { search, setSearch, q } = useUrlSearch(params, setParams);
-  const { page, setPage } = useUrlPage(params, setParams);
+  const { page, setPage, per, setPer } = useUrlPage(params, setParams);
+  const sorting = useUrlSort(params, setParams, SORT_KEYS, "name");
+  const { sort } = sorting;
 
   const setStatus = (value: Status) =>
     setParams((prev) => {
@@ -53,13 +63,13 @@ export function CustomersPage() {
     });
 
   const list = useQuery<Page, ApiError>({
-    queryKey: ["b", businessId, "customers", { status, q, page }],
+    queryKey: ["b", businessId, "customers", { status, q, page, per, sort }],
     queryFn: () =>
       call(() =>
         api.GET("/api/v1/b/{business_id}/customers", {
           params: {
             path: { business_id: businessId },
-            query: { status, q: q || undefined, limit: ROWS_PER_PAGE, offset: page * ROWS_PER_PAGE },
+            query: { status, q: q || undefined, sort, limit: per, offset: page * per },
           },
         }),
       ),
@@ -101,7 +111,7 @@ export function CustomersPage() {
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
-      <main className="page page-wide">
+      <main className="page page-wide list-page">
         <PageHead crumbs={[{ label: "Sell" }, { label: "Customers" }]} title="Customers" count={status === "active" && !q ? list.data?.rows : undefined}>
           {canEdit && (
             <Link className="btn btn-primary" to={`/b/${businessId}/customers/new`}>
@@ -135,6 +145,7 @@ export function CustomersPage() {
           <section className="panel" aria-labelledby="customers-h">
             <div className="panel-h">
               <h2 id="customers-h">{status === "active" ? "All customers" : status === "archived" ? "Archived customers" : "Active and archived"}</h2>
+              {items.length > 0 && <SortSelect options={SORTS} state={sorting} />}
             </div>
             {items.length === 0 && page === 0 && !q && status === "active" ? (
               <EmptyState title="No customers yet" action={canEdit ? { to: `/b/${businessId}/customers/new`, label: "Add your first customer" } : undefined}>
@@ -143,16 +154,14 @@ export function CustomersPage() {
             ) : items.length === 0 ? (
               <p className="empty">{page > 0 ? "No more customers." : "No customers match."}</p>
             ) : (
-              <div className="tablewrap">
+              <ListScroll at={`${status} ${q} ${page} ${per} ${sort}`}>
                 <table className="ltable">
                   <thead>
                     <tr>
-                      <th scope="col">Customer</th>
-                      <th scope="col">GSTIN</th>
-                      <th scope="col">Billing state</th>
-                      <th scope="col" className="r">
-                        Credit days
-                      </th>
+                      <SortTh column="name" state={sorting}>Customer</SortTh>
+                      <SortTh column="gstin" state={sorting}>GSTIN</SortTh>
+                      <SortTh column="state" state={sorting}>Billing state</SortTh>
+                      <SortTh column="credit_days" state={sorting} right>Credit days</SortTh>
                     </tr>
                   </thead>
                   <tbody>
@@ -179,10 +188,10 @@ export function CustomersPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ListScroll>
             )}
-            {(page > 0 || list.data.has_more) && (
-              <Pager page={page} size={ROWS_PER_PAGE} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="customers" onPage={setPage} />
+            {(page > 0 || items.length > 0) && (
+              <Pager page={page} size={per} onSize={setPer} shown={items.length} total={list.data.rows} hasMore={list.data.has_more} noun="customers" onPage={setPage} />
             )}
           </section>
         )}

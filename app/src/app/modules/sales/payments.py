@@ -179,6 +179,17 @@ class InvoiceMoney:
         return max((today - self.due_on).days, 0) if self.balance > 0 else 0
 
 
+# InvoiceMoney's status as an order for the Issued invoices list (#796), most pressing first: overdue, unpaid, part paid,
+# overpaid, paid; null for a note or a cancelled invoice, which show no status. Correlated to the outer query's `d`; binds :b and :today. The same rules as status() and
+# overdue_days() below; a test holds the two together.
+STATUS_RANK = f"""(select case when m.cancelled then null
+        when m.balance < 0 then 4 when m.balance = 0 then 5
+        when :today > m.due_on then 1 when m.received > 0 then 3 else 2 end
+   from (select i.cancelled, i.received, coalesce(i.due_date, i.doc_date) as due_on,
+                i.doc_total + i.debited - i.credited - i.received as balance
+         from (select d.id as doc_id) k, lateral ({_INVOICES} and d.id = k.doc_id) i) m)"""
+
+
 def _money(row) -> InvoiceMoney:
     return InvoiceMoney(
         id=row.id, doc_number=row.doc_number, doc_date=row.doc_date, due_on=row.due_date or row.doc_date,
@@ -352,9 +363,16 @@ def open_invoices(tx, business_id: uuid.UUID) -> list[InvoiceMoney]:
     return sorted(found, key=lambda m: (m.due_on, m.doc_date, m.doc_number))
 
 
-def receivables(tx, business_id: uuid.UUID, today: date) -> dict:
+# What Money owed can be sorted by (#796), as the screen shows it.
+_OWED_SORTS = {"customer": lambda c: (c["name"] or "Cash sales").lower(), "open_invoices": lambda c: c["open_invoices"],
+               "overdue": lambda c: (c["oldest_overdue_days"], c["overdue"]), "owed": lambda c: c["owed"]}
+
+
+def receivables(tx, business_id: uuid.UUID, today: date, *, sort: str | None = None, limit: int | None = None,
+                offset: int = 0) -> dict:
     """Totals, age buckets and one row per customer with a balance due (O-2). Cash sales with no customer are one row.
-    Rows: most overdue first, then the most owed."""
+    Rows: most overdue first, then the most owed, or by `sort`. `limit` and `offset` pick a page of the rows only; the
+    totals, buckets and `customer_count` always cover every customer."""
     buckets = dict.fromkeys(AGE_BUCKETS, ZERO)
     customers: dict[uuid.UUID | None, dict] = {}
     total = overdue = ZERO
@@ -381,9 +399,14 @@ def receivables(tx, business_id: uuid.UUID, today: date) -> dict:
         for k, c in customers.items():
             if k in names:
                 c["name"], c["gstin"] = names[k]
-    rows = sorted(customers.values(), key=lambda c: (-c["oldest_overdue_days"], -c["owed"], c["name"] or ""))
+    rows = sorted(customers.values(), key=lambda c: (-c["oldest_overdue_days"], -c["owed"], c["name"] or "",
+                                                       str(c["customer_id"])))
+    if sort is not None:  # a stable sort: equal values keep the usual order, in both directions
+        rows.sort(key=_OWED_SORTS[sort.lstrip("-")], reverse=sort.startswith("-"))
+    page = rows[offset:] if limit is None else rows[offset:offset + limit]
     return {"today": today, "total": total, "overdue": overdue, "open_invoices": len(invoices),
-            "overdue_invoices": overdue_count, "buckets": buckets, "customers": rows}
+            "overdue_invoices": overdue_count, "buckets": buckets,
+            "customers": page, "customer_count": len(rows), "has_more": offset + len(page) < len(rows)}
 
 
 def customer_invoices(tx, business_id: uuid.UUID, customer_id: uuid.UUID | None, today: date) -> list[InvoiceMoney]:

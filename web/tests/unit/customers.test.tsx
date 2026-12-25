@@ -102,7 +102,7 @@ describe("the customers list", () => {
     expect(within(asha).getByText("Maharashtra")).toBeInTheDocument();
     expect(within(asha).getByText("Billing state differs from the GSTIN's state")).toBeInTheDocument();
     expect(within(asha).getByText("Archived")).toBeInTheDocument();
-    expect(queries()[0]).toEqual({ status: "active", limit: "5", offset: "0" });
+    expect(queries()[0]).toEqual({ status: "active", limit: "25", offset: "0" });
   });
 
   it("asks the server for each tab and keeps it in the URL", async () => {
@@ -136,7 +136,7 @@ describe("the customers list", () => {
     expect(screen.getByLabelText("Search by name or GSTIN")).toHaveValue("asha");
   });
 
-  it("pages five at a time with Previous and Next, and keeps the page in the URL", async () => {
+  it("pages 25 at a time with Previous and Next, and keeps the page in the URL", async () => {
     server.reply(LIST, page([customer()], true), page([customer({ id: "c-2", name: "Asha Stores" })]));
     open();
     await screen.findByText("Sharma Traders");
@@ -144,9 +144,22 @@ describe("the customers list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Asha Stores")).toBeInTheDocument();
     expect(screen.queryByText("Sharma Traders")).toBeNull();
-    expect(queries()[1]).toMatchObject({ limit: "5", offset: "5" });
+    expect(queries()[1]).toMatchObject({ limit: "25", offset: "25" });
     expect(window.location.search).toBe("?page=2");
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("shows its usual order on the Customer heading and sorts by the others from page 1 (#796)", async () => {
+    server.reply(LIST, ...Array.from({ length: 4 }, () => page([customer()], true)));
+    open("/b/b-1/customers?page=2");
+    await screen.findByText("Sharma Traders");
+    expect(screen.getByRole("columnheader", { name: "Customer" })).toHaveAttribute("aria-sort", "ascending");
+    fireEvent.click(screen.getByRole("button", { name: "Customer" }));
+    await vi.waitFor(() => expect(queries()[1]).toMatchObject({ sort: "-name", offset: "0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Billing state" }));
+    await vi.waitFor(() => expect(queries()[2]).toMatchObject({ sort: "state" }));
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "-credit_days" } }); // the phone's box
+    await vi.waitFor(() => expect(queries()[3]).toMatchObject({ sort: "-credit_days" }));
   });
 
   it("puts the URL's search back in the box when the URL changes, as on Back", async () => {

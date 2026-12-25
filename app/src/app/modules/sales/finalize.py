@@ -32,6 +32,7 @@ from app.modules.refdata import RefdataMissing, first_valid_from, value_on
 from platform_common import audit
 from platform_common.errors import AppError, Deny, Invalid
 from platform_common.ids import uuid7
+from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
 from . import drafts, payments
@@ -155,11 +156,18 @@ def get_document(uow: UnitOfWork, document_id: uuid.UUID) -> dict:
     return dict(row)
 
 
-def list_documents(uow: UnitOfWork, limit: int, offset: int, q: str | None = None) -> tuple[list[dict], bool]:
-    """This business's finalized documents, newest first. `q` matches part of the number or the
+# What the list can be sorted by (#796), as the screen shows it: a credit note's total is shown with a minus.
+_SORTS = {"number": "lower(d.doc_number)", "date": "d.doc_date", "buyer": "lower(d.counterparty_name)",
+          "total": "case when d.kind = 'credit_note' then -d.doc_total else d.doc_total end",
+          "payment": payments.STATUS_RANK}
+
+
+def list_documents(uow: UnitOfWork, limit: int, offset: int, q: str | None = None, *, today: date,
+                   sort: str | None = None) -> tuple[list[dict], bool]:
+    """This business's finalized documents, newest first or by `sort`. `q` matches part of the number or the
     buyer's name, or the start of the buyer's GSTIN; the business filter is always applied."""
     where = ["business_id = :b"]
-    params: dict = {"b": _business(uow), "n": limit + 1, "o": offset}
+    params: dict = {"b": _business(uow), "n": limit + 1, "o": offset, "today": today}
     if q and q.strip():
         needle = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         where.append("(doc_number ilike :frag or counterparty_name ilike :frag or counterparty_gstin like :prefix)")
@@ -167,7 +175,7 @@ def list_documents(uow: UnitOfWork, limit: int, offset: int, q: str | None = Non
     rows = (
         uow.tx.execute(
             text(f"select {_DOCUMENT_COLUMNS} from sales.documents d where {' and '.join(where)}"
-                 " order by finalized_at desc, id desc limit :n offset :o"),
+                 f" order by {order_by(sort, _SORTS, 'd.finalized_at desc, d.id desc')} limit :n offset :o"),
             params,
         )
         .mappings()

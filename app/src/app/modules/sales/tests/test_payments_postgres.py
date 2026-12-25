@@ -6,6 +6,7 @@ Made-up data. Skipped unless PG_ADMIN_URL points at a disposable server.
 import threading
 import uuid
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import text
@@ -303,6 +304,75 @@ def test_money_owed_by_customer_with_age_buckets(on):
     stranger = pg.client.get(f"/api/v1/b/{biz}/receivables/invoices", params={"customer_id": str(uuid.uuid4())},
                              headers=as_user("alice"))
     assert stranger.status_code == 404
+
+
+def test_issued_invoices_sort_by_every_column_and_payment_order_matches_the_status_shown(on):  # #796
+    """The database's order for Payment must agree with the status worked out for each row, before and after the due
+    date; a credit note shows a minus total and no payment status."""
+    from app import api as app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+
+    pg, biz, other = on
+    docs = [invoice(pg, biz, qty="1", price=p) for p in ("100", "20", "300", "9")]
+    assert pay(pg, biz, docs[1]["id"], "23.60").status_code == 201  # paid
+    assert pay(pg, biz, docs[2]["id"], "1.00").status_code == 201  # part paid
+    assert cancel(pg, biz, docs[3]["id"], MISTAKE).status_code == 200
+    line = state(pg, biz, docs[0]["id"]).json()["lines"][0]["original_line_id"]
+    credited = note(pg, biz, docs[0]["id"], {**by_value(line, "10.00"), "reason": "discount"})
+    assert credited.status_code in (200, 201), credited.text
+    assert fin(pg, other, ready_draft(pg, other, sub="bob"), sub="bob").status_code == 200  # never in Alice's list
+
+    def rows(sort=None):
+        r = pg.client.get(f"/api/v1/b/{biz}/documents", params={"sort": sort} if sort else {}, headers=as_user("alice"))
+        assert r.status_code == 200, r.text
+        return r.json()["documents"]
+
+    signed = [Decimal(d["doc_total"]) * (-1 if d["kind"] == "credit_note" else 1) for d in rows("total")]
+    assert signed == sorted(signed) and signed[0] < 0 and len(signed) == len(rows()) == 5
+    assert [d["id"] for d in rows("-total")][0] == docs[2]["id"]
+    numbers = [d["doc_number"].lower() for d in rows("number")]
+    assert numbers == sorted(numbers) and [d["doc_number"].lower() for d in rows("-number")] == numbers[::-1]
+    assert [d["doc_date"] for d in rows("-date")] == sorted((d["doc_date"] for d in rows()), reverse=True)
+    buyers = [d["counterparty_name"].lower() for d in rows("buyer")]
+    assert buyers == sorted(buyers)
+
+    rank = {"overdue": 1, "unpaid": 2, "part_paid": 3, "overpaid": 4, "paid": 5}
+
+    def shown(sort):
+        return [rank.get(d["payment_status"], 9) for d in rows(sort)]
+
+    assert shown("payment") == [2, 3, 5, 9, 9]
+    assert shown("-payment") == [5, 3, 2, 9, 9]
+    later = date.fromisoformat(docs[0]["doc_date"]) + timedelta(days=200)
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(later.year, later.month, later.day,
+                                                                                12, 0, tzinfo=IST))
+    assert shown("payment") == [1, 1, 5, 9, 9]
+
+
+def test_money_owed_pages_and_sorts_while_the_totals_cover_everyone(on):  # #796
+    pg, biz, _ = on
+    for price in ("100", "300", "200"):  # each invoice has its own customer
+        invoice(pg, biz, qty="1", price=price)
+
+    def owed(**params):
+        r = pg.client.get(f"/api/v1/b/{biz}/receivables", params=params, headers=as_user("alice"))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    every = owed()
+    assert [c["owed"] for c in every["customers"]] == ["354.00", "236.00", "118.00"]
+    assert (every["customer_count"], every["has_more"]) == (3, False)
+    assert [c["owed"] for c in owed(sort="owed")["customers"]] == ["118.00", "236.00", "354.00"]
+    second = owed(sort="owed", limit=2, offset=2)
+    assert [c["owed"] for c in second["customers"]] == ["354.00"]
+    assert (second["customer_count"], second["has_more"], owed(limit=2)["has_more"]) == (3, False, True)
+    for k in ("total", "overdue", "open_invoices", "overdue_invoices", "buckets"):
+        assert second[k] == every[k]  # never the page alone
+    for key in ("customer", "open_invoices", "overdue"):  # all equal here: the usual order stays, both ways
+        for sort in (key, f"-{key}"):
+            assert [c["owed"] for c in owed(sort=sort)["customers"]] == ["354.00", "236.00", "118.00"]
+    r = pg.client.get(f"/api/v1/b/{biz}/receivables", params={"sort": "gstin"}, headers=as_user("alice"))
+    assert r.status_code == 422
 
 
 def test_upi_settings_are_checked_and_new_invoices_carry_the_qr(on):

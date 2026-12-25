@@ -8,6 +8,9 @@ import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
+import { Pager } from "../../kit/Pager";
+import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
+import { useUrlPage, useUrlSort } from "../../kit/lists";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
@@ -20,6 +23,12 @@ import { Loading } from "../../kit/Loading";
 import { useGstr2bAvailable } from "../gstr2b/useGstr2b";
 import { FilePicker } from "../../kit/FilePicker";
 
+const SORTS = [
+  { key: "number", label: "Invoice" },
+  { key: "date", label: "Date" },
+  { key: "tax", label: "Tax" },
+] as const;
+const SORT_KEYS = SORTS.map((s) => s.key);
 const PURPOSES: Purpose[] = ["resale", "business_use"];
 const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
   resale: {
@@ -71,6 +80,7 @@ export function PurchasesPage() {
       const out = new URLSearchParams(prev);
       if (i === 1) out.set("section", "business_use");
       else out.delete("section");
+      out.delete("page"); // the other section has its own pages
       return out;
     }, { replace: true });
 
@@ -112,7 +122,12 @@ export function PurchasesPage() {
 function Section({ businessId, purpose, mayUpload }: { businessId: string; purpose: Purpose; mayUpload: boolean }) {
   const files = usePurchaseFiles(businessId, purpose);
   const drafts = useOpenDrafts(businessId, purpose);
-  const confirmed = useConfirmedPurchases(businessId, purpose);
+  const [params, setParams] = useSearchParams();
+  const { page, setPage, per, setPer } = useUrlPage(params, setParams);
+  const sorting = useUrlSort(params, setParams, SORT_KEYS, "-date");
+  const { sort } = sorting;
+  const confirmed = useConfirmedPurchases(businessId, purpose, { page, per, sort });
+  const bills = confirmed.data?.invoices ?? [];
   const send = useSendPurchaseFile(businessId, purpose);
   const [pickProblem, setPickProblem] = useState<string>();
   // #738: an empty or too-big file is refused here, before anything is sent; the server checks again.
@@ -225,28 +240,28 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
         <section className="panel" aria-labelledby={`confirmed-${purpose}`}>
           <div className="panel-h">
             <h2 id={`confirmed-${purpose}`}>Confirmed</h2>
+            {bills.length > 0 && <SortSelect options={SORTS} state={sorting} />}
           </div>
           {confirmed.isPending && <Loading query={confirmed} />}
           {confirmed.error && <Banner tone="error">{errorText(confirmed.error)}</Banner>}
-          {confirmed.data?.length === 0 && (
+          {confirmed.data && bills.length === 0 && page === 0 && (
             <EmptyState title={purpose === "resale" ? "No bills confirmed yet" : "No setup or business-use bills confirmed yet"}>
               Check a bill above and confirm it, and it moves here.
             </EmptyState>
           )}
-          {!!confirmed.data?.length && (
-            <div className="scrollpanel short" tabIndex={0} role="region" aria-label="Confirmed bills">
+          {confirmed.data && bills.length === 0 && page > 0 && <p className="empty">No more bills.</p>}
+          {bills.length > 0 && (
+            <ListScroll at={`${page} ${per} ${sort}`}>
               <table className="ltable">
                 <thead>
                   <tr>
-                    <th scope="col">Invoice</th>
-                    <th scope="col">Date</th>
-                    <th scope="col" className="r">
-                      Tax
-                    </th>
+                    <SortTh column="number" state={sorting}>Invoice</SortTh>
+                    <SortTh column="date" state={sorting}>Date</SortTh>
+                    <SortTh column="tax" state={sorting} right>Tax</SortTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {confirmed.data.map((c) => (
+                  {bills.map((c) => (
                     <tr key={c.review_id}>
                       <td>
                         <Link className="pname num" to={`/b/${businessId}/purchase-invoices/${c.review_id}`}>
@@ -264,7 +279,10 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ListScroll>
+          )}
+          {(bills.length > 0 || page > 0) && confirmed.data && (
+            <Pager page={page} size={per} onSize={setPer} shown={bills.length} hasMore={confirmed.data.has_more} noun="bills" onPage={setPage} />
           )}
         </section>
       </div>

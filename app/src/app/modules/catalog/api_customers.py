@@ -103,11 +103,15 @@ def _out(c: customers.Customer) -> dict:
 @router.get("/b/{business_id}/customers", response_model=CustomerPageOut, dependencies=VIEW)
 def list_customers(
     uow: BusinessUoW,
+    clock: Annotated[Clock, Depends(get_clock)],
     page: Annotated[PageParams, Depends(page_params)],
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: Literal["active", "archived", "all"] = "active",
+    sort: Literal["name", "-name", "gstin", "-gstin", "state", "-state", "credit_days", "-credit_days"] | None = None,
 ):
-    items, more = customers.search(uow, q=q, status=status, limit=page.limit, offset=page.offset)
+    """By name, or by one column over the whole list (`-` for descending); empty values come last both ways (#796)."""
+    items, more = customers.search(uow, q=q, status=status, limit=page.limit, offset=page.offset,
+                                  today=clock.today(), sort=sort)
     return {"items": [_out(c) for c in items], "has_more": more, "rows": customers.count(uow, q=q, status=status)}
 
 

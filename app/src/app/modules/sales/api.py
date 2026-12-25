@@ -23,7 +23,7 @@ from platform_common.clock import Clock, get_clock
 from platform_common.etag import if_match_version, set_etag
 from platform_common.idempotency import run_once
 from platform_common.errors import Deny, Invalid
-from platform_common.paging import DEFAULT_LIMIT, MAX_LIMIT, PageParams, page_params
+from platform_common.paging import DEFAULT_LIMIT, MAX_LIMIT, MAX_OFFSET, PageParams, page_params
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
@@ -287,6 +287,10 @@ def _etag(response: Response, d: dict) -> dict:
     return d
 
 
+DraftSort = Literal["buyer", "-buyer", "doc_date", "-doc_date", "status", "-status", "updated_at", "-updated_at",
+                    "total", "-total"]
+
+
 @router.get("/b/{business_id}/drafts", response_model=DraftPageOut, dependencies=EDIT)
 def list_drafts(
     uow: BusinessUoW,
@@ -295,15 +299,20 @@ def list_drafts(
     ready: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+    sort: DraftSort | None = None,
 ):
-    """Open drafts, most recently saved first, with each one's total and readiness as of
-    its last save. A cursor, not an offset: saving a draft moves it to the top, and an offset
-    would then show a row twice or skip one."""
+    """Open drafts, most recently saved first or by one column over the whole list (`-` for descending, empty values
+    last both ways, #796), with each one's total and readiness as of its last save.
+    Page with `offset`, or, in the usual order, with `cursor`: saving a draft moves it to the top, and only a cursor
+    never shows a row twice or skips one then."""
+    if cursor is not None and (sort is not None or offset):
+        raise Invalid("cursor_with_sort", "Use a cursor on its own, without sort or offset", field="cursor")
     after = None if cursor is None else _decode_cursor(cursor)
-    items, more = drafts.search(uow, kind=kind, q=q, ready=ready, limit=limit, after=after)
+    items, more = drafts.search(uow, kind=kind, q=q, ready=ready, limit=limit, after=after, offset=offset, sort=sort)
     last = items[-1] if items else None
     return {"items": [_out(d) for d in items], "has_more": more,
-            "next_cursor": _encode_cursor(last["updated_at"], last["id"]) if more and last else None}
+            "next_cursor": _encode_cursor(last["updated_at"], last["id"]) if more and last and sort is None else None}
 
 
 @router.post("/b/{business_id}/drafts", status_code=http.HTTP_201_CREATED, response_model=DraftOut, dependencies=EDIT)
@@ -605,17 +614,23 @@ class DocumentsOut(BaseModel):
     has_more: bool
 
 
+DocumentSort = Literal["number", "-number", "date", "-date", "buyer", "-buyer", "total", "-total", "payment",
+                       "-payment"]
+
+
 @router.get("/b/{business_id}/documents", response_model=DocumentsOut, dependencies=VIEW)
 def list_documents(
     uow: BusinessUoW,
     page: Annotated[PageParams, Depends(page_params)],
     clock: Annotated[Clock, Depends(get_clock)],
     q: Annotated[str | None, Query(max_length=100)] = None,
+    sort: DocumentSort | None = None,
 ):
-    """The business's finalized documents, newest first (practice ones included, each says `is_practice`). Read-only.
+    """The business's finalized documents, newest first or by one column over the whole list (`-` for descending, empty
+    values last both ways, #796) (practice ones included, each says `is_practice`). Read-only.
     `q` narrows them to a number or buyer name containing it, or a buyer GSTIN starting with it."""
-    found, more = finalize.list_documents(uow, page.limit, page.offset, q)
     today = clock.today()
+    found, more = finalize.list_documents(uow, page.limit, page.offset, q, today=today, sort=sort)
     statuses = (payments.payment_statuses(uow.tx, uow.principal.business_id, [d["id"] for d in found], today)
                 if payments.enabled(uow.tx, today) else {})
     return {"documents": [{**_document(d), "payment_status": statuses.get(d["id"])} for d in found], "has_more": more}
