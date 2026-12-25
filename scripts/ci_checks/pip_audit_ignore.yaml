@@ -6,9 +6,4 @@
 #   package: example-package
 #   reason: "No fixed version yet; we never call the affected function (example.parse_untrusted)."
 #   expires: 2027-01-31
-- id: GHSA-rr9w-vmjp-9cg9  # CVE-2026-137940, #764
-  package: pillow
-  reason: >-
-    No fixed version yet, and it can't reach our code: only ImageMath divide and modulo on a 32-bit integer image are
-    affected. Neither our code nor WeasyPrint uses ImageMath, and the renderer takes only PNG and JPEG.
-  expires: 2027-01-24
+[]
