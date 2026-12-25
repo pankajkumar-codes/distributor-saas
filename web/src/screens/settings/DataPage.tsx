@@ -9,6 +9,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -78,7 +79,7 @@ export function DataPage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

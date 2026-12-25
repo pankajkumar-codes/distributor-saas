@@ -28,7 +28,7 @@ export function CustomerOwedPage() {
   const open = useOpenInvoices(businessId, customerId, allowed && on);
   const [paying, setPaying] = useState<Invoice | null>(null);
   const [remind, setRemind] = useState(false);
-  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><p>Loading…</p></main>;
+  if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed || !on || open.error?.status === 404) return <NotFound />;
   const mayRecord = canMarkPaid(business!.role);
   const d = open.data;

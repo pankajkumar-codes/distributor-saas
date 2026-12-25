@@ -4,6 +4,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { SLOW_SERVER } from "../api/errors";
 import { Banner } from "../kit/Banner";
 import { Button } from "../kit/Button";
+import { Loading } from "../kit/Loading";
 
 import { onSessionChange, refreshSession, signedOutOnPurpose, type RefreshResult } from "./session";
 import { tokenStore } from "./tokenStore";
@@ -54,7 +55,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (status === "checking") {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }

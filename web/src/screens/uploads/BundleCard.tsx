@@ -6,6 +6,7 @@ import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
 import { FilePicker } from "../../kit/FilePicker";
+import { Loading } from "../../kit/Loading";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 type Props = { businessId: string; bundleId: string | null; onBundle: (id: string | null) => void };
@@ -44,7 +45,7 @@ export function BundleCard({ businessId, bundleId, onBundle }: Props) {
         <span className="hint">One zip with several reports: we sort them by what is inside, and read them only after you check the list.</span>
       </div>
       {!bundleId && <StartForm businessId={businessId} onBundle={onBundle} />}
-      {bundleId && bundle.isPending && <p className="pad" aria-busy="true">Loading…</p>}
+      {bundleId && bundle.isPending && <Loading rows={2} />}
       {bundleId && bundle.error && (
         <Banner tone="error">
           We couldn't load this zip. {errorText(bundle.error)}

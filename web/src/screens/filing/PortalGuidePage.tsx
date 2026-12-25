@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs } from "../../kit/Tabs";
@@ -27,7 +28,7 @@ export function PortalGuidePage() {
   if (businesses.isPending) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
@@ -36,7 +37,7 @@ export function PortalGuidePage() {
   if (loading) {
     return (
       <main className="page" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </main>
     );
   }
