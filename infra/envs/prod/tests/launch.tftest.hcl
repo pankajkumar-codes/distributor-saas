@@ -110,3 +110,27 @@ run "backups_cannot_be_switched_off" {
   }
   expect_failures = [var.db_backup_retention_days]
 }
+
+run "slow_api_answers_raise_an_alarm" {
+  command = plan
+  assert {
+    condition     = module.stack.api_p95_latency_alarm.extended_statistic == "p95" && module.stack.api_p95_latency_alarm.threshold == 3000
+    error_message = "An alarm watches the API's p95 answer time, over 3 seconds (#755)."
+  }
+  assert {
+    condition     = module.stack.api_p95_latency_alarm.datapoints_to_alarm == 3 && module.stack.api_p95_latency_alarm.evaluation_periods == 5
+    error_message = "One slow period never trips it: 3 of 5 five-minute periods."
+  }
+}
+
+run "every_database_function_has_a_statement_limit_and_json_logs" {
+  command = plan
+  assert {
+    condition     = module.stack.db_statement_timeouts == { api = "25000", retention = "896000", worker = "896000" }
+    error_message = "Each function that uses the database stops a statement 4 s before its own timeout; the API at 25 s (#753)."
+  }
+  assert {
+    condition     = alltrue([for f in module.stack.log_formats : f == "JSON"])
+    error_message = "Every function writes JSON log lines (#754)."
+  }
+}

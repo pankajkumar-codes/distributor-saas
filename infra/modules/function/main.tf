@@ -180,8 +180,23 @@ resource "aws_lambda_function" "this" {
     }
   }
 
+  # Item 29 (#753): a function that uses the database stops any one statement 4 seconds before its own timeout, so a
+  # stuck query ends with an error and frees the database instead of running on after Lambda has given up. The API
+  # (29 s) gets 25 s, under API Gateway's limit. platform_common.db reads it.
   environment {
-    variables = merge(var.db_user == "" ? {} : { DB_USER = var.db_user }, var.environment)
+    variables = merge(
+      var.db_user == "" ? {} : { DB_USER = var.db_user, DB_STATEMENT_TIMEOUT_MS = tostring((var.timeout_seconds - 4) * 1000) },
+      var.environment,
+    )
+  }
+
+  # Item 27 (#754): every log line as JSON (time, level, message, logger, request id), so Logs Insights can filter by
+  # level or request. Same log volume, no extra cost. logsafe.py still scrubs each record before it is written.
+  logging_config {
+    log_format            = "JSON"
+    log_group             = aws_cloudwatch_log_group.this.name
+    application_log_level = "INFO"
+    system_log_level      = "WARN"
   }
 
   depends_on = [aws_cloudwatch_log_group.this, aws_iam_role_policy_attachment.base]
@@ -207,3 +222,5 @@ output "function_arn" { value = aws_lambda_function.this.arn }
 output "invoke_arn" { value = aws_lambda_function.this.invoke_arn }
 output "source_code_hash" { value = aws_lambda_function.this.source_code_hash }
 output "role_name" { value = aws_iam_role.this.name }
+output "statement_timeout_ms" { value = lookup(aws_lambda_function.this.environment[0].variables, "DB_STATEMENT_TIMEOUT_MS", "") }
+output "log_format" { value = aws_lambda_function.this.logging_config[0].log_format }

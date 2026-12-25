@@ -103,6 +103,12 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
 
 ## Rollback
 
+- **Fastest (item 31, #756):** Actions > deploy > Run workflow, and put an earlier commit of `main` in the
+  "Roll back" box. Take it from the summary of the last green deploy run (every run names the commit it deployed;
+  a failed run's summary says the same steps). The plan, review and apply are the same as a normal deploy. Only a
+  commit already on `main` is accepted (`scripts/deploy/pick_commit.sh`). It puts back that commit's code, web files,
+  refdata values and feature switches; it never undoes a migration (they only go forward). Then revert the bad
+  change on `main` with a normal PR, so the next normal deploy does not bring it back.
 - **Web files:** revert the change on `main` (a normal PR), then deploy. The web bucket keeps old hashed files, so
   only `index.html` and the landing page change.
 - **Backend:** revert the change on `main` (`git revert`, a normal PR), then deploy. Migrations only go forward:
