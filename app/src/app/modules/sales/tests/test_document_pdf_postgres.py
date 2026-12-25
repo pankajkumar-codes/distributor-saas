@@ -17,7 +17,7 @@ from platform_common import jobs, render
 from platform_common.queue import FakeQueue, set_queue
 from platform_common.storage import LocalObjectStore, set_store
 
-from .conftest import PG_ADMIN_URL, new_business, seed_member
+from .conftest import PG_ADMIN_URL, new_business, seed_member, stock_on
 from .test_drafts_api_postgres import KOLKATA, create, draft_body, h, make_product
 from .test_finalize_postgres import fin, ready_draft, switch
 
@@ -31,6 +31,7 @@ def shop(pg, tmp_path):
     render.set_render_queue(render_q)
     set_store(store)
     biz = new_business(pg, "alice")
+    stock_on(pg, biz)  # #800: a reload reports the invoice's stock movements
     seed_member(pg, biz, "cathy", "ca")
     other = new_business(pg, "bob")
     switch(pg, True)

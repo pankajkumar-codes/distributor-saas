@@ -46,6 +46,7 @@ from app.modules.business.interface import (
     logo_for_print,
     series_setting,
     signature_for_print,
+    stock_since,
 )
 from app.modules.catalog.interface import record_credit_note_return, record_debit_note_out
 from app.modules.filing.interface import DocumentRef, target_return_instance
@@ -402,7 +403,8 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
                       field="reason")
     stock = body.get("stock_treatment")
     if reason == "goods_returned":
-        if stock not in STOCK_TREATMENTS:
+        # While the business doesn't track stock (#800) the choice can be left out: nothing goes back to stock anyway.
+        if stock not in STOCK_TREATMENTS and not (stock is None and stock_since(uow.tx) is None):
             raise Invalid("stock_treatment_required", "Say whether the returned goods go back to stock or are written"
                           " off", field="stock_treatment")
     elif stock is not None:

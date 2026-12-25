@@ -33,7 +33,7 @@ const PURPOSES: Purpose[] = ["resale", "business_use"];
 const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
   resale: {
     label: "Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)",
-    hint: "Confirming adds the products and their stock. A product you already have just gets the new quantity.",
+    hint: "Confirming adds the products. If you track stock, it also adds their quantity, and a product you already have just gets the new quantity.",
   },
   business_use: {
     label: "Choose a bill for your business's own use (PDF, JPG, PNG or HEIC)",

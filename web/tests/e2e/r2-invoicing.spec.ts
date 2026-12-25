@@ -36,6 +36,13 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await createDistributor(page);
   const businessId = page.url().match(/\/b\/([0-9a-f-]{36})\//)![1];
 
+  // Stock is off for every new business (#800): the owner turns it on in Settings.
+  await page.goto(`/b/${businessId}/settings/stock`);
+  await expect(page.getByRole("radio", { name: "Don't track stock" })).toBeChecked();
+  await page.getByRole("radio", { name: "Track stock" }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved. Stock is on.", { exact: false })).toBeVisible();
+
   // A customer to sell to.
   await page.goto(`/b/${businessId}/customers/new`);
   await page.getByLabel("Name", { exact: true }).fill("Asha Stores");
@@ -78,14 +85,18 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   expect((await confirmed).status()).toBe(201);
   await expect(page.getByText("Confirmed. 1 line added to your products and stock")).toBeVisible();
 
-  // The stock is there and the product still needs a selling price per 1 qty.
-  await page.goto(`/b/${businessId}/stock`);
+  // The stock is there on Products (#800) and the product still needs a selling price per 1 qty.
+  await page.goto(`/b/${businessId}/products`);
   const stockRow = page.getByRole("row").filter({ hasText: "Neem soap" });
   await expect(stockRow).toBeVisible({ timeout: 15_000 });
-  await expect(stockRow.getByText("10.000 NOS")).toBeVisible();
-  await page.getByLabel("Price per 1 NOS (excl. GST) for Neem soap").fill("80");
-  await page.getByRole("button", { name: "Save price" }).click();
-  await expect(stockRow.getByText("₹80.00")).toBeVisible();
+  await expect(stockRow.getByRole("link", { name: "10 NOS" })).toBeVisible();
+  await expect(stockRow.getByText("Price needed")).toBeVisible();
+  await stockRow.getByRole("link", { name: "Neem soap" }).click();
+  await page.getByLabel("Sale rate per unit, excluding GST (₹)").fill("80");
+  await page.getByLabel("MRP per unit, incl. GST (₹)").fill("94.40");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock history" })).toBeVisible();
 
   // A practice invoice from the catalogue.
   await page.goto(`/b/${businessId}/invoices/new`);
@@ -151,8 +162,8 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await expect(page.getByRole("button", { name: "Download practice PDF" })).toBeVisible();
 
   // Stock went down by what was sold, and the plan page counts the invoice against the free ones.
-  await page.goto(`/b/${businessId}/stock`);
-  await expect(page.getByRole("row").filter({ hasText: "Neem soap" }).getByText("7.000 NOS")).toBeVisible();
+  await page.goto(`/b/${businessId}/products`);
+  await expect(page.getByRole("row").filter({ hasText: "Neem soap" }).getByRole("link", { name: "7 NOS" })).toBeVisible();
   await page.goto(`/b/${businessId}/settings/plan`);
   await expect(page.getByText("Free for now.")).toBeVisible();
   await expect(page.getByText(/1 of 10/)).toBeVisible();

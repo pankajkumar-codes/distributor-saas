@@ -3,7 +3,7 @@
  * Settings. Icons are the mock's own stroke paths, as fixed strings (never user data).
  */
 export type NavKey =
-  | "home" | "invoice" | "drafts" | "issued" | "receivables" | "customers" | "products" | "stock" | "purchases"
+  | "home" | "invoice" | "drafts" | "issued" | "receivables" | "customers" | "products" | "purchases"
   | "filing" | "gstr1" | "w3b" | "uploads" | "fileperiod" | "periodfiles" | "setup";
 
 export type NavItem = { key: NavKey; label: string; path: string; icon: string; invoicing?: boolean; payments?: boolean };
@@ -16,7 +16,6 @@ const I = {
   receivables: '<circle cx="12" cy="12" r="8"/><path d="M9 8h6M9 11h6M12 11c2.5 0 2.5 4-1 4l3 3"/>',
   customers: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/>',
   products: '<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/>',
-  stock: '<path d="M4 20h16M6 20V10h4v10M14 20V5h4v15"/>',
   purchases: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6"/>',
   filing: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   gstr1: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>',
@@ -39,7 +38,6 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { key: "receivables", label: "Money owed", path: "/receivables", icon: I.receivables, invoicing: true, payments: true },
       { key: "customers", label: "Customers", path: "/customers", icon: I.customers },
       { key: "products", label: "Products", path: "/products", icon: I.products },
-      { key: "stock", label: "Stock", path: "/stock", icon: I.stock, invoicing: true },
       { key: "purchases", label: "Purchase invoices", path: "/purchases", icon: I.purchases, invoicing: true },
     ],
   },
@@ -63,7 +61,7 @@ const byKey = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((i) => [
 export const PHONE_TABS: (NavItem & { short: string; covers: NavKey[] })[] = [
   { ...byKey.home, short: "Home", covers: ["home"] },
   { ...byKey.invoice, short: "New", covers: ["invoice"] },
-  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "receivables", "customers", "products", "stock", "purchases"] },
+  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "receivables", "customers", "products", "purchases"] },
   { ...byKey.gstr1, short: "GST", covers: ["filing", "gstr1", "w3b", "uploads", "fileperiod", "periodfiles"] },
   { ...byKey.setup, short: "More", covers: ["setup"] },
 ];
@@ -92,9 +90,8 @@ export function currentNav(sub: string, returns: ReturnLinks = {}): NavKey | nul
     case "customers":
       return "customers";
     case "products":
+    case "stock": // #800: the old Stock page now opens Products
       return "products";
-    case "stock":
-      return "stock";
     case "purchases":
       return "purchases";
     case "uploads":

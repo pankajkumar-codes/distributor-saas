@@ -17,6 +17,7 @@ import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useCo
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../payments/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
+import { useStockOn } from "../stock/useStock";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -205,6 +206,7 @@ export function ReviewPage() {
 
 function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
   const stock = purpose === "resale";
+  const stockOn = useStockOn(businessId); // #800: a bill adds to stock only while the business tracks it
   const [reverseCharge, setReverseCharge] = useState(false);
   const navigate = useNavigate();
   const start = startingState(draft);
@@ -318,7 +320,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
     return (
       <>
         <Banner>
-          Confirmed. {done.line_count} line{done.line_count === 1 ? "" : "s"} added to your products and stock
+          Confirmed. {done.line_count} line{done.line_count === 1 ? "" : "s"} added to your products{stockOn ? " and stock" : ""}
           {matched > 0 && ` (${matched} to product${matched === 1 ? "" : "s"} you already had)`}.
           {needPrice > 0 && ` ${needPrice} still need${needPrice === 1 ? "s" : ""} a selling price per 1 qty.`}
         </Banner>

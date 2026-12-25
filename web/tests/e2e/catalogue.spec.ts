@@ -62,8 +62,9 @@ test("catalogue screens: MRP, sorting, rows per page, one screen each", async ({
   await page.goto(`${b}/products`);
   await page.getByRole("link", { name: "Product A" }).click();
   await expect(page.getByLabel("MRP per unit, incl. GST (₹)")).toHaveValue("60.50");
-  // A saved product is one page that scrolls (Pankaj, 2026-12-25, #797): details, rate history, stock, archive.
-  await expect(page.getByRole("heading", { name: "Stock history" })).toBeVisible();
+  // A saved product is one page that scrolls (Pankaj, 2026-12-25, #797): details, rate history, archive. Its stock
+  // section shows only once the business turns Stock on, and every business starts with it off (#800).
+  await expect(page.getByRole("heading", { name: "Stock history" })).toHaveCount(0);
   await page.getByLabel("MRP per unit, incl. GST (₹)").fill("");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Enter the MRP, the price per unit with GST included.")).toBeVisible();
@@ -89,11 +90,11 @@ test("catalogue screens: MRP, sorting, rows per page, one screen each", async ({
   await expect(page.getByRole("heading", { level: 1, name: "Asha Stores" })).toBeVisible();
   await fitsOneScreen(page);
 
-  // Stock, import, purchases and the plan.
+  // The old Stock page opens Products (#800), then import, purchases and the plan.
   await page.goto(`${b}/stock`);
-  await expect(page.getByRole("heading", { level: 1, name: "Stock" })).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: "Product A" })).toBeVisible();
-  await fitsOneScreen(page);
+  await expect(page).toHaveURL(new RegExp(`${b}/products$`));
+  await expect(page.getByRole("heading", { level: 1, name: /Products/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "In stock" })).toHaveCount(0);
 
   await page.goto(`${b}/products/import`);
   await expect(page.getByRole("heading", { level: 1, name: "Import products" })).toBeVisible();

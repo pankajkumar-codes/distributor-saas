@@ -19,6 +19,7 @@ from platform_common.errors import Conflict, Deny
 from ..data_export import export_tables
 from ..inventory import (
     ConfirmedPurchaseLine,
+    stock_since,
     NewCatalogItem,
     ReceivedLine,
     receive_confirmed_purchase_line,
@@ -77,7 +78,7 @@ class ProductForLine:
     rate_confirmed: bool
     rate_changed_within_warning_window: bool
     price_needed: bool = False  # R2-M3: the selling price per 1 qty was never set
-    on_hand: Decimal = Decimal()  # R2-M3: stock on hand now; a sale is never blocked by it
+    on_hand: Decimal | None = Decimal()  # R2-M3: stock on hand now, never blocking a sale; None while stock is off (#800)
     mrp: Decimal | None = None  # per unit, GST included; required on every invoiced product (D-107)
 
 
@@ -157,12 +158,13 @@ def products_for_lines(tx: Session, product_ids: list[uuid.UUID], on: date) -> d
         {"ids": list(rows)},
     ):
         rows[product_id].append(RateRow(*rate))
-    held = dict(
+    since = stock_since(tx)  # #800: None while stock is off; otherwise only entries made since it was turned on count
+    held = {} if since is None else dict(
         tx.execute(
             text("select product_id, coalesce(sum(quantity), 0) from catalog.stock_movements"
-                 f" where product_id in :ids and {_MINE} group by product_id").bindparams(
+                 f" where product_id in :ids and {_MINE} and created_at >= :since group by product_id").bindparams(
                 bindparam("ids", expanding=True)),
-            {"ids": list(rows)},
+            {"ids": list(rows), "since": since},
         ).all()
     )
     out = {}
@@ -176,7 +178,7 @@ def products_for_lines(tx: Session, product_ids: list[uuid.UUID], on: date) -> d
             found.row.confirmed if found else False,
             found.changed_within_warning_window if found else False,
             p.price_needed,
-            held.get(p.id, Decimal()),
+            None if since is None else held.get(p.id, Decimal()),
             p.mrp,
         )
     return out

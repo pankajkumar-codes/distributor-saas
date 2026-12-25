@@ -11,7 +11,7 @@ describe("the v16 sidebar", () => {
     expect(NAV_GROUPS.map((g) => g.label)).toEqual(["Home", "Sell", "GST filing", "Settings"]);
     // "Money owed" (#599, mocks payments-v1) shows only while the server says payments are on.
     expect(NAV_GROUPS[1].items.map((i) => i.label)).toEqual([
-      "New invoice", "Draft invoices", "Issued invoices", "Money owed", "Customers", "Products", "Stock", "Purchase invoices",
+      "New invoice", "Draft invoices", "Issued invoices", "Money owed", "Customers", "Products", "Purchase invoices",
     ]);
     expect(NAV_GROUPS[2].items.map((i) => i.label)).toEqual([
       "Your GST filing", "GSTR-1", "GSTR-3B worksheet", "Upload your reports", "File from own invoices", "Monthly/quarterly files",

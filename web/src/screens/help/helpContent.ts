@@ -213,6 +213,16 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { label: "Issued invoices", to: "/documents" },
       },
       {
+        id: "stock",
+        q: "How do I keep count of my stock?",
+        a: [
+          "Stock is off until you turn it on. In Settings, open Stock and choose Track stock. Then open each product from Products and enter its opening stock: the quantity you hold that day. Products then shows an In stock column.",
+          "While it is on, issuing an invoice takes stock out, a credit note for returned goods brings it back, and a purchase bill for goods you sell adds it. You can also add or remove stock by hand on a product's page, with a reason. Stock never stops you making an invoice.",
+          "If you turn it off, nothing changes stock and no screen shows it. If you turn it on again later, counting starts afresh: earlier entries are kept but no longer count, and you enter opening stock again.",
+        ],
+        link: { label: "Stock", to: "/settings/stock" },
+      },
+      {
         id: "payments",
         q: "How do I record a payment or remind a customer?",
         a: [

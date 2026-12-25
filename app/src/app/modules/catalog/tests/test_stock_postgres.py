@@ -20,7 +20,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.uow import Principal, UnitOfWork
 
 from ..interface import ConfirmedPurchaseLine, NewCatalogItem, receive_confirmed_purchase_line
-from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, seed_member, user_id
+from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, seed_member, stock_on, user_id
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 
@@ -32,6 +32,7 @@ D = Decimal
 def shop(pg):
     app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 11, 18, 12, tzinfo=IST))
     biz = new_business(pg, "alice")
+    stock_on(pg, biz)
     set_type(pg, biz, "retail")
     return pg, biz
 
@@ -201,6 +202,7 @@ def test_a_failed_new_item_leaves_no_product_and_no_movement(shop):
 def test_receiving_works_without_a_business_type(pg):  # D-095
     app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 11, 18, 12, tzinfo=IST))
     biz = new_business(pg, "alice")  # no business type chosen
+    stock_on(pg, biz)
     receive(pg, biz, line(new_item=new_item()))
     assert len(movements_in_db(pg, biz)) == 1
 
@@ -353,6 +355,7 @@ def test_another_business_sees_none_of_it_and_cannot_write_to_it(shop):
     p = make_product(pg, biz)
     got = receive(pg, biz, line(uuid.UUID(p["id"]), quantity="5"))
     other = new_business(pg, "mallory")
+    stock_on(pg, other)
     set_type(pg, other, "distributor")
     assert stock(pg, other, sub="mallory") == {}
     # Mallory names Alice's business in the path: not a member, so 404.
@@ -391,6 +394,7 @@ def test_stock_follows_catalog_permissions_billing_may_change_it_and_ca_may_only
 def test_no_stock_route_needs_a_business_type(pg):  # D-095
     app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 11, 18, 12, tzinfo=IST))
     biz = new_business(pg, "alice")  # none chosen
+    stock_on(pg, biz)
     p = make_product(pg, biz)
     base = f"/api/v1/b/{biz}"
     adj = {"quantity": "1", "reason": "x", "occurred_on": "2026-11-18"}
@@ -447,20 +451,11 @@ def test_opening_stock_refuses_bad_input_and_writes_nothing(shop):
     assert movements_in_db(pg, biz) == [("opening", D("1.000"))]
 
 
-def test_the_table_keeps_one_opening_per_product(shop):
-    pg, biz = shop
-    p = make_product(pg, biz)
-    post(pg, f"/api/v1/b/{biz}/products/{p['id']}/opening-stock", {"quantity": "2", "occurred_on": "2026-11-18"})
-    with pytest.raises(DBAPIError), pg.owner.begin() as c:
-        c.execute(text("insert into catalog.stock_movements (id, business_id, product_id, kind, quantity, occurred_on,"
-                       " created_by) select gen_random_uuid(), business_id, product_id, 'opening', 1, occurred_on,"
-                       " created_by from catalog.stock_movements where business_id = :b"), {"b": biz})
-
-
 def test_opening_stock_is_tenant_scoped_and_needs_catalog_edit(shop):
     pg, biz = shop
     p = make_product(pg, biz)
     other = new_business(pg, "mallory")
+    stock_on(pg, other)
     mine = f"/api/v1/b/{other}"
     body = {"quantity": "1", "occurred_on": "2026-11-18"}
     assert post(pg, f"{mine}/products/{p['id']}/opening-stock", body, sub="mallory").status_code == 404

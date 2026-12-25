@@ -18,28 +18,33 @@ import { TopBar } from "../../kit/TopBar";
 import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
 import { useUrlPage, useUrlSearch, useUrlSort } from "../../kit/lists";
 import { Loading } from "../../kit/Loading";
+import { useStockOn } from "../stock/useStock";
 
 type Page = components["schemas"]["ProductPageOut"];
 type Status = "active" | "archived";
-type Filter = "no_hsn" | "rate_unconfirmed";
+type Filter = "no_hsn" | "rate_unconfirmed" | "price_needed";
 
 /** The view chips (mocks v16): All active products, the two to-fix filters, and the archived ones. */
 const VIEWS: { key: string; label: string; status: Status; filter: Filter | null }[] = [
   { key: "all", label: "All", status: "active", filter: null },
   { key: "no_hsn", label: "HSN missing", status: "active", filter: "no_hsn" },
   { key: "rate_unconfirmed", label: "Rate not confirmed", status: "active", filter: "rate_unconfirmed" },
+  { key: "price_needed", label: "Price needed", status: "active", filter: "price_needed" },
   { key: "archived", label: "Archived", status: "archived", filter: null },
 ];
 
+// The columns' order, agreed with Pankaj's list work (#796, #800): Product, HSN, GST, MRP, Rate, and In stock while the
+// business tracks stock.
 const SORTS = [
   { key: "name", label: "Product" },
   { key: "hsn", label: "HSN" },
-  { key: "unit", label: "Unit" },
-  { key: "sale_rate", label: "Sale rate" },
+  { key: "gst_rate", label: "GST" },
   { key: "mrp", label: "MRP" },
-  { key: "gst_rate", label: "GST rate" },
+  { key: "sale_rate", label: "Rate" },
+  { key: "in_stock", label: "In stock" },
 ] as const;
 const SORT_KEYS = SORTS.map((s) => s.key);
+const PLAIN_SORTS = SORTS.filter((s) => s.key !== "in_stock");
 
 /**
  * M8 list (LLD-3 §10) in the v16 Ledger look: search, view chips, sortable columns and pages
@@ -60,7 +65,9 @@ export function ProductsPage() {
   const { search, setSearch, q } = useUrlSearch(params, setParams);
   const { page, setPage, per, setPer } = useUrlPage(params, setParams);
   const sorting = useUrlSort(params, setParams, SORT_KEYS);
-  const { sort } = sorting;
+  const stockOn = useStockOn(businessId, Boolean(business));
+  // While stock is off an old "In stock" sort in the URL is left out, so the list keeps its usual order.
+  const sort = sorting.sort === "in_stock" || sorting.sort === "-in_stock" ? (stockOn ? sorting.sort : undefined) : sorting.sort;
 
   const pick = (key: string) =>
     setParams((prev) => {
@@ -107,7 +114,9 @@ export function ProductsPage() {
   // #737: the counts come with the list. They describe the active products (and the search), so the title count shows
   // on the plain list only, and the to-fix chips carry theirs while an active view is open.
   const counts = list.data?.counts;
-  const chipCount = (key: string) => (counts && view.status === "active" && (key === "no_hsn" || key === "rate_unconfirmed") ? counts[key] : undefined);
+  const chipCount = (key: string) => (counts && view.status === "active" && (key === "no_hsn" || key === "rate_unconfirmed" || key === "price_needed") ? counts[key] : undefined);
+  // "Price needed" (the old Stock page's view, #800) shows only when a purchase bill left a product without a price.
+  const views = VIEWS.filter((v) => v.key !== "price_needed" || view.key === v.key || Boolean(counts?.price_needed));
 
   return (
     <>
@@ -128,7 +137,7 @@ export function ProductsPage() {
         <div className="toolbar">
           <SearchBox id="product-search" label="Search by name, code or barcode" value={search} onChange={setSearch} />
           <div className="row" role="group" aria-label="Show">
-            {VIEWS.map((v) => (
+            {views.map((v) => (
               <button key={v.key} type="button" className="fchip" aria-pressed={view.key === v.key} onClick={() => pick(v.key)}>
                 {v.label}
                 {chipCount(v.key) !== undefined && <span className="n"> · {chipCount(v.key)}</span>}
@@ -152,7 +161,7 @@ export function ProductsPage() {
           <section className="panel" aria-labelledby="products-h">
             <div className="panel-h">
               <h2 id="products-h">{view.key === "all" ? "All products" : view.label}</h2>
-              {items.length > 0 && <SortSelect options={SORTS} state={sorting} />}
+              {items.length > 0 && <SortSelect options={stockOn ? SORTS : PLAIN_SORTS} state={sorting} />}
             </div>
             {items.length === 0 && page === 0 && !narrowed ? (
               <EmptyState title="No products yet" action={canEdit ? { to: `/b/${businessId}/products/new`, label: "Add your first product" } : undefined}>
@@ -167,10 +176,10 @@ export function ProductsPage() {
                     <tr>
                       <SortTh column="name" state={sorting}>Product</SortTh>
                       <SortTh column="hsn" state={sorting}>HSN</SortTh>
-                      <SortTh column="unit" state={sorting}>Unit</SortTh>
-                      <SortTh column="sale_rate" state={sorting} right>Sale rate (excl. GST)</SortTh>
+                      <SortTh column="gst_rate" state={sorting} right>GST</SortTh>
                       <SortTh column="mrp" state={sorting} right>MRP</SortTh>
-                      <SortTh column="gst_rate" state={sorting} right>GST rate</SortTh>
+                      <SortTh column="sale_rate" state={sorting} right>Rate (excl. GST)</SortTh>
+                      {stockOn && <SortTh column="in_stock" state={sorting} right>In stock</SortTh>}
                     </tr>
                   </thead>
                   <tbody>
@@ -184,9 +193,6 @@ export function ProductsPage() {
                           <span className="sub2 num">{p.code}</span>
                         </td>
                         <td className="num">{p.hsn ?? <span className="chip chip-warn">HSN missing</span>}</td>
-                        <td className="num">{p.uqc}</td>
-                        <td className="r num">{formatRupees(p.sale_rate)}</td>
-                        <td className="r num">{p.mrp ? formatRupees(p.mrp) : "—"}</td>
                         <td className="r num">
                           {p.rate_on ? formatRate(p.rate_on.rate) : p.tax_category === "taxable" ? "—" : CATEGORY[p.tax_category] ?? "—"}
                           {p.rate_on && !p.rate_on.confirmed && (
@@ -196,6 +202,17 @@ export function ProductsPage() {
                             </>
                           )}
                         </td>
+                        <td className="r num">{p.mrp ? formatRupees(p.mrp) : "—"}</td>
+                        <td className="r num">
+                          {p.price_needed ? <span className="chip chip-warn">Price needed</span> : formatRupees(p.sale_rate)}
+                        </td>
+                        {stockOn && (
+                          <td className="r num">
+                            <Link className={inStockClass(p.in_stock)} to={`/b/${businessId}/products/${p.id}#stock`}>
+                              {formatQty(p.in_stock)} {p.uqc}
+                            </Link>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -213,3 +230,12 @@ export function ProductsPage() {
 }
 
 const CATEGORY: Record<string, string> = { exempt: "Exempt", nil_rated: "Nil rated", non_gst: "Non-GST" };
+
+/** The server's 3-decimal quantity without trailing zeros ("12.500" shows as 12.5); a minus sign for below zero. */
+function formatQty(q: string | null | undefined): string {
+  if (!q) return "0";
+  const n = q.replace(/\.?0+$/, "") || "0";
+  return n.startsWith("-") ? `−${n.slice(1)}` : n;
+}
+// Display only: zero or below shows in red, as "no stock" does on an invoice.
+const inStockClass = (q: string | null | undefined) => (!q || Number(q) <= 0 ? "bad-text" : undefined);

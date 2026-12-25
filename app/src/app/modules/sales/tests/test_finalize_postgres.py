@@ -10,7 +10,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, scalar, seed_member, user_id
+from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, scalar, seed_member, stock_on, user_id
 from .test_drafts_api_postgres import create, draft_body, make_customer, make_product
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
@@ -19,6 +19,7 @@ pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 @pytest.fixture()
 def shop(pg):
     biz = new_business(pg, "alice")
+    stock_on(pg, biz)  # #800: these tests see invoices take stock out
     for sub, role in (("bill", "billing"), ("cathy", "ca"), ("adam", "admin")):
         seed_member(pg, biz, sub, role)
     return pg, biz, new_business(pg, "bob")

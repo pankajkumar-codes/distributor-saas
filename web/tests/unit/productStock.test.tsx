@@ -33,8 +33,9 @@ beforeEach(() => {
   server.reply(`GET ${P}`, { status: 200, body: product });
 });
 afterEach(() => vi.unstubAllGlobals());
-const open = (role = "owner") => {
+const open = (role = "owner", stockOn = true) => {
   server.reply("/api/v1/me/businesses", me(role), me(role));
+  server.reply(`${B}/profile`, { status: 200, body: { stock_tracking: stockOn, stock_since: stockOn ? "2026-11-01T09:00:00Z" : null, version: 1 } });
   window.history.replaceState(null, "", "/b/b-1/products/p-1?tab=stock");
   render(<App />);
 };
@@ -91,6 +92,15 @@ describe("adding stock by hand (#797)", () => {
     expect(await screen.findByText("+40.000 NOS")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Add stock" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+  });
+
+  it("shows no stock section while the business doesn't track stock (#800)", async () => {
+    open("owner", false);
+    expect(await screen.findByRole("heading", { name: "Neem soap" })).toBeInTheDocument();
+    await waitFor(() => expect(server.sent.some((s) => s.path === `${B}/profile`)).toBe(true));
+    expect(screen.queryByRole("heading", { name: "In stock now" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Stock history" })).toBeNull();
+    expect(server.sent.filter((s) => s.path.startsWith(`${P}/stock`)).map((s) => s.path)).toEqual([]);
   });
 
   it("checks the entry before sending and names each kind of movement", () => {

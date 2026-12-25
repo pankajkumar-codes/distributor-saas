@@ -37,7 +37,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "auth.signin_declined": frozenset(),
     "business.create": frozenset({"registration_kind"}),
     # Business profile (LLD-1 §8.2, L1-13, L1-14).
-    "business.profile_update": frozenset({"fields", "round_off_total"}),
+    "business.profile_update": frozenset({"fields", "round_off_total", "stock_tracking"}),
     "business.turnover_band_set": frozenset({"fy", "band"}),
     "business.frequency_set": frozenset({"frequency", "effective_from", "warnings"}),
     "business.channels_update": frozenset({"enabled"}),

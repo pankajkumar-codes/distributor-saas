@@ -5,6 +5,11 @@ security, and also filters on that business explicitly, so a product or movement
 business is simply not found (404). Nothing updates or deletes a movement (the table refuses
 it); a mistake is reversed by a new row. The balance is always the sum of a product's rows.
 
+Stock tracking is a setting (#800), off for every business until it turns it on (read through the business interface).
+While it is off nothing here writes a movement: sales and purchases post nothing, and entries by hand are refused
+(409 stock_off). Turning it on starts afresh: only movements made since then count towards a balance or show in the
+history; earlier ones stay in the table, untouched.
+
 Stock never blocks anything: a balance at or below zero is shown as "no stock" by the
 screens, and a movement that takes it below zero is still recorded (Pankaj's R2 rule).
 Quantities are Decimal with at most 3 decimal places (the column is numeric(15,3)).
@@ -13,14 +18,15 @@ for later, and the costing policy is still undecided (CLAUDE.md approval gate).
 """
 
 import uuid
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.business.interface import stock_since as _stock_since
 from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
@@ -66,7 +72,7 @@ class ConfirmedPurchaseLine:
 @dataclass(frozen=True)
 class ReceivedLine:
     product_id: uuid.UUID
-    movement_id: uuid.UUID
+    movement_id: uuid.UUID | None  # None when stock is off (#800): the product is still created or matched
     created_product: bool
     already_received: bool  # a retry of the same line: the same ids, no second movement
     price_needed: bool  # the selling price per 1 qty is still to be set
@@ -100,12 +106,28 @@ class StockRow:
     status: str
     sale_rate: Decimal
     price_needed: bool
-    on_hand: Decimal
-    has_opening: bool = False  # opening stock is already entered (once per product, #797)
+    on_hand: Decimal | None  # None while stock is off (#800)
+    has_opening: bool = False  # opening stock is already entered since stock was turned on (#797, #800)
 
     @property
     def no_stock(self) -> bool:
-        return self.on_hand <= 0
+        return self.on_hand is not None and self.on_hand <= 0
+
+
+# --- The setting (#800) -------------------------------------------------------------------
+
+
+def stock_since(tx) -> datetime | None:
+    """When the bound business last turned stock on; None while it is off."""
+    return _stock_since(tx)
+
+
+def _require_on(uow: UnitOfWork) -> datetime:
+    since = stock_since(uow.tx)
+    if since is None:
+        raise Conflict("stock_off", "Stock is turned off for this business",
+                       fix="Turn on Stock in Settings to add or remove stock")
+    return since
 
 
 # --- Quantities --------------------------------------------------------------------------
@@ -155,12 +177,15 @@ def _movement(row) -> Movement:
     return Movement(*row)
 
 
-def on_hand(uow: UnitOfWork, product_id: uuid.UUID) -> Decimal:
-    """The product's balance: the sum of its movements (zero if it has none)."""
+def on_hand(uow: UnitOfWork, product_id: uuid.UUID) -> Decimal | None:
+    """The product's balance: the sum of its movements made since stock was turned on (zero if none); None while off."""
+    since = stock_since(uow.tx)
+    if since is None:
+        return None
     return uow.tx.execute(
         text("select coalesce(sum(quantity), 0) from catalog.stock_movements"
-             f" where product_id = :p and business_id = :b and {_BIZ}"),
-        {"p": product_id, "b": uow.principal.business_id},
+             f" where product_id = :p and business_id = :b and {_BIZ} and created_at >= :since"),
+        {"p": product_id, "b": uow.principal.business_id, "since": since},
     ).scalar_one()
 
 
@@ -183,8 +208,11 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
                offset: int, sort: str | None = None) -> tuple[list[StockRow], bool]:
     """Products with what is on hand, by code unless `sort` says otherwise. `only` narrows to no_stock (balance at or
     below zero) or price_needed."""
+    since = stock_since(uow.tx)  # None while off: nothing is joined, and on_hand comes back None
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
-    params: dict = {"b": uow.principal.business_id, "limit": limit + 1, "offset": offset}
+    params: dict = {"b": uow.principal.business_id, "limit": limit + 1, "offset": offset, "since": since}
+    if since is None and only == "no_stock":
+        where.append("false")
     if status in ("active", "archived"):
         where.append("p.status = :status")
         params["status"] = status
@@ -200,39 +228,48 @@ def stock_page(uow: UnitOfWork, *, q: str | None, status: str, only: str | None,
             "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
             " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening'), false) as has_opening"
             " from catalog.products p left join catalog.stock_movements m"
-            "   on m.product_id = p.id and m.business_id = p.business_id"
+            "   on m.product_id = p.id and m.business_id = p.business_id and m.created_at >= :since"
             f" where {' and '.join(where)} group by p.id {having}"
             f" order by {order_by(sort, _STOCK_SORTS, 'lower(p.code), p.id')} limit :limit offset :offset"
         ),
         params,
     ).all()
-    return [StockRow(*r) for r in rows[:limit]], len(rows) > limit
+    return [_row(r, since) for r in rows[:limit]], len(rows) > limit
+
+
+def _row(r, since) -> StockRow:
+    row = StockRow(*r)
+    return row if since is not None else replace(row, on_hand=None, has_opening=False)  # off: nothing to show (#800)
 
 
 def product_stock(uow: UnitOfWork, product_id: uuid.UUID) -> StockRow:
     """One product's stock line, as on the stock list (404 for an unknown, deleted or another business's product)."""
     products._get(uow, product_id)
+    since = stock_since(uow.tx)
     row = uow.tx.execute(
         text(
             "select p.id, p.code, p.name, p.uqc, p.status, p.sale_rate, p.price_needed,"
             " coalesce(sum(m.quantity), 0) as on_hand, coalesce(bool_or(m.kind = 'opening'), false) as has_opening"
             " from catalog.products p left join catalog.stock_movements m"
-            "   on m.product_id = p.id and m.business_id = p.business_id"
+            "   on m.product_id = p.id and m.business_id = p.business_id and m.created_at >= :since"
             " where p.id = :p and p.business_id = :b group by p.id"
         ),
-        {"p": product_id, "b": uow.principal.business_id},
+        {"p": product_id, "b": uow.principal.business_id, "since": since},
     ).one()
-    return StockRow(*row)
+    return _row(row, since)
 
 
 def movements(uow: UnitOfWork, product_id: uuid.UUID, *, limit: int, offset: int,
               practice: bool | None = None) -> tuple[list[Movement], bool]:
+    """A product's history since stock was turned on, newest first. 409 stock_off while it is off: earlier entries
+    are kept but not shown."""
     products._get(uow, product_id)  # 404 for an unknown, deleted or another business's product
+    since = _require_on(uow)
     rows = uow.tx.execute(
-        text(f"{_MOVEMENT} where m.product_id = :p and m.business_id = :b"
+        text(f"{_MOVEMENT} where m.product_id = :p and m.business_id = :b and m.created_at >= :since"
              + ("" if practice is None else " and m.is_practice = :practice")
              + " order by m.created_at desc, m.id desc limit :limit offset :offset"),
-        {"p": product_id, "b": uow.principal.business_id, "limit": limit + 1, "offset": offset,
+        {"p": product_id, "b": uow.principal.business_id, "limit": limit + 1, "offset": offset, "since": since,
          **({} if practice is None else {"practice": practice})},
     ).all()
     return [_movement(r) for r in rows[:limit]], len(rows) > limit
@@ -306,6 +343,8 @@ def receive_confirmed_purchase_line(uow: UnitOfWork, line: ConfirmedPurchaseLine
     else:
         product_id = line.product_id
         products._get(uow, product_id)  # 404 for an unknown, deleted or another business's product
+    if stock_since(uow.tx) is None:  # #800: stock is off, so the bill adds or matches the product and nothing else
+        return ReceivedLine(product_id, None, created, False, _price_needed(uow, product_id))
     try:
         with uow.tx.begin_nested():
             movement_id = _post(uow, product_id, "purchase_in", quantity, line.received_on,
@@ -360,14 +399,19 @@ def set_opening(uow: UnitOfWork, product_id: uuid.UUID, quantity, on: date, *, u
                 or cost != cost.quantize(Decimal("0.01")) or cost.adjusted() >= 16):  # numeric(18,2)
             raise Invalid("unit_cost_invalid", "Use a price with at most 2 decimals", field="unit_cost")
     p = products._get(uow, product_id)
-    try:
-        with uow.tx.begin_nested():
-            movement_id = _post(uow, product_id, "opening", qty, on, unit_cost=cost)
-    except IntegrityError as exc:
-        if "stock_movements_opening_uq" not in str(exc.orig):
-            raise
+    since = _require_on(uow)
+    # Once per product each time stock is turned on (#800): the product row's lock makes a concurrent second try wait
+    # and then see the first.
+    uow.tx.execute(text("select 1 from catalog.products where id = :p and business_id = :b for update"),
+                   {"p": product_id, "b": uow.principal.business_id})
+    if uow.tx.execute(
+        text("select 1 from catalog.stock_movements where business_id = :b and product_id = :p and kind = 'opening'"
+             " and created_at >= :since"),
+        {"b": uow.principal.business_id, "p": product_id, "since": since},
+    ).first() is not None:
         raise Conflict("opening_exists", "Opening stock is already entered for this product",
-                       fix="Add or remove stock with a reason instead") from None
+                       fix="Add or remove stock with a reason instead")
+    movement_id = _post(uow, product_id, "opening", qty, on, unit_cost=cost)
     audit.record(uow, "stock.opening_set", "product", product_id, data={"code": p.code, "quantity": f"{qty:f}"})
     return movement_id
 
@@ -379,6 +423,7 @@ def adjust(uow: UnitOfWork, product_id: uuid.UUID, quantity, reason, on: date, *
     why = _reason(reason)
     _check_date(on, today, "occurred_on")
     p = products._get(uow, product_id)
+    _require_on(uow)
     movement_id = _post(uow, product_id, "adjustment", qty, on, reason=why)
     audit.record(uow, "stock.adjusted", "product", product_id, reason=why,
                  data={"code": p.code, "quantity": f"{qty:f}"})
@@ -390,12 +435,15 @@ def reverse(uow: UnitOfWork, movement_id: uuid.UUID, reason, *, today: date) -> 
     A movement is reversed once, and a reversal itself is not reversed (post the movement again)."""
     why = _reason(reason)
     row = uow.tx.execute(
-        text("select id, product_id, kind, quantity, is_practice from catalog.stock_movements"
+        text("select id, product_id, kind, quantity, is_practice, created_at from catalog.stock_movements"
              " where id = :m and business_id = :b"),
         {"m": movement_id, "b": uow.principal.business_id},
     ).one_or_none()
     if row is None:
         raise Deny("not_found")
+    if row.created_at < _require_on(uow):
+        raise Conflict("before_stock_on", "That entry was made before stock was last turned on, so it no longer counts",
+                       fix="Add or remove stock with a reason instead")
     if row.kind == "reversal":
         raise Conflict("cannot_reverse_a_reversal", "A reversal can't be reversed",
                        fix="Record the movement again instead")
@@ -422,27 +470,34 @@ def reverse(uow: UnitOfWork, movement_id: uuid.UUID, reason, *, today: date) -> 
 def reverse_invoice_stock(uow: UnitOfWork, *, document_id: uuid.UUID, reason: str, today: date) -> list[uuid.UUID]:
     """A cancelled invoice (#456) gives its goods back: each of its sale_out movements not already reversed gets a
     reversal row linked to it, dated today. The original movements stay. Called only by sales, in its unit of work;
-    a movement someone already reversed by hand is left as it is."""
+    a movement someone already reversed by hand is left as it is. While stock is off (#800) nothing is written, and a
+    movement made before stock was last turned on is left as it is, since it no longer counts."""
+    since = stock_since(uow.tx)
+    if since is None:
+        return []
     rows = uow.tx.execute(
         text("select m.id from catalog.stock_movements m where m.business_id = :b and m.kind = 'sale_out'"
-             " and m.source_type = 'sales_invoice' and m.source_id = :d and not exists (select 1 from"
-             " catalog.stock_movements r where r.business_id = m.business_id and r.reverses_id = m.id) order by m.id"),
-        {"b": uow.principal.business_id, "d": document_id},
+             " and m.source_type = 'sales_invoice' and m.source_id = :d and m.created_at >= :since and not exists"
+             " (select 1 from catalog.stock_movements r where r.business_id = m.business_id and r.reverses_id = m.id)"
+             " order by m.id"),
+        {"b": uow.principal.business_id, "d": document_id, "since": since},
     ).scalars().all()
     return [reverse(uow, movement_id, reason, today=today) for movement_id in rows]
 
 
 def record_sale_out(uow: UnitOfWork, *, product_id: uuid.UUID, quantity: Decimal, document_id: uuid.UUID,
-                    document_line_id: uuid.UUID, sold_on: date, practice: bool = False) -> uuid.UUID:
+                    document_line_id: uuid.UUID, sold_on: date, practice: bool = False) -> uuid.UUID | None:
     """A finalized invoice line takes stock out: one negative movement, once per
     (document_id, document_line_id), in the caller's unit of work so it commits or rolls back
     with the invoice. It NEVER refuses for lack of stock: the balance may go to or below zero
     (Pankaj's R2 rule), and the screens show "no stock". Called only by sales' finalize.
     A retry returns the movement already written. `practice` is true for a practice-numbered
     invoice: it takes stock out like any other (CEO decision) and is tagged so it can be
-    filtered or reversed later.
+    filtered or reversed later. While stock is off (#800) it writes nothing and returns None.
     """
     qty = parse_quantity(quantity)
+    if stock_since(uow.tx) is None:
+        return None
     row = uow.tx.execute(
         text("select id from catalog.stock_movements where business_id = :b and kind = 'sale_out'"
              " and source_type = 'sales_invoice' and source_id = :s and source_line_id = :l"),
@@ -459,8 +514,10 @@ def record_credit_note_return(uow: UnitOfWork, *, product_id: uuid.UUID, quantit
     """A goods-returned credit note line (#456) brings the goods back: one positive return_in movement linked to the
     note line. When the returned goods are written off (damaged, rule 56(2)), a second, negative written_off movement
     on the same date records that, so the stock account shows both the return and the write-off. Called only by sales,
-    in its unit of work. A retry returns the movements already written."""
+    in its unit of work. A retry returns the movements already written. While stock is off (#800) it writes nothing."""
     qty = parse_quantity(quantity)
+    if stock_since(uow.tx) is None:
+        return []
     out = []
     for kind, stype, signed in (("return_in", "sales_credit_note", qty),
                                 ("written_off", "credit_note_write_off", -qty)):
@@ -478,11 +535,13 @@ def record_credit_note_return(uow: UnitOfWork, *, product_id: uuid.UUID, quantit
 
 
 def record_debit_note_out(uow: UnitOfWork, *, product_id: uuid.UUID, quantity: Decimal, note_id: uuid.UUID,
-                          note_line_id: uuid.UUID, on: date, practice: bool) -> uuid.UUID:
+                          note_line_id: uuid.UUID, on: date, practice: bool) -> uuid.UUID | None:
     """More goods sent than invoiced (#456 part 3): a debit note line by quantity takes the extra goods out, one
     negative sale_out movement linked to the note line. Called only by sales, in its unit of work. A retry returns the
-    movement already written."""
+    movement already written. While stock is off (#800) it writes nothing and returns None."""
     qty = parse_quantity(quantity)
+    if stock_since(uow.tx) is None:
+        return None
     row = uow.tx.execute(
         text("select id from catalog.stock_movements where business_id = :b and kind = 'sale_out'"
              " and source_type = 'sales_debit_note' and source_id = :s and source_line_id = :l"),

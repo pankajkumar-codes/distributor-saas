@@ -36,9 +36,9 @@ class StockItemOut(BaseModel):
     status: str
     sale_rate: str  # per 1 qty, excluding GST
     price_needed: bool
-    on_hand: str  # 3 decimals; may be negative
-    no_stock: bool  # on hand is zero or less; a sale is still allowed
-    has_opening: bool  # opening stock is already entered; it is allowed once per product (#797)
+    on_hand: str | None  # 3 decimals; may be negative. None while stock is off (#800)
+    no_stock: bool  # on hand is zero or less; a sale is still allowed. False while stock is off
+    has_opening: bool  # opening stock is entered; once per product each time stock is turned on (#797, #800)
 
 
 class StockPageOut(BaseModel):
@@ -95,7 +95,8 @@ def _qty(value) -> str:
 
 def _item(r: inventory.StockRow) -> dict:
     return {"product_id": str(r.product_id), "code": r.code, "name": r.name, "uqc": r.uqc, "status": r.status,
-            "sale_rate": f"{r.sale_rate:.2f}", "price_needed": r.price_needed, "on_hand": _qty(r.on_hand),
+            "sale_rate": f"{r.sale_rate:.2f}", "price_needed": r.price_needed,
+            "on_hand": None if r.on_hand is None else _qty(r.on_hand),
             "no_stock": r.no_stock, "has_opening": r.has_opening}
 
 

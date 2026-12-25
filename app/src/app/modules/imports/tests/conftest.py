@@ -135,3 +135,11 @@ def _no_bill_reader():
     bill_reader.set_bill_reader(None)
     yield
     bill_reader.set_bill_reader(None)
+
+
+def stock_on(pg, business_id) -> None:
+    """#800: turn stock tracking on for a test business, from long before any of its entries, so every movement counts.
+    Written as the database owner, past RLS: test setup only. The app turns it on through PATCH /profile."""
+    with pg.owner.begin() as c:
+        c.execute(text("update business.profiles set stock_since = timestamptz '2000-01-01 00:00:00+00'"
+                       " where business_id = :b"), {"b": business_id})

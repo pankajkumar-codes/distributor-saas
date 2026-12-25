@@ -1184,3 +1184,7 @@ th[aria-sort] .sort-btn { font-weight: 600; }
 }
 /* The camera picker on Purchase invoices took the full width of a field while hidden, so the page scrolled sideways. */
 .top ~ .page .field input.visually-hidden { width: 1px; height: 1px; min-height: 0; padding: 0; }
+
+/* #797/#800: the product page's stock section (production's CSP refuses inline styles). */
+.stock-now { font-size: 22px; margin: 4px 0 0; }
+.undo-ask { justify-content: flex-end; gap: 8px; }

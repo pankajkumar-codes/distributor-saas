@@ -73,7 +73,7 @@ export function ProductStock({ businessId, productId, canEdit }: { businessId: s
     <>
       <section className="panel pad" aria-labelledby="onhand-h">
         <h2 id="onhand-h">In stock now</h2>
-        <p className="num" style={{ fontSize: 22, margin: "4px 0 0" }}>
+        <p className="num stock-now">
           {item.on_hand} {item.uqc}{" "}
           {item.no_stock && <span className="chip chip-warn">No stock</span>}
         </p>
@@ -218,7 +218,7 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
                     <td className="r">
                       {undoable &&
                         (asking === m.id ? (
-                          <span className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+                          <span className="row undo-ask">
                             <Button
                               variant="secondary"
                               busy={undo.isPending}

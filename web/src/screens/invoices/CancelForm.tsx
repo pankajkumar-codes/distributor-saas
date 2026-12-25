@@ -9,6 +9,7 @@ import { RadioGroup } from "../../kit/RadioGroup";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { useCancelInvoice, type CancelIn } from "./useCredit";
 import { TEXT_MAX } from "../../kit/limits";
+import { useStockOn } from "../stock/useStock";
 
 type Reason = CancelIn["reason"];
 const words = (e: ApiError) => e.fix ?? (e.status === 422 && e.message ? e.message : errorText(e));
@@ -20,6 +21,7 @@ const words = (e: ApiError) => e.fix ?? (e.status === 422 && e.message ? e.messa
  * checks exists and is not cancelled (GST CA wording check). The number stays used and the invoice stays in the records.
  */
 export function CancelForm({ businessId, documentId, number, onCancelled }: { businessId: string; documentId: string; number: string; onCancelled: () => void }) {
+  const stockOn = useStockOn(businessId); // #800: say nothing about stock while the business doesn't track it
   const key = useFormKey(`cancel:${documentId}`);
   const once = useSingleFlight();
   const [reason, setReason] = useState<Reason>("raised_in_error");
@@ -83,10 +85,12 @@ export function CancelForm({ businessId, documentId, number, onCancelled }: { bu
               <span>GSTR-1</span>
               <span>Counted as cancelled in Table 13, left out of Tables 4 to 12</span>
             </div>
-            <div className="kv">
-              <span>Stock</span>
-              <span>The goods go back to stock, linked to this invoice</span>
-            </div>
+            {stockOn && (
+              <div className="kv">
+                <span>Stock</span>
+                <span>The goods go back to stock, linked to this invoice</span>
+              </div>
+            )}
             <div className="kv">
               <span>Allowed until</span>
               <span>GSTR-1 (or IFF) holding this invoice is filed</span>

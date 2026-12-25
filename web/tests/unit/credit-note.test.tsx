@@ -106,6 +106,7 @@ describe("credit notes", () => {
   });
 
   it("credits returned goods by quantity with one key, then opens the note", async () => {
+    server.reply(`${B}/profile`, { status: 200, body: { stock_tracking: true, stock_since: "2026-11-01T09:00:00Z", version: 1 } });
     server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
     server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit() });
     server.reply(`POST ${B}/documents/doc-1/credit-notes`, { status: 422, body: { error: { code: "credit_quantity_too_high", message: "At most 10 can be credited on this line", field: "lines.0.quantity" } } }, { status: 201, body: note });
@@ -126,6 +127,24 @@ describe("credit notes", () => {
     expect(posts[1].body).toMatchObject({ reason: "goods_returned", stock_treatment: "write_off", lines: [{ original_line_id: "l-1", quantity: "2" }] });
     expect(posts[0].headers.get("Idempotency-Key")).toBe(posts[1].headers.get("Idempotency-Key"));
     expect(window.location.pathname).toBe("/b/b-1/documents/cn-1");
+  });
+
+  it("asks nothing about stock for returned goods while the business doesn't track stock (#800)", async () => {
+    server.reply(`${B}/profile`, { status: 200, body: { stock_tracking: false, stock_since: null, version: 1 } });
+    server.reply(`GET ${B}/documents/doc-1`, { status: 200, body: invoice });
+    server.reply(`GET ${B}/documents/doc-1/credit`, { status: 200, body: credit() });
+    server.reply(`POST ${B}/documents/doc-1/credit-notes`, { status: 201, body: note });
+    server.reply(`GET ${B}/documents/cn-1`, { status: 200, body: note });
+    go("/b/b-1/documents/doc-1/adjust");
+    const create = await screen.findByRole("button", { name: "Create practice credit note" });
+    await vi.waitFor(() => expect(server.paths()).toContain(`${B}/profile`));
+    expect(screen.queryByRole("radio", { name: "Back to stock" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/go back to stock/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Quantity to credit, Aloe Vera Gel" }), { target: { value: "2" } });
+    fireEvent.click(create);
+    expect(await screen.findByRole("heading", { name: "Credit note issued PR-CN-0001" })).toBeInTheDocument();
+    const post = server.sent.find((s) => s.method === "POST" && s.path === `${B}/documents/doc-1/credit-notes`)!;
+    expect(post.body).toMatchObject({ reason: "goods_returned", stock_treatment: null });
   });
 
   it("credits a price that was too high by taxable value, with no stock choice", async () => {

@@ -6,7 +6,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from .conftest import PG_ADMIN_URL, as_user, new_business, scalar
+from .conftest import PG_ADMIN_URL, as_user, new_business, scalar, stock_on
 from .fixtures.pdf import invoice_page, pdf
 from .test_uploads_postgres import get, post, run_jobs
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture)
@@ -28,6 +28,7 @@ def shop(plain_shop):  # noqa: F811
     pg, biz, _ = plain_shop
     with pg.owner.begin() as c:
         c.execute(text("update business.profiles set business_type = 'retail' where business_id = :b"), {"b": biz})
+    stock_on(pg, biz)  # #800: confirming receives stock
     return plain_shop
 
 

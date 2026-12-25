@@ -11,7 +11,7 @@ Business keeps the rules in `frequency.add_frequency_row` and the row's reply sh
 """
 
 import base64
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -86,6 +86,8 @@ class ProfileOut(BaseModel):
     previous_turnover_band: TurnoverBandOut | None  # last FY's; HSN digits and e-invoicing read it ([S4P-1])
     ready_for_documents: ReadinessOut
     round_off_total: bool  # D-174: new invoices round their total to the nearest rupee
+    stock_tracking: bool  # #800: stock is tracked; off for every business until it turns it on
+    stock_since: datetime | None  # #800: when it was last turned on; entries from before don't count
     version: int  # send it back as If-Match on PATCH; also the ETag
 
 
@@ -156,6 +158,8 @@ def _profile_out(uow, today: date) -> ProfileOut:
         previous_turnover_band=None if previous is None else _band_out(previous),
         ready_for_documents=ReadinessOut(ok=ready.ok, missing=ready.missing),
         round_off_total=p.round_off_total,
+        stock_tracking=p.stock_since is not None,
+        stock_since=p.stock_since,
         version=p.version,
     )
 

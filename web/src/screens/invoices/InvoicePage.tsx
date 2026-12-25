@@ -184,7 +184,7 @@ export function InvoicePage() {
         i.on_hand,
       ]),
     ),
-  ) as Record<string, string | undefined>;
+  ) as Record<string, string | null | undefined>;
 
   useEffect(() => {
     if (loaded.data && !saved) {
@@ -794,7 +794,7 @@ export function InvoicePage() {
                                   <span className="warn-text">HSN missing</span>
                                 )}{" "}
                                 · {gstText(p)} · {p.uqc}
-                                {stock !== undefined && (
+                                {stock != null && ( /* null: the business doesn't track stock (#800) */
                                   <>
                                     {" · "}
                                     <span
@@ -822,11 +822,11 @@ export function InvoicePage() {
                               /^0*(\.0*)?$/.test(l.unit_price.trim()) && (
                                 <div className="lnote mute">
                                   This product has no selling price yet. Enter a
-                                  rate here, or set its price under{" "}
+                                  rate here, or set its price on{" "}
                                   <Link
-                                    to={`/b/${businessId}/stock?only=price_needed`}
+                                    to={`/b/${businessId}/products/${l.product_id}`}
                                   >
-                                    Stock
+                                    its product page
                                   </Link>
                                   .
                                 </div>
