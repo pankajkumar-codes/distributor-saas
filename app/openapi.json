@@ -9314,6 +9314,10 @@
             "format": "date",
             "title": "Signed Up",
             "type": "string"
+          },
+          "tips": {
+            "title": "Tips",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9322,7 +9326,8 @@
           "group",
           "devices",
           "last_active",
-          "email"
+          "email",
+          "tips"
         ],
         "title": "ListRow",
         "type": "object"
@@ -9832,7 +9837,8 @@
               "segment.stuck_after_setup",
               "segment.no_business",
               "segment.never_prepared",
-              "segment.closing"
+              "segment.closing",
+              "tips.agreed"
             ],
             "title": "Metric",
             "type": "string"
@@ -9924,6 +9930,9 @@
             },
             "title": "Segments",
             "type": "array"
+          },
+          "tips": {
+            "$ref": "#/components/schemas/TipsCount"
           }
         },
         "required": [
@@ -9937,6 +9946,7 @@
           "segments",
           "retention",
           "acquisition",
+          "tips",
           "can_see_emails"
         ],
         "title": "Metrics",
@@ -18508,6 +18518,27 @@
           "on"
         ],
         "title": "TipsBody",
+        "type": "object"
+      },
+      "TipsCount": {
+        "properties": {
+          "agreed": {
+            "title": "Agreed",
+            "type": "integer"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCount"
+            },
+            "title": "By Source",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agreed",
+          "by_source"
+        ],
+        "title": "TipsCount",
         "type": "object"
       },
       "TotalsOut": {
@@ -33675,6 +33706,26 @@
           },
           {
             "in": "query",
+            "name": "tips",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tips"
+            }
+          },
+          {
+            "in": "query",
             "name": "compare",
             "required": false,
             "schema": {
@@ -33765,7 +33816,8 @@
                 "segment.stuck_after_setup",
                 "segment.no_business",
                 "segment.never_prepared",
-                "segment.closing"
+                "segment.closing",
+                "tips.agreed"
               ],
               "title": "Metric",
               "type": "string"
@@ -33886,6 +33938,26 @@
                 }
               ],
               "title": "Cohort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tips",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "yes",
+                    "no"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tips"
             }
           }
         ],

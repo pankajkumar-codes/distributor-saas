@@ -38,8 +38,9 @@ Metric = Literal[
     "feature.payouts", "feature.returns", "feature.filed", "feature.payments", "feature.stock", "feature.customers",
     "feature.products", "feature.team", "feature.support_access",
     "segment.went_quiet", "segment.stuck_after_setup", "segment.no_business", "segment.never_prepared",
-    "segment.closing",
+    "segment.closing", "tips.agreed",
 ]
+Tips = Literal["yes", "no"]
 LIST_LIMIT = 500
 
 
@@ -111,6 +112,11 @@ class Acquisition(BaseModel):
     codes_sent: int
 
 
+class TipsCount(BaseModel):
+    agreed: int  # people who have agreed to tips and offers now (identity.users.tips_opt_in)
+    by_source: list[KeyCount]  # where their newest yes was given: signup | settings | ask
+
+
 class Metrics(BaseModel):
     period: Period
     previous: Period | None
@@ -122,6 +128,7 @@ class Metrics(BaseModel):
     segments: list[SegmentCount]
     retention: list[Cohort]
     acquisition: Acquisition
+    tips: TipsCount
     can_see_emails: bool
 
 
@@ -151,6 +158,7 @@ class ListRow(BaseModel):
     devices: list[Device]
     last_active: datetime | None
     email: str | None  # only for a role that covers email lists
+    tips: bool  # has agreed to tips and offers: only these emails may get tips and offers
 
 
 class MetricList(BaseModel):
@@ -168,10 +176,11 @@ def _period(start: date | None, end: date | None, clock: Clock) -> tuple[date, d
     return start, end
 
 
-def _filters(group: Group | None, device: Device | None, market: Market | None, cohort: str | None) -> m.Filters:
+def _filters(group: Group | None, device: Device | None, market: Market | None, cohort: str | None,
+             tips: Tips | None = None) -> m.Filters:
     if cohort is not None and not (len(cohort) == 7 and cohort[4] == "-" and cohort.replace("-", "").isdigit()):
         raise Invalid("cohort_invalid", "the sign-up month is not valid", field="cohort", fix="Use a month as YYYY-MM.")
-    return m.Filters(group=group, device=device, market=market, cohort=cohort)
+    return m.Filters(group=group, device=device, market=market, cohort=cohort, tips=tips)
 
 
 Start = Annotated[date | None, Query()]
@@ -180,6 +189,7 @@ GroupQ = Annotated[Group | None, Query()]
 DeviceQ = Annotated[Device | None, Query()]
 MarketQ = Annotated[Market | None, Query()]
 CohortQ = Annotated[str | None, Query(max_length=7)]
+TipsQ = Annotated[Tips | None, Query()]
 
 
 @router.get("", response_model=Metrics, responses=error_responses(404, 422))
@@ -192,10 +202,11 @@ def metrics(
     device: DeviceQ = None,
     market: MarketQ = None,
     cohort: CohortQ = None,
+    tips: TipsQ = None,
     compare: Annotated[bool, Query()] = True,
 ):
     start, end = _period(start, end, clock)
-    f = _filters(group, device, market, cohort)
+    f = _filters(group, device, market, cohort, tips)
     rows = m.keep(m.fetch(uow, start, end), f)
     before = None
     if compare:
@@ -223,6 +234,8 @@ def metrics(
         ],
         retention=[Cohort(month=mo, people=n, active_pct=cells) for mo, n, cells in m.retention(rows, end)],
         acquisition=_acquisition(uow, rows, start, end),
+        tips=TipsCount(agreed=m.value(rows, "tips.agreed", start, end),
+                       by_source=[KeyCount(key=k, count=n) for k, n in m.tips_by_source(rows)]),
         can_see_emails=may(uow, "emails"),
     )
 
@@ -255,9 +268,10 @@ def metric_list(
     device: DeviceQ = None,
     market: MarketQ = None,
     cohort: CohortQ = None,
+    tips: TipsQ = None,
 ):
     start, end = _period(start, end, clock)
-    f = _filters(group, device, market, cohort)
+    f = _filters(group, device, market, cohort, tips)
     found = m.members(m.keep(m.fetch(uow, start, end), f), metric, start, end)
     found.sort(key=lambda r: (r.last_active_at is None, -(r.last_active_at.timestamp() if r.last_active_at else 0)))
     shown = found[:LIST_LIMIT]
@@ -274,7 +288,8 @@ def metric_list(
         found=len(found),
         rows=[
             ListRow(business_name=r.business_name, signed_up=r.signed_up_at.astimezone(m.IST).date(), group=r.kind,
-                    devices=[c for c in m.CHANNELS if c in r.channels], last_active=r.last_active_at, email=r.email)
+                    devices=[c for c in m.CHANNELS if c in r.channels], last_active=r.last_active_at, email=r.email,
+                    tips=r.tips)
             for r in shown
         ],
         emails_shown=emails,
