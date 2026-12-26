@@ -12,6 +12,7 @@ answers 202 and always computes one HMAC, and verify answers code_not_accepted f
 a wrong, expired, voided, claimed or already-registered code alike.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -30,10 +31,12 @@ from .. import codes
 from ..interface import session_key_from_claims
 from . import limits
 from .account_mail import send_account_mail
+from .came_from import CameFrom
 from .passwords import cached_policy, check_password
 from .sessions import open_session
 
 HOUR = timedelta(hours=1)
+log = logging.getLogger(__name__)
 
 
 class CodeNotAccepted(AppError):
@@ -123,12 +126,36 @@ def request_code(
             },
         )
         send_account_mail(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
+        if not staff:
+            _count_step(uow, "code_sent", today, request_id)
     return terms
 
 
+def _count_step(uow, step: str, day: date, request_id: str) -> None:
+    """A daily count for the team's sign-up funnel, in a savepoint: a failure is logged and never stops the sign-up."""
+    try:
+        with uow.tx.begin_nested():
+            uow.tx.execute(text("select identity.auth_count_signup_step(:s, :d)"), {"s": step, "d": day})
+    except Exception:  # statistics only
+        log.exception("count_signup_step failed", extra={"request_id": request_id})
+
+
+def _note_came_from(uow, came: CameFrom, request_id: str) -> None:
+    """Where the new customer came from, once, in a savepoint: a failure is logged and never stops the sign-up."""
+    try:
+        with uow.tx.begin_nested():
+            uow.tx.execute(
+                text("select identity.auth_note_signup_source(:so, :me, :ca, :re, :st)"),
+                {"so": came.source, "me": came.medium, "ca": came.campaign, "re": came.referrer, "st": came.start},
+            )
+    except Exception:  # statistics only
+        log.exception("note_signup_source failed", extra={"request_id": request_id})
+
+
 def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date,
-           *, staff: bool = False) -> SignedUp:
-    """§5.2. Raises Invalid("password_weak"), RateLimited or CodeNotAccepted."""
+           *, staff: bool = False, came_from: CameFrom | None = None) -> SignedUp:
+    """§5.2. Raises Invalid("password_weak"), RateLimited or CodeNotAccepted. `came_from` (customers only) is kept
+    for the team's Acquisition dashboard; it never changes the answer."""
     email = normalise(email)
     check_password(password, cached_policy(today, request_id))  # before the code, so a weak password spends no try (RM3-6)
     lim = limits.read(("auth.code_checks_per_ip_per_hour", "auth.session_max_days"), today, request_id)
@@ -175,4 +202,6 @@ def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: 
             if role is None:  # cancelled or expired this moment: nothing above is kept
                 raise CodeNotAccepted()
             audit.record(uow, "staff.joined", "user", user_id, data={"role": role}, user_level=True)
+        elif came_from is not None:
+            _note_came_from(uow, came_from, request_id)
     return SignedUp(user_id, email, tokens.access_token, tokens.refresh_token, tokens.expires_in)

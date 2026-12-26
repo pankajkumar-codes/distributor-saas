@@ -2457,6 +2457,73 @@
         "title": "CaFlagOut",
         "type": "object"
       },
+      "CameFromBody": {
+        "description": "Where the sign-up link came from (web/src/auth/cameFrom.ts). Every field is optional and is cut down to a short\ntag on the server; a value that doesn't fit is dropped, never refused (service/came_from.py).",
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "title": "CameFromBody",
+        "type": "object"
+      },
       "CancelIn": {
         "additionalProperties": false,
         "properties": {
@@ -18287,6 +18354,16 @@
       },
       "VerifyBody": {
         "properties": {
+          "came_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameFromBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "maxLength": 16,
             "title": "Code",
