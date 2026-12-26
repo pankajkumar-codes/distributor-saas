@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from platform_common.auth import set_local_verifier
 from platform_common.fake_auth import CLIENT_ID, ISSUER
 
-from ..service.consent import TERMS_VERSIONS, TERMS_WORDING, TIPS_SETTINGS, TIPS_SIGNUP
+from ..service.consent import TERMS_VERSIONS, TERMS_WORDING, TIPS_SETTINGS, TIPS_SIGNUP, may_ask
 from .auth_env import EMAIL, auth_env, one, sign_up, verify
 from .conftest import PG_ADMIN_URL
 
@@ -92,6 +92,9 @@ def test_company_accounts_cannot_turn_tips_on(env):
         c.execute(text("update identity.users set is_support = true where email = :e"), {"e": EMAIL})
     r = client.put("/api/v1/me/tips", headers={"Authorization": f"Bearer {token}"}, json={"on": True})
     assert r.status_code == 403, r.text
+    with admin.connect() as c:  # nor does Home ask them (#839)
+        c.execute(text("select set_config('app.user_id', id::text, false) from identity.users where email = :e"), {"e": EMAIL})
+        assert may_ask(c) is False
     assert opted_in(admin) is False
 
 

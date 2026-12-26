@@ -7041,6 +7041,11 @@ export interface components {
         };
         /** HomeOut */
         HomeOut: {
+            /**
+             * Ask Tips
+             * @default false
+             */
+            ask_tips: boolean;
             /** Attention */
             attention: {
                 [key: string]: unknown;
@@ -10551,6 +10556,8 @@ export interface components {
         };
         /** TipsBody */
         TipsBody: {
+            /** Asked */
+            asked?: boolean | null;
             /** On */
             on: boolean;
         };

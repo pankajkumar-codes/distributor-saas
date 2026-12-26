@@ -21,6 +21,11 @@ def test_the_tips_words_match():
         assert _one(rf'^{name} = "(.+)"$', SERVER) == _one(rf'^export const {name} = "(.+)";$', SCREEN)
 
 
+def test_the_question_on_home_matches():
+    shown = " ".join(_one(rf'^export const {name} = "(.+)";$', SCREEN) for name in ("TIPS_ASK", "TIPS_ASK_NOTE"))
+    assert shown == _one(r'^TIPS_ASK = "(.+)"$', SERVER)
+
+
 def test_the_terms_words_match():
     shown = _one(r"<span>\s*(I agree to .+)\s*</span>", BOXES)
     assert re.sub(r"<[^>]+>", "", shown).strip() == _one(r'^TERMS_WORDING = "(.+)"$', SERVER)

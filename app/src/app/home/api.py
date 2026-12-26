@@ -14,7 +14,9 @@ from pydantic import BaseModel
 
 from app.modules.business import interface as business
 from app.modules.catalog import interface as catalog
+from app.modules.filing import interface as filing_module
 from app.modules.identity import interface as identity
+from app.modules.sales import interface as sales
 from platform_common.clock import Clock, get_clock
 from platform_common.uow import BusinessUoW
 
@@ -51,10 +53,13 @@ class HomeOut(BaseModel):
     hub: dict[str, Any] | None  # S4
     insights: dict[str, Any] | None  # S6
     attention: list[dict[str, Any]]
+    # Ask this person once about tips and offers by email (#839): after the first live invoice or filed return.
+    ask_tips: bool = False
 
 
 @router.get("/b/{business_id}/home")
 def home(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]) -> HomeOut:
+    ask_tips = identity.may_ask(uow.tx)
     uow.become_read_only()
     setup = business.setup_state(uow.tx)
     counts = catalog.setup_counts(uow.tx, clock.today())
@@ -77,4 +82,5 @@ def home(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]) -> HomeO
         hub=None,
         insights=None,
         attention=[],
+        ask_tips=ask_tips and (sales.has_live_invoice(uow.tx) or filing_module.has_filed_return(uow.tx)),
     )

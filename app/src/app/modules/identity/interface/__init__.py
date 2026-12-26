@@ -25,6 +25,7 @@ from platform_common.ids import uuid7
 from platform_common.uow import Principal, UnitOfWork
 from ..data_export import export_tables as export_tables  # issue #699
 from .. import closure as closure  # issue #699: closing a business
+from ..service.consent import may_ask as may_ask  # issue #839: Home's one question
 from ..providers import mailer as mailer  # issue #699: account closing mails the owner and support
 
 # LLD-1 L1-6: the access token's origin_jti, with event_id as the fallback.

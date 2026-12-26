@@ -48,7 +48,7 @@ export const PRIVACY: LegalDoc = {
           list: [
             "your name, email address and password (the password is stored only as a one-way hash);",
             "your two-step sign-in settings;",
-            "your answers at sign-up and in Settings: that you accepted the Terms of use and this policy, which version and when, and whether you agreed to tips and offers by email, with the words you were shown and when;",
+            "your answers at sign-up, on Home and in Settings: that you accepted the Terms of use and this policy, which version and when, and whether you agreed to tips and offers by email, with the words you were shown and when;",
             "your role in each business and who invited you;",
             "a phone number, only if you ask us to call you when you close a business;",
             "the support requests you raise in Kartaa or by email: what you write to us and our replies;",
@@ -98,7 +98,7 @@ export const PRIVACY: LegalDoc = {
       title: "4. Legal basis and consent",
       blocks: [
         "We process account data and business data because you ask us to provide the service and you give consent when you sign up. You can withdraw consent at any time by closing your business or deleting your login (section 7). Withdrawing consent does not affect processing done before it, or records we must keep by law.",
-        "Tips and offers are a separate choice. We email them only if you ticked the box at sign-up or turned them on in Settings, and Kartaa works the same if you did not. You can stop them at any time in Settings, under Tips and offers.",
+        "Tips and offers are a separate choice. We email them only if you ticked the box at sign-up, said yes when Kartaa asked you on Home, or turned them on in Settings, and Kartaa works the same if you did not. You can stop them at any time in Settings, under Tips and offers.",
       ],
     },
     {
