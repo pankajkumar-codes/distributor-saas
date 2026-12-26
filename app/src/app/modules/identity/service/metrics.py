@@ -30,7 +30,37 @@ FUNNEL: tuple[tuple[str, str], ...] = (
     ("filed", "Marked a return filed"),
 )
 CHANNELS = ("computer_browser", "phone_browser", "installed", "android_app")
-METRICS = {k for k, _ in KPIS} | {f"funnel.{k}" for k, _ in FUNNEL} | {f"device.{c}" for c in CHANNELS}
+# Feature use: which kinds of activity-log action count as using a feature. Names only; nothing inside the action.
+FEATURES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("invoices", "Made invoices", ("draft.created", "document.pdf_requested", "invoice.cancelled")),
+    ("marketplace", "Uploaded marketplace reports", ("imports.bundle_upload", "imports.upload_received")),
+    ("own_invoices", "Uploaded outside sales invoices", ("imports.own_ai_file_received",)),
+    ("purchases", "Uploaded purchase bills", ("imports.purchase_file_received",)),
+    ("gstr2b", "Uploaded GSTR-2B", ("imports.gstr2b_file_received",)),
+    ("payouts", "Uploaded marketplace payouts", ("imports.payout_file_received",)),
+    ("returns", "Made return files", ("filing.period_files_made", "filing.exported")),
+    ("filed", "Marked a return filed", ("returns.filed", "returns.filed_outside")),
+    ("payments", "Recorded payments", ("payment.recorded",)),
+    ("stock", "Changed stock", ("stock.received", "stock.adjusted", "stock.opening_set", "stock.reversed")),
+    ("customers", "Added customers", ("customer.created",)),
+    ("products", "Added products", ("product.created",)),
+    ("team", "Invited team members", ("member.invite",)),
+    ("support_access", "Gave support access", ("support.grant",)),
+)
+SEGMENTS: tuple[tuple[str, str, str], ...] = (
+    ("went_quiet", "Went quiet", "Had a business and did something before, but nothing in the last 14 days"),
+    ("stuck_after_setup", "Stuck after setup", "Business added 3 or more days ago, no invoice or upload yet"),
+    ("no_business", "Signed up, no business", "Created a login a day or more ago, never added a business"),
+    ("never_prepared", "Never prepared a return", "Made an invoice or uploaded a file, never made return files"),
+    ("closing", "Closing their business", "Started closing; inside the 30 days before erasing"),
+)
+METRICS = (
+    {k for k, _ in KPIS}
+    | {f"funnel.{k}" for k, _ in FUNNEL}
+    | {f"device.{c}" for c in CHANNELS}
+    | {f"feature.{k}" for k, _, _ in FEATURES}
+    | {f"segment.{k}" for k, _, _ in SEGMENTS}
+)
 
 
 @dataclass(frozen=True)
@@ -59,6 +89,15 @@ class Row:
     first_value_at: datetime | None
     first_prepared_at: datetime | None
     first_filed_at: datetime | None
+    status: str | None = None
+    actions: tuple[str, ...] = ()
+    active_months: tuple[date, ...] = ()
+    source_known: bool = False
+    source: str | None = None
+    medium: str | None = None
+    campaign: str | None = None
+    referrer: str | None = None
+    start: str | None = None
 
 
 def previous(start: date, end: date) -> tuple[date, date]:
@@ -74,7 +113,9 @@ def fetch(uow, start: date, end: date) -> list[Row]:
             signed_up_at=r.signed_up_at, business_created_at=r.business_created_at, last_active_at=r.last_active_at,
             markets=tuple(r.markets or ()), channels=tuple(r.channels or ()), active_days=tuple(r.active_days or ()),
             invoices=int(r.invoices), returns_prepared=int(r.returns_prepared), first_value_at=r.first_value_at,
-            first_prepared_at=r.first_prepared_at, first_filed_at=r.first_filed_at,
+            first_prepared_at=r.first_prepared_at, first_filed_at=r.first_filed_at, status=r.status,
+            actions=tuple(r.actions or ()), active_months=tuple(r.active_months or ()), source_known=bool(r.source_known),
+            source=r.source, medium=r.medium, campaign=r.campaign, referrer=r.referrer, start=r.start,
         )
         for r in result
     ]
@@ -133,7 +174,81 @@ def members(rows: list[Row], metric: str, start: date, end: date) -> list[Row]:
     if metric.startswith("device."):
         channel = metric.removeprefix("device.")
         return _people([r for r in rows if channel in r.channels])
+    if metric.startswith("feature."):
+        actions = next(a for k, _, a in FEATURES if k == metric.removeprefix("feature."))
+        if metric == "feature.invoices":
+            return [r for r in biz if r.invoices > 0 or any(x in actions for x in r.actions)]
+        return [r for r in biz if any(x in actions for x in r.actions)]
+    if metric.startswith("segment."):
+        return segment(rows, metric.removeprefix("segment."), end)
     raise ValueError(metric)
+
+
+def segment(rows: list[Row], key: str, end: date) -> list[Row]:
+    """Who is in a segment as of the end of the range (end excluded, so 'today' for the default range)."""
+    biz = [r for r in rows if r.business_id is not None]
+    days_before = lambda at: (end - at.astimezone(IST).date()).days if at else None  # noqa: E731
+    if key == "went_quiet":
+        return [r for r in biz if r.last_active_at and (days_before(r.last_active_at) or 0) > 14
+                and (days_before(r.business_created_at) or 0) > 14]
+    if key == "stuck_after_setup":
+        return [r for r in biz if r.first_value_at is None and (days_before(r.business_created_at) or 0) >= 3]
+    if key == "no_business":
+        return [r for r in rows if r.business_id is None and (days_before(r.signed_up_at) or 0) >= 1]
+    if key == "never_prepared":
+        return [r for r in biz if r.first_value_at is not None and r.first_prepared_at is None]
+    if key == "closing":
+        return [r for r in biz if r.status == "closing"]
+    raise ValueError(key)
+
+
+def retention(rows: list[Row], end: date, months: int = 12) -> list[tuple[str, int, list[int | None]]]:
+    """Per sign-up month (newest first, the last `months`): how many signed up, and the percentage of them active in
+    their first month (0) and each month after, up to the month `end` falls in (None after that)."""
+    last = (end - timedelta(days=1)).replace(day=1)
+    active: dict[object, set[date]] = defaultdict(set)
+    joined: dict[object, date] = {}
+    for r in rows:
+        active[r.user_id].update(r.active_months)
+        joined[r.user_id] = r.signed_up_at.astimezone(IST).date().replace(day=1)
+    out = []
+    for n in range(months):
+        y, mo = divmod(last.year * 12 + last.month - 1 - n, 12)
+        month = date(y, mo + 1, 1)
+        cohort = [u for u, j in joined.items() if j == month]
+        cells: list[int | None] = []
+        for k in range(months):
+            yy, mm = divmod(month.year * 12 + month.month - 1 + k, 12)
+            at = date(yy, mm + 1, 1)
+            if at > last:
+                break
+            cells.append(round(100 * sum(1 for u in cohort if at in active[u]) / len(cohort)) if cohort else None)
+        out.append((month.strftime("%Y-%m"), len(cohort), cells))
+    return out
+
+
+def source_label(r: Row) -> str:
+    if not r.source_known:
+        return "Not recorded (signed up before this was kept)"
+    if r.source:
+        return r.source + (f" / {r.medium}" if r.medium else "")
+    if r.referrer:
+        return r.referrer
+    return "Direct or unknown"
+
+
+def acquisition(rows: list[Row], start: date, end: date) -> list[tuple[str, int, int, int]]:
+    """Sign-ups in the range by where they came from: (source, signed up, added a business, first invoice or upload)."""
+    people = _people([r for r in rows if _in(r.signed_up_at, start, end)])
+    has_biz = {r.user_id for r in rows if r.business_id is not None}
+    has_value = {r.user_id for r in rows if r.first_value_at is not None}
+    per: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
+    for r in people:
+        c = per[source_label(r)]
+        c[0] += 1
+        c[1] += r.user_id in has_biz
+        c[2] += r.user_id in has_value
+    return sorted(((k, *v) for k, v in per.items()), key=lambda x: (-x[1], x[0]))
 
 
 def _people(rows: list[Row]) -> list[Row]:

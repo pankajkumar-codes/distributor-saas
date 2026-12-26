@@ -24,10 +24,13 @@ export const ROLES: { value: Role; label: string; can: string }[] = [
 ];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
 
-const PAGES: { to: string; label: string; area: Area }[] = [
+/** Whether a person with these areas may open a page that needs `need` (any one of them, when it is a list). */
+export const opens = (areas: Area[] | undefined, need: Area | Area[]) => (Array.isArray(need) ? need : [need]).some((a) => areas?.includes(a));
+
+const PAGES: { to: string; label: string; area: Area | Area[] }[] = [
   { to: "/requests", label: "Requests", area: "support" },
   { to: "/support", label: "Support", area: "support" },
-  { to: "/metrics", label: "Metrics", area: "numbers" },
+  { to: "/metrics", label: "Metrics", area: ["numbers", "support"] }, // support sees only the Support tab
   { to: "/customers", label: "Customers", area: "numbers" },
   { to: "/people", label: "Team", area: "team" },
 ];
@@ -40,7 +43,7 @@ export function useStaffMe() {
  * The frame of every internal page: it asks who is signed in, sends them to turn on two-step sign-in first, and shows the
  * page only if their role covers its area. The server checks the same on every request; this only picks what to draw.
  */
-export function StaffPage({ area, children }: { area?: Area; children: (me: StaffMe) => ReactNode }) {
+export function StaffPage({ area, children }: { area?: Area | Area[]; children: (me: StaffMe) => ReactNode }) {
   const navigate = useNavigate();
   const me = useStaffMe();
   const out = async () => {
@@ -57,7 +60,7 @@ export function StaffPage({ area, children }: { area?: Area; children: (me: Staf
           <KartaaMark size={28} />
         </Link>
         <nav aria-label="Main">
-          {PAGES.filter((p) => me.data?.areas.includes(p.area)).map((p) => (
+          {PAGES.filter((p) => opens(me.data?.areas, p.area)).map((p) => (
             <NavLink key={p.to} to={p.to}>
               {p.label}
             </NavLink>
@@ -86,7 +89,7 @@ export function StaffPage({ area, children }: { area?: Area; children: (me: Staf
               Turn on two-step sign-in
             </Link>
           </>
-        ) : area && !me.data.areas.includes(area) ? (
+        ) : area && !opens(me.data.areas, area) ? (
           <>
             <h1>Your role doesn't include this page</h1>
             <p>Ask the owner if you need it.</p>
@@ -104,7 +107,7 @@ export function StaffHome() {
   return (
     <StaffPage>
       {(me) => {
-        const first = PAGES.find((p) => me.areas.includes(p.area));
+        const first = PAGES.find((p) => opens(me.areas, p.area));
         return first ? <Navigate to={first.to} replace /> : null;
       }}
     </StaffPage>

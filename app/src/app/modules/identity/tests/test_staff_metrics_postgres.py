@@ -131,3 +131,60 @@ def test_a_customer_gets_404_and_the_function_gives_app_rw_nothing(env):  # noqa
         for table in ("platform.audit_log", "sales.documents"):
             # app_rw's own policies scope these to a bound tenant: unbound, it reads nothing.
             assert c.execute(text(f"select count(*) from {table}")).scalar() == 0
+
+
+def test_feature_use_segments_and_retention(env):  # noqa: F811
+    client, _, _, admin, _, owner, biz = env
+    act(admin, biz, "payment.recorded")
+    act(admin, biz, "imports.gstr2b_file_received")
+    body = client.get(METRICS, headers=owner).json()
+    features = {f["key"]: f["businesses"] for f in body["features"]}
+    assert features["payments"] == 1 and features["gstr2b"] == 1 and features["stock"] == 0
+    segments = {s["key"]: s["count"] for s in body["segments"]}
+    # A business made today is not "stuck" yet, nor quiet; nothing is closing.
+    assert segments == {"went_quiet": 0, "stuck_after_setup": 0, "no_business": 0, "never_prepared": 1, "closing": 0}
+    (latest, *_older) = body["retention"]
+    assert latest["people"] == 1 and latest["active_pct"] == [100]
+    listed = client.get(f"{METRICS}/list", params={"metric": "segment.never_prepared"}, headers=owner).json()
+    assert listed["found"] == 1
+
+
+def test_a_business_quiet_for_weeks_is_in_went_quiet(env):  # noqa: F811
+    client, _, _, admin, _, owner, biz = env
+    with admin.begin() as c:
+        c.execute(text("update identity.businesses set created_at = now() - interval '60 days' where id = :b"), {"b": biz})
+        c.execute(text("update platform.audit_log set at = now() - interval '30 days' where business_id = :b"), {"b": biz})
+        c.execute(text("update identity.sessions set last_activity_at = now() - interval '30 days'"
+                       " where user_id = (select id from identity.users where email = :e)"), {"e": ASHA})
+        c.execute(text("delete from identity.usage_days"))
+        c.execute(text("update platform.audit_log set at = now() - interval '30 days' where action = 'auth.signup'"))
+    segments = {s["key"]: s["count"] for s in client.get(METRICS, headers=owner).json()["segments"]}
+    assert segments["went_quiet"] == 1 and segments["stuck_after_setup"] == 1
+
+
+def test_visits_are_counted_without_cookies_or_people_and_shown_as_counts(env):  # noqa: F811
+    client, _, _, admin, _, owner, _ = env
+    ua_phone = "Mozilla/5.0 (Linux; Android 14) Mobile"
+    for page, ref in [("/", "https://www.google.com/"), ("/", ""), ("/signup", "https://t.co/x"), ("/nope", "")]:
+        r = client.post(f"{API}/auth/visit", content=f'{{"page": "{page}", "referrer": "{ref}"}}',
+                        headers={"content-type": "text/plain", "user-agent": ua_phone})
+        assert r.status_code == 204
+    assert client.post(f"{API}/auth/visit", content="not json", headers={"content-type": "text/plain"}).status_code == 204
+    acq = client.get(METRICS, headers=owner).json()["acquisition"]
+    assert {x["key"]: x["count"] for x in acq["visits_by_page"]} == {"/": 2, "/signup": 1}
+    assert {x["key"]: x["count"] for x in acq["visits_by_site"]} == {"google.com": 1, "t.co": 1, "": 1}
+    assert {x["key"]: x["count"] for x in acq["visits_by_device"]} == {"phone": 3}
+    assert acq["codes_sent"] == 1  # the customer's own sign-up
+    (src,) = acq["sources"]
+    assert src["signed_up"] == 1 and src["added_business"] == 1
+    cols = {r[0] for r in admin.connect().execute(text(
+        "select column_name from information_schema.columns where table_schema = 'identity' and table_name = 'site_visits'"))}
+    assert cols == {"day", "page", "referrer", "device", "n"}
+
+
+def test_support_numbers_for_support_and_numbers_roles_only(env):  # noqa: F811
+    client, _, _, _, asha, owner, _ = env
+    assert client.get(f"{METRICS}/support", headers=owner).json()["topics"] == []
+    assert client.get(f"{METRICS}/support", headers=hire(env, "support")).status_code == 200
+    assert client.get(f"{METRICS}/support", headers=asha).status_code == 404
+    assert client.get(METRICS, headers=hire(env, "support", email="s2@company.example")).status_code == 404

@@ -99,6 +99,51 @@
         "title": "AccessTokenOut",
         "type": "object"
       },
+      "Acquisition": {
+        "properties": {
+          "codes_sent": {
+            "title": "Codes Sent",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "visits_by_device": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCount"
+            },
+            "title": "Visits By Device",
+            "type": "array"
+          },
+          "visits_by_page": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCount"
+            },
+            "title": "Visits By Page",
+            "type": "array"
+          },
+          "visits_by_site": {
+            "items": {
+              "$ref": "#/components/schemas/KeyCount"
+            },
+            "title": "Visits By Site",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "visits_by_page",
+          "visits_by_site",
+          "visits_by_device",
+          "codes_sent"
+        ],
+        "title": "Acquisition",
+        "type": "object"
+      },
       "ActionOut": {
         "properties": {
           "action": {
@@ -3155,6 +3200,39 @@
           "code_max_tries"
         ],
         "title": "CodeSent",
+        "type": "object"
+      },
+      "Cohort": {
+        "properties": {
+          "active_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Active Pct",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "people",
+          "active_pct"
+        ],
+        "title": "Cohort",
         "type": "object"
       },
       "CompletedIn": {
@@ -6605,6 +6683,41 @@
         "title": "ExportStatusOut",
         "type": "object"
       },
+      "FeatureCount": {
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "businesses": {
+            "title": "Businesses",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "businesses",
+          "before"
+        ],
+        "title": "FeatureCount",
+        "type": "object"
+      },
       "Features": {
         "description": "Switches the SPA reads to show or hide a screen; the server still refuses the routes while one is off.",
         "properties": {
@@ -8971,6 +9084,24 @@
         "title": "JobsOut",
         "type": "object"
       },
+      "KeyCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "KeyCount",
+        "type": "object"
+      },
       "KindCount": {
         "properties": {
           "businesses": {
@@ -9711,7 +9842,26 @@
               "device.computer_browser",
               "device.phone_browser",
               "device.installed",
-              "device.android_app"
+              "device.android_app",
+              "feature.invoices",
+              "feature.marketplace",
+              "feature.own_invoices",
+              "feature.purchases",
+              "feature.gstr2b",
+              "feature.payouts",
+              "feature.returns",
+              "feature.filed",
+              "feature.payments",
+              "feature.stock",
+              "feature.customers",
+              "feature.products",
+              "feature.team",
+              "feature.support_access",
+              "segment.went_quiet",
+              "segment.stuck_after_setup",
+              "segment.no_business",
+              "segment.never_prepared",
+              "segment.closing"
             ],
             "title": "Metric",
             "type": "string"
@@ -9735,6 +9885,9 @@
       },
       "Metrics": {
         "properties": {
+          "acquisition": {
+            "$ref": "#/components/schemas/Acquisition"
+          },
           "can_see_emails": {
             "title": "Can See Emails",
             "type": "boolean"
@@ -9751,6 +9904,13 @@
               "$ref": "#/components/schemas/DeviceCount"
             },
             "title": "Devices",
+            "type": "array"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureCount"
+            },
+            "title": "Features",
             "type": "array"
           },
           "funnel": {
@@ -9779,6 +9939,20 @@
                 "type": "null"
               }
             ]
+          },
+          "retention": {
+            "items": {
+              "$ref": "#/components/schemas/Cohort"
+            },
+            "title": "Retention",
+            "type": "array"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentCount"
+            },
+            "title": "Segments",
+            "type": "array"
           }
         },
         "required": [
@@ -9788,6 +9962,10 @@
           "daily",
           "funnel",
           "devices",
+          "features",
+          "segments",
+          "retention",
+          "acquisition",
           "can_see_emails"
         ],
         "title": "Metrics",
@@ -16754,6 +16932,34 @@
         "title": "SectionsOut",
         "type": "object"
       },
+      "SegmentCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "count"
+        ],
+        "title": "SegmentCount",
+        "type": "object"
+      },
       "SeriesIn": {
         "additionalProperties": false,
         "properties": {
@@ -17117,6 +17323,34 @@
           "version"
         ],
         "title": "SnapshotRefOut",
+        "type": "object"
+      },
+      "SourceCount": {
+        "properties": {
+          "added_business": {
+            "title": "Added Business",
+            "type": "integer"
+          },
+          "reached_first_invoice_or_upload": {
+            "title": "Reached First Invoice Or Upload",
+            "type": "integer"
+          },
+          "signed_up": {
+            "title": "Signed Up",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "signed_up",
+          "added_business",
+          "reached_first_invoice_or_upload"
+        ],
+        "title": "SourceCount",
         "type": "object"
       },
       "StaffInviteIn": {
@@ -17855,6 +18089,26 @@
         "title": "SupportMessageOut",
         "type": "object"
       },
+      "SupportMetrics": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/SupportTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "topics"
+        ],
+        "title": "SupportMetrics",
+        "type": "object"
+      },
       "SupportRequestList": {
         "properties": {
           "requests": {
@@ -17967,6 +18221,51 @@
           "messages"
         ],
         "title": "SupportRequestThread",
+        "type": "object"
+      },
+      "SupportTopic": {
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "median_hours_to_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Hours To Reply"
+          },
+          "open_now": {
+            "title": "Open Now",
+            "type": "integer"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "label",
+          "opened",
+          "closed",
+          "open_now",
+          "median_hours_to_reply"
+        ],
+        "title": "SupportTopic",
         "type": "object"
       },
       "Table13In": {
@@ -19845,6 +20144,21 @@
           }
         },
         "summary": "Signup Verify",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/visit": {
+      "post": {
+        "description": "One visit to a public page, for the team's visit counts (service/visits.py). Public and cookie-free: the pages\nsend it with `credentials: \"omit\"` as text/plain JSON (no CORS preflight), and the answer is always 204, whatever\nwas sent, so it tells a caller nothing. Body: {\"page\": \"/signup\", \"referrer\": \"https://www.google.com/\"}.",
+        "operationId": "visit_api_v1_auth_visit_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Visit",
         "tags": [
           "auth"
         ]
@@ -33473,7 +33787,26 @@
                 "device.computer_browser",
                 "device.phone_browser",
                 "device.installed",
-                "device.android_app"
+                "device.android_app",
+                "feature.invoices",
+                "feature.marketplace",
+                "feature.own_invoices",
+                "feature.purchases",
+                "feature.gstr2b",
+                "feature.payouts",
+                "feature.returns",
+                "feature.filed",
+                "feature.payments",
+                "feature.stock",
+                "feature.customers",
+                "feature.products",
+                "feature.team",
+                "feature.support_access",
+                "segment.went_quiet",
+                "segment.stuck_after_setup",
+                "segment.no_business",
+                "segment.never_prepared",
+                "segment.closing"
               ],
               "title": "Metric",
               "type": "string"
@@ -33630,6 +33963,84 @@
           }
         },
         "summary": "Metric List",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/metrics/support": {
+      "get": {
+        "description": "Support requests by topic: for the numbers roles and for support (who sees only this part of Metrics).",
+        "operationId": "support_metrics_api_v1_staff_metrics_support_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Support Metrics",
         "tags": [
           "staff"
         ]

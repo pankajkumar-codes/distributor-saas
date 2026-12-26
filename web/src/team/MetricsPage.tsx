@@ -10,17 +10,19 @@ import { Button } from "../kit/Button";
 import { Dialog } from "../kit/Dialog";
 import { Loading } from "../kit/Loading";
 import { Tabs } from "../kit/Tabs";
-import { StaffPage } from "./staff";
+import { StaffPage, opens } from "./staff";
 
 type Metrics = components["schemas"]["Metrics"];
 type MetricList = components["schemas"]["MetricList"];
 type Metric = MetricList["metric"];
 type Group = components["schemas"]["ListRow"]["group"];
 type Device = components["schemas"]["DeviceCount"]["channel"];
+type SupportMetrics = components["schemas"]["SupportMetrics"];
+type Area = import("./staff").Area;
 
 /** The team metrics dashboards (D-194). Filters live in the address, so a view can be shared with a teammate. */
 export function MetricsPage() {
-  return <StaffPage area="numbers">{() => <Dashboards />}</StaffPage>;
+  return <StaffPage area={["numbers", "support"]}>{(me) => <Dashboards areas={me.areas} />}</StaffPage>;
 }
 
 export const GROUPS: Record<Group, string> = {
@@ -43,12 +45,23 @@ const RANGES: [string, string, number][] = [
   ["90d", "Last 90 days", 90],
   ["12m", "Last 12 months", 365],
 ];
-const TABS = ["overview", "funnel", "devices"] as const;
+const TABS = ["overview", "funnel", "features", "retention", "segments", "devices", "acquisition", "support"] as const;
 type Tab = (typeof TABS)[number];
+const TAB_LABELS: Record<Tab, string> = {
+  overview: "Overview",
+  funnel: "Sign-up to filing",
+  features: "Feature use",
+  retention: "Retention",
+  segments: "Segments and at risk",
+  devices: "Devices",
+  acquisition: "Where sign-ups come from",
+  support: "Support",
+};
 
 const SOURCE = {
   launch: "From records kept since launch, so past months show too.",
   devices: "Ways of opening Kartaa are recorded from 26 December 2026.",
+  acquisition: "Where each sign-up came from, website visits and codes sent are recorded from the deploy after 26 December 2026; earlier sign-ups show as not recorded.",
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -86,11 +99,14 @@ export function queryFrom(params: URLSearchParams) {
   return q;
 }
 
-function Dashboards() {
+function Dashboards({ areas }: { areas: Area[] }) {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<{ metric: Metric; label: string } | null>(null);
+  const numbers = opens(areas, "numbers");
+  const tabs: Tab[] = numbers ? [...TABS] : ["support"];
   const q = queryFrom(params);
-  const tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "overview";
+  const asked = params.get("tab") as Tab | null;
+  const tab: Tab = asked && tabs.includes(asked) ? asked : tabs[0];
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
     if (value === null || value === "") next.delete(key);
@@ -100,28 +116,44 @@ function Dashboards() {
   const data = useQuery<Metrics, ApiError>({
     queryKey: ["staff", "metrics", q],
     queryFn: () => call(() => api.GET("/api/v1/staff/metrics", { params: { query: q } })),
+    enabled: numbers && tab !== "support",
   });
+  const dates = { start: q.start as string | undefined, end: q.end as string | undefined };
+  const support = useQuery<SupportMetrics, ApiError>({
+    queryKey: ["staff", "metrics", "support", dates],
+    queryFn: () => call(() => api.GET("/api/v1/staff/metrics/support", { params: { query: dates } })),
+    enabled: tab === "support",
+  });
+  const panel = (t: Tab) => {
+    if (t === "support") return <Body data={support} render={(d) => <Support d={d} />} />;
+    const view = {
+      overview: (d: Metrics) => <Overview d={d} onOpen={setOpen} />,
+      funnel: (d: Metrics) => <Funnel d={d} onOpen={setOpen} />,
+      features: (d: Metrics) => <Features d={d} onOpen={setOpen} />,
+      retention: (d: Metrics) => <Retention d={d} />,
+      segments: (d: Metrics) => <Segments d={d} onOpen={setOpen} />,
+      devices: (d: Metrics) => <Devices d={d} onOpen={setOpen} />,
+      acquisition: (d: Metrics) => <AcquisitionView d={d} />,
+    }[t];
+    return <Body data={data} render={view} />;
+  };
 
   return (
     <>
       <h1>Metrics</h1>
-      <Filters params={params} set={set} />
+      <Filters params={params} set={set} datesOnly={!numbers} />
       <Tabs
         label="Dashboards"
-        current={TABS.indexOf(tab)}
-        onChange={(i) => set("tab", i === 0 ? null : TABS[i])}
-        tabs={[
-          { label: "Overview", panel: <Body data={data} render={(d) => <Overview d={d} onOpen={setOpen} />} /> },
-          { label: "Sign-up to filing", panel: <Body data={data} render={(d) => <Funnel d={d} onOpen={setOpen} />} /> },
-          { label: "Devices", panel: <Body data={data} render={(d) => <Devices d={d} onOpen={setOpen} />} /> },
-        ]}
+        current={tabs.indexOf(tab)}
+        onChange={(i) => set("tab", i === 0 ? null : tabs[i])}
+        tabs={tabs.map((t) => ({ key: t, label: TAB_LABELS[t], panel: t === tab ? panel(t) : null }))}
       />
       {open && <ListDialog metric={open.metric} label={open.label} q={q} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function Body({ data, render }: { data: ReturnType<typeof useQuery<Metrics, ApiError>>; render: (d: Metrics) => React.ReactNode }) {
+function Body<T>({ data, render }: { data: ReturnType<typeof useQuery<T, ApiError>>; render: (d: T) => React.ReactNode }) {
   if (data.error)
     return (
       <Banner tone="error">
@@ -135,7 +167,7 @@ function Body({ data, render }: { data: ReturnType<typeof useQuery<Metrics, ApiE
   return <>{render(data.data)}</>;
 }
 
-function Filters({ params, set }: { params: URLSearchParams; set: (key: string, value: string | null) => void }) {
+function Filters({ params, set, datesOnly }: { params: URLSearchParams; set: (key: string, value: string | null) => void; datesOnly: boolean }) {
   const range = params.get("range") ?? "30d";
   return (
     <form className="metrics-filters" onSubmit={(e) => e.preventDefault()} aria-label="Filters">
@@ -162,17 +194,21 @@ function Filters({ params, set }: { params: URLSearchParams; set: (key: string, 
           </label>
         </>
       )}
-      <Pick label="Customer group" name="group" options={GROUPS} params={params} set={set} />
-      <Pick label="Opened Kartaa on" name="device" options={DEVICES} params={params} set={set} />
-      <Pick label="Sells on" name="market" options={MARKETS} params={params} set={set} />
-      <label>
-        Signed up in
-        <input type="month" value={params.get("cohort") ?? ""} onChange={(e) => set("cohort", e.target.value)} />
-      </label>
-      <label className="metrics-check">
-        <input type="checkbox" checked={params.get("compare") !== "0"} onChange={(e) => set("compare", e.target.checked ? null : "0")} />
-        Compare with the period before
-      </label>
+      {!datesOnly && (
+        <>
+          <Pick label="Customer group" name="group" options={GROUPS} params={params} set={set} />
+          <Pick label="Opened Kartaa on" name="device" options={DEVICES} params={params} set={set} />
+          <Pick label="Sells on" name="market" options={MARKETS} params={params} set={set} />
+          <label>
+            Signed up in
+            <input type="month" value={params.get("cohort") ?? ""} onChange={(e) => set("cohort", e.target.value)} />
+          </label>
+          <label className="metrics-check">
+            <input type="checkbox" checked={params.get("compare") !== "0"} onChange={(e) => set("compare", e.target.checked ? null : "0")} />
+            Compare with the period before
+          </label>
+        </>
+      )}
     </form>
   );
 }
@@ -202,7 +238,7 @@ export function change(now: number, before: number | null | undefined): string |
 
 const dateLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
-function Overview({ d, onOpen }: { d: Metrics; onOpen: (o: { metric: Metric; label: string }) => void }) {
+function Overview({ d, onOpen }: { d: Metrics; onOpen: Open }) {
   const max = Math.max(1, ...d.daily.map((x) => x.businesses));
   const last = new Date(`${d.period.end}T00:00:00Z`);
   last.setUTCDate(last.getUTCDate() - 1);
@@ -291,6 +327,232 @@ function Devices({ d, onOpen }: { d: Metrics; onOpen: (o: { metric: Metric; labe
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+type Open = (o: { metric: Metric; label: string }) => void;
+
+function Features({ d, onOpen }: { d: Metrics; onOpen: Open }) {
+  const top = Math.max(1, ...d.features.map((f) => f.businesses));
+  return (
+    <>
+      <p className="hint">Businesses that used each part of Kartaa in these dates. {SOURCE.launch}</p>
+      <ul className="metrics-funnel">
+        {d.features.map((f) => (
+          <li key={f.key}>
+            <button type="button" onClick={() => onOpen({ metric: `feature.${f.key}` as Metric, label: f.label })}>
+              <span className="metrics-step">{f.label}</span>
+              <Bar pct={(f.businesses / top) * 100} />
+              <span className="num">
+                {f.businesses.toLocaleString("en-IN")} {change(f.businesses, f.before) && <span className="hint">({change(f.businesses, f.before)})</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+const heat = (pct: number | null) => (pct === null ? "" : `heat-${Math.min(10, Math.round(pct / 10))}`);
+
+function Retention({ d }: { d: Metrics }) {
+  const width = Math.max(1, ...d.retention.map((c) => c.active_pct.length));
+  return (
+    <>
+      <p className="hint">
+        People grouped by the month they signed up, and the share of them who used Kartaa in that month (month 0) and each month after. {SOURCE.launch}
+      </p>
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Retention by sign-up month">
+        <table className="ltable metrics-cohorts">
+          <thead>
+            <tr>
+              <th scope="col">Signed up</th>
+              <th scope="col" className="r">
+                People
+              </th>
+              {Array.from({ length: width }, (_, i) => (
+                <th scope="col" className="r" key={i}>
+                  Month {i}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {d.retention.map((c) => (
+              <tr key={c.month}>
+                <th scope="row">{monthLabel(c.month)}</th>
+                <td className="r num">{c.people}</td>
+                {Array.from({ length: width }, (_, i) => {
+                  const v = c.people ? (c.active_pct[i] ?? null) : null;
+                  return (
+                    <td key={i} className={`r num ${heat(v)}`}>
+                      {v === null ? "" : `${v}%`}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Segments({ d, onOpen }: { d: Metrics; onOpen: Open }) {
+  return (
+    <>
+      <p className="hint">
+        Customers to help or nudge, as of the end of these dates. Click a group to see who is in it. To reach them: a service email only when it is truly
+        about their account or a due date (no one has agreed to promotional email yet); messages inside Kartaa come later.
+      </p>
+      <ul className="metrics-kpis">
+        {d.segments.map((x) => (
+          <li key={x.key}>
+            <button type="button" onClick={() => onOpen({ metric: `segment.${x.key}` as Metric, label: x.label })}>
+              <span className="metrics-kpi-label">{x.label}</span>
+              <span className="metrics-kpi-num">{x.count.toLocaleString("en-IN")}</span>
+              <span className="metrics-kpi-change">{x.hint}</span>
+              <span className="visually-hidden">Show the businesses</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Counts({ label, rows, name }: { label: string; rows: { key: string; count: number }[]; name: (k: string) => string }) {
+  return (
+    <div className="tablewrap" tabIndex={0} role="region" aria-label={label}>
+      <table className="ltable">
+        <thead>
+          <tr>
+            <th scope="col">{label}</th>
+            <th scope="col" className="r">
+              Visits
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={2}>None yet</td>
+            </tr>
+          ) : (
+            rows.map((r) => (
+              <tr key={r.key}>
+                <td>{name(r.key)}</td>
+                <td className="r num">{r.count.toLocaleString("en-IN")}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const PAGE_NAMES: Record<string, string> = { "/": "Front page", "/signup": "Sign-up", "/signin": "Sign-in", "/help": "Help", "/privacy": "Privacy", "/terms": "Terms" };
+
+function AcquisitionView({ d }: { d: Metrics }) {
+  const a = d.acquisition;
+  return (
+    <>
+      <p className="hint">{SOURCE.acquisition}</p>
+      <h2>Sign-ups by where they came from</h2>
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Sign-ups by source">
+        <table className="ltable">
+          <thead>
+            <tr>
+              <th scope="col">Came from</th>
+              <th scope="col" className="r">
+                Signed up
+              </th>
+              <th scope="col" className="r">
+                Added a business
+              </th>
+              <th scope="col" className="r">
+                First invoice or upload
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.sources.length === 0 ? (
+              <tr>
+                <td colSpan={4}>No sign-ups in these dates</td>
+              </tr>
+            ) : (
+              a.sources.map((x) => (
+                <tr key={x.source}>
+                  <td>{x.source}</td>
+                  <td className="r num">{x.signed_up}</td>
+                  <td className="r num">{x.added_business}</td>
+                  <td className="r num">{x.reached_first_invoice_or_upload}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Sign-up codes sent: <strong className="num">{a.codes_sent.toLocaleString("en-IN")}</strong>
+      </p>
+      <h2>Website visits</h2>
+      <div className="metrics-split">
+        <Counts label="Page" rows={a.visits_by_page} name={(k) => PAGE_NAMES[k] ?? k} />
+        <Counts label="Sent by" rows={a.visits_by_site} name={(k) => k || "No other site (typed in, bookmark)"} />
+        <Counts label="Device" rows={a.visits_by_device} name={(k) => (k === "phone" ? "Phone" : "Computer")} />
+      </div>
+    </>
+  );
+}
+
+function Support({ d }: { d: SupportMetrics }) {
+  return (
+    <>
+      <p className="hint">Support requests by topic: opened and closed in these dates, open now, and how long our first reply took (median). Filters other than dates do not apply.</p>
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Support requests by topic">
+        <table className="ltable">
+          <thead>
+            <tr>
+              <th scope="col">Topic</th>
+              <th scope="col" className="r">
+                Opened
+              </th>
+              <th scope="col" className="r">
+                Closed
+              </th>
+              <th scope="col" className="r">
+                Open now
+              </th>
+              <th scope="col" className="r">
+                First reply (hours)
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.topics.length === 0 ? (
+              <tr>
+                <td colSpan={5}>No support requests yet</td>
+              </tr>
+            ) : (
+              d.topics.map((t) => (
+                <tr key={t.topic}>
+                  <td>{t.label}</td>
+                  <td className="r num">{t.opened}</td>
+                  <td className="r num">{t.closed}</td>
+                  <td className="r num">{t.open_now}</td>
+                  <td className="r num">{t.median_hours_to_reply ?? "—"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

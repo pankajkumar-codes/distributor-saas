@@ -10,7 +10,7 @@ import { fakeApi } from "./fakeApi";
 vi.mock("../../src/site", () => ({ TEAM_SITE: true }));
 
 // The team metrics dashboards (D-194).
-const AREAS = { owner: ["support", "numbers", "emails", "team"], marketing: ["numbers", "emails"], product: ["numbers"] };
+const AREAS = { owner: ["support", "numbers", "emails", "team"], marketing: ["numbers", "emails"], product: ["numbers"], support: ["support"] };
 const METRICS = "/api/v1/staff/metrics";
 const LIST = "/api/v1/staff/metrics/list";
 
@@ -44,6 +44,25 @@ const metrics = (can_see_emails: boolean) => ({
       { channel: "installed", people: 1 },
       { channel: "android_app", people: 0 },
     ],
+    features: [
+      { key: "invoices", label: "Made invoices", businesses: 7, before: 5 },
+      { key: "gstr2b", label: "Uploaded GSTR-2B", businesses: 2, before: 0 },
+    ],
+    segments: [
+      { key: "went_quiet", label: "Went quiet", hint: "Nothing in the last 14 days", count: 4 },
+      { key: "stuck_after_setup", label: "Stuck after setup", hint: "No invoice or upload yet", count: 3 },
+    ],
+    retention: [
+      { month: "2026-12", people: 10, active_pct: [100] },
+      { month: "2026-11", people: 4, active_pct: [100, 50] },
+    ],
+    acquisition: {
+      sources: [{ source: "google / cpc", signed_up: 3, added_business: 2, reached_first_invoice_or_upload: 1 }],
+      visits_by_page: [{ key: "/", count: 40 }],
+      visits_by_site: [{ key: "google.com", count: 25 }, { key: "", count: 15 }],
+      visits_by_device: [{ key: "phone", count: 30 }],
+      codes_sent: 6,
+    },
     can_see_emails,
   },
 });
@@ -129,6 +148,34 @@ describe("metrics", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Devices" }));
     expect(await screen.findByRole("button", { name: /Phone browser/ })).toHaveTextContent("Phone browser6");
     expect(window.location.search).toContain("tab=devices");
+  });
+});
+
+describe("the other dashboards", () => {
+  it("shows feature use, retention, segments and where sign-ups come from", async () => {
+    server.reply(METRICS, metrics(false));
+    openAs("owner", "/metrics?tab=features");
+    expect(await screen.findByRole("button", { name: /Uploaded GSTR-2B/ })).toHaveTextContent("2 (New this period)");
+    fireEvent.click(screen.getByRole("tab", { name: "Retention" }));
+    const table = await screen.findByRole("region", { name: "Retention by sign-up month" });
+    expect(within(table).getByText("50%")).toHaveClass("heat-5");
+    fireEvent.click(screen.getByRole("tab", { name: "Segments and at risk" }));
+    expect(await screen.findByRole("button", { name: /Went quiet/ })).toHaveTextContent("4");
+    fireEvent.click(screen.getByRole("tab", { name: "Where sign-ups come from" }));
+    expect(await screen.findByText("google / cpc")).toBeInTheDocument();
+    expect(screen.getByText("No other site (typed in, bookmark)")).toBeInTheDocument();
+  });
+
+  it("support sees only the Support tab, with dates and no customer filters", async () => {
+    server.reply("/api/v1/staff/metrics/support", {
+      status: 200,
+      body: { period: { start: "2026-11-27", end: "2026-12-27" }, topics: [{ topic: "gst", label: "GST returns", opened: 3, closed: 1, open_now: 2, median_hours_to_reply: 4.5 }] },
+    });
+    openAs("support", "/metrics");
+    expect(await screen.findByText("GST returns")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Support"]);
+    expect(screen.queryByLabelText("Customer group")).toBeNull();
+    expect(server.paths()).not.toContain(METRICS);
   });
 });
 

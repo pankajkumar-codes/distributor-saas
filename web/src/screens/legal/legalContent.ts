@@ -51,6 +51,7 @@ export const PRIVACY: LegalDoc = {
             "sign-in records and security logs: date and time, IP address, browser type and which pages or actions were requested. We use them for security and to stop misuse, and keep them for one year (section 7).",
             "how you opened Kartaa in each month: in a computer browser, a phone browser, the app installed from your browser, or the Android app, and the kind of device (Android, iPhone or iPad, Windows, Mac or other); and the days you opened it (the date only). Nothing more detailed: not the time, not how often in a day, and not your device model. We keep it for two years (section 7).",
             "where you came from when you signed up: the campaign tags of the link you followed (for example a newsletter or an advertisement), the name of the website that sent you (for example google.com, not the page you were on), and which \"Start with\" choice you picked.",
+            "visits to our public pages (the front page, sign-in and sign-up) are counted without cookies and without recording who you are: only the date, the page, the name of the website that sent you and whether it was a phone or a computer.",
           ],
         },
         "About your business (business data):",
