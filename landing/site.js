@@ -1,5 +1,7 @@
-// The landing page's one script (#685). It only moves the page: the three-step demo, the hero's tilt, and the two
-// "Pause motion" boxes. No network calls, no storage, no cookies. Without it the page still reads in full: all
+// The landing page's one script (#685). It moves the page: the three-step demo, the hero's tilt, and the two
+// "Pause motion" boxes. Its one other job is to register the app's service worker, /sw.js (#805), so phone
+// browsers offer to install Kartaa from this page too; the worker stores no business data. No network calls of
+// its own, no storage, no cookies. Without it the page still reads in full: all
 // three demo panels show one under the other, and the CSS-only pause still stops the animations.
 (function () {
   "use strict";
@@ -60,5 +62,12 @@
       scene.style.transform = "perspective(1400px) rotateX(" + (-y * 4).toFixed(1) + "deg) rotateY(" + (x * 6).toFixed(1) + "deg)";
     });
     hero.addEventListener("pointerleave", function () { scene.style.transform = ""; });
+  }
+
+  // #805: the same worker the app registers (web/src/pwa.ts). Without it the page works the same.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function () {});
+    });
   }
 })();
