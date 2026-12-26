@@ -8,6 +8,7 @@
 #   mail.<domain>            SES's custom MAIL FROM (bounces; SPF), so mail passes DMARC on our own name
 #   <token>._domainkey       SES DKIM, three records
 #   <domain> MX              the mail provider that holds our own mailboxes (support@); SES only sends
+#   <selector>._domainkey    the mail provider's DKIM key, so mail sent from our mailboxes is signed for our name
 #   <domain> TXT             values other services ask for on the bare domain: the mail provider's check and SPF
 #   _dmarc                   DMARC, report-only (p=none) until mail has been seen to pass
 #
@@ -53,6 +54,15 @@ variable "root_mx" {
   validation {
     condition     = alltrue([for v in var.root_mx : can(regex("^[0-9]+ [a-z0-9.-]+$", v))])
     error_message = "Each value is a priority, a space and a host, such as \"10 mx.example.in\"."
+  }
+}
+variable "mailbox_dkim" {
+  description = "The mail provider's DKIM public keys: selector => TXT value. SES's own three keys are apart from these."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for v in values(var.mailbox_dkim) : startswith(v, "v=DKIM1;") && length(v) <= 255])
+    error_message = "A DKIM value starts with v=DKIM1; and one TXT string holds at most 255 characters."
   }
 }
 variable "root_txt" {
@@ -232,6 +242,15 @@ resource "aws_route53_record" "root_mx" {
   records = var.root_mx
 }
 
+resource "aws_route53_record" "mailbox_dkim" {
+  for_each = var.mailbox_dkim
+  zone_id  = data.aws_route53_zone.this.zone_id
+  name     = "${each.key}._domainkey.${var.domain}"
+  type     = "TXT"
+  ttl      = 300
+  records  = [each.value]
+}
+
 resource "aws_route53_record" "root_txt" {
   count   = length(var.root_txt) == 0 ? 0 : 1
   zone_id = data.aws_route53_zone.this.zone_id
@@ -242,6 +261,7 @@ resource "aws_route53_record" "root_txt" {
 }
 
 output "root_mx" { value = one(aws_route53_record.root_mx[*].records) }
+output "mailbox_dkim" { value = { for r in aws_route53_record.mailbox_dkim : r.name => one(r.records) } }
 output "root_txt" { value = one(aws_route53_record.root_txt[*].records) }
 output "zone_id" { value = data.aws_route53_zone.this.zone_id }
 # The first name is the site's one public address (the stack makes it CloudFront's canonical host, #745); the

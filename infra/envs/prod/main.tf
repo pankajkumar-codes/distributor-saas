@@ -98,6 +98,7 @@ module "domain" {
     "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho checks that we own the domain
     "v=spf1 include:zohomail.in ~all",               # Zoho may send as @kartaa.co.in; SES's SPF is on mail.kartaa.co.in
   ]
+  mailbox_dkim = { zmail = "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCzLQ31VUUa0yPIGpjpaHf2gidEAxsskGJ+g4jn4nz3o+Rcm1jr7RzB9L+mp3N4BS8EMx9cg7vyOJpDULYlUj0/m+CDzBPPY7AHf/ge1RFd3Rf5WmJyLJ1IH4B0FlIPxToSh8TfuRvkr0u0MGzXqY2ERG+FGKbxhtNkyjTcg20kOQIDAQAB" } # a public key
 }
 
 # Made by infra/bootstrap (#574): every function role carries it, and the deploy role can create no role without it.

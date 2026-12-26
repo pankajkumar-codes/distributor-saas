@@ -72,6 +72,10 @@ run "zoho_holds_the_domains_mailboxes" {
     condition     = module.domain.root_txt == toset(["zoho-verification=zb90778782.zmverify.zoho.in", "v=spf1 include:zohomail.in ~all"])
     error_message = "The bare domain's TXT record holds Zoho's verification value and its SPF."
   }
+  assert {
+    condition     = keys(module.domain.mailbox_dkim) == ["zmail._domainkey.kartaa.co.in"]
+    error_message = "Zoho's DKIM key is on its own selector, apart from the three of SES."
+  }
 }
 
 run "another_domain_moves_every_name" {
