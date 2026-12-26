@@ -37,7 +37,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
   - Nothing fills or suggests a rate or an HSN (GC-P3).
   - The list only catches typos such as 81. Rates are compared as `Decimal`, so `"18.00"` is 18.
 - **History is insert-only.**
-  - `product_rates`, `product_rate_voids` and `product_rate_confirmations` take INSERT only. Since D-192 (#832) nothing writes `product_rate_confirmations` any more and no screen shows it; the rows saved earlier are kept.
+  - `product_rates`, `product_rate_voids` and `product_rate_confirmations` take INSERT only. Since D-194 (#832) nothing writes `product_rate_confirmations` any more and no screen shows it; the rows saved earlier are kept.
   - A rate ends where the next live rate starts, and that end is computed, never stored.
   - A wrong rate is voided, with a reason, and a correct one is added.
   - The last live rate of a taxable product can't be voided.
@@ -75,7 +75,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 
 ## For other modules (`catalog.interface`)
 
-- `product_for_line(tx, product_id, on)` and `products_for_lines(tx, ids, on)`: the product, the rate in force on `on`, and the recent-change flag. (It still carries an old `rate_confirmed` flag, stored on invoice lines, which no screen or check uses since D-192.) Sales uses these on invoice lines.
+- `product_for_line(tx, product_id, on)` and `products_for_lines(tx, ids, on)`: the product, the rate in force on `on`, and the recent-change flag. (It still carries an old `rate_confirmed` flag, stored on invoice lines, which no screen or check uses since D-194.) Sales uses these on invoice lines.
 - `customer_snapshot(tx, customer_id)`: name, GSTIN, its state, billing and delivery addresses (delivery is the billing address when they're the same), credit days and status. Deny `not_found` for unknown, another business's or deleted.
 - `mark_used(tx, product_ids, customer_id=None)`: called inside finalize. It sets `first_used_at` once and raises `product_deleted` or `customer_deleted` if one was deleted in the meantime.
 - `setup_counts(tx, on)`: feeds Home's products tile and the first-customer step (`active_customers`).
