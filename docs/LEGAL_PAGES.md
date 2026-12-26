@@ -6,8 +6,8 @@ and nothing is stored. In production any path without a dot is served the app (`
 so the landing page's footer links work without a routing change.
 
 Links to them: the landing footer (`privacy_url`, `terms_url`, `legal_entity` in `landing/site.config.json`; the build
-check fails without them), the foot of every signed-out screen, the sign-up form ("By creating an account you agree to
-our Terms of use and Privacy policy"), and the foot of the app's sidebar.
+check fails without them), the foot of every signed-out screen, the required box on the sign-up form ("I agree to the
+Terms of use and Privacy policy", D-192), and the foot of the app's sidebar.
 
 ## Who wrote them and what they are not
 
@@ -41,6 +41,7 @@ that changes the switch.
 | Support requests raised in Kartaa: kept with the business, erased with it, kept without name after Delete my login | the support requests feature (#812, D-189), `identity.erase_closed_business` |
 | Zoho Mail named in section 6, in India | the MX records of kartaa.co.in (`root_mx` in `infra/envs/prod`) and the Zoho account, made at zoho.in |
 | Due-date reminder emails that can be turned off | `filing.due_reminders.enabled` (D-143) |
+| Tips and offers emailed only to people who agreed, stopped in Settings; the record of what was agreed | the boxes at sign-up, Settings › Tips and offers, `identity.users.tips_opt_in`, `identity.consents` (D-192) |
 | Free for now, nothing charged | D-074; no payment provider |
 
 Not on the pages on purpose: prices, the GST rate on our fees, a payment provider and refund rules (OQ-LEGAL-3), and a
@@ -48,5 +49,7 @@ GSTIN lookup provider (none is used, #249).
 
 ## Changing the text
 
-Edit `legalContent.ts`, change `OPERATOR.updated` to the day the change goes live, and for an important change email
+Edit `legalContent.ts`, change `OPERATOR.updated` and `OPERATOR.version` to the day the change goes live, add that version
+to the end of `TERMS_VERSIONS` in `app/src/app/modules/identity/service/consent.py` (each sign-up stores the version it
+accepted; `tests/tools/test_consent_wording.py` fails when they differ), and for an important change email
 business owners first (the pages promise it: before it takes effect for the privacy policy, 15 days for the terms).

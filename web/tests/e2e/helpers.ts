@@ -57,11 +57,15 @@ export async function noSeriousAxeFindings(page: Page) {
   expect(serious.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
+/** The required box on sign-up step 1 (#833). */
+export const agreeToTerms = (page: Page) => page.getByRole("checkbox", { name: /I agree to the Terms of use/ }).check();
+
 /** Signs a new user up and stops on the onboarding screen. */
 export async function signUp(page: Page, email: string, password = "Seven-Lamps-42!") {
   await page.goto("/signup");
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill(password);
+  await agreeToTerms(page);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await page.getByLabel("Digit 1 of 6").fill(await codeFor(email));
   await page.getByRole("button", { name: "Create account" }).click();

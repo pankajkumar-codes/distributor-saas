@@ -7,6 +7,7 @@ import type { components } from "../../api/schema";
 import { errorText, type ApiError } from "../../api/errors";
 import { startSession } from "../../auth/session";
 import { withStart } from "../../auth/startIntent";
+import type { SignupChoices } from "../../consent";
 import { AuthPage } from "../../kit/AuthPage";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -23,6 +24,7 @@ type Props = {
   email: string;
   sentAt: number;
   password: string;
+  choices: SignupChoices;
   onResent: (sentAt: number) => void;
   onBack: () => void;
   onPasswordChange: (password: string) => void;
@@ -42,7 +44,7 @@ export function countdown(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function CodeStep({ email, sentAt, password, onResent, onBack, onPasswordChange }: Props) {
+export function CodeStep({ email, sentAt, password, choices, onResent, onBack, onPasswordChange }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow();
@@ -53,7 +55,9 @@ export function CodeStep({ email, sentAt, password, onResent, onBack, onPassword
 
   const verify = useMutation<Verified, ApiError>({
     mutationFn: () =>
-      call(() => api.POST("/api/v1/auth/signup/verify", { body: { email, code, password } }), { refresh: false }),
+      call(() => api.POST("/api/v1/auth/signup/verify", { body: { email, code, password, terms_version: choices.terms, tips: choices.tips } }), {
+        refresh: false,
+      }),
     onSuccess: (done) => {
       startSession(done.access_token, done.expires_in);
       navigate(withStart("/onboarding/business", location.search), { replace: true }); // drops the entry holding the email
@@ -85,7 +89,7 @@ export function CodeStep({ email, sentAt, password, onResent, onBack, onPassword
   const bannerError =
     verify.error?.status === 0 && error === verify.error
       ? "We didn't hear back in time. If you are not taken to the next step, send a new code and try again."
-      : error && !error.field && error.code !== "code_not_accepted"
+      : error && (!error.field || error.code === "terms_required") && error.code !== "code_not_accepted"
         ? errorText(error)
         : undefined;
   const left = Math.min(CODE_TTL_MS, sentAt + CODE_TTL_MS - now);

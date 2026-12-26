@@ -26,6 +26,7 @@ from make_samples import DEMO_GSTIN  # noqa: E402
 
 EMAIL = "demo@example.com"
 PASSWORD = "Seven-Lamps-42!"
+TERMS_VERSION = "2026-12-26"  # the terms the sign-up accepts (identity/service/consent.py)
 OUTBOX = Path(os.environ.get("MAIL_OUTBOX", "/srv/build/mail/outbox.jsonl"))
 ORIGIN = "http://localhost:5173"  # the API only answers sign-in cookies for its own web origin
 
@@ -90,7 +91,8 @@ def _seed(base):
     else:
         need(*call(base, "POST", "/auth/signup", {"email": EMAIL, "password": PASSWORD}), (202,), "sign-up")
         status, body = call(base, "POST", "/auth/signup/verify",
-                            {"email": EMAIL, "code": code_for(EMAIL), "password": PASSWORD})
+                            {"email": EMAIL, "code": code_for(EMAIL), "password": PASSWORD,
+                             "terms_version": TERMS_VERSION})
         token = need(status, body, (200,), "verify")["access_token"]
     businesses = need(*call(base, "GET", "/me/businesses", None, token), (200,), "list businesses")["businesses"]
     if businesses:

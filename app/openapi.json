@@ -9288,6 +9288,11 @@
             ],
             "title": "Name"
           },
+          "tips": {
+            "default": false,
+            "title": "Tips",
+            "type": "boolean"
+          },
           "totp_enabled": {
             "title": "Totp Enabled",
             "type": "boolean"
@@ -17868,6 +17873,19 @@
         "title": "TenantOut",
         "type": "object"
       },
+      "TipsBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "TipsBody",
+        "type": "object"
+      },
       "TotalsOut": {
         "properties": {
           "gap": {
@@ -18301,6 +18319,29 @@
             "maxLength": 1024,
             "title": "Password",
             "type": "string"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "tips": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tips"
           }
         },
         "required": [
@@ -32543,6 +32584,51 @@
           }
         },
         "summary": "Revoke All Sessions",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/tips": {
+      "put": {
+        "description": "Tips and offers by email on or off for the caller (#833). 403 for a company account.",
+        "operationId": "set_tips_api_v1_me_tips_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "This account can't do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Tips",
         "tags": [
           "me"
         ]

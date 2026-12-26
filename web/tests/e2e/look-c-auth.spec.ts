@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { codeFor } from "./helpers";
+import { agreeToTerms, codeFor } from "./helpers";
 
 /** Look C on the signed-out screens (#685): the side panel, the rail, one laptop screen, and less motion on request. */
 
@@ -39,6 +39,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await expect(page.locator(".rules li")).toHaveCount(5);
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
+  await agreeToTerms(page);
   await fitsOneScreen(page, "sign-up step 1");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByLabel("Digit 1 of 6")).toBeVisible();
