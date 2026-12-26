@@ -62,11 +62,15 @@ run "site_and_api_are_on_kartaa_co_in_on_aws" {
   }
 }
 
-run "zoho_can_check_that_we_own_the_domain" {
+run "zoho_holds_the_domains_mailboxes" {
   command = plan
   assert {
-    condition     = module.domain.root_txt == toset(["zoho-verification=zb90778782.zmverify.zoho.in"])
-    error_message = "The bare domain's TXT record holds Zoho's verification value."
+    condition     = module.domain.root_mx == toset(["10 mx.zoho.in", "20 mx2.zoho.in", "50 mx3.zoho.in"])
+    error_message = "Mail to the bare domain goes to Zoho's India servers."
+  }
+  assert {
+    condition     = module.domain.root_txt == toset(["zoho-verification=zb90778782.zmverify.zoho.in", "v=spf1 include:zohomail.in ~all"])
+    error_message = "The bare domain's TXT record holds Zoho's verification value and its SPF."
   }
 }
 

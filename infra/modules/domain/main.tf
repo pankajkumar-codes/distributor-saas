@@ -7,7 +7,8 @@
 #                            so DNS answers with the Mumbai endpoint and no traffic passes anything else
 #   mail.<domain>            SES's custom MAIL FROM (bounces; SPF), so mail passes DMARC on our own name
 #   <token>._domainkey       SES DKIM, three records
-#   <domain> TXT             values other services ask for on the bare domain, such as a mail provider's check
+#   <domain> MX              the mail provider that holds our own mailboxes (support@); SES only sends
+#   <domain> TXT             values other services ask for on the bare domain: the mail provider's check and SPF
 #   _dmarc                   DMARC, report-only (p=none) until mail has been seen to pass
 #
 # CloudFront only accepts a certificate from us-east-1 (an AWS rule), so the site's certificate is made there.
@@ -44,6 +45,15 @@ variable "mail" {
   description = "The SES identity for the domain (its id, from the stack) and the region SES sends from. Null: no mail records."
   type        = object({ identity = string, region = string })
   default     = null
+}
+variable "root_mx" {
+  description = "Mail servers that receive mail for the bare domain, each as \"priority host\". Empty: the domain receives no mail."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for v in var.root_mx : can(regex("^[0-9]+ [a-z0-9.-]+$", v))])
+    error_message = "Each value is a priority, a space and a host, such as \"10 mx.example.in\"."
+  }
 }
 variable "root_txt" {
   description = "TXT values on the bare domain. DNS holds them as one record set, so every service's value goes in this one list (at most one may start with v=spf1). They are public."
@@ -211,6 +221,17 @@ resource "aws_route53_record" "dmarc" {
   records = ["v=DMARC1; p=none"]
 }
 
+# The bare domain's mail (our own mailboxes) is apart from SES's sending: SES's bounces go to mail.<domain>, which keeps
+# its own MX and SPF above.
+resource "aws_route53_record" "root_mx" {
+  count   = length(var.root_mx) == 0 ? 0 : 1
+  zone_id = data.aws_route53_zone.this.zone_id
+  name    = var.domain
+  type    = "MX"
+  ttl     = 300
+  records = var.root_mx
+}
+
 resource "aws_route53_record" "root_txt" {
   count   = length(var.root_txt) == 0 ? 0 : 1
   zone_id = data.aws_route53_zone.this.zone_id
@@ -220,6 +241,7 @@ resource "aws_route53_record" "root_txt" {
   records = var.root_txt
 }
 
+output "root_mx" { value = one(aws_route53_record.root_mx[*].records) }
 output "root_txt" { value = one(aws_route53_record.root_txt[*].records) }
 output "zone_id" { value = data.aws_route53_zone.this.zone_id }
 # The first name is the site's one public address (the stack makes it CloudFront's canonical host, #745); the

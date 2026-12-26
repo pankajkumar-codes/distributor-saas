@@ -92,8 +92,11 @@ module "domain" {
   site_target = module.stack.cdn_target
   api_target  = module.stack.api_target
   mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
+  # Our own mailboxes (support@, admin@) are at Zoho Mail, India data centre. Values from its DNS Mapping page, 2026-12-26.
+  root_mx = ["10 mx.zoho.in", "20 mx2.zoho.in", "50 mx3.zoho.in"]
   root_txt = [
-    "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho Mail (India) checks that we own the domain
+    "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho checks that we own the domain
+    "v=spf1 include:zohomail.in ~all",               # Zoho may send as @kartaa.co.in; SES's SPF is on mail.kartaa.co.in
   ]
 }
 
