@@ -81,6 +81,7 @@ export const PRIVACY: LegalDoc = {
             ["Security, stopping misuse, and keeping a record of changes to financial records", "account data, sign-in records"],
             ["Count how many people use Kartaa on computers, phones and installed apps, to decide which apps to build next", "how you opened Kartaa each month"],
             ["See, as counts, how people find Kartaa and how many keep using it, to improve Kartaa and decide where to tell people about it", "where you came from when you signed up, the days you opened Kartaa"],
+            ["See which features are used and which businesses may need help (for example, set up but no invoice yet). Only our own staff see this, inside Kartaa's internal tools, with business names; staff who send service notices also see the account owner's email", "the days you opened Kartaa, the kinds of actions in your activity log (not what they contain), and how many invoices and return files you made (counts only)"],
           ],
         },
         "We do not sell your data. We do not use it for advertising. We do not use your business data to train AI models.",

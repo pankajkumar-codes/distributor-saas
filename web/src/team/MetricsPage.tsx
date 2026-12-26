@@ -504,7 +504,7 @@ function AcquisitionView({ d }: { d: Metrics }) {
       <h2>Website visits</h2>
       <div className="metrics-split">
         <Counts label="Page" rows={a.visits_by_page} name={(k) => PAGE_NAMES[k] ?? k} />
-        <Counts label="Sent by" rows={a.visits_by_site} name={(k) => k || "No other site (typed in, bookmark)"} />
+        <Counts label="Sent by" rows={a.visits_by_site} name={(k) => (k === "other" ? "Other sites (over 200 in a day)" : k || "No other site (typed in, bookmark)")} />
         <Counts label="Device" rows={a.visits_by_device} name={(k) => (k === "phone" ? "Phone" : "Computer")} />
       </div>
     </>

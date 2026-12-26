@@ -107,6 +107,12 @@ def test_product_sees_business_names_but_no_emails_and_marketing_sees_emails_on_
             text("select data->>'metric', data->>'count' from platform.audit_log where action = 'staff.emails_viewed'")
         ).all()
     assert [tuple(s) for s in seen] == [("funnel.signed_up", "1")]
+    with admin.connect() as c:  # every list names businesses, so every opening is logged, with no names
+        listed = c.execute(text(
+            "select data::text, data->>'metric', data->>'count' from platform.audit_log"
+            " where action = 'staff.customers_listed' order by at")).all()
+    assert [(r[1], r[2]) for r in listed] == [("new_businesses", "1"), ("funnel.signed_up", "1")]
+    assert all("Asha" not in r[0] and "@" not in r[0] for r in listed)
 
 
 @pytest.mark.parametrize(("role", "status"), [("marketing", 200), ("product", 200), ("support", 404)])
@@ -180,6 +186,29 @@ def test_visits_are_counted_without_cookies_or_people_and_shown_as_counts(env): 
     cols = {r[0] for r in admin.connect().execute(text(
         "select column_name from information_schema.columns where table_schema = 'identity' and table_name = 'site_visits'"))}
     assert cols == {"day", "page", "referrer", "device", "n"}
+
+
+def test_a_day_names_at_most_200_sending_sites_then_counts_the_rest_as_other(env):  # noqa: F811
+    admin = env[3]
+    day = date(2026, 12, 20)
+    with admin.begin() as c:
+        c.execute(text("insert into identity.site_visits (day, page, referrer, device, n)"
+                       " select :d, '/', 'site' || i || '.example', 'phone', 1 from generate_series(1, 200) i"),
+                  {"d": day})
+        for ref in ["new-site.example", "another.example", "site7.example", "", "new-site.example"]:
+            c.execute(text("select identity.auth_count_visit(:d, '/', :r, 'phone')"), {"d": day, "r": ref})
+        c.execute(text("select identity.auth_count_visit(:d, '/', 'fresh.example', 'phone')"),
+                  {"d": day + timedelta(days=1)})  # a new day starts again
+        got = dict(c.execute(text("select referrer, n from identity.site_visits where day = :d"
+                                  " and referrer in ('other', 'site7.example', '', 'new-site.example')"),
+                             {"d": day}).all())
+        sites = c.execute(text("select count(distinct referrer) from identity.site_visits where day = :d"),
+                          {"d": day}).scalar()
+        nxt = c.execute(text("select referrer from identity.site_visits where day = :d"),
+                        {"d": day + timedelta(days=1)}).scalars().all()
+    assert got == {"other": 3, "site7.example": 2, "": 1}  # a site already kept that day still counts as itself
+    assert sites == 202  # the 200 sites, 'other' and ''
+    assert nxt == ["fresh.example"]
 
 
 def test_support_numbers_for_support_and_numbers_roles_only(env):  # noqa: F811

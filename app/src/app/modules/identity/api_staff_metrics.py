@@ -3,7 +3,8 @@ before it, and the list of businesses behind any number.
 
 Both routes need a role that covers customer numbers (owner, marketing, product). Business names are shown to all of
 them (Pankaj, 2026-12-26). The owner's email only to a role that also covers email lists (owner, marketing), and
-opening a list that holds emails is recorded on the caller's own audit log, as the Customers email list is.
+every list opening is recorded on the caller's own audit log (staff.customers_listed), and one that holds emails also
+as staff.emails_viewed, as the Customers email list is.
 """
 
 from datetime import date, datetime, timedelta
@@ -261,6 +262,9 @@ def metric_list(
     found.sort(key=lambda r: (r.last_active_at is None, -(r.last_active_at.timestamp() if r.last_active_at else 0)))
     shown = found[:LIST_LIMIT]
     emails = any(r.email for r in shown)
+    # Every list names customers' businesses, so every opening is on the caller's own log (metric and count, no names).
+    audit.record(uow, "staff.customers_listed", "user", uow.principal.user_id,
+                 data={"metric": metric, "count": len(shown)}, user_level=True)
     if emails:
         audit.record(uow, "staff.emails_viewed", "user", uow.principal.user_id,
                      data={"metric": metric, "count": sum(1 for r in shown if r.email)}, user_level=True)

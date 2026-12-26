@@ -63,6 +63,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     # The company's own team (D-187), on the acting person's log. No email: which list was opened and how long it was.
     "staff.joined": frozenset({"role"}),
     "staff.emails_viewed": frozenset({"kind", "count", "metric"}),
+    "staff.customers_listed": frozenset({"count", "metric"}),
     "staff.invited": frozenset({"role"}),
     "staff.invite_cancelled": frozenset(),
     "staff.role_changed": frozenset({"from", "to"}),

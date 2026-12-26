@@ -3,13 +3,15 @@
 -- identity.site_visits: a count per India date, public page, sending site (host name only, '' when none or our own) and
 --   kind of device (phone or computer). No person, no IP, no cookie, no User-Agent. The landing page and the app's
 --   public pages (sign-in, sign-up) report one visit per page load to POST /api/v1/auth/visit, which writes through
---   identity.auth_count_visit. Rows older than 25 months are pruned when a day's first row is written.
+--   identity.auth_count_visit. Rows older than 25 months are pruned when a day's first row is written. A day keeps at
+--   most 200 distinct sending sites; after that, new ones are counted as 'other', so the table cannot grow without
+--   bound however many addresses send visits.
 -- identity.auth_metrics_counts: visits and sign-up steps (202612261530) added up for a date range, for the numbers roles.
 -- identity.auth_metrics_support: support requests by topic for a date range, for the numbers roles and support.
 create table identity.site_visits (
     day date not null,
     page text not null check (page in ('/', '/signup', '/signin', '/help', '/privacy', '/terms')),
-    referrer text not null check (referrer = '' or (referrer ~ '^[a-z0-9]([a-z0-9-]{0,62}\.)+[a-z]{2,24}$' and length(referrer) <= 253)),
+    referrer text not null check (referrer in ('', 'other') or (referrer ~ '^[a-z0-9]([a-z0-9-]{0,62}\.)+[a-z]{2,24}$' and length(referrer) <= 253)),
     device text not null check (device in ('phone', 'computer')),
     n integer not null check (n >= 0),
     primary key (day, page, referrer, device)
@@ -28,9 +30,16 @@ create function identity.auth_count_visit(p_day date, p_page text, p_referrer te
 language plpgsql volatile security definer set search_path = pg_catalog, identity, pg_temp as $$
 declare
     fresh boolean;
+    site text := coalesce(p_referrer, '');
 begin
+    if site not in ('', 'other')
+       and not exists (select 1 from identity.site_visits v where v.day = p_day and v.referrer = site)
+       and (select count(distinct v.referrer) from identity.site_visits v
+            where v.day = p_day and v.referrer not in ('', 'other')) >= 200 then
+        site := 'other';  -- this day already names 200 sites
+    end if;
     insert into identity.site_visits (day, page, referrer, device, n)
-    values (p_day, p_page, coalesce(p_referrer, ''), p_device, 1)
+    values (p_day, p_page, site, p_device, 1)
     on conflict (day, page, referrer, device) do update set n = identity.site_visits.n + 1
     returning (xmax = 0) into fresh;
     if fresh then  -- a new row, not a +1: a cheap moment to drop old days
