@@ -24,7 +24,7 @@ const product = (over: Record<string, unknown> = {}) => ({
   status: "active",
   version: 1,
   in_use: false,
-  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22", confirmed: true },
+  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22" },
   warnings: [],
   ...over,
 });
@@ -50,7 +50,7 @@ const queries = () =>
 
 describe("the products list", () => {
   it("shows each product's rate and money from the server's strings, with chips", async () => {
-    server.reply(LIST, page([product(), product({ id: "p-2", name: "Rose soap", hsn: null, rate_on: { rate: "5", rate_id: "r-2", valid_from: "2025-09-22", confirmed: false } })]));
+    server.reply(LIST, page([product(), product({ id: "p-2", name: "Rose soap", hsn: null, rate_on: { rate: "5", rate_id: "r-2", valid_from: "2025-09-22" } })]));
     open();
     const row = (await screen.findByText("Neem soap")).closest("tr")!;
     expect(within(row).getByText("₹12,34,567.50")).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe("the products list", () => {
     expect(within(row).getByText("—")).toBeInTheDocument(); // no MRP: a dash, never ₹0.00 (#398)
     const rose = screen.getByText("Rose soap").closest("tr")!;
     expect(within(rose).getByText("HSN missing")).toBeInTheDocument();
-    expect(within(rose).getByText("Not confirmed")).toBeInTheDocument();
+    expect(within(rose).queryByText(/confirmed/i)).toBeNull(); // no "confirmed with CA" mark (#832)
     expect(queries()[0]).toEqual({ status: "active", limit: "25", offset: "0" });
   });
 
@@ -85,7 +85,7 @@ describe("the products list", () => {
   });
 
   it("opens the old Stock page's links on Products, with its Price needed view (#800)", async () => {
-    server.reply(LIST, { status: 200, body: { items: [product({ price_needed: true })], has_more: false, rows: 1, counts: { all: 3, no_hsn: 0, rate_unconfirmed: 0, price_needed: 1 } } });
+    server.reply(LIST, { status: 200, body: { items: [product({ price_needed: true })], has_more: false, rows: 1, counts: { all: 3, no_hsn: 0, price_needed: 1 } } });
     open("/b/b-1/stock?only=price_needed");
     await screen.findByText("Neem soap");
     expect(window.location.pathname).toBe("/b/b-1/products");
@@ -96,12 +96,12 @@ describe("the products list", () => {
 
   it("shows the counts the server sends: beside the title, in the to-fix chips and in the pager (#737)", async () => {
     const items = [1, 2, 3, 4, 5].map((n) => product({ id: `p-${n}`, name: `Soap ${n}` }));
-    server.reply(LIST, { status: 200, body: { items, has_more: true, rows: 9, counts: { all: 9, no_hsn: 1, rate_unconfirmed: 2 } } });
+    server.reply(LIST, { status: 200, body: { items, has_more: true, rows: 9, counts: { all: 9, no_hsn: 1, price_needed: 0 } } });
     open();
     await screen.findByText("Soap 1");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Products9");
     expect(screen.getByRole("button", { name: /^HSN missing/ })).toHaveTextContent("HSN missing · 1");
-    expect(screen.getByRole("button", { name: /^Rate not confirmed/ })).toHaveTextContent("Rate not confirmed · 2");
+    expect(screen.queryByRole("button", { name: /Rate not confirmed/ })).toBeNull(); // #832
     expect(screen.getByText("1–5 of 9 products")).toBeInTheDocument();
   });
 
@@ -139,10 +139,18 @@ describe("the products list", () => {
 
   it("opens on the filter a Home link names", async () => {
     server.reply(LIST, page([]));
-    open("/b/b-1/products?filter=rate_unconfirmed");
+    open("/b/b-1/products?filter=no_hsn");
     await screen.findByText("No products match.");
-    expect(queries()[0]).toMatchObject({ filter: "rate_unconfirmed" });
-    expect(screen.getByRole("button", { name: "Rate not confirmed" })).toHaveAttribute("aria-pressed", "true");
+    expect(queries()[0]).toMatchObject({ filter: "no_hsn" });
+    expect(screen.getByRole("button", { name: "HSN missing" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens an old 'Rate not confirmed' link on the whole list (#832)", async () => {
+    server.reply(LIST, page([]));
+    open("/b/b-1/products?filter=rate_unconfirmed");
+    await screen.findByText(/No products yet/);
+    expect(queries()[0]).not.toHaveProperty("filter");
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("searches once typing pauses", async () => {
