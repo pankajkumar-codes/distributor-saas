@@ -3246,6 +3246,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/support/requests/{request_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Support Request
+         * @description Open a solved request again, so the customer can write and the team sees it waiting (issue #844).
+         *     Safe to repeat; a request that isn't solved is returned unchanged.
+         */
+        post: operations["reopen_support_request_api_v1_b__business_id__support_requests__request_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/turnover-bands/{fy}": {
         parameters: {
             query?: never;
@@ -3743,6 +3764,26 @@ export interface paths {
          * @description §5.7 Sign out everywhere, this device included: the SPA goes to sign-in.
          */
         post: operations["revoke_all_sessions_api_v1_me_sessions_revoke_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Tips
+         * @description Tips and offers by email on or off for the caller (#833). 403 for a company account.
+         */
+        put: operations["set_tips_api_v1_me_tips_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7310,6 +7351,11 @@ export interface components {
             is_support: boolean;
             /** Name */
             name: string | null;
+            /**
+             * Tips
+             * @default false
+             */
+            tips: boolean;
             /** Totp Enabled */
             totp_enabled: boolean;
             /** Totp Nudge Dismissed At */
@@ -10234,6 +10280,11 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
+        /** TipsBody */
+        TipsBody: {
+            /** On */
+            on: boolean;
+        };
         /** TotalsOut */
         TotalsOut: {
             gap: components["schemas"]["Heads"];
@@ -10398,6 +10449,10 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Terms Version */
+            terms_version?: string | null;
+            /** Tips */
+            tips?: boolean | null;
         };
         /** Warning */
         Warning: {
@@ -17367,6 +17422,47 @@ export interface operations {
             };
         };
     };
+    reopen_support_request_api_v1_b__business_id__support_requests__request_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestThread"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     put_turnover_band_api_v1_b__business_id__turnover_bands__fy__put: {
         parameters: {
             query?: never;
@@ -18323,6 +18419,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    set_tips_api_v1_me_tips_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This account can't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

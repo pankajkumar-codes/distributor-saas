@@ -153,6 +153,26 @@ export const remindersText = (on: boolean): ChangeText =>
         confirm: "Yes, turn off reminders",
       };
 
+const TIPS_STAY = ["Sign-in codes, GST due-date reminders and other emails about your account don't depend on this."];
+export const tipsText = (on: boolean): ChangeText =>
+  on
+    ? {
+        title: "Turn on tips and offers?",
+        parts: [
+          { heading: GET, points: ["Emails with GST tips, new features and offers from Kartaa.", "You can stop them here at any time."] },
+          { heading: STAYS, points: TIPS_STAY },
+        ],
+        confirm: "Yes, email me",
+      }
+    : {
+        title: "Turn off tips and offers?",
+        parts: [
+          { heading: LOSE, points: ["We won't email you GST tips, news of new features or offers."] },
+          { heading: STAYS, points: TIPS_STAY },
+        ],
+        confirm: "Yes, turn off",
+      };
+
 export const twoStepText = (on: boolean, supportStaff: boolean): ChangeText =>
   on
     ? {

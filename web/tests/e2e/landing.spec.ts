@@ -33,7 +33,7 @@ test("/ shows the landing page; Sign in and Sign up lead to /signin and /signup"
   await page.goto("/");
   await page.getByRole("link", { name: "Get my free summary" }).click();
   await expect(page).toHaveURL(/\/signup\?start=marketplace$/);
-  await expect(page.getByLabel("Work email")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
 });
 
 test("a signed-in person at / goes to the app, and the landing page is back after sign-out", async ({ page }, info) => {

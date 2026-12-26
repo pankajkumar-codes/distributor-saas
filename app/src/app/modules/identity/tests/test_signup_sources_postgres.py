@@ -12,6 +12,8 @@ from sqlalchemy import create_engine, exc, text
 from platform_common.auth import set_local_verifier
 from platform_common.fake_auth import CLIENT_ID, ISSUER
 
+from app.modules.identity.service.consent import TERMS_VERSIONS
+
 from .auth_env import ORIGIN, PASSWORD, auth_env, one, sign_up
 from .conftest import PG_ADMIN_URL
 
@@ -31,7 +33,8 @@ def env():
 
 
 def join(client, mail, email, came_from=None):
-    body = {"email": email, "code": sign_up(client, mail, email).params["code"], "password": PASSWORD}
+    code = sign_up(client, mail, email).params["code"]
+    body = {"email": email, "code": code, "password": PASSWORD, "terms_version": TERMS_VERSIONS[-1]}
     if came_from is not None:
         body["came_from"] = came_from
     done = client.post("/api/v1/auth/signup/verify", json=body, headers=ORIGIN)

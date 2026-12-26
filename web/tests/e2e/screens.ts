@@ -82,6 +82,7 @@ export const screens = (businessId: string, s: Seeded): [string, string][] => {
     ["Your data", `${b}/settings/data`],
     ["Close this business", `${b}/settings/close`],
     ["Email reminders", `${b}/settings/reminders`],
+    ["Tips and offers", `${b}/settings/tips`],
     ["Delete my login", `${b}/settings/delete-login`],
     ["Invoicing plan", `${b}/settings/plan`],
     ["Your team", `${b}/settings/team`],
