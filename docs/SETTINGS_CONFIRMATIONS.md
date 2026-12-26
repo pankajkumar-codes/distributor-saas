@@ -11,6 +11,7 @@ loses, what stays the same, and has a way back that changes nothing: Go back, th
 
 | Setting | Where | Asks when |
 |---|---|---|
+| Invoicing | Settings, Invoicing on or off | on, off (#814, D-186) |
 | Round off | Settings, Round off | on, off |
 | Stock | Settings, Stock | on, off |
 | Reminder emails | Settings, Email reminders | on, off |

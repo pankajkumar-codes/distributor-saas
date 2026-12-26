@@ -1,6 +1,17 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
-/** A pop-up in the look of DeliveryDialog: Escape, the × and a click outside close it; focus returns to the opener. */
+const REACHABLE = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)";
+
+/** Tab goes round inside the pop-up: from the last control to the first, and back with Shift. */
+function keepInside(e: KeyboardEvent<HTMLDivElement>) {
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>(REACHABLE)];
+  const edge = e.shiftKey ? all[0] : all.at(-1);
+  if (document.activeElement !== edge) return;
+  e.preventDefault();
+  (e.shiftKey ? all.at(-1) : all[0])?.focus();
+}
+
+/** A pop-up in the look of DeliveryDialog: Escape, the × and a click outside close it; Tab stays inside, and focus returns to the opener. */
 export function Dialog({ title, sub, onClose, children, footer }: { title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -19,6 +30,7 @@ export function Dialog({ title, sub, onClose, children, footer }: { title: strin
         aria-labelledby={`${id}-t`}
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
+          if (e.key === "Tab") keepInside(e);
         }}
       >
         <div className="between">

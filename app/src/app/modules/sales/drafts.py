@@ -29,6 +29,7 @@ from platform_common.ids import uuid7
 from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
+from . import invoicing
 from .compute import Computation, DraftIn, DraftLineIn, compute, load_inputs
 
 MAX_LINES = 200
@@ -270,6 +271,7 @@ def _bind(sql: str):
 
 
 def create(uow: UnitOfWork, body: dict, today: date) -> uuid.UUID:
+    invoicing.require(uow)
     if body.get("kind", "invoice") != "invoice":
         raise Invalid("kind_unsupported", "Only invoices can be drafted for now", field="kind")
     cols, lines = _checked(uow, body, today)
@@ -290,6 +292,7 @@ def replace(uow: UnitOfWork, draft_id: uuid.UUID, body: dict, if_match: int | No
     if body.get("kind", "invoice") != "invoice":
         raise Invalid("kind_unsupported", "Only invoices can be drafted for now", field="kind")
     d = get(uow, draft_id, lock=True)
+    invoicing.require(uow)
     check_version(d, if_match)
     cols, lines = _checked(uow, body, today)
     uow.tx.execute(

@@ -186,6 +186,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         show: (f) => f.live_invoices,
       },
       {
+        id: "invoicing-off",
+        q: "I only need GST returns. Can I turn invoicing off?",
+        a: [
+          "Yes. In Settings, open Invoicing on or off and choose Don't make invoices in Kartaa. New invoice and Adjust invoice then stay greyed out.",
+          "Invoices you have already issued stay, still count in your returns and can take payments. When you turn invoicing on again, your numbers carry on from where they stopped.",
+        ],
+        link: { label: "Invoicing", to: "/settings/invoicing" },
+      },
+      {
         id: "change-invoice",
         q: "Can I change an invoice after it is made?",
         a: [

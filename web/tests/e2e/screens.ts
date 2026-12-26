@@ -73,6 +73,7 @@ export const screens = (businessId: string, s: Seeded): [string, string][] => {
     ["Monthly and quarterly files", `${b}/period-files`],
     ["Business setup", `${b}/settings`],
     ["Invoice numbering", `${b}/settings/numbering`],
+    ["Invoicing setting", `${b}/settings/invoicing`],
     ["Round off", `${b}/settings/round-off`],
     ["Stock setting", `${b}/settings/stock`],
     ["Payments setting", `${b}/settings/payments`],

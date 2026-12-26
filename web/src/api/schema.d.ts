@@ -7414,6 +7414,8 @@ export interface components {
         };
         /** NumberingOut */
         NumberingOut: {
+            /** Invoicing */
+            invoicing: boolean;
             /** Live */
             live: boolean;
             /** Live Available */
@@ -8542,6 +8544,8 @@ export interface components {
             business_types: ("retailer" | "wholesaler" | "distributor" | "manufacturer" | "online_seller" | "service_provider" | "other")[];
             /** Einvoice History */
             einvoice_history: ("no" | "yes" | "not_sure") | null;
+            /** Invoicing Enabled */
+            invoicing_enabled: boolean;
             /** Legal Name */
             legal_name: string | null;
             previous_turnover_band: components["schemas"]["TurnoverBandOut"] | null;
@@ -8572,6 +8576,8 @@ export interface components {
             business_types?: ("retailer" | "wholesaler" | "distributor" | "manufacturer" | "online_seller" | "service_provider" | "other")[] | null;
             /** Einvoice History */
             einvoice_history?: ("no" | "yes" | "not_sure") | null;
+            /** Invoicing Enabled */
+            invoicing_enabled?: boolean | null;
             /** Legal Name */
             legal_name?: string | null;
             registration?: components["schemas"]["Registration"] | null;

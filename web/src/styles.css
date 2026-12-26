@@ -530,7 +530,7 @@ td.num .chip, td .chip { font-family: var(--body); }
   .top .bizname { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 12px; line-height: 1.25; color: var(--muted); }
   .top .search, .top .practice, .top .sp { display: none; }
   .top ~ .page, .top ~ main { padding: 18px 16px 96px; }
-  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
   .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--muted); padding: 6px 0; min-height: 48px; text-decoration: none; border: 0; background: none; font-family: inherit; cursor: pointer; }
   .tabbar svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
   .tabbar a[aria-current="page"], .tabbar button.on { color: var(--accent); }
@@ -1143,6 +1143,11 @@ ul.set-links a:hover { background: var(--accent-soft); }
 ul.set-links a:hover > span:first-child { text-decoration: underline; }
 ul.set-links a:focus-visible { outline-offset: -2px; }
 ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
+/* A tile with many links takes half the row and lists them in two columns, so the page still fits one laptop screen. */
+@media (min-width: 901px) {
+  .setup-more:has(li:nth-child(6)) { grid-template-columns: 2fr 1fr 1fr; }
+  ul.set-links:has(li:nth-child(6)) { display: grid; grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 700px) { main ul.set-links a:not(.btn):not(.btn-link) { display: flex; min-height: 44px; padding: 6px 16px; } }
 .panel-h .btn-sm { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; }
 @media (max-width: 700px) { .panel-h .btn-sm { min-height: 44px; height: auto; } }
@@ -1250,8 +1255,9 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   .phonemenu .grp { margin: 18px 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-h); }
   .phonemenu .search-pop .grp { margin: 0; }
   .phonemenu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .phonemenu-grid a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--ink); text-decoration: none; }
+  .phonemenu-grid a, .phonemenu-grid button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--ink); text-decoration: none; }
   .phonemenu-grid svg { width: 20px; height: 20px; flex: none; stroke: var(--accent); fill: none; stroke-width: 1.6; }
+  .phonemenu-grid button { width: 100%; background: none; font-family: inherit; text-align: left; }
   .phonemenu-grid a[aria-current="page"] { border-color: var(--accent); background: #e6f2f0; color: var(--accent-h); }
   .top { background: var(--bg); } /* a see-through bar let the page's headings show through the brand */
   /* Home's three tabs stay on one line: on two, Drafts sat right above the issued invoices and read as their heading. */
@@ -1273,3 +1279,7 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   .auth-welcome > .auth-trust { order: 3; display: flex; padding: 24px 16px 32px; }
 }
 @media (max-width: 345px) { .auth-welcome .auth-flow { zoom: 0.68; } } /* the narrowest phones: the drawing is 420 px wide before zoom */
+
+/* Invoicing is off (#814): New invoice and Adjust invoice stay, greyed out, and pressing one says how to turn it on. */
+.is-off, .btn.is-off { cursor: not-allowed; opacity: 0.55; }
+button.side-link { width: 100%; border: 0; background: none; font-family: inherit; text-align: left; }

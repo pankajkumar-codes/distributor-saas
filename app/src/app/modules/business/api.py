@@ -85,6 +85,7 @@ class ProfileOut(BaseModel):
     turnover_band: TurnoverBandOut | None  # the current FY's
     previous_turnover_band: TurnoverBandOut | None  # last FY's; HSN digits and e-invoicing read it ([S4P-1])
     ready_for_documents: ReadinessOut
+    invoicing_enabled: bool  # #814: off, the business makes no new invoices, notes or cancellations here
     round_off_total: bool  # D-174: new invoices round their total to the nearest rupee
     stock_tracking: bool  # #800: stock is tracked; off for every business until it turns it on
     stock_since: datetime | None  # #800: when it was last turned on; entries from before don't count
@@ -157,6 +158,7 @@ def _profile_out(uow, today: date) -> ProfileOut:
         turnover_band=None if band is None else _band_out(band),
         previous_turnover_band=None if previous is None else _band_out(previous),
         ready_for_documents=ReadinessOut(ok=ready.ok, missing=ready.missing),
+        invoicing_enabled=p.invoicing_enabled,
         round_off_total=p.round_off_total,
         stock_tracking=p.stock_since is not None,
         stock_since=p.stock_since,
@@ -452,6 +454,7 @@ class NumberingOut(BaseModel):
     max_prefix_length: int
     live: bool  # this business issues live numbers (practice_mode off for invoices)
     live_available: bool  # the platform switch sales.finalize.live is on; while off, every document is a practice one
+    invoicing: bool  # #814: the business's own switch; the screens read it here, with the numbering they already ask for
 
 
 class SeriesIn(BaseModel):
@@ -489,6 +492,7 @@ def _numbering_out(uow: BusinessUoW, n: series.Numbering, today: date) -> Number
                           saved=s.kind in n.saved, issued_in_app=True) for s in n.settings],
         scope=scope, max_length=max_length, max_prefix_length=series.max_prefix_length(series.WIDTH, scope, max_length),
         live=not next(s for s in n.settings if s.kind == "invoice").practice_mode, live_available=live_available,
+        invoicing=prof.invoicing_enabled(uow.tx),
     )
 
 

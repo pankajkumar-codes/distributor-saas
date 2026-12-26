@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import { InvoicingLink } from "./Invoicing";
 import { NavIcon } from "./NavIcon";
 
-export type MenuGroup = { label: string; items: { key: string; label: string; icon: string; to: string; current: boolean }[] };
+export type MenuGroup = { label: string; items: { key: string; label: string; icon: string; to: string; current: boolean; off?: boolean }[] };
 
 const MENU = "phoneMenu";
 
@@ -30,7 +31,7 @@ function breakable(label: string): ReactNode {
 }
 
 /** Every screen of the sidebar, for a phone (#802): it fills the space above the tab bar while More is on. */
-export function PhoneMenu({ id, groups, onClose, children }: { id: string; groups: MenuGroup[]; onClose: () => void; children?: ReactNode }) {
+export function PhoneMenu({ id, businessId, groups, onClose, children }: { id: string; businessId: string; groups: MenuGroup[]; onClose: () => void; children?: ReactNode }) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     box.current?.focus();
@@ -44,7 +45,12 @@ export function PhoneMenu({ id, groups, onClose, children }: { id: string; group
         <div key={g.label}>
           <div className="grp">{g.label}</div>
           <div className="phonemenu-grid">
-            {g.items.map((item) => (
+            {g.items.map((item) => item.off ? (
+              <InvoicingLink key={item.key} businessId={businessId} to={item.to}>
+                <NavIcon d={item.icon} />
+                <span>{breakable(item.label)}</span>
+              </InvoicingLink>
+            ) : (
               <Link key={item.key} to={item.to} aria-current={item.current ? "page" : undefined}>
                 <NavIcon d={item.icon} />
                 <span>{breakable(item.label)}</span>

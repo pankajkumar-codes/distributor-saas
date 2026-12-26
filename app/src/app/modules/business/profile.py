@@ -78,6 +78,7 @@ class Profile:
     marketplaces_answered_at: datetime | None
     round_off_total: bool  # D-174: invoice totals to the nearest rupee, with a round-off line
     stock_since: datetime | None  # #800: stock tracking on since then; None = off
+    invoicing_enabled: bool  # #814: False = no new invoices, notes or cancellations here
     version: int  # bumped by every change the company form can see (If-Match)
 
 
@@ -114,7 +115,7 @@ class BusinessSetup:
 _PROFILE = text(
     "select business_id, legal_name, trade_name, registration_kind, gstin, enrolment_number, state_code,"
     " gstin_locked_at is not null as gstin_locked, address_line1, address_line2, city, pin, address_state_code,"
-    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, stock_since, version from business.profiles"
+    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, stock_since, invoicing_enabled, version from business.profiles"
     " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 )
 
@@ -154,6 +155,7 @@ class ProfilePatch(BaseModel):
     business_types: list[BusinessType] | None = Field(default=None, max_length=10)  # null or [] clears it
     business_type: Literal["distributor", "retail"] | None = None  # deprecated: use business_types
     round_off_total: bool | None = None  # D-174; null leaves it as it is
+    invoicing_enabled: bool | None = None  # #814; null leaves it as it is
     stock_tracking: bool | None = None  # #800: true turns stock on afresh (from now), false turns it off; null leaves it
 
 
@@ -163,6 +165,7 @@ _UPDATE = text(
     " state_code = :state_code, address_line1 = :address_line1, address_line2 = :address_line2, city = :city,"
     " pin = :pin, address_state_code = :address_state_code, einvoice_history = :einvoice_history,"
     " business_types = :business_types, round_off_total = :round_off_total,"
+    " invoicing_enabled = :invoicing_enabled,"
     " version = version + 1, updated_at = now(), updated_by = :by where business_id = :b"
 )
 _ADDRESS = {"line1": "address_line1", "line2": "address_line2", "city": "city", "pin": "pin",
@@ -211,6 +214,8 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
         new["business_types"] = legacy_to_types(patch.business_type)
     if patch.round_off_total is not None:
         new["round_off_total"] = patch.round_off_total
+    if patch.invoicing_enabled is not None:
+        new["invoicing_enabled"] = patch.invoicing_enabled
     if "address" in sent:
         # null clears the whole address; an object changes only the fields it carries.
         fields = _ADDRESS if patch.address is None else patch.address.model_fields_set
@@ -235,11 +240,22 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
                    {"on": patch.stock_tracking, "b": p.business_id})
     audit.record(uow, "business.profile_update", "business", p.business_id, data={"fields": changed}
                  | ({"round_off_total": new["round_off_total"]} if "round_off_total" in changed else {})
+                 | ({"invoicing_enabled": new["invoicing_enabled"]} if "invoicing_enabled" in changed else {})
                  | ({"stock_tracking": patch.stock_tracking} if stock else {}))
     if p.gstin is not None and new["gstin"] is not None and new["gstin"] != p.gstin:
         if carry_frequency(uow, p.gstin, new["gstin"]):
             warnings.append("frequency_carried")
     return warnings
+
+
+def invoicing_enabled(tx: Session) -> bool:
+    """#814: whether the bound business makes invoices in Kartaa. Sales asks before it starts, saves or issues an
+    invoice, makes a note or cancels. Read under the tenant policy; True for a business with no profile, whose
+    invoices are refused for that reason already."""
+    return tx.execute(
+        text("select invoicing_enabled from business.profiles"
+             " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid")
+    ).scalar() is not False
 
 
 def lock_gstin(uow: UnitOfWork) -> None:

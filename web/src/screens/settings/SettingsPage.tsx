@@ -12,6 +12,7 @@ import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { addressOf } from "../../kit/AddressFields";
 import { Banner } from "../../kit/Banner";
+import { useInvoicingOff } from "../../kit/Invoicing";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
@@ -160,6 +161,7 @@ export function SettingsPage() {
   const signature = useSignature(businessId, member && FEATURES.invoicing);
   // #613: likewise the Invoice logo link.
   const logo = useLogo(businessId, member && FEATURES.invoicing);
+  const off = useInvoicingOff(member && FEATURES.invoicing ? businessId : undefined); // #814: its settings wait until it is on again
   const features = useFeatures(); // #622: Email reminders shows only while the reminders switch is on
 
   if (businesses.isPending) {
@@ -192,13 +194,14 @@ export function SettingsPage() {
       id: "set-invoices",
       title: "Invoices and payments",
       links: [
-        [member && FEATURES.invoicing, "plan", "Invoicing plan"],
-        [member && FEATURES.invoicing, "numbering", "Invoice numbering"],
-        [member && FEATURES.invoicing, "round-off", "Round off"],
+        [member && FEATURES.invoicing, "invoicing", "Invoicing on or off"],
+        [member && FEATURES.invoicing && !off, "plan", "Invoicing plan"],
+        [member && FEATURES.invoicing && !off, "numbering", "Invoice numbering"],
+        [member && FEATURES.invoicing && !off, "round-off", "Round off"],
         [member && FEATURES.invoicing, "stock", "Stock"],
-        [member && FEATURES.invoicing && Boolean(logo.data?.available), "logo", "Invoice logo"],
-        [member && FEATURES.invoicing && Boolean(signature.data?.available), "signature", "Invoice signature"],
-        [member && FEATURES.invoicing && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],
+        [member && FEATURES.invoicing && !off && Boolean(logo.data?.available), "logo", "Invoice logo"],
+        [member && FEATURES.invoicing && !off && Boolean(signature.data?.available), "signature", "Invoice signature"],
+        [member && FEATURES.invoicing && !off && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],
       ],
     },
     {

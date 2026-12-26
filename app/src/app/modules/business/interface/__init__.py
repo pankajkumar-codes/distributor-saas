@@ -41,6 +41,7 @@ from ..profile import (
     clean_business_types,
     legacy_to_types,
     get_profile,
+    invoicing_enabled,
     lock_gstin,
     ready_for_documents,
     setup_state,
@@ -64,6 +65,7 @@ from ..thresholds import (
 __all__ = [
     "export_tables",
     "stock_since",
+    "invoicing_enabled",
     "Address",
     "BusinessCard",
     "BusinessSetup",
