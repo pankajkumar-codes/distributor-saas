@@ -51,7 +51,8 @@ class Replaced:
     is_support: bool
 
 
-def replace(bearer: str | None, ip: str, request_id: str, idp: AuthProvider, clock: Clock) -> Replaced:
+def replace(bearer: str | None, ip: str, request_id: str, idp: AuthProvider, clock: Clock, *,
+            staff: bool = False) -> Replaced:
     """Raises Deny("session_invalid") for a missing, bad, expired or stale token, and RateLimited."""
     lim = limits.read(("auth.signin_per_ip_per_hour", "auth.session_max_days", "auth.session_confirm_minutes"), clock.today(), request_id
     )
@@ -69,8 +70,11 @@ def replace(bearer: str | None, ip: str, request_id: str, idp: AuthProvider, clo
     if now - auth_time > lim["auth.session_confirm_minutes"] * 60:
         raise Deny("session_invalid")  # an old sign-in can't be confirmed later
     with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
-        user = uow.tx.execute(text("select user_id, email from identity.auth_user_by_sub(:s)"), {"s": sub}).first()
-        if user is None:
+        user = uow.tx.execute(
+            text("select user_id, email, identity.auth_staff_account(:s) as staff from identity.auth_user_by_sub(:s)"),
+            {"s": sub},
+        ).first()
+        if user is None or user.staff != staff:  # a company account confirms only on the team address (D-187)
             raise Deny("session_invalid")
         uow.become_user(user.user_id, sub)
         done = uow.tx.execute(

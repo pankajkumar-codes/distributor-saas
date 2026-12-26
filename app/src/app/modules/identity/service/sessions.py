@@ -79,6 +79,7 @@ def refresh(
     *,
     background: bool,
     usage: tuple[str, str] | None = None,
+    staff: bool = False,
 ) -> AuthResult:
     """§5.5. Raises Deny("session_invalid") or RateLimited.
 
@@ -100,12 +101,15 @@ def refresh(
         _refuse(refresh_token, idp, request_id)
     with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
         row = uow.tx.execute(
-            text("select deny from identity.auth_resolve(:kind, :value, :sub, null, :touch)"),
+            text("select deny, identity.auth_staff_account(:sub) as staff"
+                 " from identity.auth_resolve(:kind, :value, :sub, null, :touch)"),
             {"kind": key[0], "value": key[1], "sub": sub, "touch": not background},
         ).first()
-        if row is not None and row.deny is None and usage is not None and not background:
+        # Each site keeps its own kind of account (D-187).
+        accepted = row is not None and row.deny is None and row.staff == staff
+        if accepted and usage is not None and not background:
             note_usage(uow, key, sub, usage, request_id)
-    if row is None or row.deny is not None:
+    if not accepted:
         _refuse(refresh_token, idp, request_id)
     return tokens
 

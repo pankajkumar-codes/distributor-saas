@@ -37,7 +37,8 @@ class User(Base):
     cognito_sub: Mapped[str] = mapped_column(String, unique=True)
     email: Mapped[str] = mapped_column(String, unique=True)
     name: Mapped[str | None] = mapped_column(String)
-    is_support: Mapped[bool] = mapped_column(default=False)
+    is_support: Mapped[bool] = mapped_column(default=False)  # follows staff_role (D-187)
+    staff_role: Mapped[str | None] = mapped_column(String)  # company accounts only
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

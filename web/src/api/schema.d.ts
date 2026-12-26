@@ -3169,7 +3169,7 @@ export interface paths {
         /**
          * Give Grant
          * @description Gives support read-only access for support.grant_hours from now, ending the active
-         *     grant if there is one.
+         *     grant if there is one, and tells the support address, so the hours aren't lost unseen.
          */
         post: operations["give_grant_api_v1_b__business_id__support_grants_post"];
         delete?: never;
@@ -3902,6 +3902,142 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customers */
+        get: operations["customers_api_v1_staff_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/customers/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Emails
+         * @description The owners' addresses, all or one kind, each once. Opening a list is recorded on the caller's own audit log.
+         */
+        get: operations["customer_emails_api_v1_staff_customers_emails_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Me
+         * @description The signed-in company account, also before two-step sign-in is on, so its pages can ask for that first.
+         */
+        get: operations["staff_me_api_v1_staff_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team */
+        get: operations["team_api_v1_staff_team_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/team/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite
+         * @description Adds a hire. Only this email can then set up an account on the team address. Adding it again replaces the
+         *     earlier invitation and sends the email again.
+         */
+        post: operations["invite_api_v1_staff_team_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/team/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Invite */
+        delete: operations["cancel_invite_api_v1_staff_team_invites__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/team/people/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description Ends the person's access now: their sessions end and their login is deleted. Not yourself.
+         */
+        delete: operations["remove_api_v1_staff_team_people__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Role
+         * @description Takes effect on the person's next request. Not on yourself, so an owner always remains.
+         */
+        patch: operations["change_role_api_v1_staff_team_people__user_id__patch"];
         trace?: never;
     };
     "/api/v1/support/grants": {
@@ -5376,6 +5512,13 @@ export interface components {
              */
             frequency: "monthly" | "quarterly";
         };
+        /** CustomerEmails */
+        CustomerEmails: {
+            /** Emails */
+            emails: string[];
+            /** Kind */
+            kind: ("invoices" | "both" | "not_set_up" | "no_business") | null;
+        };
         /** CustomerIn */
         CustomerIn: {
             /** @default {} */
@@ -5461,6 +5604,21 @@ export interface components {
             gstin?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** Customers */
+        Customers: {
+            /** Businesses */
+            businesses: number;
+            /** Can See Emails */
+            can_see_emails: boolean;
+            /** Kinds */
+            kinds: components["schemas"]["KindCount"][];
+            /** New Businesses */
+            new_businesses: components["schemas"]["MonthCount"][];
+            /** Owners */
+            owners: number;
+            /** People */
+            people: number;
         };
         /** DataExportOut */
         DataExportOut: {
@@ -7027,6 +7185,18 @@ export interface components {
             /** Items */
             items: components["schemas"]["JobOut"][];
         };
+        /** KindCount */
+        KindCount: {
+            /** Businesses */
+            businesses: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "invoices" | "both" | "not_set_up" | "no_business";
+            /** People */
+            people: number;
+        };
         /** LineIn */
         LineIn: {
             /** Discount Kind */
@@ -7207,6 +7377,13 @@ export interface components {
             excel_row_ids: string[];
             /** Pdf Row Ids */
             pdf_row_ids: string[];
+        };
+        /** MonthCount */
+        MonthCount: {
+            /** Businesses */
+            businesses: number;
+            /** Month */
+            month: string;
         };
         /** MonthCoverageOut */
         MonthCoverageOut: {
@@ -9387,10 +9564,6 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "admin" | "billing" | "ca";
-        /** RoleIn */
-        RoleIn: {
-            role: components["schemas"]["Role"];
-        };
         /** RowOut */
         RowOut: {
             /** Allowed Actions */
@@ -9619,6 +9792,50 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** StaffInviteIn */
+        StaffInviteIn: {
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "support" | "marketing" | "product";
+        };
+        /** StaffInviteOut */
+        StaffInviteOut: {
+            /** Email */
+            email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "support" | "marketing" | "product";
+        };
+        /** StaffMe */
+        StaffMe: {
+            /** Areas */
+            areas: ("support" | "numbers" | "emails" | "team")[];
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "support" | "marketing" | "product";
+            /** Two Step On */
+            two_step_on: boolean;
+        };
         /** StaffReplyIn */
         StaffReplyIn: {
             /** Message */
@@ -9833,10 +10050,19 @@ export interface components {
              */
             expires_at: string;
             /**
+             * Given At
+             * Format: date-time
+             */
+            given_at: string;
+            /** Given By */
+            given_by: string | null;
+            /**
              * Grant Id
              * Format: uuid
              */
             grant_id: string;
+            /** Reason */
+            reason: string | null;
         };
         /** SupportGrants */
         SupportGrants: {
@@ -9962,6 +10188,41 @@ export interface components {
             component: string;
             /** Rate */
             rate: string;
+        };
+        /** Team */
+        Team: {
+            /** People */
+            people: components["schemas"]["TeamMember"][];
+        };
+        /** TeamMember */
+        TeamMember: {
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invite Expired */
+            invite_expired: boolean;
+            /** Invite Expires At */
+            invite_expires_at: string | null;
+            /** Joined */
+            joined: boolean;
+            /** Me */
+            me: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "support" | "marketing" | "product";
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Two Step On */
+            two_step_on: boolean;
         };
         /** TenantIn */
         TenantIn: {
@@ -10241,10 +10502,22 @@ export interface components {
             rows_count: number;
             totals: components["schemas"]["Heads"];
         };
+        /** RoleIn */
+        app__modules__identity__api_staff__RoleIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "support" | "marketing" | "product";
+        };
         /** ReasonIn */
         app__modules__identity__api_team__ReasonIn: {
             /** Reason */
             reason?: string | null;
+        };
+        /** RoleIn */
+        app__modules__identity__api_team__RoleIn: {
+            role: components["schemas"]["Role"];
         };
         /** ConfirmIn */
         app__modules__imports__api__ConfirmIn: {
@@ -13165,7 +13438,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RoleIn"];
+                "application/json": components["schemas"]["app__modules__identity__api_team__RoleIn"];
             };
         };
         responses: {
@@ -18279,6 +18552,302 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customers_api_v1_staff_customers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customers"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    customer_emails_api_v1_staff_customers_emails_get: {
+        parameters: {
+            query?: {
+                kind?: ("invoices" | "both" | "not_set_up" | "no_business") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerEmails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    staff_me_api_v1_staff_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMe"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    team_api_v1_staff_team_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    invite_api_v1_staff_team_invites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInviteOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cancel_invite_api_v1_staff_team_invites__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_staff_team_people__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_role_api_v1_staff_team_people__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__identity__api_staff__RoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

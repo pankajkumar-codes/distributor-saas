@@ -94,9 +94,10 @@ class SignedIn:
 
 
 def sign_in(
-    email: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date
+    email: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date, *, staff: bool = False
 ) -> SignedIn | TotpStep | SessionActive:
-    """§5.3. Raises SigninNotAccepted or RateLimited."""
+    """§5.3. Raises SigninNotAccepted or RateLimited. `staff`: the request came from the team address, where only a
+    company account may sign in; anywhere else only a customer may (D-187)."""
     lim = limits.read(
         ("auth.signin_per_email_per_15min", "auth.signin_per_ip_per_hour", "auth.session_max_days"), today, request_id
     )
@@ -114,12 +115,17 @@ def sign_in(
     except Exception:  # the sign-in itself succeeded: a failed refund only leaves one try counted
         log.warning("sign-in: could not give a try back", extra={"request_id": request_id})
     if tokens.needs_totp:
+        with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
+            on_team = uow.tx.execute(text("select identity.auth_staff_email(:e)"), {"e": email}).scalar()
+        if on_team != staff:  # an account of the other site: refused here already, as a wrong password is
+            raise SigninNotAccepted()
         return TotpStep(tokens.challenge)
-    return _finish(email, tokens, request_id, idp, lim["auth.session_max_days"], totp=False)
+    return _finish(email, tokens, request_id, idp, lim["auth.session_max_days"], totp=False, staff=staff)
 
 
 def sign_in_totp(
-    email: str, challenge: str, code: str, ip: str, request_id: str, idp: AuthProvider, today: date
+    email: str, challenge: str, code: str, ip: str, request_id: str, idp: AuthProvider, today: date,
+    *, staff: bool = False,
 ) -> SignedIn | SessionActive:
     """§5.4. Raises TotpNotAccepted, SigninExpired, SigninNotAccepted or RateLimited."""
     lim = limits.read(
@@ -135,11 +141,11 @@ def sign_in_totp(
         if e.code == "totp_not_accepted":
             raise TotpNotAccepted(e.challenge or challenge) from None
         raise SigninExpired() from None
-    return _finish(email, tokens, request_id, idp, lim["auth.session_max_days"], totp=True)
+    return _finish(email, tokens, request_id, idp, lim["auth.session_max_days"], totp=True, staff=staff)
 
 
 def _finish(
-    email: str, tokens: AuthResult, request_id: str, idp: AuthProvider, max_days: int, *, totp: bool
+    email: str, tokens: AuthResult, request_id: str, idp: AuthProvider, max_days: int, *, totp: bool, staff: bool
 ) -> SignedIn | SessionActive:
     try:
         claims = verified_claims(tokens.access_token, idp)
@@ -149,10 +155,14 @@ def _finish(
     if key is None or not sub or not isinstance(auth_time, (int, float)):
         _refuse(tokens, idp, request_id)
     with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
-        user = uow.tx.execute(text("select user_id, email from identity.auth_user_by_sub(:s)"), {"s": sub}).first()
+        user = uow.tx.execute(
+            text("select user_id, email, identity.auth_staff_account(:s) as staff from identity.auth_user_by_sub(:s)"),
+            {"s": sub},
+        ).first()
+        accepted = user is not None and user.email == email and user.staff == staff
         is_support = False
         taken = False
-        if user is not None and user.email == email:
+        if accepted:
             uow.become_user(user.user_id, sub)
             # users_self lets the bound user read its own row.
             is_support = bool(
@@ -167,9 +177,9 @@ def _finish(
                 audit.record(uow, "auth.signin", "session", session_id, data={"totp": totp}, user_level=True)
                 uow.become_read_only()  # list_my_businesses reads through app_ro policies
                 memberships = list_my_businesses(uow.tx, user.user_id)
-    if user is None or user.email != email:
+    if not accepted:
         # A provider user with no users row (a half-finished sign-up), or a TOTP answer
-        # sent under someone else's email: nothing was written, and the provider's
+        # sent under someone else's email, or an account of the other site: nothing was written, and the provider's
         # tokens are dropped.
         _refuse(tokens, idp, request_id)
     if taken:

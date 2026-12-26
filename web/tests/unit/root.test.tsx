@@ -33,13 +33,6 @@ describe("/ inside the app (the web server shows the landing page to visitors; t
     open();
     await waitFor(() => expect(window.location.pathname).toBe("/b/b-1/home"));
   });
-
-  it("sends support staff to their own list", async () => {
-    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply(ME, { status: 200, body: { is_support: true, businesses: [] } });
-    open();
-    await waitFor(() => expect(window.location.pathname).toBe("/support"));
-  });
 });
 
 describe("the signed-in hint cookie", () => {

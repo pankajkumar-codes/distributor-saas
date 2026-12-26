@@ -47,4 +47,18 @@ const multi = at("d123.cloudfront.net", "/", { a: { value: "1", multiValue: [{ v
 assert.equal(multi.headers.location.value, "https://www.kartaa.co.in/?a=1&a=2&b");
 // With no canonical host set (no domain yet), nothing is redirected.
 assert.equal(ctx.handler({ request: { uri: "/signin", headers: { host: { value: "d123.cloudfront.net" } } } }).uri, "/index.html");
-console.log(`routing: ${cases.length + 6} cases pass`);
+
+// The company's own area (D-187): every page is the app, files are files, and any other host name gets a bare 404.
+const teamCode = readFileSync(new URL("./team_viewer_request.js", import.meta.url), "utf8");
+assert.equal(teamCode.split(LINE).length, 2, "team_viewer_request.js must hold the CANONICAL_HOST line exactly once");
+const team = {};
+vm.runInNewContext(teamCode.replace(LINE, "var CANONICAL_HOST = 'team.kartaa.co.in';"), team);
+const teamAt = (host, uri) => team.handler({ request: { uri, headers: host ? { host: { value: host } } : {} } });
+for (const [uri, want] of [["/", "/index.html"], ["/signin", "/index.html"], ["/b/abc/home", "/index.html"], ["/robots.txt", "/robots.txt"], ["/assets/index-AbC123.js", "/assets/index-AbC123.js"]])
+  assert.equal(teamAt("team.kartaa.co.in", uri).uri, want, uri);
+for (const host of ["d123.cloudfront.net", "www.kartaa.co.in", undefined]) {
+  const refused = teamAt(host, "/signin");
+  assert.equal(refused.statusCode, 404);
+  assert.equal(JSON.stringify(refused).includes("team."), false);
+}
+console.log(`routing: ${cases.length + 14} cases pass`);

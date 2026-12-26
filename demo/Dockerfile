@@ -25,7 +25,7 @@ COPY web ./
 COPY landing /srv/landing
 # Only this build knows it is the demo: sign-up screens say the code is in the terminal.
 ENV VITE_DEMO=1
-RUN npx vite build
+RUN npx vite build && npx vite build --config vite.team.config.ts
 # Plain build, no --check: the landing's own rules (no absolute http(s) URLs) are enforced in CI, and must not stop the
 # demo image when a privacy or terms link becomes a real https address.
 RUN node /srv/landing/build.mjs
@@ -34,8 +34,9 @@ RUN node /srv/landing/build.mjs
 FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS web
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=webbuild /srv/web/dist /usr/share/nginx/html
+COPY --from=webbuild /srv/web/dist-team /usr/share/nginx/team
 COPY --from=webbuild /srv/landing/dist /usr/share/nginx/html/_landing
-EXPOSE 5173
+EXPOSE 5173 5174
 
 # The PDF renderer, built by scripts/build_renderer.py from the same locks as the Lambda zip (same WeasyPrint, pango,
 # Noto fonts and templates), for this computer's processor. The build downloads the pinned, hash-checked packages and

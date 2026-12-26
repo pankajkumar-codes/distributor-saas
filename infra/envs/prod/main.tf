@@ -90,6 +90,7 @@ module "domain" {
   providers   = { aws = aws, aws.us_east_1 = aws.us_east_1 }
   domain      = var.domain
   site_target = module.stack.cdn_target
+  team_target = module.stack.team_target
   api_target  = module.stack.api_target
   mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
   root_txt = [
@@ -107,12 +108,15 @@ module "stack" {
   web_origins              = ["https://www.${var.domain}"]
   cdn_aliases              = module.domain.site_aliases
   cdn_certificate_arn      = module.domain.site_certificate_arn
+  team_domain              = module.domain.team_name
+  team_certificate_arn     = module.domain.team_certificate_arn
   api_domain               = module.domain.api_name
   api_certificate_arn      = module.domain.api_certificate_arn
   packages_dir             = "${path.root}/../../../build"
   git_sha                  = var.git_sha
   # SES sends from no-reply@<domain>; it stays in the SES sandbox (verified addresses only) until production access.
   mail_domain              = var.domain
+  own_mailboxes            = false # true in the change that adds the mail provider's MX records (RUNBOOK, First deploy step 10)
   db_instance_class        = "db.t4g.micro"
   db_multi_az              = false # switch on before live invoices
   db_backup_retention_days = var.db_backup_retention_days
@@ -136,5 +140,8 @@ output "migrator_function" { value = module.stack.migrator_function }
 output "app_url" { value = module.stack.app_url }
 output "web_bucket" { value = module.stack.web_bucket }
 output "cdn_distribution_id" { value = module.stack.cdn_distribution_id }
+output "team_web_bucket" { value = module.stack.team_web_bucket }
+output "team_distribution_id" { value = module.stack.team_distribution_id }
+output "team_noindex" { value = module.stack.team_noindex }
 output "upload_origin" { value = module.stack.upload_origin }
 output "mail_from_domain" { value = module.domain.mail_from_domain }

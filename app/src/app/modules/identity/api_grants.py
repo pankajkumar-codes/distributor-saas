@@ -12,7 +12,9 @@ another business, or an unknown one, is the same 404 as an unknown business.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -22,10 +24,15 @@ from app.modules.refdata import value_on
 from platform_common import audit
 from platform_common.errors import Conflict, Deny
 from platform_common.ids import uuid7
+from platform_common.mail_templates import SUPPORT_EMAIL
+from platform_common.mailer import Mailer, send_after_commit
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, UnitOfWork, parse_id
 
+from .providers import mailer
+
 router = APIRouter(tags=["support"])
+IST = timezone(timedelta(hours=5, minutes=30))
 GRANT = [Depends(require(Permission.SUPPORT_GRANT))]
 VIEW = [Depends(require(Permission.AUDIT_VIEW))]
 PAGE = 50  # grants shown; at most one a day in practice
@@ -117,9 +124,9 @@ def _end_active(uow: UnitOfWork) -> uuid.UUID | None:
 
 
 @router.post("/b/{business_id}/support-grants", status_code=201, response_model=GrantOut, dependencies=GRANT)
-def give_grant(body: GrantIn, uow: BusinessUoW):
+def give_grant(body: GrantIn, uow: BusinessUoW, mail: Annotated[Mailer, Depends(mailer)]):
     """Gives support read-only access for support.grant_hours from now, ending the active
-    grant if there is one."""
+    grant if there is one, and tells the support address, so the hours aren't lost unseen."""
     bid = _business(uow)
     reason = (body.reason or "").strip() or None
     # The length in force on the database's date in India: the grant's start and expiry
@@ -133,6 +140,7 @@ def give_grant(body: GrantIn, uow: BusinessUoW):
     if replaced is not None:  # the old grant's own end, as an owner's revoke would record it
         audit.record(uow, "support.revoke", "support_grant", replaced, reason="replaced")
     grant_id = uuid7()
+    name = display_name(uow.tx)
     expires_at = uow.tx.execute(
         text(
             "insert into identity.support_grants (id, business_id, granted_by, expires_at, reason, business_name)"
@@ -140,13 +148,20 @@ def give_grant(body: GrantIn, uow: BusinessUoW):
         ),
         # The name as the owner sees it, kept for support's list (which can't read other businesses' profiles).
         {"id": grant_id, "b": bid, "me": uow.principal.user_id, "h": hours, "reason": reason,
-         "name": display_name(uow.tx)},
+         "name": name},
     ).scalar_one()
     data = {"expires_at": expires_at.isoformat()}
     if replaced is not None:
         data["replaced"] = str(replaced)
     audit.record(uow, "support.grant", "support_grant", grant_id, reason=reason, data=data)
-    return _one(uow, grant_id)
+    given = _one(uow, grant_id)
+    send_after_commit(uow, mail, "support_access_given", SUPPORT_EMAIL, {
+        "business_name": name or "",
+        "given_by": given.given_by.name,
+        "until": expires_at.astimezone(IST).strftime("%d-%m-%Y, %H:%M"),
+        "reason": reason or "",
+    })
+    return given
 
 
 @router.post("/b/{business_id}/support-grants/{grant_id}/revoke", response_model=GrantOut, dependencies=GRANT)

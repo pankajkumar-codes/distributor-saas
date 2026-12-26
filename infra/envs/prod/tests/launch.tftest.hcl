@@ -48,6 +48,19 @@ run "site_and_api_are_on_kartaa_co_in_on_aws" {
     condition     = output.web_bucket == "distsaas-prod-web-123456789012"
     error_message = "The web files are in the private web bucket behind CloudFront."
   }
+  # The company's own area (D-187): its own bucket and name, an origin the API accepts, hidden from search engines.
+  assert {
+    condition     = output.team_web_bucket == "distsaas-prod-team-web-123456789012"
+    error_message = "The company area's files are in a bucket of their own."
+  }
+  assert {
+    condition     = module.domain.team_name == "team.kartaa.co.in"
+    error_message = "The company area is at team.kartaa.co.in."
+  }
+  assert {
+    condition     = output.team_noindex == "noindex, nofollow, noarchive"
+    error_message = "Every answer of the company area tells search engines to stay away."
+  }
   assert {
     condition     = output.upload_origin == "https://distsaas-prod-objects-123456789012.s3.ap-south-1.amazonaws.com"
     error_message = "The uploads bucket's Mumbai origin is named in CloudFront's CSP."

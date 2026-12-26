@@ -21,6 +21,7 @@ from .conftest import PG_ADMIN_URL
 
 MIGRATOR = Path(__file__).resolve().parents[6] / "migrator"
 ORIGIN = {"origin": "http://localhost:5173"}
+TEAM = {"origin": "http://localhost:5174"}  # the company's own site (D-187)
 EMAIL = "asha@example.com"
 PASSWORD = "Correct-Horse-42!"
 

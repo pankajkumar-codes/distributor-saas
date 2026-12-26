@@ -18,6 +18,7 @@ import { Loading as KitLoading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { OtpInput } from "../../kit/OtpInput";
 import { TopBar } from "../../kit/TopBar";
+import { TEAM_SITE } from "../../site";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 import { twoStepText } from "./changeTexts";
 
@@ -38,7 +39,7 @@ export const grouped = (secret: string) => secret.replace(/(.{4})(?=.)/g, "$1 ")
  * `reauth_required` otherwise, and the page sends the user to sign in again and back here.
  *
  * Under a business (/b/:id/settings/security) for members, and at /account/security for
- * support staff, who have no business of their own and must turn it on first (L2-5).
+ * company accounts, which have no business of their own and must turn it on first (L2-5).
  */
 export function SecurityPage() {
   const { businessId } = useParams();
@@ -57,7 +58,10 @@ export function SecurityPage() {
   const [asking, setAsking] = useState(false); // the pop-up before turning it on or off
   const [done, setDone] = useState<"on" | "off" | null>(null);
 
-  const refreshMe = () => client.invalidateQueries({ queryKey: ["me"] });
+  const refreshMe = () => {
+    client.invalidateQueries({ queryKey: ["me"] });
+    if (TEAM_SITE) client.invalidateQueries({ queryKey: ["staff"] });
+  };
   // 409 totp_already_on / totp_already_off: another tab changed it; show what is true now.
   const stale = (e: ApiError) => {
     if (e.code === "totp_already_on" || e.code === "totp_already_off") {
@@ -136,7 +140,7 @@ export function SecurityPage() {
     );
   }
   const on = me.data.user.totp_enabled;
-  const prompted = business ? TOTP_PROMPTED.has(business.role) : me.data.user.is_support;
+  const prompted = business ? TOTP_PROMPTED.has(business.role) : TEAM_SITE;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -159,11 +163,7 @@ export function SecurityPage() {
       <main className="page">
         {business ? (
           <SettingsEyebrow businessId={business.business_id} here="Two-step sign-in" />
-        ) : (
-          <p className="eyebrow">
-            <Link to="/support">Businesses you can view</Link>
-          </p>
-        )}
+        ) : null}
         <h1>Two-step sign-in</h1>
         <p className="lead">
           With it on, signing in asks for your password and a 6-digit code from an authenticator app on your phone, so a
@@ -171,6 +171,13 @@ export function SecurityPage() {
         </p>
         {otherError && <Banner tone="error">{errorText(otherError)}</Banner>}
         {done === "on" && <Banner>Two-step sign-in is on. You'll need your authenticator app each time you sign in.</Banner>}
+        {TEAM_SITE && on && (
+          <p>
+            <Link className="btn btn-primary" to="/">
+              Continue
+            </Link>
+          </p>
+        )}
         {done === "off" && <Banner>Two-step sign-in is off.</Banner>}
 
         {on && (
@@ -199,7 +206,7 @@ export function SecurityPage() {
               <p>
                 {business
                   ? "You can see this business's invoices and filings. We recommend turning this on."
-                  : "Support staff must turn this on before they can view any business."}
+                  : "You must turn this on before you can open anything here."}
               </p>
             )}
             <p className="hint">You'll need an authenticator app, such as Google Authenticator or Microsoft Authenticator.</p>

@@ -218,9 +218,11 @@ def test_support_lists_the_businesses_it_may_open_now(team):
     owner_sql("update identity.businesses set status = 'closed' where id = :b", b=closed)
     r = support_grants(client)
     assert r.status_code == 200, r.text
-    assert r.json()["grants"] == [
-        {"grant_id": mine["id"], "business_id": tid, "business_name": "Alice Co", "expires_at": mine["expires_at"]}
-    ]
+    [listed] = r.json()["grants"]
+    assert listed.pop("given_at") and listed.pop("given_by") == "alice@debug.invalid" and listed.pop("reason") is None
+    assert listed == {
+        "grant_id": mine["id"], "business_id": tid, "business_name": "Alice Co", "expires_at": mine["expires_at"]
+    }
     owner_sql("update identity.support_grants set expires_at = now() - interval '1 second' where id = :g", g=mine["id"])
     assert support_grants(client).json() == {"grants": []}
 

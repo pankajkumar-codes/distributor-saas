@@ -10,6 +10,7 @@ approval. What was rehearsed, and how, is at the end.
 | Piece | Where | Holds tenant data? |
 | --- | --- | --- |
 | Landing page and web app (static files), `https://www.kartaa.co.in` | S3 (Mumbai, private) behind CloudFront. The bare `kartaa.co.in` and the cloudfront.net name redirect to `www.kartaa.co.in` (#745) | No. Static files only; the browser calls the API directly |
+| The company's own area (static files), `https://team.kartaa.co.in` (D-187) | A second private S3 bucket and CloudFront distribution; other host names get 404 | No. Static files only |
 | API, `https://api.kartaa.co.in` | API Gateway regional endpoint, Mumbai, not behind CloudFront (D-096) | Yes |
 | API, worker, mailer, renderer, migrator, retention | AWS Lambda, Mumbai (`ap-south-1`) | Yes |
 | Database | RDS PostgreSQL, Mumbai, private subnets, automated backups for `DB_BACKUP_DAYS` days (35 by default; 1 while on the AWS Free plan) | Yes |
@@ -17,7 +18,7 @@ approval. What was rehearsed, and how, is at the end.
 | Sign-in | Cognito, Mumbai | Yes (emails) |
 | Email sending (`no-reply@kartaa.co.in`) | SES, Mumbai; DKIM, SPF (`mail.kartaa.co.in`) and DMARC records in Route 53 | Yes (the email) |
 | DNS | Route 53 hosted zone `kartaa.co.in` (made by `infra/bootstrap`; records by `infra/modules/domain`) | No |
-| Certificates | ACM: `api.kartaa.co.in` in Mumbai; `kartaa.co.in` + `www` in us-east-1, because CloudFront only accepts certificates from there | No (public names and keys only) |
+| Certificates | ACM: `api.kartaa.co.in` in Mumbai; `kartaa.co.in` + `www`, and `team.kartaa.co.in`, in us-east-1, because CloudFront only accepts certificates from there | No (public names and keys only) |
 
 Data stays in India (D-094). CloudFront's edges serve only the public static files; the API's DNS record is an
 alias straight to the Mumbai endpoint, so API traffic never passes CloudFront.
@@ -75,11 +76,39 @@ Steps marked **Pankaj** need his accounts. Do them in order.
    to addresses verified in SES. The domain's DKIM, SPF and DMARC records are already in place from step 6.
 10. **Pankaj: support mailbox.** The landing page and the app's Help page show `support@kartaa.co.in` (#634), but
     nothing receives mail for `kartaa.co.in` yet: Route 53 has no MX record for it, so mail to that address bounces.
-    Create the mailbox with a mail provider, for example Zoho Mail's free plan (check its current limits; it
-    hosts one custom domain such as `kartaa.co.in`), and send the records it asks for (its verification TXT, MX and SPF lines) to the
-    team: they go into `infra/modules/domain` through a normal PR and the next deploy, not by hand in Route 53, so every
-    record of the domain stays in one reviewed place. The provider's SPF line is a separate record on `kartaa.co.in` and does not
-    change SES's on `mail.kartaa.co.in`.
+    Until it has one, the mailer sends nothing to our own domain (`own_mailboxes = false` in `infra/envs/prod`), so
+    support alerts are dropped with a log line instead of bouncing against our SES sending. In order:
+    1. Sign up with a mail provider, for example Zoho Mail's free plan (check its current limits; choose the India data
+       centre), for `kartaa.co.in`, and send the team the records it asks for: verification TXT, MX, SPF and DKIM.
+    2. They go into `infra/modules/domain` through a normal PR, not by hand in Route 53, so every record of the domain
+       stays in one reviewed place. The same PR sets `own_mailboxes = true`. The provider's SPF line is a separate record
+       on `kartaa.co.in` and does not change SES's on `mail.kartaa.co.in`. Merge and deploy.
+    3. Verify the domain with the provider and create `support@` and the owner's mailbox straight after that deploy.
+11. **Pankaj: first owner of the team area** (D-187), once step 10 is done and the owner's mailbox
+    receives mail. The email is typed here, never kept in the repository. In AWS CloudShell (Mumbai), signed in as
+    `pankaj-admin`:
+    ```sh
+    aws lambda invoke --function-name distsaas-prod-migrator --cli-binary-format raw-in-base64-out \
+      --payload '{"action": "add_first_owner", "email": "NAME@DOMAIN"}' /dev/stdout
+    ```
+    `"ok": true` opens an invitation for 7 days. A customer's email is refused with the reason, and so is a second
+    owner. Then open `https://team.kartaa.co.in`, choose **Set up your account**, set the password with the code sent to
+    that mailbox, and turn on two-step sign-in. From then on the owner adds people on the Team page.
+    While SES is in its sandbox, only mail to addresses or domains verified in SES arrives: a hire on another domain
+    gets no invitation or code until production access (step 9).
+
+### The owner lost the phone with the authenticator app
+
+Anyone else is removed and added again by the owner on the Team page. Nobody can do that for the owner, so whoever holds
+the AWS account turns the second step off in Cognito (CloudShell, Mumbai; the pool id is the deploy's `user_pool_id`):
+
+```sh
+aws cognito-idp admin-set-user-mfa-preference --user-pool-id POOL_ID --username OWNER_EMAIL \
+  --software-token-mfa-settings Enabled=false,PreferredMfa=false
+```
+
+The owner then signs in with the password alone and, on Support > Your two-step sign-in, turns it off and on again with
+the new phone.
 
 ## Routine deploy
 
@@ -246,6 +275,8 @@ on `cert-in.org.in` and the alarm email subscriptions still work.
   queries (queries for the alias records to CloudFront and API Gateway are free); CloudFront and the web bucket are inside AWS's free allowance at test-launch traffic (CloudFront: 1 TB
   and 10 million requests a month free; the CloudFront function: 2 million invocations a month free). The
   certificates are free. Estimates from AWS's price pages, not a bill.
+- The company's own area (D-187): the same free allowances cover it (they are per account), its DNS is in the same
+  zone and its certificate is free, so only a few megabytes of S3 storage and its requests are added: cents a month.
 
 ## Limits of this setup
 
