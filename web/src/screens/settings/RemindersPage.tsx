@@ -9,10 +9,12 @@ import { useMe } from "../../auth/useMe";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { remindersText } from "./changeTexts";
 
 /** Only owners get due-date reminder emails (#616, D-143), so only they see the setting. */
 export const REMINDER_ROLES = new Set(["owner"]);
@@ -30,6 +32,7 @@ export function RemindersPage() {
   const me = useMe();
   const client = useQueryClient();
   const [done, setDone] = useState<"on" | "off" | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const save = useMutation<void, ApiError, boolean>({
     mutationFn: (on) => call(() => api.PUT("/api/v1/me/due-reminders", { body: { on } })),
@@ -39,6 +42,7 @@ export function RemindersPage() {
     },
     // No answer or a server fault: the change may still have gone through, so show what is true now.
     onError: () => client.invalidateQueries({ queryKey: ["me"], exact: true }),
+    onSettled: () => setAsking(false),
   });
 
   if (businesses.isPending || me.isPending) {
@@ -74,10 +78,13 @@ export function RemindersPage() {
         <section className="card" aria-labelledby="reminders-state">
           <h2 id="reminders-state">{on ? "On" : "Off"}</h2>
           <p>{on ? "You get an email before each GST return is due." : "You don't get reminder emails. Check your due dates on Home."}</p>
-          <Button type="button" variant={on ? "link" : undefined} busy={save.isPending} onClick={() => save.mutate(!on)}>
+          <Button type="button" variant={on ? "link" : undefined} onClick={() => setAsking(true)}>
             {on ? "Turn off reminder emails" : "Turn on reminder emails"}
           </Button>
         </section>
+        {asking && (
+          <ConfirmChange text={remindersText(!on)} busy={save.isPending} onConfirm={() => save.mutate(!on)} onBack={() => setAsking(false)} />
+        )}
       </main>
     </>
   );

@@ -31,6 +31,7 @@ describe("Marketplaces you sell on", () => {
     await vi.waitFor(() => expect(screen.getByRole("checkbox", { name: "Amazon" })).toBeChecked());
     fireEvent.click(screen.getByRole("checkbox", { name: "Meesho" }));
     fireEvent.click(screen.getByRole("button", { name: "Save where you sell" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, save this" }));
     expect(await screen.findByText("Saved. Deadlines updated.")).toBeInTheDocument();
     expect(server.sent.find((s) => s.path === CH && s.method === "PUT")?.body).toEqual({ amazon: true, flipkart: false, meesho: true, own_invoices: false });
   });

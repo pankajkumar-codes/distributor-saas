@@ -10,11 +10,13 @@ import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
 import { FEATURES } from "../../features";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { RadioGroup } from "../../kit/RadioGroup";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { roundOffText } from "./changeTexts";
 
 type Profile = components["schemas"]["ProfileOut"];
 type Choice = "exact" | "rupee";
@@ -42,6 +44,7 @@ export function RoundOffPage() {
     enabled: allowed,
   });
   const [picked, setPicked] = useState<Choice | null>(null); // null: nothing changed on this page yet
+  const [asking, setAsking] = useState(false); // the pop-up that says what Save will change
 
   const save = useMutation<{ profile: Profile }, ApiError, { choice: Choice; version: number }>({
     mutationFn: ({ choice, version }) =>
@@ -58,6 +61,7 @@ export function RoundOffPage() {
     },
     // Someone else saved the profile first, or the answer was lost: show what is true now and keep the choice.
     onError: () => client.invalidateQueries({ queryKey: key }),
+    onSettled: () => setAsking(false),
   });
 
   if (businesses.isPending || (allowed && profile.isPending)) {
@@ -110,9 +114,8 @@ export function RoundOffPage() {
               />
               <Button
                 type="button"
-                busy={save.isPending}
                 disabled={choice === saved}
-                onClick={() => save.mutate({ choice, version: p.version })}
+                onClick={() => setAsking(true)}
               >
                 Save
               </Button>
@@ -124,6 +127,14 @@ export function RoundOffPage() {
             </>
           )}
         </section>
+        {asking && (
+          <ConfirmChange
+            text={roundOffText(choice === "rupee")}
+            busy={save.isPending}
+            onConfirm={() => save.mutate({ choice, version: p.version })}
+            onBack={() => setAsking(false)}
+          />
+        )}
       </main>
     </>
   );
