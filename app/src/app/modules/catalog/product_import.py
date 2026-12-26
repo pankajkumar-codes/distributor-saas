@@ -599,8 +599,8 @@ def _source(run_id: uuid.UUID, row) -> dict:
 
 
 def _insert_rate(uow: UnitOfWork, run_id: uuid.UUID, product_id: uuid.UUID, row) -> None:
-    """An imported rate is unconfirmed, whatever the file says (§7.4, BH-2), and names
-    the file row it came from."""
+    """An imported rate keeps the file row it came from (source csv_import), so the rate history can say
+    where it came from."""
     parsed = row.parsed
     rate_id = uuid7()
     uow.tx.execute(

@@ -261,7 +261,7 @@ describe("the draft invoice form", () => {
     server.reply("/api/v1/b/b-1/customers", { status: 200, body: { items: [customer], has_more: false } });
     server.reply("/api/v1/b/b-1/products", { status: 200, body: { items: [product], has_more: false } });
     server.reply("/api/v1/b/b-1/products/p-1", { status: 200, body: product });
-    server.reply(DRAFTS, { status: 503 }, { status: 201, body: draft({ computation: computation({ blocks: [{ code: "hsn_short", fix: "Add a 6-digit HSN", field: "lines", line_no: 1 }], warnings: [{ code: "rate_unconfirmed", fix: "The rate isn't confirmed with your CA", field: null, line_no: null }] }) }) });
+    server.reply(DRAFTS, { status: 503 }, { status: 201, body: draft({ computation: computation({ blocks: [{ code: "hsn_short", fix: "Add a 6-digit HSN", field: "lines", line_no: 1 }], warnings: [{ code: "rate_changed_recently", fix: "The GST rate changed recently", field: null, line_no: null }] }) }) });
     open("/b/b-1/invoices/new");
     fireEvent.change(await screen.findByLabelText("Find a customer"), { target: { value: "sharma" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sharma Traders.*19AAAAA0000A1Z5/ }, { timeout: 3000 }));
@@ -273,7 +273,7 @@ describe("the draft invoice form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText("Line 1: Add a 6-digit HSN")).toBeInTheDocument(); // the status line
     expect(screen.getByRole("cell", { name: /Add a 6-digit HSN/ })).toBeInTheDocument(); // and under the line
-    expect(screen.getByText("The rate isn't confirmed with your CA")).toBeInTheDocument();
+    expect(screen.getByText("The GST rate changed recently")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Invoice preview" })).toHaveTextContent("₹1,180.00");
     const [first, second] = sent(DRAFTS, "POST");
     expect(second.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
@@ -646,7 +646,7 @@ describe("line discounts in rupees or percent (#435)", () => {
 
 describe("a product without an MRP on the invoice (D-107)", () => {
   const P1 = "/api/v1/b/b-1/products/p-1";
-  const noMrp = { ...product, uqc: "NOS", barcode: null, mrp: null, rate_from_mrp: null, tax_category: "taxable", has_cess: false, in_use: true, rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22", confirmed: true }, rate_changed_within_warning_window: false, rates: [] }; // fmt: skip
+  const noMrp = { ...product, uqc: "NOS", barcode: null, mrp: null, rate_from_mrp: null, tax_category: "taxable", has_cess: false, in_use: true, rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22" }, rate_changed_within_warning_window: false, rates: [] }; // fmt: skip
   const block = { code: "mrp_missing", fix: "Add the product's MRP.", field: "lines.0.product_id", line_no: 1 };
 
   it("blocks the line, takes the MRP on the invoice, and the line takes the rate the MRP implies", async () => {

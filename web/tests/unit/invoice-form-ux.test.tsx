@@ -105,7 +105,7 @@ describe("the customer on a new invoice", () => {
 describe("adding a product that is already on the invoice (#427)", () => {
   const product = (id: string, code: string, name: string) => ({
     id, code, name, hsn: "330499", uqc: "NOS", sale_rate: "100.00", mrp: "118.00", barcode: null, tax_category: "taxable", has_cess: false, status: "active",
-    version: 1, price_needed: false, in_use: true, rate_on: { rate: "18", rate_id: "r-1", valid_from: "2026-04-01", confirmed: true }, warnings: [],
+    version: 1, price_needed: false, in_use: true, rate_on: { rate: "18", rate_id: "r-1", valid_from: "2026-04-01" }, warnings: [],
   }); // fmt: skip
   const cream = product("p-1", "CREAM", "Face cream");
   const soap = product("p-2", "SOAP", "Neem soap");
