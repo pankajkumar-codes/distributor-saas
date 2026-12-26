@@ -12,7 +12,7 @@ same web build and the same API in AWS Mumbai. A change to the web app reaches t
 - GST and invoice data still go only to the API in India (D-094). The app talks to nothing else.
 - No backend change. The app serves the packed web build as `https://<webHost>`, the same origin as the web app, so the
   API's origin check (`APP_ORIGIN`) and its `SameSite=Strict` refresh cookie on `api.<domain>` behave as in a browser.
-- The phone layout is the web app's own phone layout (v16 mocks, bottom tab bar).
+- The phone layout is the web app's own phone layout (v16 mocks, bottom tab bar whose More opens every screen, D-181).
 - Links to other sites (the GST portal, help pages, `mailto:`) open in the phone's browser.
 - Downloads (invoice PDFs, GSTR-1 files, exports) are short-lived signed `https` links; the app hands them to the
   phone's browser, which saves the file.

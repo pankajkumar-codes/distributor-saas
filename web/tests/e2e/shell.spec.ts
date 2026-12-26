@@ -13,9 +13,38 @@ test("the v16 shell: sidebar and search on a laptop, tab bar on a phone", async 
     await expect(tabs).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
     await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    await tabs.getByRole("link", { name: "More" }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: /Kartaa/ })).toBeVisible();
+
+    // More opens every screen of the sidebar (#802), and the phone's Back button closes it without leaving the page.
+    const more = tabs.getByRole("button", { name: "More" });
+    const menu = page.getByRole("navigation", { name: "All screens" });
+    const home = page.url();
+    await more.click();
+    for (const name of ["Draft invoices", "Customers", "Products", "Purchase invoices", "Your GST filing", "Upload your reports", "Settings", "Help"])
+      await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
+    await noSeriousAxeFindings(page);
+    await page.goBack();
+    await expect(menu).toBeHidden();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(page.url()).toBe(home);
+
+    // Search is in the menu too; following a link closes it.
+    await more.click();
+    await menu.getByRole("combobox").fill("zzzz-none");
+    await expect(menu.getByText(/Nothing matches/)).toBeVisible();
+    await menu.getByRole("link", { name: "Customers", exact: true }).click();
+    await expect(page).toHaveURL(/\/customers$/);
+    await expect(menu).toBeHidden();
+    await more.click();
+    await menu.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Business setup" })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
+
+    // Home's tabs stay on one line, so Drafts never sits above the issued invoices.
+    await tabs.getByRole("link", { name: "Home" }).click();
+    const tops = await page.getByRole("tab").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(tops.length).toBe(3);
+    expect(new Set(tops).size).toBe(1);
+    expect(await page.getByRole("tablist").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     return;

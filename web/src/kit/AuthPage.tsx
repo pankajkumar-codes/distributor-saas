@@ -125,7 +125,7 @@ function FlowScene() {
 export function StepRail({ step }: { step?: number }) {
   return (
     <aside className="auth-rail" aria-label="Kartaa">
-      <Link to="/" aria-label="Kartaa home">
+      <Link to="/" reloadDocument aria-label="Kartaa home">
         <KartaaMark size={34} />
       </Link>
       {step !== undefined && (
@@ -149,7 +149,9 @@ export function StepRail({ step }: { step?: number }) {
  * The frame of every signed-out page (Look C, #685): a grid-paper side panel and the page's own content beside
  * it, with the India-only line, a Help link (#615) and the Privacy and Terms links (#718) under it. The side panel says "welcome" with a small flow
  * drawing (sign-in, reset, invitations), lists the four sign-up steps (`side="steps"` with `step`), or shrinks to
- * a rail (`side="rail"`). On a phone only the brand row of the panel shows. `wide` is the 720px column.
+ * a rail (`side="rail"`). On a phone the brand row sits above the form
+ * and the rest of the welcome panel under it (#803); the sign-up panel keeps only its brand row there. Links to "/" load the page afresh
+ * (`reloadDocument`): the front page is a separate static site, and inside the app "/" only leads back to sign-in. `wide` is the 720px column.
  */
 export function AuthPage({
   children,
@@ -170,8 +172,8 @@ export function AuthPage({
       {side === "rail" ? (
         <StepRail step={step} />
       ) : (
-        <aside className="auth-side" aria-label="About Kartaa">
-          <Link to="/" className="brand" aria-label="Kartaa home">
+        <aside className={side === "welcome" ? "auth-side auth-welcome" : "auth-side"} aria-label="About Kartaa">
+          <Link to="/" reloadDocument className="brand" aria-label="Kartaa home">
             <KartaaMark size={30} />
             <KartaaWordmark height={22} />
           </Link>

@@ -69,12 +69,15 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await fitsOneScreen(page, "reset step 2");
 });
 
-test("the side panel is a brand row on a phone, and its dots stay still when less motion is asked for", async ({ page }, info) => {
+test("on a phone the side panel sits under the form (#803), and its dots stay still when less motion is asked for", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" }); // the suite runs with reduced motion; this test starts with motion on
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Kartaa home" })).toBeVisible();
   if (info.project.name === "phone-360") {
-    await expect(page.getByText("Welcome back to your GST work.")).toBeHidden();
+    await expect(page.getByText("Welcome back to your GST work.")).toBeVisible();
+    await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
+    const top = (el: Element) => el.getBoundingClientRect().top;
+    expect(await page.locator(".auth-card").evaluate(top)).toBeLessThan(await page.locator(".auth-pitch").evaluate(top));
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways).toBe(0);
     return;
@@ -83,4 +86,11 @@ test("the side panel is a brand row on a phone, and its dots stay still when les
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".auth-dot").first()).toHaveCSS("display", "none");
   await expect(page.locator(".auth-card")).toHaveCSS("animation-name", "none");
+});
+
+test("the Kartaa logo on sign-in opens the front page, not sign-in again (#803)", async ({ page }) => {
+  await page.goto("/signin");
+  await page.getByRole("link", { name: "Kartaa home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /GST invoices/ })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
 });

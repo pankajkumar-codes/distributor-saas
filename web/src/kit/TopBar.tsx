@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { signOut } from "../auth/session";
@@ -13,7 +14,9 @@ import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
 import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
-import { NAV_GROUPS, PHONE_TABS, currentNav, type NavItem } from "./nav";
+import { NAV_GROUPS, NAV_HELP_ICON, PHONE_TABS, currentNav, type NavItem } from "./nav";
+import { NavIcon } from "./NavIcon";
+import { PhoneMenu, usePhoneMenu } from "./PhoneMenu";
 import { usePaymentsOn } from "../screens/payments/usePayments";
 import { usePracticeMode } from "./useNumbering";
 import { useReturnLinks } from "./useReturnLinks";
@@ -25,15 +28,10 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-function Icon({ d }: { d: string }) {
-  // Paths are fixed strings from nav.ts (mocks v16), never user data.
-  return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
-}
-
 /**
  * The app shell from mocks v16 (Ledger): a left sidebar with the business and every screen,
  * grouped Home / Sell / GST filing / Settings, and a top bar with search and Sign out.
- * On a phone the sidebar gives way to a bottom tab bar. A page renders <TopBar/> first and
+ * On a phone the sidebar gives way to a bottom tab bar, whose More opens a menu of every screen (#802). A page renders <TopBar/> first and
  * its <main className="page"> next to it; CSS places the main beside the sidebar.
  */
 export function TopBar({ title, gstin }: { title?: string; gstin?: string | null }) {
@@ -72,6 +70,36 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
     return `${base}${item.path}`;
   };
   const current = base ? currentNav(pathname.slice(base.length), returns) : null;
+
+  const menuId = useId();
+  const menu = usePhoneMenu();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(menu.open);
+  useEffect(() => {
+    if (wasOpen.current && !menu.open) moreButton.current?.focus();
+    wasOpen.current = menu.open;
+  }, [menu.open]);
+  const helpPath = base ? `${base}/help` : "/help";
+  const onHelp = pathname.endsWith("/help");
+  // Home is left out: it has its own tab. Help joins Settings, so the menu has everything the sidebar and top bar have.
+  const menuGroups = NAV_GROUPS.filter((g) => g.label !== "Home").map((g) => ({
+    label: g.label,
+    items: [
+      ...g.items.filter(show).map((item) => ({ key: item.key as string, label: item.label, icon: item.icon, to: href(item), current: current === item.key })),
+      ...(g.label === "Settings" ? [{ key: "help", label: "Help", icon: NAV_HELP_ICON, to: helpPath, current: onHelp }] : []),
+    ],
+  })).filter((g) => g.items.length > 0);
+  const search = () => <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />;
+  const practice = () =>
+    FEATURES.invoicing && numbering.practice ? (
+      numbering.liveAvailable ? (
+        <Link className="practice" to={`${base}/settings/numbering`}>
+          Practice mode · Turn on live numbering
+        </Link>
+      ) : (
+        <span className="practice">Practice invoices until numbering is confirmed</span>
+      )
+    ) : null;
 
   const out = async () => {
     await signOut({ rememberPage: false });
@@ -120,7 +148,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
                       className="side-link"
                       aria-current={current === item.key ? "page" : undefined}
                     >
-                      <Icon d={item.icon} />
+                      <NavIcon d={item.icon} />
                       {item.label}
                     </Link>
                   ))}
@@ -139,23 +167,22 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
       <header className={base ? "top top-app" : "top"}>
         {base && mine ? (
           <>
-            <strong className="bizname">{title ?? mine.display_name}</strong>
+            {/* Phone only: the sidebar, which carries the brand on a laptop, is hidden there (#802). */}
+            <Link className="phone-brand" to={`${base}/home`}>
+              <KartaaMark size={30} />
+              <span>
+                <KartaaWordmark height={16} />
+                <strong className="bizname">{title ?? mine.display_name}</strong>
+              </span>
+            </Link>
             {clientsLink && (
               <Link className="clients-link phone-only" to="/clients">
                 {clientsLink}
               </Link>
             )}
-            <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />
+            {search()}
             <span className="sp" />
-            {FEATURES.invoicing && numbering.practice && (
-              numbering.liveAvailable ? (
-                <Link className="practice" to={`${base}/settings/numbering`}>
-                  Practice mode · Turn on live numbering
-                </Link>
-              ) : (
-                <span className="practice">Practice invoices until numbering is confirmed</span>
-              )
-            )}
+            {practice()}
             {FEATURES.invoicing && canCreateDocuments(mine.role) && (
               <Link className="btn btn-secondary btn-sm top-new" to={`${base}/invoices/new`}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -175,7 +202,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         ) : (
           <span className="sp" />
         )}
-        <Link className="help-link" to={base ? `${base}/help` : "/help"} aria-current={pathname.endsWith("/help") ? "page" : undefined}>
+        <Link className="help-link" to={helpPath} aria-current={onHelp ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01" />
@@ -188,13 +215,27 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
       </header>
       {base && mine && (
         <nav className="tabbar" aria-label="Phone">
-          {PHONE_TABS.filter(show).map((item) => (
-            <Link key={item.key} to={href(item)} aria-current={current && item.covers.includes(current) ? "page" : undefined}>
-              <Icon d={item.icon} />
-              {item.short}
-            </Link>
-          ))}
+          {PHONE_TABS.filter(show).map((item) => {
+            const here = !menu.open && !!current && item.covers.includes(current); // the open menu is what the person is looking at
+            return item.menu ? (
+              <button key={item.key} ref={moreButton} type="button" className={here || menu.open ? "on" : undefined} aria-expanded={menu.open} aria-controls={menuId} onClick={menu.toggle}>
+                <NavIcon d={item.icon} />
+                {item.short}
+              </button>
+            ) : (
+              <Link key={item.key} to={href(item)} aria-current={here ? "page" : undefined}>
+                <NavIcon d={item.icon} />
+                {item.short}
+              </Link>
+            );
+          })}
         </nav>
+      )}
+      {base && mine && menu.open && (
+        <PhoneMenu id={menuId} groups={menuGroups} onClose={menu.toggle}>
+          {practice()}
+          {search()}
+        </PhoneMenu>
       )}
     </>
   );
