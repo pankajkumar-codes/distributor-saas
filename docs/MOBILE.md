@@ -143,4 +143,5 @@ Pankaj, 2026-12-26: no Play Store or App Store release for now. The browser inst
 learn how customers open Kartaa. Each foreground refresh notes, once per person per month, the way of opening
 (`computer_browser`, `phone_browser`, `installed`, `android_app`) and the kind of device (`android`, `ios`, `windows`,
 `mac`, `other`) in `identity.usage_months` (D-184). The web app sends only `?via=`; the device group comes from the
-User-Agent, which is not stored. The page that shows the counts comes with the owner-only customers page.
+User-Agent, which is not stored. The counts (never who) show at team.kartaa.co.in > Customers, "How customers open
+Kartaa", for owner, marketing and product (`GET /api/v1/staff/usage`, `identity.auth_usage_counts`, #825, D-187).

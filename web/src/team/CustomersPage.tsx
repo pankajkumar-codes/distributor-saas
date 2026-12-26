@@ -8,6 +8,7 @@ import { Banner } from "../kit/Banner";
 import { Button } from "../kit/Button";
 import { Loading } from "../kit/Loading";
 import { StaffPage } from "./staff";
+import { UsageSection } from "./UsageSection";
 
 type Customers = components["schemas"]["Customers"];
 type Kind = Customers["kinds"][number]["kind"];
@@ -90,6 +91,7 @@ function Numbers() {
           </ul>
         )}
       </section>
+      <UsageSection />
       {c.can_see_emails && <EmailList />}
     </>
   );

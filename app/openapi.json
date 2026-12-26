@@ -18146,6 +18146,82 @@
         "title": "UploadsOut",
         "type": "object"
       },
+      "Usage": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/UsageMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "UsageCount": {
+        "properties": {
+          "bucket": {
+            "title": "Bucket",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "people"
+        ],
+        "title": "UsageCount",
+        "type": "object"
+      },
+      "UsageMonth": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/UsageCount"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/UsageCount"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "ways": {
+            "items": {
+              "$ref": "#/components/schemas/UsageCount"
+            },
+            "title": "Ways",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "people",
+          "channels",
+          "devices",
+          "ways"
+        ],
+        "title": "UsageMonth",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "email": {
@@ -33053,6 +33129,38 @@
           }
         },
         "summary": "Change Role",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/usage": {
+      "get": {
+        "description": "How customers opened Kartaa (#825, D-184): counts per month by way and kind of device, never who.",
+        "operationId": "usage_api_v1_staff_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Usage",
         "tags": [
           "staff"
         ]
