@@ -10448,7 +10448,7 @@ export interface components {
             /** Label */
             label: string;
             /** Median Hours To Reply */
-            median_hours_to_reply: number | null;
+            median_hours_to_reply: string | null;
             /** Open Now */
             open_now: number;
             /** Opened */

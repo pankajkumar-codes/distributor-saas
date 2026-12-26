@@ -169,7 +169,7 @@ describe("the other dashboards", () => {
   it("support sees only the Support tab, with dates and no customer filters", async () => {
     server.reply("/api/v1/staff/metrics/support", {
       status: 200,
-      body: { period: { start: "2026-11-27", end: "2026-12-27" }, topics: [{ topic: "gst", label: "GST returns", opened: 3, closed: 1, open_now: 2, median_hours_to_reply: 4.5 }] },
+      body: { period: { start: "2026-11-27", end: "2026-12-27" }, topics: [{ topic: "gst", label: "GST returns", opened: 3, closed: 1, open_now: 2, median_hours_to_reply: "4.5" }] },
     });
     openAs("support", "/metrics");
     expect(await screen.findByText("GST returns")).toBeInTheDocument();

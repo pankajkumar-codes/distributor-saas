@@ -7,6 +7,7 @@ opening a list that holds emails is recorded on the caller's own audit log, as t
 """
 
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -123,13 +124,18 @@ class Metrics(BaseModel):
     can_see_emails: bool
 
 
+def _hours(value: Decimal | None) -> str | None:
+    """Median hours as text with one decimal (no binary floats in our responses)."""
+    return None if value is None else str(Decimal(value).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 class SupportTopic(BaseModel):
     topic: str
     label: str
     opened: int
     closed: int
     open_now: int
-    median_hours_to_reply: float | None
+    median_hours_to_reply: str | None  # one decimal, for display, e.g. "4.5"
 
 
 class SupportMetrics(BaseModel):
@@ -290,7 +296,7 @@ def support_metrics(
         topics=[
             SupportTopic(topic=r.category, label=r.category_label, opened=int(r.opened), closed=int(r.closed),
                          open_now=int(r.open_now),
-                         median_hours_to_reply=float(r.median_hours_to_reply) if r.median_hours_to_reply is not None else None)
+                         median_hours_to_reply=_hours(r.median_hours_to_reply))
             for r in rows
         ],
     )

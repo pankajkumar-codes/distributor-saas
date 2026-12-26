@@ -18236,7 +18236,7 @@
           "median_hours_to_reply": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "string"
               },
               {
                 "type": "null"
