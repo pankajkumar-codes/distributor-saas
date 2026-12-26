@@ -188,7 +188,7 @@ describe("row text", () => {
 
   it("writes each recorded detail in plain words and keeps ids and internal codes out of sight", () => {
     const text = (details: Record<string, unknown>) => detailText({ reason: null, details });
-    expect(text({ enabled: ["amazon", "flipkart", "meesho", "own_invoices"] })).toBe("Marketplaces: Amazon, Flipkart, Meesho, Own sales invoices");
+    expect(text({ enabled: ["amazon", "flipkart", "meesho", "own_invoices"] })).toBe("Marketplaces: Amazon, Flipkart, Meesho, Invoices made elsewhere");
     expect(text({ effective_from: "2026-10-01", frequency: "monthly", warnings: [] })).toBe("Monthly filing from 01-Oct-2026");
     expect(text({ rate: "3", rate_id: "01a1f0a8-642f-78f7-bc18-a73f173c55c7", valid_from: "2026-11-19" })).toBe("GST rate 3% from 19-Nov-2026");
     expect(text({ code: "SKU-1" })).toBe("Code SKU-1");

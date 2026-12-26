@@ -12,7 +12,7 @@ import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
-import { useChannels } from "../uploads/useChannels";
+import { noPlaces, useChannels } from "../uploads/useChannels";
 import { currentReturn } from "./pick";
 import { useReturns, type ReturnRow } from "./returns";
 import { NoAccess } from "../../kit/NoAccess";
@@ -305,7 +305,7 @@ export function FilingHomePage() {
               <Panel
                 title="What you can add"
                 aside={
-                  canViewUploads(business.role) && (
+                  canViewUploads(business.role) && !noPlaces(channels.data) && (
                     <Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/uploads`}>
                       Upload your reports
                     </Link>
@@ -316,14 +316,14 @@ export function FilingHomePage() {
                   <span>Platforms</span>
                   <span>
                     {channels.data
-                      ? PLATFORMS.filter(([k]) => channels.data[k as "amazon" | "flipkart" | "meesho"]).map(([, n]) => n).join(", ") || "None chosen yet"
+                      ? PLATFORMS.filter(([k]) => channels.data[k as "amazon" | "flipkart" | "meesho"]).map(([, n]) => n).join(", ") || (channels.data.answered ? "None" : "None chosen yet")
                       : channels.isError
                         ? "We couldn't load this."
                         : "…"}
                   </span>
                 </div>
                 <div className="kv">
-                  <span>Own sales invoices</span>
+                  <span>Invoices made elsewhere</span>
                   <span>{channels.data ? (channels.data.own_invoices ? "PDF and/or Excel" : "Not chosen") : "…"}</span>
                 </div>
               </Panel>

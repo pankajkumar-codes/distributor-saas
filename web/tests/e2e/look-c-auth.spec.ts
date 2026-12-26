@@ -34,7 +34,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
 
   await page.goto("/signup");
   await expect(page.getByLabel("Work email")).toBeVisible();
-  await expect(page.locator(".auth-steps li")).toHaveCount(4);
+  await expect(page.locator(".auth-steps li")).toHaveCount(5);
   await expect(page.locator(".auth-steps li.now")).toContainText("Create your account");
   await expect(page.locator(".rules li")).toHaveCount(5);
   await page.getByLabel("Work email").fill(email);
@@ -56,7 +56,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await page.getByLabel("City or town").fill("Pune");
   await page.getByLabel("PIN code").fill("411001");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "How you sell and file" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How you will use Kartaa" })).toBeVisible();
   await expect(page.locator(".auth-rail li.now")).toContainText("Step 4");
   await fitsOneScreen(page, "sign-up step 4");
 

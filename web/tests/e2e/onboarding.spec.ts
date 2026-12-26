@@ -2,6 +2,47 @@ import { expect, test } from "@playwright/test";
 
 import { fitsOneScreen, noSeriousAxeFindings, signUp } from "./helpers";
 
+// #816: each answer to "What do you need?" gives its own Home and menu, with nothing asked that doesn't apply.
+for (const need of ["Only GST returns", "Only invoices"] as const) {
+  test(`sign up for: ${need}`, async ({ page }, info) => {
+    const phone = info.project.name.startsWith("phone");
+    const fits = async () => {
+      await info.attach("step", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+      await noSeriousAxeFindings(page);
+      if (!phone) await fitsOneScreen(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    };
+    await signUp(page, `e2e-need-${need.length}-${info.project.name}-${Date.now()}@example.com`);
+    await page.getByLabel("GSTIN").fill("27AAPFU0939F1ZV");
+    await page.getByLabel("Legal name (as on GST certificate)").fill("E2E Traders Private Limited");
+    await page.getByLabel("Address line 1").fill("12 Market Road");
+    await page.getByLabel("City or town").fill("Pune");
+    await page.getByLabel("PIN code").fill("411001");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await fits(); // every message showing is the tallest this step gets
+    await page.getByRole("radio", { name: need }).check();
+    if (need === "Only invoices") await expect(page.getByRole("checkbox")).toHaveCount(0);
+    else await page.getByRole("checkbox", { name: "Meesho" }).check();
+    await page.getByRole("radio", { name: "Quarterly (QRMP)" }).check();
+    await fits();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
+    await page.getByRole("radio", { name: "No", exact: true }).check();
+    await fits();
+    await page.getByRole("button", { name: "Finish and go to Home" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+    const makesInvoices = need === "Only invoices";
+    await expect(page.getByText("Add your first product").filter({ visible: true })).toHaveCount(makesInvoices ? 2 : 0);
+    if (phone) await page.getByRole("button", { name: "More" }).click();
+    const menu = page.getByRole("navigation", { name: phone ? "All screens" : "Main" });
+    await expect(menu.getByRole("link", { name: "GSTR-1" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Upload your reports" })).toHaveCount(makesInvoices ? 0 : 1);
+    await expect(menu.getByRole("link", { name: "New invoice" })).toHaveCount(makesInvoices ? 1 : 0);
+    await info.attach("home", { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
 test("create the business with a GSTIN and land on its Home", async ({ page }, info) => {
   await signUp(page, `e2e-onboard-${info.project.name}-${Date.now()}@example.com`);
   await expect(page.getByRole("option", { name: "Maharashtra (27)" }).first()).toBeAttached();
@@ -19,15 +60,18 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   expect(overflow).toBeLessThanOrEqual(0);
 
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "How you sell and file" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How you will use Kartaa" })).toBeVisible();
+  await page.getByRole("radio", { name: "Both", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Amazon" }).check();
+  await page.getByRole("radio", { name: "Quarterly (QRMP)" }).check();
+  await noSeriousAxeFindings(page);
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
   const lastYear = page.getByRole("group", { name: /^What was your turnover last financial year \(FY \d{4}-\d{2}\)\? \(optional\)$/ });
   await lastYear.getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
   await page.getByRole("radio", { name: "No", exact: true }).check();
-  await page.getByRole("checkbox", { name: "Amazon" }).check();
-  await page.getByRole("radio", { name: "Quarterly (QRMP)" }).check();
   await noSeriousAxeFindings(page);
-  await page.getByRole("button", { name: "Finish and see my filing home" }).click();
+  await page.getByRole("button", { name: "Finish and go to Home" }).click();
   await expect(page.getByRole("heading", { name: /^(Welcome|Good (morning|afternoon|evening))/ })).toBeVisible();
   expect(page.url()).toMatch(/\/b\/[0-9a-f-]{36}\/home$/);
   await expect(page.getByText("E2E Traders Private Limited").filter({ visible: true }).first()).toBeVisible(); // sidebar on desktop, top bar on phone
