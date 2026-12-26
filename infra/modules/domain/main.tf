@@ -7,6 +7,7 @@
 #                            so DNS answers with the Mumbai endpoint and no traffic passes anything else
 #   mail.<domain>            SES's custom MAIL FROM (bounces; SPF), so mail passes DMARC on our own name
 #   <token>._domainkey       SES DKIM, three records
+#   <domain> TXT             values other services ask for on the bare domain, such as a mail provider's check
 #   _dmarc                   DMARC, report-only (p=none) until mail has been seen to pass
 #
 # CloudFront only accepts a certificate from us-east-1 (an AWS rule), so the site's certificate is made there.
@@ -43,6 +44,19 @@ variable "mail" {
   description = "The SES identity for the domain (its id, from the stack) and the region SES sends from. Null: no mail records."
   type        = object({ identity = string, region = string })
   default     = null
+}
+variable "root_txt" {
+  description = "TXT values on the bare domain. DNS holds them as one record set, so every service's value goes in this one list (at most one may start with v=spf1). They are public."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = length([for v in var.root_txt : v if startswith(v, "v=spf1")]) <= 1
+    error_message = "A name may have only one SPF value: put every include in the same one."
+  }
+  validation {
+    condition     = alltrue([for v in var.root_txt : length(v) <= 255])
+    error_message = "One TXT string holds at most 255 characters."
+  }
 }
 
 locals {
@@ -197,6 +211,16 @@ resource "aws_route53_record" "dmarc" {
   records = ["v=DMARC1; p=none"]
 }
 
+resource "aws_route53_record" "root_txt" {
+  count   = length(var.root_txt) == 0 ? 0 : 1
+  zone_id = data.aws_route53_zone.this.zone_id
+  name    = var.domain
+  type    = "TXT"
+  ttl     = 300
+  records = var.root_txt
+}
+
+output "root_txt" { value = one(aws_route53_record.root_txt[*].records) }
 output "zone_id" { value = data.aws_route53_zone.this.zone_id }
 # The first name is the site's one public address (the stack makes it CloudFront's canonical host, #745); the
 # other redirects to it. The certificate covers both and does not depend on this order.
