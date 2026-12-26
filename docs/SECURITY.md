@@ -140,6 +140,10 @@ account. What holds that up:
 - **Two sites, two cookies.** The API accepts sign-in, sign-up, refresh and reset from two origins (`identity/sites.py`).
   A company account signs in only from `TEAM_ORIGIN`, with its own refresh cookie; a customer only from `APP_ORIGIN`.
   The wrong site answers exactly as a wrong password does.
+- **Emails follow the account (#830).** A company account gets the team version of every email about its login, with links
+  to `TEAM_ORIGIN` (`service/account_mail.py`). The version is chosen from the account, not from the site that was asked,
+  so a customer who asks for a reset on the team site still gets the customer email. No customer email names the team site
+  (tested over every template).
 - **Who can join.** Only an email the owner added (`identity.staff_invites`, 7 days). Adding an email any customer login
   uses is refused, and it is checked again when the code is entered. The setup page answers the same for every email.
   A business can't invite a company email; its answer does not say why. Triggers refuse a role for someone who is a

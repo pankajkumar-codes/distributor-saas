@@ -43,6 +43,7 @@ while True:
                 print(f"\n  EMAIL to {m['to']}: {subject}\n\n" + "\n".join(f"      {ln}" for ln in body.splitlines()) + "\n", flush=True)
                 continue
             code = params.get("code")
-            what = {"signup_code": "SIGN-UP CODE", "reset_code": "PASSWORD RESET CODE", "demo_totp_code": "TWO-STEP CODE"}.get(m["template"], m["template"])
+            what = {"signup_code": "SIGN-UP CODE", "reset_code": "PASSWORD RESET CODE", "demo_totp_code": "TWO-STEP CODE",
+                    "team_setup_code": "TEAM SETUP CODE", "team_reset_code": "TEAM PASSWORD RESET CODE"}.get(m["template"], m["template"])
             print(f"\n  {what} for {m['to']}:  {code}\n" if code else f"\n  Email '{m['template']}' to {m['to']}\n", flush=True)
     time.sleep(0.5)
