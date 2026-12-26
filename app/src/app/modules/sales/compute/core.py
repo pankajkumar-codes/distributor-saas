@@ -351,10 +351,6 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
         return None
     if p.rate == ZERO:  # tax-computation §5, G12; LLD-4 §15 (EM decision)
         checks.block("rate_zero", _EXEMPT_FIX, f"{at}.product_id", n)
-    if not p.rate_confirmed:
-        checks.warn(
-            "rate_unconfirmed", "This product's GST rate isn't confirmed with your CA yet.", f"{at}.product_id", n
-        )
     if hsn and any(hsn.startswith(prefix) for prefix in inp.rules.rsp_hsn_prefixes) and _below_rsp(line, inp):
         # CGST rule 31D (#723): the value is the retail sale price less GST, whatever the price or discount. A warning,
         # not a block: biris (inside 2403) and tobacco leaves (inside 2401) are not covered and HSN can't always tell.

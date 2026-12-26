@@ -22,13 +22,12 @@ import { useStockOn } from "../stock/useStock";
 
 type Page = components["schemas"]["ProductPageOut"];
 type Status = "active" | "archived";
-type Filter = "no_hsn" | "rate_unconfirmed" | "price_needed";
+type Filter = "no_hsn" | "price_needed";
 
 /** The view chips (mocks v16): All active products, the two to-fix filters, and the archived ones. */
 const VIEWS: { key: string; label: string; status: Status; filter: Filter | null }[] = [
   { key: "all", label: "All", status: "active", filter: null },
   { key: "no_hsn", label: "HSN missing", status: "active", filter: "no_hsn" },
-  { key: "rate_unconfirmed", label: "Rate not confirmed", status: "active", filter: "rate_unconfirmed" },
   { key: "price_needed", label: "Price needed", status: "active", filter: "price_needed" },
   { key: "archived", label: "Archived", status: "archived", filter: null },
 ];
@@ -114,7 +113,7 @@ export function ProductsPage() {
   // #737: the counts come with the list. They describe the active products (and the search), so the title count shows
   // on the plain list only, and the to-fix chips carry theirs while an active view is open.
   const counts = list.data?.counts;
-  const chipCount = (key: string) => (counts && view.status === "active" && (key === "no_hsn" || key === "rate_unconfirmed" || key === "price_needed") ? counts[key] : undefined);
+  const chipCount = (key: string) => (counts && view.status === "active" && (key === "no_hsn" || key === "price_needed") ? counts[key] : undefined);
   // "Price needed" (the old Stock page's view, #800) shows only when a purchase bill left a product without a price.
   const views = VIEWS.filter((v) => v.key !== "price_needed" || view.key === v.key || Boolean(counts?.price_needed));
 
@@ -195,12 +194,6 @@ export function ProductsPage() {
                         <td data-label="HSN" className="num">{p.hsn ?? <span className="chip chip-warn">HSN missing</span>}</td>
                         <td data-label="GST" className="r num">
                           {p.rate_on ? formatRate(p.rate_on.rate) : p.tax_category === "taxable" ? "—" : CATEGORY[p.tax_category] ?? "—"}
-                          {p.rate_on && !p.rate_on.confirmed && (
-                            <>
-                              {" "}
-                              <span className="chip chip-warn">Not confirmed</span>
-                            </>
-                          )}
                         </td>
                         <td data-label="MRP" className="r num">{p.mrp ? formatRupees(p.mrp) : "—"}</td>
                         <td data-label="Rate (excl. GST)" className="r num">

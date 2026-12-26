@@ -31,7 +31,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   status: "active",
   version: 3,
   in_use: false,
-  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22", confirmed: false },
+  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22" },
   warnings: [],
   rate_changed_within_warning_window: false,
   rates: [],

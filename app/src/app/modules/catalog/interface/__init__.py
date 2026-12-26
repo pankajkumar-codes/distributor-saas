@@ -126,7 +126,6 @@ class CustomerSnapshot:
 class SetupCounts:
     active_products: int
     products_missing_hsn: int
-    products_unconfirmed_rate: int
     active_customers: int
 
 
@@ -262,11 +261,8 @@ def setup_counts(tx: Session, on: date) -> SetupCounts:
         text(
             "select count(*) filter (where p.status = 'active'),"
             " count(*) filter (where p.status = 'active' and p.hsn is null),"
-            " count(*) filter (where p.status = 'active' and p.tax_category = 'taxable'"
-            "                  and not coalesce(cr.confirmed, false)),"
             f" (select count(*) from catalog.customers c where c.{_MINE} and c.status = 'active')"
-            " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
-            f" where p.{_MINE} and p.status <> 'deleted'"
+            f" from catalog.products p where p.{_MINE} and p.status <> 'deleted'"
         ),
         {"on": on},
     ).one()

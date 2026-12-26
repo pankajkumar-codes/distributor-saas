@@ -139,13 +139,11 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   // The product page is one page (#797): the rate history sits below the details.
   const rates = page.locator("section", { has: page.getByRole("heading", { name: "GST rate history" }) });
 
-  // The owner marks the first rate confirmed in the rate history; the list then has no chip.
+  // The rate history says where the rate came from and when; a rate has no "confirmed with CA" mark (#832).
   const history = rates.getByRole("table").getByRole("row").filter({ hasText: "18%" });
-  await expect(history.getByText("Not confirmed")).toBeVisible();
-  await history.getByRole("button", { name: "Mark confirmed" }).click();
-  await page.getByLabel("Your note (optional)").fill("Checked with our CA");
-  await page.getByRole("button", { name: "Mark confirmed" }).last().click();
-  await expect(history.getByText("Yes (Checked with our CA)")).toBeVisible();
+  await expect(history.getByText(/^Typed in, /)).toBeVisible();
+  await expect(rates.getByText(/confirmed/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark confirmed" })).toHaveCount(0);
   await noSeriousAxeFindings(page);
   const overflow3 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow3).toBeLessThanOrEqual(0);
@@ -153,7 +151,7 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   const row = page.getByRole("row").filter({ hasText: "Neem soap" });
   await expect(row.getByText("₹1,234.50")).toBeVisible();
   await expect(row.getByText("18%")).toBeVisible();
-  await expect(row.getByText("Not confirmed")).toHaveCount(0);
+  await expect(row.getByText(/confirmed/i)).toHaveCount(0);
   await noSeriousAxeFindings(page);
   const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow2).toBeLessThanOrEqual(0);
@@ -184,7 +182,7 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   await page.getByRole("button", { name: "Import 2 products" }).click();
   await expect(page.getByText(/Imported: 2 applied/)).toBeVisible({ timeout: 15000 });
   await page.getByRole("link", { name: "Go to products" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Rose soap" }).getByText("Not confirmed")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Rose soap" }).getByText("18%")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Neem soap" }).getByText("₹1,300.00")).toBeVisible();
 
   // Settings from Home: change the trade name, then see the frequency chosen at sign-up.

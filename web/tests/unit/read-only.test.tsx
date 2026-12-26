@@ -47,10 +47,10 @@ const product = {
   status: "active",
   version: 3,
   in_use: false,
-  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22", confirmed: false },
+  rate_on: { rate: "18", rate_id: "r-1", valid_from: "2025-09-22" },
   warnings: [],
   rate_changed_within_warning_window: false,
-  rates: [{ id: "r-1", rate: "18", valid_from: "2025-09-22", valid_until: null, voided: false, confirmation: null }],
+  rates: [{ id: "r-1", rate: "18", valid_from: "2025-09-22", valid_until: null, voided: false, source: "manual", added_at: "2025-09-22T05:00:00Z" }],
 };
 
 let server: ReturnType<typeof fakeApi>;
@@ -109,7 +109,6 @@ describe("a read-only role", () => {
     expect(screen.queryByRole("heading", { name: "Archive or delete" })).toBeNull();
     await screen.findByRole("heading", { name: "GST rate history" });
     noButton("Void");
-    noButton("Mark confirmed");
     noButton("Add rate");
     noButton("Archive");
   });
@@ -122,6 +121,5 @@ describe("a read-only role", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
     await screen.findByRole("heading", { name: "GST rate history" });
     expect(screen.getByRole("button", { name: "Void" })).toBeInTheDocument();
-    noButton("Mark confirmed"); // owner and admin only (L3-3)
   });
 });

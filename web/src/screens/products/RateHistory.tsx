@@ -14,31 +14,32 @@ import { useGstRates } from "./useGstRates";
 
 type Detail = components["schemas"]["ProductDetailOut"];
 type Rate = components["schemas"]["RateOut"];
-type Action = { kind: "void" | "confirm" | "unconfirm"; rate: Rate };
+type Action = { kind: "void"; rate: Rate };
 
 const PROMPT = {
   void: { label: "Why is this rate wrong?", button: "Void rate" },
-  confirm: { label: "Your note (optional)", button: "Mark confirmed" },
-  unconfirm: { label: "Why are you unmarking it?", button: "Unmark" },
 } as const;
+
+const SOURCE: Record<Rate["source"], string> = { manual: "Typed in", csv_import: "From a product file" };
 
 /** "Until" is the day before the next live rate starts: the server's valid_until is exclusive. */
 const until = (r: Rate) => (r.valid_until ? formatDate(dayBefore(r.valid_until)) : "");
+/** Where the rate came from and the day (in India) it was added; who added it is in Activity. */
+const added = (r: Rate) => `${SOURCE[r.source]}, ${formatDate(todayIst(new Date(r.added_at)))}`;
 
 /**
  * M8 rate history (LLD-3 §5, §10). Rows are insert-only: a wrong rate is voided with a reason
- * and a new one added. "Confirmed with CA" is the owner's own statement, so only owner and
- * admin are offered it; the server decides either way.
+ * and a new one added. A rate carries no "confirmed with CA" mark (#832): the rate the seller
+ * enters is the one their invoices and returns use from that date.
  */
 export function RateHistory(props: {
   businessId: string;
   product: Detail;
   canEdit: boolean; // catalog.edit: void and add
-  canConfirm: boolean;
   locked: boolean; // the form above has unsaved edits, which a new version would drop
   onSaved: (p: Detail) => void;
 }) {
-  const { businessId, product, canEdit, canConfirm, locked, onSaved } = props;
+  const { businessId, product, canEdit, locked, onSaved } = props;
   const path = { business_id: businessId, product_id: product.id };
   const key = useRef(crypto.randomUUID());
   const [validFrom, setValidFrom] = useState(todayIst());
@@ -69,11 +70,9 @@ export function RateHistory(props: {
   });
 
   const act = useMutation<Detail, ApiError, Action>({
-    mutationFn: ({ kind, rate: r }) => {
+    mutationFn: ({ rate: r }) => {
       const params = { params: { path: { ...path, rate_id: r.id } } };
       const words = text.trim() || null;
-      if (kind === "confirm") return call(() => api.POST("/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/confirm", { ...params, body: { note: words } }));
-      if (kind === "unconfirm") return call(() => api.POST("/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/unconfirm", { ...params, body: { reason: words } }));
       return call(() => api.POST("/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/void", { ...params, body: { reason: words } }));
     },
     onSuccess: (p) => {
@@ -111,7 +110,7 @@ export function RateHistory(props: {
             <th scope="col">GST rate</th>
             <th scope="col">From</th>
             <th scope="col">Until</th>
-            <th scope="col">Confirmed with CA (your note)</th>
+            <th scope="col">Added</th>
             <th scope="col">
               <span className="visually-hidden">Actions</span>
             </th>
@@ -119,33 +118,25 @@ export function RateHistory(props: {
         </thead>
         <tbody>
           {product.rates.map((r) => {
-            const confirmed = r.confirmation?.state === "confirmed";
             return (
               <tr key={r.id}>
                 <td data-label="GST rate">{r.voided ? <s>{formatRate(r.rate)}</s> : formatRate(r.rate)}</td>
                 <td data-label="From">{formatDate(r.valid_from)}</td>
                 <td data-label="Until">{r.voided ? "" : until(r)}</td>
-                <td data-label="Confirmed with CA">
-                  {r.voided ? (
-                    <span className="tag">Voided</span>
-                  ) : confirmed ? (
-                    <>Yes{r.confirmation?.note ? ` (${r.confirmation.note})` : ""}</>
-                  ) : (
-                    <span className="tag">Not confirmed</span>
+                <td data-label="Added">
+                  {added(r)}
+                  {r.voided && (
+                    <>
+                      {" "}
+                      <span className="tag">Voided</span>
+                    </>
                   )}
                 </td>
                 <td>
                   {canEdit && !r.voided && (
-                    <>
-                      {canConfirm && (
-                        <Button type="button" variant="link" disabled={locked} onClick={() => start(confirmed ? "unconfirm" : "confirm", r)}>
-                          {confirmed ? "Unmark" : "Mark confirmed"}
-                        </Button>
-                      )}{" "}
-                      <Button type="button" variant="link" disabled={locked} onClick={() => start("void", r)}>
-                        Void
-                      </Button>
-                    </>
+                    <Button type="button" variant="link" disabled={locked} onClick={() => start("void", r)}>
+                      Void
+                    </Button>
                   )}
                 </td>
               </tr>
@@ -177,7 +168,7 @@ export function RateHistory(props: {
           options={(rates.data ?? []).map((r) => ({ value: r, label: formatRate(r) }))}
           value={chosenRate}
           onChange={(e) => setRate(e.target.value)}
-          hint="The rate your CA advised. The list is the GST rates in force on that date."
+          hint="This rate goes on your invoices and GST returns from that date. The list is the GST rates in force then."
           error={words(add.error) ?? (rates.error ? errorText(rates.error) : undefined)}
         />
         <div className="actions">

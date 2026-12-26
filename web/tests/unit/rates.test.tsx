@@ -20,7 +20,8 @@ const rate = (over: Record<string, unknown> = {}) => ({
   valid_from: "2017-07-01",
   valid_until: "2025-09-22",
   voided: false,
-  confirmation: null,
+  source: "manual",
+  added_at: "2017-07-01T05:00:00Z",
   ...over,
 });
 const detail = (over: Record<string, unknown> = {}) => ({
@@ -36,12 +37,12 @@ const detail = (over: Record<string, unknown> = {}) => ({
   status: "active",
   version: 3,
   in_use: true,
-  rate_on: { rate: "18", rate_id: "r-2", valid_from: "2025-09-22", confirmed: true },
+  rate_on: { rate: "18", rate_id: "r-2", valid_from: "2025-09-22" },
   warnings: [],
   rate_changed_within_warning_window: false,
   rates: [
     rate(),
-    rate({ id: "r-2", rate: "18", valid_from: "2025-09-22", valid_until: null, confirmation: { state: "confirmed", by: "u-1", at: "2025-09-23T10:00:00Z", note: "CA said 18" } }),
+    rate({ id: "r-2", rate: "18", valid_from: "2025-09-22", valid_until: null, source: "csv_import", added_at: "2025-09-22T20:00:00Z" }),
     rate({ id: "r-3", rate: "5", valid_from: "2025-01-01", valid_until: null, voided: true }),
   ],
   ...over,
@@ -70,15 +71,20 @@ const rowOf = (text: string) => within(screen.getByRole("table")).getByText(text
 const posts = (path: string) => server.sent.filter((s) => s.path === path && s.method === "POST");
 
 describe("the rate history", () => {
-  it("shows each rate's last day, strikes out a voided rate, and the owner's own note", async () => {
+  it("shows each rate's last day, where it came from and when, and strikes out a voided rate", async () => {
     await open();
     expect(within(rowOf("12%")).getByText("21-Sep-2025")).toBeInTheDocument(); // the day before the next rate
-    expect(within(rowOf("18%")).getByText("Yes (CA said 18)")).toBeInTheDocument();
+    expect(within(rowOf("12%")).getByText("Typed in, 01-Jul-2017")).toBeInTheDocument();
+    // Added at 20:00 UTC is 01:30 the next day in India.
+    expect(within(rowOf("18%")).getByText("From a product file, 23-Sep-2025")).toBeInTheDocument();
     const voided = rowOf("5%");
     expect(voided.querySelector("s")).toHaveTextContent("5%");
     expect(within(voided).getByText("Voided")).toBeInTheDocument();
     expect(within(voided).queryByRole("button", { name: "Void" })).toBeNull();
-    expect(within(rowOf("12%")).getByText("Not confirmed")).toBeInTheDocument();
+    // #832: no "confirmed with CA" mark anywhere.
+    expect(table().queryByText(/confirmed/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark confirmed|Unmark/ })).toBeNull();
+    expect(screen.getByText(/This rate goes on your invoices and GST returns from that date/)).toBeInTheDocument();
     expect(screen.queryByText(/rate changed recently/)).toBeNull();
   });
 
@@ -118,27 +124,10 @@ describe("the rate history", () => {
     expect(posts(`${RATES}/r-2/void`)[0].body).toEqual({ reason: "Wrong rate" });
   });
 
-  it("lets the owner mark and unmark a rate, and sends the note or reason", async () => {
-    await open();
-    server.reply(`${RATES}/r-1/confirm`, { status: 201, body: detail({ version: 3 }) });
-    fireEvent.click(within(rowOf("12%")).getByRole("button", { name: "Mark confirmed" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Mark confirmed" }).at(-1)!);
-    await vi.waitFor(() => expect(posts(`${RATES}/r-1/confirm`)).toHaveLength(1));
-    expect(posts(`${RATES}/r-1/confirm`)[0].body).toEqual({ note: null });
-
-    server.reply(`${RATES}/r-2/unconfirm`, { status: 201, body: detail() });
-    fireEvent.click(within(rowOf("18%")).getByRole("button", { name: "Unmark" }));
-    fireEvent.change(screen.getByLabelText("Why are you unmarking it?"), { target: { value: "CA changed advice" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Unmark" }).at(-1)!);
-    await vi.waitFor(() => expect(posts(`${RATES}/r-2/unconfirm`)).toHaveLength(1));
-    expect(posts(`${RATES}/r-2/unconfirm`)[0].body).toEqual({ reason: "CA changed advice" });
-  });
-
-  it("doesn't offer confirming to a billing user, who can still void", async () => {
+  it("lets a billing user add and void rates", async () => {
     await open("billing");
-    expect(table().queryByRole("button", { name: "Mark confirmed" })).toBeNull();
-    expect(table().queryByRole("button", { name: "Unmark" })).toBeNull();
     expect(within(rowOf("12%")).getByRole("button", { name: "Void" })).toBeInTheDocument();
+    expect(table().getByRole("button", { name: "Add rate" })).toBeInTheDocument();
   });
 
   it("is locked while the form above has unsaved edits", async () => {

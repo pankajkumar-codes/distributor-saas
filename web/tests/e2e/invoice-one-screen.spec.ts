@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { LAPTOPS, createBusiness, fitsOneScreen, signUp } from "./helpers";
 
 // Mocks v16 one-screen rule for New invoice with a full invoice (#397, Staff review of #408): six or more lines and a
-// "Please check" line, at every laptop size. The page itself never scrolls; only the items box does. Also the live totals
+// notes to check, at every laptop size. The page itself never scrolls; only the items box does. Also the live totals
 // (#411): the paper's total moves when a quantity changes, before any save, and line discounts (#435). Laptop only: a phone page may scroll.
 test("New invoice with many lines and a check still fits one screen; the items box scrolls", async ({ page }, info) => {
   test.skip(info.project.name.startsWith("phone"), "the one-screen rule is for laptops");
@@ -74,8 +74,7 @@ test("New invoice with many lines and a check still fits one screen; the items b
 
   await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("heading", { name: "Draft invoice" })).toBeVisible();
-  // No stock and an unconfirmed GST rate on every line: the notes under each line and the "Please check" line show.
-  await expect(page.getByText("Please check:", { exact: true })).toBeVisible();
+  // Stock is off (D-180) and a GST rate carries no CA mark (D-194, #832), so these lines have no notes to check.
 
   await fitsOneScreen(page);
   for (const size of LAPTOPS) {
