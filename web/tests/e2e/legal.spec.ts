@@ -15,7 +15,7 @@ test("a visitor can read the privacy policy and the terms, and reach them from s
   await page.getByRole("link", { name: "Privacy policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
-  await expect(page.getByText(/Kartaa is operated by 3YP Solutions/)).toBeVisible();
+  await expect(page.getByText(/Kartaa is operated by 3YP Labs/)).toBeVisible();
   await expect(page.getByText(/On day 30 we erase everything the business holds in Kartaa/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await noSeriousAxeFindings(page);

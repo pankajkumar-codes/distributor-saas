@@ -8,12 +8,12 @@
  * which switch).
  */
 export const OPERATOR = {
-  name: "3YP Solutions",
+  name: "3YP Labs",
   address: "A92, Park 5, 1st Floor, Signature Global Park 4&5, Sohna, Haryana 122103, India",
   grievanceOfficer: "Pankaj Kumar (Founder)",
   email: "support@kartaa.co.in",
   courts: "Sohna, Haryana",
-  updated: "15 December 2026",
+  updated: "26 December 2026",
 } as const;
 
 export type Block = string | { list: string[] } | { pairs: [string, string][] };
@@ -99,7 +99,7 @@ export const PRIVACY: LegalDoc = {
       id: "share",
       title: "6. Who we share it with",
       blocks: [
-        "Only this service provider, which may use the data solely to run Kartaa:",
+        "Only these service providers, which may use the data solely to run Kartaa:",
         {
           list: [
             "Amazon Web Services: hosting, database, file storage, sign-in and email sending, in Mumbai.",

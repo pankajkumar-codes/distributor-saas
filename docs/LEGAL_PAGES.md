@@ -16,8 +16,8 @@ They are not a lawyer's work. A lawyer reviews them before the paid launch (OQ-L
 
 ## The operator details are stand-ins
 
-Pankaj gave them on 2026-12-14 for the invited test launch and will finalise them before the public launch
-(OQ-LEGAL-1, a launch blocker): 3YP Solutions, A92, Park 5, 1st Floor, Signature Global Park 4&5, Sohna, Haryana
+Pankaj gave them on 2026-12-14 for the invited test launch (the name became 3YP Labs on 2026-12-26, D-182) and will finalise them before the public launch
+(OQ-LEGAL-1, a launch blocker): 3YP Labs, A92, Park 5, 1st Floor, Signature Global Park 4&5, Sohna, Haryana
 122103; Grievance Officer Pankaj Kumar (Founder), support@kartaa.co.in; courts at Sohna, Haryana. They live in
 `OPERATOR` in `legalContent.ts` and in `legal_entity` in `landing/site.config.json`; a unit test keeps the two equal.
 
