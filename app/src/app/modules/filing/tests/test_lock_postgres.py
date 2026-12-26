@@ -340,3 +340,16 @@ def test_who_may_mark_completed_and_another_business_gets_404(lk):
     assert instance_status(pg, inst) == "open"
     seed_member(pg, b, "cathy", "ca")
     assert completed(pg, b, inst, "cathy").status_code == 200  # a CA may, as with marking filed
+
+
+def test_home_asks_about_tips_after_a_return_prepared_here_is_marked_filed(lk):
+    """#839: the moment Kartaa has finished a return for them. The answers are tested with the invoices (sales)."""
+    pg, b, inst, stage, queue, store = lk
+
+    def asks():
+        return pg.client.get(f"/api/v1/b/{b}/home", headers=as_user("alice")).json()["ask_tips"]
+
+    export(pg, b, inst, queue)
+    assert asks() is False
+    assert filed(pg, b, inst).status_code == 200
+    assert asks() is True
