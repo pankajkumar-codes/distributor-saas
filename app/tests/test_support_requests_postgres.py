@@ -241,3 +241,25 @@ def test_after_delete_my_login_the_request_stays_and_no_mail_goes_to_the_placeho
     assert r.status_code == 200, r.text
     assert [t for t, _, _ in mail.sent if t == "support_request_answered"] == []
     assert [x["id"] for x in pg.client.get(base(b), headers=H("alice")).json()["requests"]] == [rid]
+
+
+def test_reopen_a_solved_request(pg, mail):
+    """Issue #844: Reopen beside the Solved banner. Owners reopen any request of the business, others their own."""
+    b = new_business(pg, "alice")
+    seed_member(pg, b, "bill", "billing")
+    seed_member(pg, b, "carl", "billing")
+    rid = raise_one(pg, b, "bill").json()["request"]["id"]
+    still_open = pg.client.post(f"{base(b)}/{rid}/reopen", headers=H("bill"))
+    assert still_open.status_code == 200 and still_open.json()["request"]["status"] == "open"
+    pg.client.post(f"{base(b)}/{rid}/close", headers=H("bill"))
+    assert pg.client.post(f"{base(b)}/{rid}/reopen", headers=H("carl")).status_code == 404
+    other = new_business(pg, "bob")
+    assert pg.client.post(f"{base(other)}/{rid}/reopen", headers=H("bob")).status_code == 404
+    for sub in ("alice", "alice"):  # the owner may, and again is no change
+        r = pg.client.post(f"{base(b)}/{rid}/reopen", headers=H(sub))
+        assert r.status_code == 200, r.text
+        assert r.json()["request"]["status"] == "open" and r.json()["request"]["closed_at"] is None
+    assert len(r.json()["messages"]) == 1
+    staff(pg)
+    inbox = pg.client.get("/api/v1/support/requests?status=open", headers=H(SAM)).json()["requests"]
+    assert [x["id"] for x in inbox] == [rid]

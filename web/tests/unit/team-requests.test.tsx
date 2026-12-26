@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -133,9 +133,16 @@ describe("one request", () => {
     openAs("support", "/requests/r-1");
     await screen.findByLabelText("Your reply");
     press("Mark as solved");
-    expect(await screen.findByText("Marked as solved.")).toBeInTheDocument();
-    press("Open again");
+    expect(await screen.findByLabelText("This request is solved")).toBeInTheDocument();
+    // Solved (#844): a banner with Reopen beside it, and the reply box greyed out until it is reopened
+    const banner = screen.getByLabelText("This request is solved");
+    expect(screen.getByLabelText("Reopen the request to reply")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send reply" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mark as solved" })).toBeNull();
+    fireEvent.click(within(banner).getByRole("button", { name: "Reopen" }));
     expect(await screen.findByText(/back under Needs a reply/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Your reply")).toHaveFocus());
+    expect(screen.queryByLabelText("This request is solved")).toBeNull();
     expect(posts(`${ONE}/status`)).toEqual([{ status: "closed" }, { status: "open" }]);
   });
 

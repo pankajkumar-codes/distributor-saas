@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -17,6 +17,7 @@ const CREATE = "POST /api/v1/b/b-1/support/requests";
 const ONE = "GET /api/v1/b/b-1/support/requests/r-1";
 const REPLY = "POST /api/v1/b/b-1/support/requests/r-1/messages";
 const CLOSE = "POST /api/v1/b/b-1/support/requests/r-1/close";
+const REOPEN = "POST /api/v1/b/b-1/support/requests/r-1/reopen";
 
 const businesses = (role = "owner") => ({
   status: 200,
@@ -113,8 +114,37 @@ describe("support requests", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Sent. We'll reply here and email you.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mark as solved" }));
-    expect(await screen.findByText(/Marked as solved/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Still a problem\?/)).toBeInTheDocument();
+    expect(await screen.findByLabelText("This request is solved")).toHaveTextContent(/Solved/);
+    expect(screen.queryByText("Sent. We'll reply here and email you.")).toBeNull();
+  });
+
+  it("a solved request: a Solved banner with Reopen beside it, a greyed box, and Reopen puts the cursor in the box", async () => {
+    server.reply(ONE, thread({ status: "closed", closed_at: "2026-12-26T11:00:00Z" }));
+    server.reply(REOPEN, thread({ status: "open" }));
+    open("/b/b-1/help/requests/r-1");
+    const banner = await screen.findByLabelText("This request is solved");
+    expect(banner).toHaveTextContent("Marked as solved on");
+    expect(screen.queryByText("Waiting for Kartaa support")).toBeNull(); // the banner replaces the small chip
+    const box = screen.getByLabelText("Reopen the request to write a message");
+    expect(box).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mark as solved" })).toBeNull();
+    fireEvent.click(within(banner).getByRole("button", { name: "Reopen" }));
+    const open_ = await screen.findByLabelText("Add a message");
+    expect(open_).toBeEnabled();
+    await waitFor(() => expect(open_).toHaveFocus());
+    expect(screen.queryByLabelText("This request is solved")).toBeNull();
+    expect(screen.getByText(/Open again/)).toBeInTheDocument();
+    expect(server.sent.filter((x) => x.method === "POST" && x.path.includes("/support/")).map((x) => x.path)).toEqual(["/api/v1/b/b-1/support/requests/r-1/reopen"]);
+  });
+
+  it("does not keep the Sent note once the request has moved on", async () => {
+    server.reply(ONE, thread({ status: "closed", closed_at: "2026-12-26T11:00:00Z" }, [msg(), msg({ id: "m-2", author: "staff", body: "Done", mine: false })]));
+    server.reply(BUSINESSES, businesses(), businesses(), businesses(), businesses());
+    window.history.replaceState({ usr: { sent: true }, key: "x", idx: 0 }, "", "/b/b-1/help/requests/r-1");
+    render(<App />);
+    expect(await screen.findByText("Done")).toBeInTheDocument();
+    expect(screen.queryByText("Sent. We'll reply here and email you.")).toBeNull();
   });
 
   it("is not offered to support viewing a business", async () => {

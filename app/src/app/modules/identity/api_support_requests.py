@@ -118,6 +118,14 @@ def close_support_request(request_id: str, uow: BusinessUoW):
     return _thread(svc.close(uow, parse_id(request_id)))
 
 
+@router.post("/b/{business_id}/support/requests/{request_id}/reopen", response_model=SupportRequestThread,
+             dependencies=CUSTOMER, responses=error_responses(404))
+def reopen_support_request(request_id: str, uow: BusinessUoW):
+    """Open a solved request again, so the customer can write and the team sees it waiting (issue #844).
+    Safe to repeat; a request that isn't solved is returned unchanged."""
+    return _thread(svc.reopen(uow, parse_id(request_id)))
+
+
 # --- Internal team ----------------------------------------------------------------------------------------------------
 
 
