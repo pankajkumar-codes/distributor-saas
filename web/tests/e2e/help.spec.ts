@@ -35,3 +35,35 @@ test("Help is one press away on every screen, at both sizes", async ({ page }, i
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// Support requests inside Kartaa (#812): from Help, pick the problem, read the answers we have, then write; the request
+// and its status show in the app. The same steps at phone and laptop size.
+test("A customer raises a support request from Help and follows it, at both sizes", async ({ page }, info) => {
+  await signUp(page, `e2e-sr-${info.project.name}-${Date.now()}@example.com`);
+  await createBusiness(page);
+  await page.goto(page.url().replace(/\/b\/([^/]+)\/.*$/, "/b/$1/help"));
+  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Get help with a problem" }).click();
+  await expect(page).toHaveURL(/\/help\/requests\/new$/);
+
+  await page.getByRole("button", { name: /Creating or sending an invoice/ }).click();
+  await expect(page.getByRole("heading", { name: "These may answer it" })).toBeVisible();
+  await noSeriousAxeFindings(page);
+  await page.getByRole("button", { name: "I still need help" }).click();
+  await page.getByLabel("In a few words").fill("Finalise shows an error");
+  await page.getByLabel(/What were you trying to do/).fill("I pressed Finalise on a practice invoice and saw an error.");
+  await page.getByRole("button", { name: "Send to Kartaa support" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Finalise shows an error" })).toBeVisible();
+  await expect(page.getByText("Waiting for Kartaa support")).toBeVisible();
+  await expect(page.getByText("Sent. We'll reply here and email you.")).toBeVisible();
+  await noSeriousAxeFindings(page);
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.getByRole("button", { name: "Mark as solved" }).click();
+  await expect(page.getByText("Solved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Your support requests" }).click();
+  await expect(page.getByRole("link", { name: /Finalise shows an error/ })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

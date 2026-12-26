@@ -38,6 +38,7 @@ that changes the switch.
 | AI bill reader: Claude on Amazon Bedrock in India (Mumbai or Hyderabad) | `imports.purchase.ai_reader_enabled`, the India inference profile (D-134, D-164) |
 | Logo, signature picture, UPI ID, payments recorded as received | `invoice.logo.enabled`, `invoice.signature.enabled`, `payments.enabled` |
 | Kartaa does not email or message your customers | D-140 (send from the seller's own apps) |
+| Support requests raised in Kartaa: kept with the business, erased with it, kept without name after Delete my login | the support requests feature (#812, D-189), `identity.erase_closed_business` |
 | Due-date reminder emails that can be turned off | `filing.due_reminders.enabled` (D-143) |
 | Free for now, nothing charged | D-074; no payment provider |
 

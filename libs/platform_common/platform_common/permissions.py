@@ -55,6 +55,7 @@ class Permission(str, enum.Enum):
     JOBS_VIEW = "jobs.view"
     BUSINESS_EXPORT = "business.export"
     BUSINESS_CLOSE = "business.close"
+    SUPPORT_REQUEST = "support.request"
 
 
 def validate(data: dict) -> dict:
@@ -84,7 +85,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
 REASON_REQUIRED: frozenset[str] = frozenset(matrix()["reason_required"])
 # While a business is closing (issue #699) its owner may still download everything and undo the closing; every
 # other permission that writes is refused with 409 business_closing.
-WHILE_CLOSING: frozenset[Permission] = frozenset({Permission.BUSINESS_EXPORT, Permission.BUSINESS_CLOSE})
+WHILE_CLOSING: frozenset[Permission] = frozenset(
+    {Permission.BUSINESS_EXPORT, Permission.BUSINESS_CLOSE, Permission.SUPPORT_REQUEST}
+)
 
 
 def has_permission(role: Role | str | None, permission: Permission) -> bool:
