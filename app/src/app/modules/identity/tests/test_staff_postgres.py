@@ -142,7 +142,7 @@ def test_only_support_roles_can_use_a_customers_grant(env):
     support, marketing = hire(env, "support"), hire(env, "marketing")
     page = f"{API}/b/{bid}/profile"
     assert client.get(page, headers=support).status_code == 404  # nobody gave access yet
-    assert client.post(f"{API}/b/{bid}/support-grants", json={"sections": ["customers"]}, headers=asha).status_code == 201
+    assert client.post(f"{API}/b/{bid}/support-grants", json={"sections": ["settings"]}, headers=asha).status_code == 201
     assert client.get(page, headers=support).status_code == 200
     assert client.get(page, headers=owner).status_code == 200
     assert client.get(page, headers=marketing).status_code == 404

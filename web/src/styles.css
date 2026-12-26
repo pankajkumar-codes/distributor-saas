@@ -615,15 +615,15 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
 
 /* Audit log on a laptop: Export sits beside the filters. The table scrolls in its panel like Products (#841), and a reason
    shows in full on as many lines as it needs. */
-.audit-bar { display: flex; gap: 16px; align-items: flex-start; }
+.audit-bar { display: flex; gap: 16px; align-items: flex-start;  margin-top: 12px; }
 .audit-bar .filters { flex: 1; }
-.audit-bar + .hint { margin: 0 0 12px; }
+.audit-bar + .hint { margin: 8px 0 12px; }
 .audit-bar .actions { margin-top: 24px; }
 @media (min-width: 761px) {
   table.audit { table-layout: fixed; }
   table.audit th:nth-child(1) { width: 180px; }
-  table.audit th:nth-child(2) { width: 18%; }
-  table.audit th:nth-child(3) { width: 28%; }
+  table.audit th:nth-child(2) { width: 23%; }
+  table.audit th:nth-child(3) { width: 25%; }
   table.audit td { overflow-wrap: anywhere; vertical-align: top; }
 }
 @media (max-width: 760px) {
