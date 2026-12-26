@@ -61,6 +61,7 @@ describe("support access", () => {
     expect(within(table).getByText("02-Oct-2026, 12:40 · ended early by Pankaj Kumar")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("What it's for (optional)"), { target: { value: "  Ticket 1042 " } });
     fireEvent.click(screen.getByRole("button", { name: "Give support read-only access" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, give access" }));
     expect(await screen.findByText(/Support can view your business until 25-Oct-2026, 14:20\./)).toBeInTheDocument();
     expect(posts(GRANTS).map((s) => s.body)).toEqual([{ reason: "Ticket 1042" }]);
     expect(await screen.findByText("On until 25-Oct-2026, 14:20.")).toBeInTheDocument();
@@ -83,6 +84,7 @@ describe("support access", () => {
     });
     open();
     fireEvent.click(await screen.findByRole("button", { name: "End access now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, end access" }));
     expect(await screen.findByText("This support access has already ended.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "No support access right now" })).toBeInTheDocument();
     expect(within(screen.getByRole("table")).getByText("25-Oct-2026, 14:20 · expired")).toBeInTheDocument();

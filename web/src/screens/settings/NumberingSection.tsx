@@ -6,7 +6,9 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
+import { liveNumberingText } from "./changeTexts";
 
 type NumberingOut = components["schemas"]["NumberingOut"];
 type SeriesOut = components["schemas"]["SeriesOut"];
@@ -71,8 +73,8 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
     mutationFn: () => call(() => api.POST("/api/v1/b/{business_id}/numbering/live", { params: { path: { business_id: businessId } } })),
     onSuccess: (out) => {
       queryClient.setQueryData(key, out);
-      setConfirming(false);
     },
+    onSettled: () => setConfirming(false),
   });
 
   const problems: Partial<Record<Kind, string>> = {};
@@ -213,24 +215,18 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                 <div className="golive">
                   {!isOwner ? (
                     <p className="hint">Only an owner of this business can turn on live numbering.</p>
-                  ) : !confirming ? (
+                  ) : (
                     <Button type="button" variant="primary" onClick={() => setConfirming(true)}>
                       Turn on live numbering
                     </Button>
-                  ) : (
-                    <Banner tone="warn">
-                      <strong>Turn on live numbering?</strong> From now on your invoices, credit notes and debit notes get real
-                      numbers ({previewNumber(invoicePrefix, 1, 6, n.scope, today)} and on), are legal documents for your customers
-                      and go into your GST returns. This can't be turned off again.
-                      <div className="actions">
-                        <Button type="button" variant="primary" busy={goLive.isPending} onClick={() => goLive.mutate()}>
-                          Yes, turn on live numbering
-                        </Button>
-                        <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </Banner>
+                  )}
+                  {confirming && (
+                    <ConfirmChange
+                      text={liveNumberingText(previewNumber(invoicePrefix, 1, 6, n.scope, today))}
+                      busy={goLive.isPending}
+                      onConfirm={() => goLive.mutate()}
+                      onBack={() => setConfirming(false)}
+                    />
                   )}
                   {goLive.isError && <Banner tone="error">{errorText(goLive.error)}</Banner>}
                 </div>

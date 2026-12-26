@@ -74,6 +74,7 @@ describe("invoice signature", () => {
 
     server.reply(`DELETE ${SIGNATURE}`, sig(true));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, remove the signature" }));
     expect(await screen.findByRole("heading", { name: "Add a signature" })).toBeInTheDocument();
     expect(server.sent.some((s) => s.method === "DELETE" && s.path === SIGNATURE)).toBe(true);
   });

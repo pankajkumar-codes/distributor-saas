@@ -4,7 +4,7 @@ import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { TEXT_MAX } from "../../kit/limits";
 import { Banner } from "../../kit/Banner";
-import { Dialog } from "../payments/Dialog";
+import { Dialog } from "../../kit/Dialog";
 import { whatsappLink, whatsappNumber } from "../payments/reminder";
 import { canSharePdf, emailAddress, mailLink, shareSubject, shareText, type ShareDoc } from "./share";
 

@@ -10,11 +10,13 @@ import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { removePictureText } from "./changeTexts";
 import { PictureChoice } from "./PictureChoice";
 import { MAX_H, MAX_W, fileToImage, prepareSignature, type Ready } from "./signatureImage";
 import { FilePicker } from "../../kit/FilePicker";
@@ -115,9 +117,11 @@ export function SignaturePage() {
       call(() => api.PUT("/api/v1/b/{business_id}/signature", { params: { path: { business_id: businessId } }, body: { image } })),
     onSuccess: done,
   });
+  const [asking, setAsking] = useState(false); // Remove asks first
   const remove = useMutation<SignatureOut, ApiError, void>({
     mutationFn: () => call(() => api.DELETE("/api/v1/b/{business_id}/signature", { params: { path: { business_id: businessId } } })),
     onSuccess: done,
+    onSettled: () => setAsking(false),
   });
 
   if (businesses.isPending || (member && signature.isPending)) {
@@ -194,7 +198,7 @@ export function SignaturePage() {
                   <Button type="button" variant="secondary" onClick={() => setReplacing(true)}>
                     Replace
                   </Button>
-                  <Button type="button" variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+                  <Button type="button" variant="danger" onClick={() => setAsking(true)}>
                     Remove
                   </Button>
                 </div>
@@ -280,6 +284,9 @@ export function SignaturePage() {
               </div>
             </div>
           </section>
+        )}
+        {asking && (
+          <ConfirmChange text={removePictureText("signature")} busy={remove.isPending} onConfirm={() => remove.mutate()} onBack={() => setAsking(false)} />
         )}
       </main>
     </>
