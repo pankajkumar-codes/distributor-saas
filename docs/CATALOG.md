@@ -43,7 +43,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
   - The last live rate of a taxable product can't be voided.
   - Voiding the earliest live rate leaves the dates before the next one with no rate, so a back-dated line gets `no_rate_on_date`. That fails closed: nothing guesses a rate.
 - **Recent change.** A rate warns when it replaced an earlier one at most `catalog.rate_change_warning_days` (30, inclusive) days before the date it is read for.
-- **Confirmed with CA** is the owner's or admin's own statement, recorded as an event with who and when. It never blocks anything.
+- **No "confirmed with CA" mark** (D-194, #832). A rate is the seller's own choice: what they enter is what their invoices and returns use from its date. Rate history shows where each rate came from (`source`: typed in or a product file) and when it was added (`added_at`); who added it is in the audit history. Confirmations saved before D-194 stay in `product_rate_confirmations`, unshown.
 - **HSN** is optional ("Missing HSN"). When given, it must match refdata `hsn.pattern` (4, 6 or 8 digits, provisional; the 8-digit cap is open in `OPEN_QUESTIONS.md`).
 - **Unit** must be a code in `refdata.uqc_codes`. For each code, `code-official_description` equals the GSTR-1 template's UQC string; a test pins this against the template's master sheet.
 - **Codes.** A product code is unique ignoring case among products that aren't deleted, archived ones included. A barcode is unique ignoring case among active products.
