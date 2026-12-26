@@ -15,7 +15,9 @@ export function Field({ label, hint, error, describedBy, ...input }: Props) {
   const described = [hint && `${id}-hint`, error && `${id}-error`, describedBy].filter(Boolean).join(" ");
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={input.required ? "required" : undefined}>
+        {label}
+      </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}

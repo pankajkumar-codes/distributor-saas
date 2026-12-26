@@ -27,6 +27,8 @@ export function AddressFields(props: {
   stateHint?: string;
   /** Two fields a row (mocks v16 forms), so an address fits beside the other details. */
   compact?: boolean;
+  /** The state must be chosen: shows * by its label (#837). */
+  stateRequired?: boolean;
 }) {
   const { value, onChange, errorFor } = props;
   const set = (k: keyof Address) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
@@ -42,7 +44,7 @@ export function AddressFields(props: {
         <Field maxLength={TEXT_MAX.city} label="City or town" value={value.city} onChange={set("city")} error={errorFor("city")} />
         <Field maxLength={TEXT_MAX.pin} label="PIN code" inputMode="numeric" value={value.pin} onChange={set("pin")} error={errorFor("pin")} />
       </div>
-      <SelectField label="State" options={props.states} value={value.state_code} onChange={set("state_code")} hint={props.stateHint} error={errorFor("state_code")} />
+      <SelectField label="State" required={props.stateRequired} options={props.states} value={value.state_code} onChange={set("state_code")} hint={props.stateHint} error={errorFor("state_code")} />
     </fieldset>
   );
 }

@@ -16,7 +16,9 @@ export function SelectField({ label, options, placeholder = "Choose…", hint, e
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={select.required ? "required" : undefined}>
+        {label}
+      </label>
       <select id={id} aria-invalid={error ? true : undefined} aria-describedby={described || undefined} {...select}>
         <option value="">{placeholder}</option>
         {options.map((o) => (

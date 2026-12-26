@@ -13,10 +13,13 @@ export type ApiError = {
   retryAfter?: number; // seconds, from Retry-After on a 429
   challenge?: string; // totp_not_accepted: the provider's next challenge (LLD-1 §5.4)
   detail?: string; // which request failed and how, for the person to read out to support ("GET /api/v1/… no answer in 30 s")
+  errors?: FieldProblem[]; // every field problem a form check found, when there was more than one (#837)
 };
 
+export type FieldProblem = { code: string; message: string; field?: string; fix?: string };
+
 type Body = {
-  error?: { code?: string; message?: string; field?: string; fix?: string; unmet?: string[] };
+  error?: { code?: string; message?: string; field?: string; fix?: string; unmet?: string[]; errors?: FieldProblem[] };
   challenge?: string;
 };
 
@@ -69,6 +72,7 @@ export function toApiError(response: Response | undefined, body: unknown, detail
     field: error.field,
     fix: error.fix,
     unmet: error.unmet,
+    ...(error.errors?.length ? { errors: error.errors.map((e) => ({ ...e, message: plainValidation(e.message ?? "", e.field) })) } : {}),
     retryAfter: Number.isFinite(retry) ? retry : undefined,
     ...(challenge ? { challenge } : {}),
     ...(detail ? { detail } : {}),
@@ -155,4 +159,16 @@ export function transient(error: unknown): boolean {
   const { status, code } = (error as ApiError | undefined) ?? {};
   if (code === "timeout") return false; // already waited the full limit once; the screen offers Try again
   return status === 0 || (typeof status === "number" && status >= 500);
+}
+
+/**
+ * Each field the server named, with the words to show under it (#837): every problem when the answer carried several,
+ * else the one. A field named twice keeps its first problem.
+ */
+export function fieldProblems(e: ApiError | null | undefined): Record<string, string> {
+  if (!e) return {};
+  const all: FieldProblem[] = e.errors?.length ? e.errors : e.field ? [{ code: e.code, message: e.message, field: e.field, fix: e.fix }] : [];
+  const out: Record<string, string> = {};
+  for (const p of all) if (p.field && !(p.field in out)) out[p.field] = p.fix ?? (p.message || errorText({ status: e.status, code: p.code, message: p.message }));
+  return out;
 }

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
-import { errorText, type ApiError } from "../../api/errors";
+import { errorText, fieldProblems, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useStateCodes } from "../../api/useStateCodes";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
@@ -15,7 +15,6 @@ import { ManageRecord } from "../../kit/ManageRecord";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { PageHead } from "../../kit/PageHead";
-import { Tabs } from "../../kit/Tabs";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { NoAccess } from "../../kit/NoAccess";
@@ -68,7 +67,8 @@ export function rebase(opened: Values, latest: Values, values: Values): Values {
  * M9 customer form (LLD-3 §4, §6.2) at /customers/new and /customers/:customerId. The server
  * checks the GSTIN, states and PIN; the web shows its words on the field it names. Edits use
  * the product form's rule: If-Match is the version the edits are against, and moves only with
- * a save or with the "someone changed this" banner.
+ * a save or with the "someone changed this" banner. One page, no tabs (#837): details and billing address, then the
+ * delivery address, then archive or delete. A save shows every missing or wrong field at once and goes to the first.
  */
 export function CustomerPage() {
   const { businessId = "", customerId } = useParams();
@@ -90,8 +90,15 @@ export function CustomerPage() {
   const [opened, setOpened] = useState<Customer | null>(null);
   const [theirs, setTheirs] = useState<Key[]>([]);
   const [stale, setStale] = useState(false);
-  const [daysError, setDaysError] = useState<string | undefined>();
-  const [tab, setTab] = useState(0);
+  const [tried, setTried] = useState(false); // a save was tried: required fields left empty now show in red
+  const [focusAsk, setFocusAsk] = useState(0); // bumped when a save finds problems: go to the first field in red
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!focusAsk) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    first?.scrollIntoView?.({ block: "center" });
+    first?.focus();
+  }, [focusAsk]);
   const latest = customer.data ?? null;
 
   useEffect(() => {
@@ -149,8 +156,7 @@ export function CustomerPage() {
     },
     onError: (e) => {
       refetchIfStale(e);
-      if (/^delivery/.test(e.field ?? "")) setTab(1); // the field with the problem is on the Delivery tab
-      else if (e.field) setTab(0);
+      if (e.field) setFocusAsk((n) => n + 1); // the server's problems are shown on their fields: go to the first
       if (e.code === "idempotency_mismatch") formKey.reset(); // the key was used by an earlier, different request: next press starts fresh
     },
   });
@@ -201,7 +207,15 @@ export function CustomerPage() {
 
   const error = save.error && save.error.code !== "stale_record" ? save.error : null;
   const words = (e: ApiError) => e.fix ?? (e.message || errorText(e));
-  const errorFor = (field: string) => (error && error.field === field ? words(error) : undefined);
+  // What the form can tell itself (#837): the name, a whole number of credit days, and a state unless the GSTIN gives it.
+  const problems: Record<string, string | undefined> = {
+    name: values.name.trim() ? undefined : "Enter the customer's name.",
+    credit_days: /^\d+$/.test(values.credit_days.trim()) ? undefined : "Use a whole number of days, such as 0 or 30.",
+    "billing.state_code": values.billing.state_code || values.gstin.trim() ? undefined : "Choose the state, or enter the GSTIN.",
+    "delivery.state_code": values.same || values.delivery.state_code ? undefined : "Choose the state.",
+  };
+  const fromServer = fieldProblems(error);
+  const errorFor = (field: string) => (tried ? problems[field] : undefined) ?? fromServer[field];
   const warningFor = (field: string) => opened?.warnings.find((w) => w.field === field)?.message;
   const theirHint = (k: Key) => {
     if (!stale || !opened || !theirs.includes(k)) return undefined;
@@ -217,9 +231,13 @@ export function CustomerPage() {
   const stateOptions = (states.data ?? []).map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const ok = /^\d+$/.test(values.credit_days.trim());
-    setDaysError(ok ? undefined : "Use a whole number of days, such as 0 or 30.");
-    if (ok) save.mutate(saveRequest);
+    setTried(true);
+    if (Object.values(problems).some(Boolean)) {
+      save.reset(); // an older server answer no longer describes this form
+      setFocusAsk((n) => n + 1);
+      return;
+    }
+    save.mutate(saveRequest);
   };
 
   const deliveryNote = theirHint("same") ?? errorFor("delivery_same_as_billing");
@@ -240,6 +258,7 @@ export function CustomerPage() {
           states={stateOptions}
           errorFor={(p) => errorFor(`delivery.${p}`) ?? (p === "line1" ? errorFor("delivery") : undefined)}
           hint={theirHint("delivery")}
+          stateRequired
         />
       )}
       </fieldset>
@@ -248,7 +267,7 @@ export function CustomerPage() {
   const details = (
     <fieldset disabled={!canEdit} className="plain cols2">
       <section className="panel pad" aria-label="Customer details">
-        <Field maxLength={TEXT_MAX.name} label="Name" value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} hint={theirHint("name")} error={errorFor("name")} />
+        <Field maxLength={TEXT_MAX.name} label="Name" required value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} hint={theirHint("name")} error={errorFor("name")} />
         <Field maxLength={TEXT_MAX.gstinTyped}
           label="GSTIN (optional)"
           autoCapitalize="characters"
@@ -263,9 +282,9 @@ export function CustomerPage() {
           value={values.credit_days}
           onChange={(e) => setValues({ ...values, credit_days: e.target.value })}
           hint={theirHint("credit_days") ?? "Days the customer has to pay. 0 means on the invoice date."}
-          error={daysError ?? errorFor("credit_days")}
+          required
+          error={errorFor("credit_days")}
         />
-        <p className="hint">Delivery: {values.same ? "to the billing address" : addressLine(values.delivery)}. Change it on the Delivery address tab.</p>
       </section>
       <section className="panel pad" aria-label="Billing address">
         <AddressFields
@@ -277,31 +296,25 @@ export function CustomerPage() {
           errorFor={(p) => errorFor(`billing.${p}`)}
           hint={theirHint("billing")}
           stateHint={warningFor("billing.state_code") ?? "Leave it to use the GSTIN's state."}
+          stateRequired={!values.gstin.trim()}
         />
       </section>
     </fieldset>
   );
-  const tabs = [
-    { label: "Details", panel: details },
-    { label: "Delivery address", panel: delivery },
-  ];
-  if (canEdit && !isNew && opened)
-    tabs.push({
-      label: opened.status === "archived" ? "Unarchive or delete" : "Archive or delete",
-      panel: (
-        <ManageRecord
-          noun="customer"
-          name={opened.name}
-          archived={opened.status === "archived"}
-          inUse={opened.in_use}
-          dirty={dirty}
-          archiveBusy={archive.isPending}
-          deleteBusy={remove.isPending}
-          onArchive={(a) => archive.mutate(a)}
-          onDelete={() => remove.mutate(String(opened?.version))}
-        />
-      ),
-    });
+  const manage =
+    canEdit && !isNew && opened ? (
+      <ManageRecord
+        noun="customer"
+        name={opened.name}
+        archived={opened.status === "archived"}
+        inUse={opened.in_use}
+        dirty={dirty}
+        archiveBusy={archive.isPending}
+        deleteBusy={remove.isPending}
+        onArchive={(a) => archive.mutate(a)}
+        onDelete={() => remove.mutate(String(opened?.version))}
+      />
+    ) : null;
 
   return (
     <>
@@ -321,9 +334,11 @@ export function CustomerPage() {
         {otherError && <Banner tone="error">{words(otherError)}</Banner>}
         {states.isError && <Banner tone="error">We couldn't load the list of states. {errorText(states.error)}</Banner>}
 
-        <form onSubmit={submit} noValidate>
-          <Tabs label="Customer" tabs={tabs} current={tab} onChange={setTab} />
-          {canEdit && tab < 2 && (
+        <form ref={formRef} onSubmit={submit} noValidate>
+          {isNew && <p className="hint">Fields marked * are required.</p>}
+          {details}
+          {delivery}
+          {canEdit && (
             <div className="savebar">
               <Button type="submit" busy={save.isPending}>
                 {isNew ? "Add customer" : "Save changes"}
@@ -334,6 +349,7 @@ export function CustomerPage() {
             </div>
           )}
         </form>
+        {manage}
       </main>
     </>
   );

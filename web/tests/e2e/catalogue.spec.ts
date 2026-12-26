@@ -88,7 +88,10 @@ test("catalogue screens: MRP, sorting, rows per page, one screen each", async ({
   await fitsOneScreen(page);
   await page.getByRole("link", { name: "Asha Stores" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Asha Stores" })).toBeVisible();
-  await fitsOneScreen(page);
+  // A saved customer is one page that scrolls, like a saved product (#797): details, addresses, then archive or
+  // delete below, with no tabs (Pankaj, 2026-12-26, #837).
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Archive or delete" })).toBeAttached();
 
   // The old Stock page opens Products (#800), then import, purchases and the plan.
   await page.goto(`${b}/stock`);
