@@ -409,3 +409,14 @@ def test_etag_is_the_version_and_a_weak_if_match_is_stale(shop):  # platform_com
     assert (r.status_code, r.json()["error"]["code"]) == (409, "stale_record")
     r = patch(pg, biz, c, {"credit_days": 7}, version='"1"')
     assert r.status_code == 200 and r.headers["etag"] == '"2"'
+
+
+def test_one_answer_names_every_bad_field(shop):
+    """#837: name, PIN and state problems come back together, each on its field."""
+    pg, biz = shop
+    r = post(pg, url(biz), customer(name="", gstin=None, billing={"pin": "12"}, credit_days=-1))
+    assert r.status_code == 422, r.text
+    fields = [e["field"] for e in r.json()["error"]["errors"]]
+    assert fields == ["name", "billing.pin", "billing.state_code", "credit_days"], fields
+    bad_gstin = post(pg, url(biz), customer(gstin="27AAPFU0939F1Z", billing={}))
+    assert bad_gstin.json()["error"]["field"] == "gstin" and "errors" not in bad_gstin.json()["error"]  # no state asked too

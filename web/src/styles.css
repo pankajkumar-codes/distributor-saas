@@ -67,6 +67,8 @@ h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 20px 0 
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--bad); }
 .hint, .note { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
 .error { color: var(--bad); font-size: 13px; font-weight: 600; margin: 4px 0 12px; }
+/* A required field (#837): the star is drawn by CSS, so the label's own words stay the field's name; the control carries required. */
+label.required::after, legend.required::after { content: " *"; color: var(--bad); }
 .banner { padding: 10px 14px; border-radius: var(--r-md); margin: 0 0 12px; font-size: 14px; background: var(--panel); color: var(--ink); }
 .banner-error { background: var(--bad-soft); color: #7a1a14; }
 .banner-warn { background: var(--warn-soft); color: #5c3200; }

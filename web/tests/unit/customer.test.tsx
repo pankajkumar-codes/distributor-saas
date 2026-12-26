@@ -52,7 +52,7 @@ const group = (name: string) => within(screen.getByRole("group", { name }));
 const type = (label: string, value: string, scope: Pick<typeof screen, "getByLabelText"> = screen) => fireEvent.change(scope.getByLabelText(label), { target: { value } });
 const sent = (path: string, method: string) => server.sent.filter((s) => s.path === path && s.method === method);
 
-const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+const billingState = () => type("State", "19", group("Billing address"));
 
 describe("a new customer", () => {
   it("is created once per form, with delivery null when it's the billing address", async () => {
@@ -92,6 +92,7 @@ describe("a new customer", () => {
     server.reply(LIST, { status: 201, body: detail({ version: 1 }), wait: held });
     server.reply(`GET ${LIST}`, { status: 200, body: { items: [detail({ version: 1 })], has_more: false } });
     type("Name", "Sharma Traders");
+    billingState();
     type("Credit days", "30");
     const button = screen.getByRole("button", { name: "Add customer" });
     fireEvent.click(button);
@@ -110,6 +111,7 @@ describe("a new customer", () => {
     server.reply(LIST, { status: 503 }, { status: 201, body: detail({ version: 1 }), wait: held });
     server.reply(`GET ${LIST}`, { status: 200, body: { items: [detail({ version: 1 })], has_more: false } });
     type("Name", "Sharma Traders");
+    billingState();
     type("Credit days", "30");
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
     expect(await screen.findByText(/Something went wrong on our side/)).toBeInTheDocument();
@@ -130,6 +132,7 @@ describe("a new customer", () => {
     server.reply(LIST, mismatch, { status: 201, body: detail({ version: 1 }) });
     server.reply(`GET ${LIST}`, { status: 200, body: { items: [detail({ version: 1 })], has_more: false } });
     type("Name", "Sharma Traders");
+    billingState();
     type("Credit days", "30");
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
     await vi.waitFor(() => expect(sent(LIST, "POST")).toHaveLength(1));
@@ -147,6 +150,7 @@ describe("a new customer", () => {
     server.reply(LIST, { status: 201, body: detail({ version: 1 }), wait: new Promise<void>(() => {}) }, { status: 201, body: detail({ version: 1 }) });
     server.reply(`GET ${LIST}`, { status: 200, body: { items: [detail({ version: 1 })], has_more: false } });
     type("Name", "Sharma Traders");
+    billingState();
     type("Credit days", "30");
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
     first.unmount(); // the page is rebuilt: its own memory of the key is gone
@@ -156,6 +160,7 @@ describe("a new customer", () => {
     render(<App />);
     await screen.findByRole("option", { name: "West Bengal (19)" });
     type("Name", "Sharma Traders");
+    billingState();
     type("Credit days", "30");
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
     expect(await screen.findByText("Added Sharma Traders.")).toBeInTheDocument();
@@ -166,19 +171,59 @@ describe("a new customer", () => {
   it("sends a delivery address when it differs, and shows the server's words on the field it names", async () => {
     open("/b/b-1/customers/new");
     await screen.findByRole("option", { name: "West Bengal (19)" });
-    server.reply(LIST, { status: 422, body: { error: { code: "state_code_required", message: "Choose the state", field: "delivery.state_code" } } });
+    // One page (#837): the delivery address is below the billing address, ticked to the billing address by default.
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Deliver to the billing address" })).toBeChecked();
     type("Name", "Asha Stores");
-    tab("Delivery address");
+    billingState();
     fireEvent.click(screen.getByRole("checkbox", { name: "Deliver to the billing address" }));
     type("City or town", "Pune", group("Delivery address"));
+    type("State", "27", group("Delivery address"));
+    server.reply(LIST, { status: 422, body: { error: { code: "pin_invalid", message: "A PIN code is 6 digits and doesn't start with 0", field: "delivery.pin" } } });
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
-    expect(await group("Delivery address").findByText("Choose the state")).toBeInTheDocument();
-    expect(group("Delivery address").getByLabelText("State")).toHaveAttribute("aria-invalid", "true");
+    expect(await group("Delivery address").findByText("A PIN code is 6 digits and doesn't start with 0")).toBeInTheDocument();
+    expect(group("Delivery address").getByLabelText("PIN code")).toHaveAttribute("aria-invalid", "true");
     expect(sent(LIST, "POST")[0].body).toMatchObject({
       gstin: null,
       delivery_same_as_billing: false,
-      delivery: { line1: null, line2: null, city: "Pune", pin: null, state_code: null },
+      delivery: { line1: null, line2: null, city: "Pune", pin: null, state_code: "27" },
     });
+  });
+
+  it("marks the required fields, and one press shows every missing one at once and goes to the first (#837)", async () => {
+    open("/b/b-1/customers/new");
+    await screen.findByRole("option", { name: "West Bengal (19)" });
+    expect(screen.getByText("Fields marked * are required.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toBeRequired();
+    expect(group("Billing address").getByLabelText("State")).toBeRequired(); // no GSTIN yet to give the state
+    expect(screen.getByLabelText("GSTIN (optional)")).not.toBeRequired();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Deliver to the billing address" }));
+    type("Credit days", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
+    expect(screen.getByText("Enter the customer's name.")).toBeInTheDocument();
+    expect(screen.getByText("Choose the state, or enter the GSTIN.")).toBeInTheDocument();
+    expect(screen.getByText("Use a whole number of days, such as 0 or 30.")).toBeInTheDocument();
+    expect(group("Delivery address").getByText("Choose the state.")).toBeInTheDocument();
+    expect(sent(LIST, "POST")).toHaveLength(0);
+    await vi.waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    type("GSTIN (optional)", "19AAAAA0000A1Z5");
+    expect(screen.queryByText("Choose the state, or enter the GSTIN.")).toBeNull(); // the GSTIN gives the state
+    expect(group("Billing address").getByLabelText("State")).not.toBeRequired();
+  });
+
+  it("shows every problem the server names at once, each on its field (#837)", async () => {
+    open("/b/b-1/customers/new");
+    await screen.findByRole("option", { name: "West Bengal (19)" });
+    type("Name", "Asha Stores");
+    billingState();
+    server.reply(LIST, { status: 422, body: { error: { code: "text_invalid", message: "Remove line breaks", field: "billing.line1", errors: [
+      { code: "text_invalid", message: "Remove line breaks", field: "billing.line1" },
+      { code: "pin_invalid", message: "A PIN code is 6 digits and doesn't start with 0", field: "billing.pin" },
+    ] } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
+    expect(await screen.findByText("Remove line breaks")).toBeInTheDocument();
+    expect(screen.getByText("A PIN code is 6 digits and doesn't start with 0")).toBeInTheDocument();
+    await vi.waitFor(() => expect(group("Billing address").getByLabelText("Address line 1")).toHaveFocus());
   });
 
   it("shows a GSTIN error in the server's words, and refuses credit days that aren't a whole number without asking", async () => {
@@ -190,6 +235,7 @@ describe("a new customer", () => {
     expect(sent(LIST, "POST")).toHaveLength(0);
     server.reply(LIST, { status: 422, body: { error: { code: "gstin_invalid", message: "GSTIN has 14 characters; it needs 15", field: "gstin" } } });
     type("Credit days", "0");
+    type("Name", "Asha Stores");
     type("GSTIN (optional)", "19AAAAA0000A1Z");
     fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
     expect(await screen.findByText("GSTIN has 14 characters; it needs 15")).toBeInTheDocument();
@@ -249,11 +295,8 @@ describe("editing a customer", () => {
     open("/b/b-1/customers/c-1");
     await screen.findByRole("heading", { name: "Sharma Traders" });
     type("Credit days", "60");
-    tab("Archive or delete");
     expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled();
-    tab("Details");
     type("Credit days", "30");
-    tab("Archive or delete");
     expect(screen.getByRole("button", { name: "Archive" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
@@ -279,7 +322,6 @@ describe("editing a customer", () => {
     );
     open("/b/b-1/customers/c-1");
     await screen.findByRole("heading", { name: "Sharma Traders" });
-    tab("Archive or delete");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     expect(await screen.findByText(/can't be deleted. Archive it instead/)).toBeInTheDocument();
@@ -289,7 +331,6 @@ describe("editing a customer", () => {
     server.reply(ONE, { status: 200, body: detail({ in_use: true }) });
     open("/b/b-1/customers/c-1");
     await screen.findByRole("heading", { name: "Sharma Traders" });
-    tab("Archive or delete");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     expect(screen.getByText(/can be archived but not deleted/)).toBeInTheDocument();
   });

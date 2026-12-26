@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from app.modules.business.interface import stock_since
 from app.modules.refdata import value_on
 from platform_common import audit
-from platform_common.errors import Conflict, Deny, Invalid
+from platform_common.errors import Conflict, Deny, Invalid, Problems
 from platform_common.ids import uuid7
 from platform_common.paging import order_by
 from platform_common.permissions import require_reason
@@ -224,31 +224,46 @@ def _write(uow: UnitOfWork, sql: str, params: dict):
         raise mapped from None
 
 
-def _check_fields(uow: UnitOfWork, fields: dict, today: date) -> dict:
+def MRP_REQUIRED() -> Invalid:  # noqa: N802 (a fresh error each time, named like the constant it stands for)
+    return Invalid("mrp_required", "Enter the MRP, the price per unit with GST included", field="mrp",
+                   fix="Enter the MRP, the price per unit with GST included")
+
+
+def _has_cess(value):
+    if not isinstance(value, bool):  # null would quietly clear cess (and its block)
+        raise Invalid("has_cess_invalid", "Say true or false", field="has_cess")
+    return value
+
+
+def _check_fields(uow: UnitOfWork, fields: dict, today: date, found: Problems) -> dict:
+    """Each field's check; a field that fails is left out and its problem kept in `found`, so one answer can name
+    every bad field (#837)."""
     tx = uow.tx
+    run = {
+        "code": lambda v: checks.code(tx, v, today),
+        "name": checks.name,
+        "hsn": lambda v: checks.hsn(tx, v, today),
+        "uqc": lambda v: checks.uqc(tx, v, today),
+        "sale_rate": checks.sale_rate,
+        "mrp": checks.mrp,
+        "barcode": checks.barcode,
+        "tax_category": checks.tax_category,
+        "has_cess": _has_cess,
+    }
     out = {}
     for key, value in fields.items():
-        if key == "code":
-            out[key] = checks.code(tx, value, today)
-        elif key == "name":
-            out[key] = checks.name(value)
-        elif key == "hsn":
-            out[key] = checks.hsn(tx, value, today)
-        elif key == "uqc":
-            out[key] = checks.uqc(tx, value, today)
-        elif key == "sale_rate":
-            out[key] = checks.sale_rate(value)
-        elif key == "mrp":
-            out[key] = checks.mrp(value)
-        elif key == "barcode":
-            out[key] = checks.barcode(value)
-        elif key == "tax_category":
-            out[key] = checks.tax_category(value)
-        elif key == "has_cess":
-            if not isinstance(value, bool):  # null would quietly clear cess (and its block)
-                raise Invalid("has_cess_invalid", "Say true or false", field="has_cess")
-            out[key] = value
+        if key in run:
+            before = len(found.found)
+            checked = found.check(run[key], value)
+            if len(found.found) == before:
+                out[key] = checked
     return out
+
+
+def _check_new_rate(uow: UnitOfWork, rate: dict, today: date) -> Decimal:
+    value = parse_rate(rate["rate"])
+    check_rate(uow.tx, value, rate["valid_from"], today)
+    return value
 
 
 def _insert_rate(uow: UnitOfWork, product_id: uuid.UUID, rate: Decimal, valid_from: date) -> uuid.UUID:
@@ -263,18 +278,25 @@ def _insert_rate(uow: UnitOfWork, product_id: uuid.UUID, rate: Decimal, valid_fr
     return rate_id
 
 
-def create(uow: UnitOfWork, body: dict, today: date) -> uuid.UUID:
-    fields = _check_fields(uow, {k: body.get(k) for k in EDITABLE}, today)
+def create(uow: UnitOfWork, body: dict, today: date, *, mrp_required: bool = False) -> uuid.UUID:
+    """`mrp_required`: a product typed in by a person always has its MRP (D-107); checked with the other fields so
+    one answer names them all (#837)."""
+    found = Problems()
+    fields = _check_fields(uow, {k: body.get(k) for k in EDITABLE}, today, found)
+    if mrp_required and fields.get("mrp") is None and not found.has("mrp"):
+        found.add(MRP_REQUIRED())
     rate = body.get("rate")
-    if fields["tax_category"] == "taxable":
+    value = None
+    if fields.get("tax_category") == "taxable":
         # One rule, with or without cess [RM43-8]; the app never fills a rate (AC3-4).
         if rate is None:
-            raise Invalid("rate_required", "A taxable product needs its GST rate and the date it applies from",
-                          field="rate")
-        value = parse_rate(rate["rate"])
-        check_rate(uow.tx, value, rate["valid_from"], today)
-    elif rate is not None:
-        raise Invalid("rate_not_allowed", "Exempt, nil-rated and non-GST products have no GST rate", field="rate")
+            found.add(Invalid("rate_required", "A taxable product needs its GST rate and the date it applies from",
+                              field="rate"))
+        else:
+            value = found.check(_check_new_rate, uow, rate, today)
+    elif rate is not None and "tax_category" in fields:
+        found.add(Invalid("rate_not_allowed", "Exempt, nil-rated and non-GST products have no GST rate", field="rate"))
+    found.raise_if_any()
     product_id = uuid7()
     _write(
         uow,
@@ -303,7 +325,9 @@ def _check_version(p: Product, if_match: int | None) -> None:
 def update(uow: UnitOfWork, product_id: uuid.UUID, changes: dict, if_match: int | None, today: date) -> None:
     p = _get(uow, product_id, lock=True)
     _check_version(p, if_match)
-    fields = _check_fields(uow, {k: v for k, v in changes.items() if k in EDITABLE}, today)
+    found = Problems()
+    fields = _check_fields(uow, {k: v for k, v in changes.items() if k in EDITABLE}, today, found)
+    found.raise_if_any()
     rate = changes.get("rate")
     moves = "tax_category" in fields and (fields["tax_category"] == "taxable") != (p.tax_category == "taxable")
     if moves and p.in_use:

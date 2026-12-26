@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
-import { errorText, type ApiError } from "../../api/errors";
+import { errorText, fieldProblems, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { canEditCatalog, canViewProducts } from "../../auth/roles";
@@ -157,8 +157,19 @@ export function ProductPage() {
   // A new product's first rate starts today (IST). An earlier start goes through Rate history after saving (#388).
   const [validFrom] = useState(todayIst());
   const [stale, setStale] = useState(false);
-  const [rateMissing, setRateMissing] = useState(false);
-  const [saleRateChecked, setSaleRateChecked] = useState(false); // a save was tried: a half-typed "10." is now a problem
+  // A save was tried (#837): every required field left empty, and a half-typed "10.", is now shown as a problem, all at
+  // once, until it is put right.
+  const [tried, setTried] = useState(false);
+  const saleRateChecked = tried;
+  // Bumped when a save finds problems: the form then moves to the first field in red.
+  const [focusAsk, setFocusAsk] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!focusAsk) return;
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    first?.scrollIntoView?.({ block: "center" });
+    first?.focus();
+  }, [focusAsk]);
   // D-107: the sale rate follows the MRP and GST rate (MRP / (1 + GST%)) until the person types a rate of their own.
   const [rateTyped, setRateTyped] = useState(false);
   const latest = product.data ?? null;
@@ -251,6 +262,7 @@ export function ProductPage() {
       if (isNew) navigate(`/b/${businessId}/products`, { replace: true, state: { added: p.name } });
     },
     onError: (e) => {
+      if (e.field) setFocusAsk((n) => n + 1); // the server's problems are shown on their fields: go to the first
       if (e.code === "stale_record") product.refetch(); // the newer version brings the banner
       if (e.code === "idempotency_mismatch") formKey.reset(); // the key was used by an earlier, different request: next press starts fresh
     },
@@ -311,20 +323,28 @@ export function ProductPage() {
   }
 
   const error = save.error && save.error.code !== "stale_record" ? save.error : null;
+  // What the form itself can tell before sending (#837): every required field, checked together.
+  const mrpNeeded = isNew || Boolean(opened?.mrp); // D-107: a person's product has its MRP; an old one without may stay so
+  const problems: Record<string, string | undefined> = {
+    name: values.name.trim() ? undefined : "Enter the product's name.",
+    code: values.code.trim() ? undefined : "Enter a product code, like SOAP-1.",
+    uqc: values.uqc ? undefined : "Choose a unit.",
+    mrp: mrpNeeded || values.mrp.trim() ? mrpProblem(values.mrp, true) : undefined,
+    sale_rate: values.sale_rate.trim() ? saleRateProblem(values.sale_rate, true) : "Enter the sale rate per unit, without GST.",
+    tax_category: values.tax_category ? undefined : "Choose how GST applies to this product.",
+    rate: needsRate && !chosenRate ? "Choose a GST rate." : undefined,
+  };
+  // The server's words for each field it named (all of them when it found several), on this form's field names.
+  const fromServer = Object.fromEntries(Object.entries(fieldProblems(error)).map(([f, words]) => [formField(f), words]));
   const errorFor = (field: string) => {
-    if (field === "sale_rate") {
-      const problem = saleRateProblem(values.sale_rate, saleRateChecked);
-      if (problem) return problem;
-    }
-    if (field === "mrp") {
-      const problem = mrpProblem(values.mrp, saleRateChecked);
-      if (problem) return problem;
-    }
-    if (field === "rate" && rateMissing && !chosenRate) return "Choose a GST rate.";
-    if (!error || formField(error.field) !== field) return undefined;
+    // Typing a half number shows at once; an empty field only once a save was tried.
+    if (field === "sale_rate" && saleRateProblem(values.sale_rate, saleRateChecked)) return saleRateProblem(values.sale_rate, saleRateChecked);
+    if (field === "mrp" && values.mrp.trim() && mrpProblem(values.mrp, saleRateChecked)) return mrpProblem(values.mrp, saleRateChecked);
+    if (tried && problems[field]) return problems[field];
+    const server = fromServer[field];
     // A server check on the rate can come back as pattern text; the owner only needs to know to choose one.
-    if (field === "rate") return error.fix ?? "Choose a GST rate.";
-    return error.fix ?? (error.message || errorText(error));
+    if (server && field === "rate") return error?.fix && error.field?.startsWith("rate") ? error.fix : "Choose a GST rate.";
+    return server;
   };
   const base = opened;
   const dirty = Boolean(opened) && Object.keys(changedFields(valuesOf(opened!), values)).length > 0;
@@ -356,12 +376,10 @@ export function ProductPage() {
   const gstWords = values.tax_category === "taxable" ? (gstNow ? `the MRP without its ${formatRate(gstNow)} GST` : null) : "no GST in this MRP";
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (saleRateProblem(values.sale_rate, true) || mrpProblem(values.mrp, true)) {
-      setSaleRateChecked(true);
-      return;
-    }
-    if (needsRate && !chosenRate) {
-      setRateMissing(true);
+    setTried(true);
+    if (Object.values(problems).some(Boolean)) {
+      save.reset(); // an older server answer no longer describes this form
+      setFocusAsk((n) => n + 1);
       return;
     }
     const request = saveRequest();
@@ -370,15 +388,17 @@ export function ProductPage() {
   const otherError = error && !formField(error.field) ? error : (archive.error ?? remove.error);
 
   const details = (
-    <form onSubmit={submit} noValidate>
+    <form ref={formRef} onSubmit={submit} noValidate>
+      {isNew && <p className="hint">Fields marked * are required.</p>}
       <fieldset disabled={!canEdit} className="plain">
         <div className="cols2">
           <section className="panel pad" aria-label="Product details">
-            <Field maxLength={TEXT_MAX.name} label="Name" value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
+            <Field maxLength={TEXT_MAX.name} label="Name" required value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
             <div className="f2">
-              <Field maxLength={TEXT_MAX.productCode} label="Product code" value={values.code} onChange={set("code")} hint={hint("code")} error={errorFor("code")} />
+              <Field maxLength={TEXT_MAX.productCode} label="Product code" required value={values.code} onChange={set("code")} hint={hint("code")} error={errorFor("code")} />
               <SelectField
                 label="Unit"
+                required
                 placeholder={units.isPending ? "Loading units…" : "Choose…"}
                 options={(units.data ?? []).map((u) => ({ value: u.code, label: `${u.name} (${u.code})` }))}
                 value={values.uqc}
@@ -406,6 +426,7 @@ export function ProductPage() {
             <div className="f2">
               <Field maxLength={TEXT_MAX.amount}
                 label="MRP per unit, incl. GST (₹)"
+                required={mrpNeeded}
                 inputMode="decimal"
                 value={values.mrp}
                 onChange={(e) => setValues(follow({ ...values, mrp: e.target.value }))}
@@ -415,6 +436,7 @@ export function ProductPage() {
               />
               <Field maxLength={TEXT_MAX.amount}
                 label="Sale rate per unit, excluding GST (₹)"
+                required
                 inputMode="decimal"
                 value={values.sale_rate}
                 onChange={(e) => {
@@ -450,6 +472,7 @@ export function ProductPage() {
             <div className="radios-inline">
               <RadioGroup<Category>
                 legend="GST treatment"
+                required
                 name="tax_category"
                 options={CATEGORIES}
                 value={values.tax_category}
@@ -462,13 +485,13 @@ export function ProductPage() {
               <>
                 <SelectField
                   label="GST rate"
+                  required
                   placeholder={ratesPlaceholder}
                   disabled={!ratesReady}
                   options={(rates.data ?? []).map((r) => ({ value: r, label: formatRate(r) }))}
                   value={chosenRate}
                   onChange={(e) => {
                     setRate(e.target.value);
-                    setRateMissing(false);
                     setValues(follow(values, e.target.value || null));
                   }}
                   hint={ratesNote ?? "This rate goes on your invoices and GST returns. It applies from today; an earlier start date can be added in GST rate history after saving."}
