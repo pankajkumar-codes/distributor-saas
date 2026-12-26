@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
@@ -6,6 +5,7 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import { passwordOk } from "../../auth/passwordRules";
 import { usePasswordPolicy } from "../../auth/usePasswordPolicy";
+import type { SignupChoices } from "../../consent";
 import { AuthPage } from "../../kit/AuthPage";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -13,13 +13,20 @@ import { DemoNote } from "../../kit/DemoNote";
 import { Field } from "../../kit/Field";
 import { PasswordRules } from "../../kit/PasswordRules";
 import { StepProgress } from "../../kit/StepProgress";
+import { ConsentBoxes } from "./ConsentBoxes";
 
-type Props = { initialEmail: string; initialPassword: string; onSent: (email: string, password: string) => void };
+type Props = {
+  initialEmail: string;
+  initialPassword: string;
+  choices: SignupChoices;
+  onChoices: (choices: SignupChoices) => void;
+  onSent: (email: string, password: string) => void;
+};
 
-export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
+export function EmailStep({ initialEmail, initialPassword, choices, onChoices, onSent }: Props) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState(initialPassword);
-  const [missing, setMissing] = useState<{ email?: string; password?: string }>({});
+  const [missing, setMissing] = useState<{ email?: string; password?: string; terms?: string }>({});
   const policy = usePasswordPolicy().data;
   const send = useMutation<unknown, ApiError, string>({
     mutationFn: (to) => call(() => api.POST("/api/v1/auth/signup", { body: { email: to, password } }), { refresh: false }),
@@ -31,9 +38,10 @@ export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
     const empty = {
       email: email.trim() ? undefined : "Enter your work email.",
       password: password ? undefined : "Choose a password.",
+      terms: choices.terms ? undefined : "Tick this box to agree before you go on.",
     };
     setMissing(empty);
-    if (!empty.email && !empty.password) send.mutate(email.trim());
+    if (!empty.email && !empty.password && !empty.terms) send.mutate(email.trim());
   };
 
   const error = send.error;
@@ -70,9 +78,7 @@ export function EmailStep({ initialEmail, initialPassword, onSent }: Props) {
           We email you a 6-digit code to confirm the address. If this email already has an account, you see this same
           message.
         </p>
-        <p className="note note-legal">
-          By creating an account you agree to our <Link to="/terms">Terms of use</Link> and <Link to="/privacy">Privacy policy</Link>.
-        </p>
+        <ConsentBoxes value={choices} onChange={onChoices} error={choices.terms ? undefined : missing.terms} />
         </div>
         <div className="actions actions-end">
           <Button type="submit" busy={send.isPending} disabled={!passwordOk(password, policy)} className="btn-block-phone">

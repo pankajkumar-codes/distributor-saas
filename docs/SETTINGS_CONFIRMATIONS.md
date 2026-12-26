@@ -15,6 +15,7 @@ loses, what stays the same, and has a way back that changes nothing: Go back, th
 | Round off | Settings, Round off | on, off |
 | Stock | Settings, Stock | on, off |
 | Reminder emails | Settings, Email reminders | on, off |
+| Tips and offers | Settings, Tips and offers | on, off (#833, D-192) |
 | Two-step sign-in | Settings, Two-step sign-in | on (before the code to scan), off |
 | Live numbering | Settings, Invoice numbering | on; it can't be turned off |
 | Support access | Settings, Support access | given, ended |

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from seed import EMAIL, OUTBOX, PASSWORD, call, code_for, need, quarter_start, today_ist  # noqa: E402
+from seed import EMAIL, OUTBOX, PASSWORD, TERMS_VERSION, call, code_for, need, quarter_start, today_ist  # noqa: E402
 
 CA_EMAIL = "ca@example.com"
 EXTRA = [  # (trade name, synthetic GSTIN with a valid check character, filing frequency or None)
@@ -29,7 +29,8 @@ def signin_or_signup(base, email):
     if status == 200 and "step" not in body:
         return body["access_token"]
     need(*call(base, "POST", "/auth/signup", {"email": email, "password": PASSWORD}), (202,), f"sign-up {email}")
-    status, body = call(base, "POST", "/auth/signup/verify", {"email": email, "code": code_for(email), "password": PASSWORD})
+    status, body = call(base, "POST", "/auth/signup/verify",
+                        {"email": email, "code": code_for(email), "password": PASSWORD, "terms_version": TERMS_VERSION})
     return need(status, body, (200,), f"verify {email}")["access_token"]
 
 

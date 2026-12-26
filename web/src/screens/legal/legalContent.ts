@@ -14,6 +14,9 @@ export const OPERATOR = {
   email: "support@kartaa.co.in",
   courts: "Sohna, Haryana",
   updated: "26 December 2026",
+  // The same day, stored with each sign-up as the version accepted (#833). A new one is added to TERMS_VERSIONS in
+  // app/src/app/modules/identity/service/consent.py in the same change.
+  version: "2026-12-26",
 } as const;
 
 export type Block = string | { list: string[] } | { pairs: [string, string][] };
@@ -45,6 +48,7 @@ export const PRIVACY: LegalDoc = {
           list: [
             "your name, email address and password (the password is stored only as a one-way hash);",
             "your two-step sign-in settings;",
+            "your answers at sign-up and in Settings: that you accepted the Terms of use and this policy, which version and when, and whether you agreed to tips and offers by email, with the words you were shown and when;",
             "your role in each business and who invited you;",
             "a phone number, only if you ask us to call you when you close a business;",
             "the support requests you raise in Kartaa or by email: what you write to us and our replies;",
@@ -75,12 +79,13 @@ export const PRIVACY: LegalDoc = {
             ["Make invoices, notes and PDFs; keep your product, customer and stock records", "business data"],
             ["Read uploaded reports and bills, and prepare GST return worksheets and files for your review", "business data and uploaded files"],
             ["Send you emails about your account: sign-in codes, invitations, due-date reminders (you can turn reminders off) and account closing", "your email address"],
+            ["Email you GST tips, new features and offers from Kartaa, only if you agreed to them", "your email address and your choice"],
             ["Answer support requests you raise in Kartaa or by email, and see which problems come up most so we can fix them", "your requests and our replies, account data and, only with your permission, business data"],
             ["Security, stopping misuse, and keeping a record of changes to financial records", "account data, sign-in records"],
             ["Count how many people use Kartaa on computers, phones and installed apps, to decide which apps to build next", "how you opened Kartaa each month"],
           ],
         },
-        "We do not sell your data. We do not use it for advertising. We do not use your business data to train AI models.",
+        "We do not sell your data. We do not show advertisements, and we do not give your data to advertisers. We do not use your business data to train AI models.",
         "Kartaa does not email or message your customers. When you send an invoice or a payment reminder, it goes from your own email or WhatsApp app.",
       ],
     },
@@ -89,6 +94,7 @@ export const PRIVACY: LegalDoc = {
       title: "4. Legal basis and consent",
       blocks: [
         "We process account data and business data because you ask us to provide the service and you give consent when you sign up. You can withdraw consent at any time by closing your business or deleting your login (section 7). Withdrawing consent does not affect processing done before it, or records we must keep by law.",
+        "Tips and offers are a separate choice. We email them only if you ticked the box at sign-up or turned them on in Settings, and Kartaa works the same if you did not. You can stop them at any time in Settings, under Tips and offers.",
       ],
     },
     {
@@ -122,6 +128,7 @@ export const PRIVACY: LegalDoc = {
             "While your business is open in Kartaa, we keep its records so you can use them. Invoices, credit and debit notes, returns and other business records are not deleted on a timer.",
             "Files you upload (marketplace reports, bills) are deleted automatically two years after you upload them. What Kartaa read from them stays. Once you record a year's annual GST return (GSTR-9) in Kartaa, as filed or as not required, the files uploaded in that year are deleted earlier: 30 days after that return's due date, or 30 days after you record it if that is later. We email every owner when the date is set and again 7 days before, and you can ask us to keep the files from that year's page. Keep your own copy of every file you upload.",
             "Sign-in records and security logs are kept for one year and then deleted. Indian cyber-security and data-protection rules ask us to keep them.",
+            "The record of your acceptance of the terms and of your tips and offers choices is kept while you have a login, and after you delete it without your name and email, as proof of what was agreed.",
             "The monthly record of how you opened Kartaa is kept for two years and then deleted. It is deleted earlier if you delete your login.",
             "The record of changes to invoices and returns is kept for as long as the records it describes.",
             "Support requests you raise in Kartaa, with our replies, stay with the business while it is open, so everyone who can see them can follow them. They are erased with the business when it is closed. If you delete your login, the requests you raised stay with the business without your name and email.",

@@ -121,13 +121,14 @@ class Me:
     is_support: bool = False  # support staff reach businesses through grants, never memberships (AC2-14)
     totp_nudge_dismissed_at: datetime | None = None  # last "Not now" on Home's two-step prompt
     due_reminders: bool = True  # due-date reminder emails for the businesses they own (#622)
+    tips: bool = False  # agreed to tips and offers by email (#833)
 
 
 def _user(uow: UnitOfWork):
     # users_self also limits app_rw to the bound user's row; the filter says so here too.
     return uow.tx.execute(
         text("select id, email, name, totp_enabled_at is not null as totp, is_support, totp_nudge_dismissed_at,"
-             " not due_reminders_off as due_reminders from identity.users where id = :me"),
+             " not due_reminders_off as due_reminders, tips_opt_in as tips from identity.users where id = :me"),
         {"me": uow.principal.user_id},
     ).one()
 
@@ -155,6 +156,7 @@ def get_me(uow: UnitOfWork) -> Me:
         u.is_support,
         u.totp_nudge_dismissed_at,
         u.due_reminders,
+        u.tips,
     )
 
 
