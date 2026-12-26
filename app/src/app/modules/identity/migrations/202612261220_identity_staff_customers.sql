@@ -14,8 +14,10 @@ set role identity_auth;
 
 create function identity.auth_staff_customers()
 returns table (user_id uuid, business_id uuid, kind text, joined_at timestamptz, email text)
-language sql stable security definer set search_path = pg_catalog, identity, pg_temp as $$
-    with caller as (
+-- plpgsql, not sql: its body is read when it runs, so identity's migrations still apply without business's tables.
+language plpgsql stable security definer set search_path = pg_catalog, identity, pg_temp as $$
+begin
+    return query with caller as (
         select identity.auth_staff_may('numbers') as numbers, identity.auth_staff_may('emails') as emails
     ), people as (
         select u.id, u.email, u.created_at from identity.users u
@@ -34,8 +36,8 @@ language sql stable security definer set search_path = pg_catalog, identity, pg_
     union all
     select p.id, null, 'no_business', p.created_at, case when (select emails from caller) then p.email end
     from people p
-    where not exists (select 1 from identity.memberships m where m.user_id = p.id)
-$$;
+    where not exists (select 1 from identity.memberships m where m.user_id = p.id);
+end $$;
 
 -- Everyone with a customer login, people who only work in someone else's business included.
 create function identity.auth_staff_people() returns bigint

@@ -91,6 +91,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:5173:5173"  # this computer only, so Windows has no firewall question to ask
+      - "127.0.0.1:5174:5174"  # the company's own area (D-187)
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

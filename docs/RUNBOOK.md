@@ -10,6 +10,7 @@ approval. What was rehearsed, and how, is at the end.
 | Piece | Where | Holds tenant data? |
 | --- | --- | --- |
 | Landing page and web app (static files), `https://www.kartaa.co.in` | S3 (Mumbai, private) behind CloudFront. The bare `kartaa.co.in` and the cloudfront.net name redirect to `www.kartaa.co.in` (#745) | No. Static files only; the browser calls the API directly |
+| The company's own area (static files), `https://team.kartaa.co.in` (D-187) | A second private S3 bucket and CloudFront distribution; other host names get 404 | No. Static files only |
 | API, `https://api.kartaa.co.in` | API Gateway regional endpoint, Mumbai, not behind CloudFront (D-096) | Yes |
 | API, worker, mailer, renderer, migrator, retention | AWS Lambda, Mumbai (`ap-south-1`) | Yes |
 | Database | RDS PostgreSQL, Mumbai, private subnets, automated backups for `DB_BACKUP_DAYS` days (35 by default; 1 while on the AWS Free plan) | Yes |
@@ -17,7 +18,7 @@ approval. What was rehearsed, and how, is at the end.
 | Sign-in | Cognito, Mumbai | Yes (emails) |
 | Email sending (`no-reply@kartaa.co.in`) | SES, Mumbai; DKIM, SPF (`mail.kartaa.co.in`) and DMARC records in Route 53 | Yes (the email) |
 | DNS | Route 53 hosted zone `kartaa.co.in` (made by `infra/bootstrap`; records by `infra/modules/domain`) | No |
-| Certificates | ACM: `api.kartaa.co.in` in Mumbai; `kartaa.co.in` + `www` in us-east-1, because CloudFront only accepts certificates from there | No (public names and keys only) |
+| Certificates | ACM: `api.kartaa.co.in` in Mumbai; `kartaa.co.in` + `www`, and `team.kartaa.co.in`, in us-east-1, because CloudFront only accepts certificates from there | No (public names and keys only) |
 
 Data stays in India (D-094). CloudFront's edges serve only the public static files; the API's DNS record is an
 alias straight to the Mumbai endpoint, so API traffic never passes CloudFront.
@@ -80,6 +81,32 @@ Steps marked **Pankaj** need his accounts. Do them in order.
     team: they go into `infra/modules/domain` through a normal PR and the next deploy, not by hand in Route 53, so every
     record of the domain stays in one reviewed place. The provider's SPF line is a separate record on `kartaa.co.in` and does not
     change SES's on `mail.kartaa.co.in`.
+
+11. **Pankaj: first owner of the team area** (D-187), once the deploy that adds it is live and the owner's mailbox
+    receives mail. The email is typed here, never kept in the repository. In AWS CloudShell (Mumbai), signed in as
+    `pankaj-admin`:
+    ```sh
+    aws lambda invoke --function-name distsaas-prod-migrator --cli-binary-format raw-in-base64-out \
+      --payload '{"action": "add_first_owner", "email": "NAME@DOMAIN"}' /dev/stdout
+    ```
+    `"ok": true` opens an invitation for 7 days. A customer's email is refused with the reason, and so is a second
+    owner. Then open `https://team.kartaa.co.in`, choose **Set up your account**, set the password with the code sent to
+    that mailbox, and turn on two-step sign-in. From then on the owner adds people on the Team page.
+    While SES is in its sandbox, only mail to addresses or domains verified in SES arrives: a hire on another domain
+    gets no invitation or code until production access (step 9).
+
+### The owner lost the phone with the authenticator app
+
+Anyone else is removed and added again by the owner on the Team page. Nobody can do that for the owner, so whoever holds
+the AWS account turns the second step off in Cognito (CloudShell, Mumbai; the pool id is the deploy's `user_pool_id`):
+
+```sh
+aws cognito-idp admin-set-user-mfa-preference --user-pool-id POOL_ID --username OWNER_EMAIL \
+  --software-token-mfa-settings Enabled=false,PreferredMfa=false
+```
+
+The owner then signs in with the password alone and, on Support > Your two-step sign-in, turns it off and on again with
+the new phone.
 
 ## Routine deploy
 
@@ -246,6 +273,8 @@ on `cert-in.org.in` and the alarm email subscriptions still work.
   queries (queries for the alias records to CloudFront and API Gateway are free); CloudFront and the web bucket are inside AWS's free allowance at test-launch traffic (CloudFront: 1 TB
   and 10 million requests a month free; the CloudFront function: 2 million invocations a month free). The
   certificates are free. Estimates from AWS's price pages, not a bill.
+- The company's own area (D-187): the same free allowances cover it (they are per account), its DNS is in the same
+  zone and its certificate is free, so only a few megabytes of S3 storage and its requests are added: cents a month.
 
 ## Limits of this setup
 

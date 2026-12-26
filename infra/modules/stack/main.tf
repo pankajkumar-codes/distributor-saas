@@ -47,7 +47,7 @@ variable "team_domain" {
   default     = ""
 }
 variable "team_certificate_arn" {
-  description = "Certificate for team_domain, issued in us-east-1."
+  description = "Certificate for team_domain, in the region CloudFront takes certificates from (infra/modules/domain makes it)."
   type        = string
   default     = ""
 }

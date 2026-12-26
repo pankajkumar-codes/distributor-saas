@@ -37,6 +37,9 @@ PARAMS = {
     "login_deleted": {},
     "closure_erased_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS", "rows": "1234",
                                "files": "12"},
+    "support_access_given": {"business_name": "Vashi Essentials", "given_by": "asha@vashi.example.in",
+                             "until": "27-12-2026, 15:04", "reason": "The return looks wrong"},
+    "staff_invite": {"role_label": "Marketing", "days": "7", "link": "https://team.example.in/setup"},
 }
 CODE_TEMPLATES = sorted(t for t, p in PARAMS.items() if "code" in p)
 
