@@ -60,6 +60,13 @@ METRICS = (
     | {f"device.{c}" for c in CHANNELS}
     | {f"feature.{k}" for k, _, _ in FEATURES}
     | {f"segment.{k}" for k, _, _ in SEGMENTS}
+    | {"tips.agreed"}
+)
+# Where a yes to tips and offers was given (identity.consents.source, D-192).
+TIPS_SOURCES: tuple[tuple[str, str], ...] = (
+    ("signup", "At sign-up"),
+    ("settings", "In Settings"),
+    ("ask", "When asked inside Kartaa"),
 )
 
 
@@ -69,6 +76,7 @@ class Filters:
     device: str | None = None  # one of CHANNELS
     market: str | None = None  # amazon | flipkart | meesho
     cohort: str | None = None  # sign-up month, YYYY-MM
+    tips: str | None = None  # yes | no: has agreed to tips and offers now (identity.users.tips_opt_in)
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,8 @@ class Row:
     campaign: str | None = None
     referrer: str | None = None
     start: str | None = None
+    tips: bool = False  # identity.users.tips_opt_in, the only thing a tips-and-offers list may go by
+    tips_source: str | None = None  # where the newest yes was given, when tips is on
 
 
 def previous(start: date, end: date) -> tuple[date, date]:
@@ -107,6 +117,8 @@ def previous(start: date, end: date) -> tuple[date, date]:
 
 def fetch(uow, start: date, end: date) -> list[Row]:
     result = uow.tx.execute(text("select * from identity.auth_metrics_rows(:f, :t)"), {"f": start, "t": end}).all()
+    tips = {t.user_id: (bool(t.tips_opt_in), t.source)
+            for t in uow.tx.execute(text("select * from identity.auth_metrics_tips()")).all()}
     return [
         Row(
             user_id=r.user_id, business_id=r.business_id, business_name=r.business_name, kind=r.kind, email=r.email,
@@ -116,6 +128,7 @@ def fetch(uow, start: date, end: date) -> list[Row]:
             first_prepared_at=r.first_prepared_at, first_filed_at=r.first_filed_at, status=r.status,
             actions=tuple(r.actions or ()), active_months=tuple(r.active_months or ()), source_known=bool(r.source_known),
             source=r.source, medium=r.medium, campaign=r.campaign, referrer=r.referrer, start=r.start,
+            tips=tips.get(r.user_id, (False, None))[0], tips_source=tips.get(r.user_id, (False, None))[1],
         )
         for r in result
     ]
@@ -140,6 +153,8 @@ def keep(rows: list[Row], f: Filters) -> list[Row]:
         if f.market and f.market not in r.markets:
             continue
         if f.cohort and r.signed_up_at.astimezone(IST).strftime("%Y-%m") != f.cohort:
+            continue
+        if f.tips and r.tips != (f.tips == "yes"):
             continue
         out.append(r)
     return out
@@ -181,7 +196,15 @@ def members(rows: list[Row], metric: str, start: date, end: date) -> list[Row]:
         return [r for r in biz if any(x in actions for x in r.actions)]
     if metric.startswith("segment."):
         return segment(rows, metric.removeprefix("segment."), end)
+    if metric == "tips.agreed":
+        return _people([r for r in rows if r.tips])
     raise ValueError(metric)
+
+
+def tips_by_source(rows: list[Row]) -> list[tuple[str, int]]:
+    """People who have agreed to tips and offers now, by where they said yes (a source per TIPS_SOURCES)."""
+    agreed = members(rows, "tips.agreed", date.min, date.max)
+    return [(k, sum(1 for r in agreed if r.tips_source == k)) for k, _ in TIPS_SOURCES]
 
 
 def segment(rows: list[Row], key: str, end: date) -> list[Row]:

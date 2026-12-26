@@ -211,6 +211,33 @@ def test_a_day_names_at_most_200_sending_sites_then_counts_the_rest_as_other(env
     assert nxt == ["fresh.example"]
 
 
+def test_agreed_to_tips_and_offers_counts_the_users_choice_by_where_the_newest_yes_was_given(env):  # noqa: F811
+    client, _, _, admin, _, owner, _ = env
+    body = client.get(METRICS, headers=owner).json()
+    assert body["tips"]["agreed"] == 0
+    with admin.begin() as c:
+        uid = c.execute(text("select id from identity.users where email = :e"), {"e": ASHA}).scalar()
+        for source, agreed, days in [("signup", True, 3), ("settings", True, 2), ("ask", False, 1)]:
+            c.execute(text("insert into identity.consents (id, user_id, kind, agreed, wording, source, created_at)"
+                           " values (gen_random_uuid(), :u, 'tips', :a, 'Send me tips and offers', :s,"
+                           " now() - make_interval(days => :d))"), {"u": uid, "a": agreed, "s": source, "d": days})
+    body = client.get(METRICS, headers=owner).json()
+    assert body["tips"]["agreed"] == 0  # the consents rows are the proof; the choice is users.tips_opt_in
+    with admin.begin() as c:
+        c.execute(text("update identity.users set tips_opt_in = true where id = :u"), {"u": uid})
+        # a company account that agreed is never counted
+        c.execute(text("update identity.users set tips_opt_in = true where staff_role is not null"))
+    body = client.get(METRICS, headers=hire(env, "product")).json()
+    assert body["tips"] == {"agreed": 1, "by_source": [
+        {"key": "signup", "count": 0}, {"key": "settings", "count": 1}, {"key": "ask", "count": 0}]}  # a 'no' is not a yes
+    assert client.get(METRICS, params={"tips": "no"}, headers=owner).json()["tips"]["agreed"] == 0
+    assert kpis(client.get(METRICS, params={"tips": "no"}, headers=owner).json())["new_businesses"][0] == 0
+    marketing = hire(env, "marketing", email="m2@company.example")
+    listed = client.get(f"{METRICS}/list", params={"metric": "tips.agreed", "tips": "yes"}, headers=marketing).json()
+    assert [(r["email"], r["tips"]) for r in listed["rows"]] == [(ASHA, True)]
+    assert client.get(METRICS, params={"tips": "maybe"}, headers=owner).status_code == 422
+
+
 def test_support_numbers_for_support_and_numbers_roles_only(env):  # noqa: F811
     client, _, _, _, asha, owner, _ = env
     assert client.get(f"{METRICS}/support", headers=owner).json()["topics"] == []

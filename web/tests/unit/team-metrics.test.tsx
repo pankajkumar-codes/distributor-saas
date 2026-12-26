@@ -63,16 +63,20 @@ const metrics = (can_see_emails: boolean) => ({
       visits_by_device: [{ key: "phone", count: 30 }],
       codes_sent: 6,
     },
+    tips: { agreed: 3, by_source: [{ key: "signup", count: 2 }, { key: "settings", count: 1 }, { key: "ask", count: 0 }] },
     can_see_emails,
   },
 });
-const list = (email: string | null) => ({
+const list = (email: string | null, tips = false) => ({
   status: 200,
   body: {
     metric: "new_businesses",
-    found: 1,
+    found: 2,
     emails_shown: email !== null,
-    rows: [{ business_name: "Vaashi Essentials", signed_up: "2026-12-20", group: "both", devices: ["phone_browser"], last_active: "2026-12-26T10:00:00Z", email }],
+    rows: [
+      { business_name: "Vaashi Essentials", signed_up: "2026-12-20", group: "both", devices: ["phone_browser"], last_active: "2026-12-26T10:00:00Z", email, tips },
+      { business_name: "Second Shop", signed_up: "2026-12-21", group: "gst", devices: [], last_active: null, email: email && "two@example.com", tips: false },
+    ],
   },
 });
 
@@ -136,8 +140,28 @@ describe("metrics", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: /Show the businesses/ }))[2]);
     const dialog = await screen.findByRole("dialog", { name: "New businesses" });
     expect(await within(dialog).findByText("asha@example.com")).toBeInTheDocument();
-    expect(within(dialog).getByText(/service notices only/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Emails are for service notices/)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Copy emails for a service notice" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Copy emails for tips and offers/ })).toBeNull(); // nobody here agreed
+  });
+
+  it("copies tips-and-offers emails only for people who agreed, apart from the service list", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    server.reply(METRICS, metrics(true));
+    server.reply(LIST, list("asha@example.com", true));
+    openAs("marketing", "/metrics?tab=segments&tips=yes");
+    expect(await screen.findByText("Agreed to tips and offers")).toBeInTheDocument();
+    expect(screen.getByText("At sign-up: 2 · In Settings: 1 · When asked inside Kartaa: 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Agreed to tips and offers").closest("button")!);
+    const dialog = await screen.findByRole("dialog", { name: "Agreed to tips and offers" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Copy emails for tips and offers (1 agreed)" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("asha@example.com"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Copy emails for a service notice" }));
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith("asha@example.com, two@example.com"));
+    const url = new URL(server.sent.find((s) => s.path === LIST)!.url);
+    expect(url.searchParams.get("metric")).toBe("tips.agreed");
+    expect(url.searchParams.get("tips")).toBe("yes");
   });
 
   it("shows the funnel and devices tabs from the same numbers", async () => {

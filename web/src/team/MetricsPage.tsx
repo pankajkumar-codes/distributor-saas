@@ -39,6 +39,8 @@ export const DEVICES: Record<Device, string> = {
   android_app: "Android app",
 };
 const MARKETS = { amazon: "Amazon", flipkart: "Flipkart", meesho: "Meesho" } as const;
+const TIPS = { yes: "Agreed", no: "Not agreed" } as const;
+const TIPS_SOURCES: Record<string, string> = { signup: "At sign-up", settings: "In Settings", ask: "When asked inside Kartaa" };
 const RANGES: [string, string, number][] = [
   ["7d", "Last 7 days", 7],
   ["30d", "Last 30 days", 30],
@@ -95,6 +97,8 @@ export function queryFrom(params: URLSearchParams) {
   if (market && market in MARKETS) q.market = market;
   const cohort = params.get("cohort");
   if (cohort && /^\d{4}-\d{2}$/.test(cohort)) q.cohort = cohort;
+  const tips = params.get("tips");
+  if (tips && tips in TIPS) q.tips = tips;
   q.compare = params.get("compare") !== "0";
   return q;
 }
@@ -199,6 +203,7 @@ function Filters({ params, set, datesOnly }: { params: URLSearchParams; set: (ke
           <Pick label="Customer group" name="group" options={GROUPS} params={params} set={set} />
           <Pick label="Opened Kartaa on" name="device" options={DEVICES} params={params} set={set} />
           <Pick label="Sells on" name="market" options={MARKETS} params={params} set={set} />
+          <Pick label="Tips and offers" name="tips" options={TIPS} params={params} set={set} />
           <label>
             Signed up in
             <input type="month" value={params.get("cohort") ?? ""} onChange={(e) => set("cohort", e.target.value)} />
@@ -407,7 +412,7 @@ function Segments({ d, onOpen }: { d: Metrics; onOpen: Open }) {
     <>
       <p className="hint">
         Customers to help or nudge, as of the end of these dates. Click a group to see who is in it. To reach them: a service email only when it is truly
-        about their account or a due date (no one has agreed to promotional email yet); messages inside Kartaa come later.
+        about their account or a due date. Tips and offers go only to people who agreed to them; messages inside Kartaa come later.
       </p>
       <ul className="metrics-kpis">
         {d.segments.map((x) => (
@@ -420,6 +425,16 @@ function Segments({ d, onOpen }: { d: Metrics; onOpen: Open }) {
             </button>
           </li>
         ))}
+        <li>
+          <button type="button" onClick={() => onOpen({ metric: "tips.agreed", label: "Agreed to tips and offers" })}>
+            <span className="metrics-kpi-label">Agreed to tips and offers</span>
+            <span className="metrics-kpi-num">{d.tips.agreed.toLocaleString("en-IN")}</span>
+            <span className="metrics-kpi-change">
+              {d.tips.by_source.map((x) => `${TIPS_SOURCES[x.key] ?? x.key}: ${x.count.toLocaleString("en-IN")}`).join(" · ")}
+            </span>
+            <span className="visually-hidden">Show the businesses</span>
+          </button>
+        </li>
       </ul>
     </>
   );
@@ -564,8 +579,10 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
     queryFn: () => call(() => api.GET("/api/v1/staff/metrics/list", { params: { query: { ...filters, metric } } })),
     gcTime: 0, // holds emails for some roles: not kept once closed
   });
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"service" | "tips" | null>(null);
   const emails = list.data?.rows.map((r) => r.email).filter((e): e is string => !!e) ?? [];
+  // Tips and offers may go only to people who agreed to them now (D-192), whatever list this is.
+  const tipsEmails = list.data?.rows.filter((r) => r.tips).map((r) => r.email).filter((e): e is string => !!e) ?? [];
   return (
     <Dialog
       title={label}
@@ -579,10 +596,22 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
               variant="secondary"
               onClick={async () => {
                 await navigator.clipboard?.writeText(emails.join(", "));
-                setCopied(true);
+                setCopied("service");
               }}
             >
-              {copied ? "Copied" : "Copy emails for a service notice"}
+              {copied === "service" ? "Copied" : "Copy emails for a service notice"}
+            </Button>
+          )}
+          {tipsEmails.length > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(tipsEmails.join(", "));
+                setCopied("tips");
+              }}
+            >
+              {copied === "tips" ? "Copied" : `Copy emails for tips and offers (${tipsEmails.length} agreed)`}
             </Button>
           )}
           <Button type="button" onClick={onClose}>
@@ -601,8 +630,8 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
         <>
           {list.data.emails_shown && (
             <p className="hint">
-              Emails are for service notices only (a change to Kartaa, a due date, an account problem). These customers have not agreed to promotional
-              email. Opening this list is recorded.
+              Emails are for service notices (a change to Kartaa, a due date, an account problem). Tips and offers go only to the people marked as agreed,
+              with their own copy button. Opening this list is recorded.
             </p>
           )}
           <div className="tablewrap" tabIndex={0} role="region" aria-label={label}>
@@ -614,6 +643,7 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
                   <th scope="col">Group</th>
                   <th scope="col">Opened on</th>
                   <th scope="col">Last active</th>
+                  <th scope="col">Tips and offers</th>
                   {list.data.emails_shown && <th scope="col">Owner email</th>}
                 </tr>
               </thead>
@@ -625,6 +655,7 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
                     <td>{GROUPS[r.group]}</td>
                     <td>{r.devices.map((x) => DEVICES[x]).join(", ") || "—"}</td>
                     <td>{r.last_active ? new Date(r.last_active).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>
+                    <td>{r.tips ? "Agreed" : "—"}</td>
                     {list.data.emails_shown && <td>{r.email ?? "—"}</td>}
                   </tr>
                 ))}

@@ -7455,6 +7455,8 @@ export interface components {
              * Format: date
              */
             signed_up: string;
+            /** Tips */
+            tips: boolean;
         };
         /** LogoImageOut */
         LogoImageOut: {
@@ -7612,7 +7614,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing";
+            metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing" | "tips.agreed";
             /** Rows */
             rows: components["schemas"]["ListRow"][];
         };
@@ -7637,6 +7639,7 @@ export interface components {
             retention: components["schemas"]["Cohort"][];
             /** Segments */
             segments: components["schemas"]["SegmentCount"][];
+            tips: components["schemas"]["TipsCount"];
         };
         /** MismatchOut */
         MismatchOut: {
@@ -10593,6 +10596,13 @@ export interface components {
             asked?: boolean | null;
             /** On */
             on: boolean;
+        };
+        /** TipsCount */
+        TipsCount: {
+            /** Agreed */
+            agreed: number;
+            /** By Source */
+            by_source: components["schemas"]["KeyCount"][];
         };
         /** TotalsOut */
         TotalsOut: {
@@ -19110,6 +19120,7 @@ export interface operations {
                 device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
                 market?: ("amazon" | "flipkart" | "meesho") | null;
                 cohort?: string | null;
+                tips?: ("yes" | "no") | null;
                 compare?: boolean;
             };
             header?: never;
@@ -19150,13 +19161,14 @@ export interface operations {
     metric_list_api_v1_staff_metrics_list_get: {
         parameters: {
             query: {
-                metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing";
+                metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing" | "tips.agreed";
                 start?: string | null;
                 end?: string | null;
                 group?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
                 device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
                 market?: ("amazon" | "flipkart" | "meesho") | null;
                 cohort?: string | null;
+                tips?: ("yes" | "no") | null;
             };
             header?: never;
             path?: never;
