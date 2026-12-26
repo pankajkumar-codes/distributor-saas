@@ -8,7 +8,7 @@ import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { useFormKey } from "../../kit/formKey";
 import { useSingleFlight } from "../../kit/singleFlight";
-import { Dialog } from "./Dialog";
+import { Dialog } from "../../kit/Dialog";
 import { useRecordPayment, useRemovePayment, type Payment, type PaymentIn } from "./usePayments";
 import { TEXT_MAX } from "../../kit/limits";
 

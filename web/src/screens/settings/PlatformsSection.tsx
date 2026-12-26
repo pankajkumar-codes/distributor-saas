@@ -6,8 +6,10 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { CheckboxGroup } from "../../kit/CheckboxGroup";
 import { PLATFORM_OPTIONS, type Channels } from "../onboarding/BusinessPage";
+import { placesText } from "./changeTexts";
 
 type ChannelsOut = components["schemas"]["ChannelsOut"];
 const pick = (c: ChannelsOut): Channels => ({ amazon: c.amazon, flipkart: c.flipkart, meesho: c.meesho, own_invoices: c.own_invoices });
@@ -22,6 +24,7 @@ export function PlatformsSection({ businessId, canEdit }: { businessId: string; 
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/channels", { params: { path: { business_id: businessId } } })),
   });
   const [edited, setEdited] = useState<Channels | null>(null);
+  const [asking, setAsking] = useState(false);
   const shown = edited ?? (saved.data ? pick(saved.data) : null);
   const save = useMutation<ChannelsOut, ApiError, Channels>({
     mutationFn: (body) => call(() => api.PUT("/api/v1/b/{business_id}/channels", { params: { path: { business_id: businessId } }, body })),
@@ -30,12 +33,13 @@ export function PlatformsSection({ businessId, canEdit }: { businessId: string; 
       void queryClient.invalidateQueries({ queryKey: ["b", businessId, "home"] }); // the checklist counts this answer
       setEdited(null);
     },
+    onSettled: () => setAsking(false),
   });
   const none = shown ? !Object.values(shown).some(Boolean) : false;
   const dirty = Boolean(shown && saved.data && !same(shown, pick(saved.data)));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (shown && dirty && !none) save.mutate(shown);
+    if (dirty && !none) setAsking(true);
   };
 
   return (
@@ -63,12 +67,15 @@ export function PlatformsSection({ businessId, canEdit }: { businessId: string; 
           {save.isSuccess && <Banner>Saved. Deadlines updated.</Banner>}
           {canEdit && (
             <div className="actions">
-              <Button type="submit" busy={save.isPending} disabled={!dirty || none}>
+              <Button type="submit" disabled={!dirty || none}>
                 Save where you sell
               </Button>
             </div>
           )}
         </form>
+      )}
+      {asking && shown && saved.data && (
+        <ConfirmChange text={placesText(pick(saved.data), shown)} busy={save.isPending} onConfirm={() => save.mutate(shown)} onBack={() => setAsking(false)} />
       )}
       </div>
     </section>

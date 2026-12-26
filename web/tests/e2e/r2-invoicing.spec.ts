@@ -41,6 +41,7 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await expect(page.getByRole("radio", { name: "Don't track stock" })).toBeChecked();
   await page.getByRole("radio", { name: "Track stock", exact: true }).check();
   await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Yes, turn on stock" }).click();
   await expect(page.getByText("Saved. Stock is on.", { exact: false })).toBeVisible();
 
   // A customer to sell to.

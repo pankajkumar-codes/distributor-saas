@@ -52,9 +52,11 @@ describe("email reminders setting", () => {
     open("owner", true);
     expect(await screen.findByRole("heading", { name: "On" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn off reminder emails" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, turn off reminders" }));
     expect(await screen.findByText(/Reminder emails are off/)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Off" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn on reminder emails" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, turn on reminders" }));
     expect(await screen.findByText("Reminder emails are on.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "On" })).toBeInTheDocument();
     const puts = server.sent.filter((s) => s.method === "PUT" && s.path === "/api/v1/me/due-reminders");

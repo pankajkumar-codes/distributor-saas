@@ -198,7 +198,7 @@ def staff_support_request(request_id: str, uow: MeUoW):
 
 
 @router.post("/support/requests/{request_id}/messages", response_model=StaffSupportThread,
-             responses=error_responses(404, 422))
+             responses=error_responses(404, 409, 422))
 def staff_reply_to_support_request(request_id: str, body: StaffReplyIn, uow: MeUoW):
     """Answer the customer: the request becomes answered, and the person who raised it gets an email with a link."""
     _staff(uow)

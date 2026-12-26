@@ -74,6 +74,7 @@ describe("invoice logo", () => {
 
     server.reply(`DELETE ${LOGO}`, lg(true));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, remove the logo" }));
     expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeInTheDocument();
     expect(server.sent.some((s) => s.method === "DELETE" && s.path === LOGO)).toBe(true);
   });

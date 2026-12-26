@@ -16,6 +16,7 @@ The category list lives in the web app (web/src/screens/help/supportCategories.t
 migration; the server keeps the code and the label the customer saw.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,6 +41,7 @@ MESSAGES_PER_DAY = 50
 SEE_ALL_ROLES = frozenset({"owner", "admin"})
 STATUSES = ("open", "answered", "closed")
 DELETED_LOGIN_DOMAIN = "@deleted.invalid"
+CATEGORY_CODE = re.compile(r"[a-z][a-z_]{1,39}", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ def _row(r) -> Request:
 def create(uow: UnitOfWork, *, category: str, category_label: str, subject: str, body: str) -> tuple[Request, list[Message]]:
     me = uow.principal.user_id
     category = (category or "").strip()
-    if not category or len(category) > 40 or not category.replace("_", "").isalpha() or not category.islower():
+    if not CATEGORY_CODE.fullmatch(category):  # the database's own check, so a bad code is a 422, never a 500
         raise Invalid("category_invalid", "choose what the problem is about", field="category")
     label = _text(category_label, "category_label", 80)
     subject = _text(subject, "subject", SUBJECT_MAX)
@@ -217,11 +219,15 @@ def for_staff(tx: Session, rid: uuid.UUID):
 
 def staff_reply(uow: UnitOfWork, rid: uuid.UUID, message_id: uuid.UUID, body: str):
     body = _text(body, "message", BODY_MAX)
-    ok = uow.tx.execute(text("select identity.support_reply_as_staff(:id, :m, :body)"),
-                        {"id": rid, "m": message_id, "body": body}).scalar()
-    if not ok:
+    outcome = uow.tx.execute(text("select identity.support_reply_as_staff(:id, :m, :body)"),
+                             {"id": rid, "m": message_id, "body": body}).scalar()
+    if outcome is None:
         raise Deny("not_found")
+    if outcome == "taken":
+        raise Conflict("message_id_taken", "this message_id belongs to another request; choose a new one")
     req, msgs = for_staff(uow.tx, rid)
+    if outcome == "repeat":  # a retry: the message is already there and its email already went
+        return req, msgs
     # A login that was deleted (auth_delete_my_login) keeps a placeholder address that must never be mailed.
     if req.requester_email and not req.requester_email.endswith(DELETED_LOGIN_DOMAIN):
         send_after_commit(uow, mailer(), "support_request_answered", req.requester_email, {

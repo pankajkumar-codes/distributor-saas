@@ -10,6 +10,7 @@ import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
@@ -19,6 +20,7 @@ import { PictureChoice } from "./PictureChoice";
 import type { Ready } from "./signatureImage";
 import { pictureProblem } from "../../kit/limits";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { removePictureText } from "./changeTexts";
 import { FilePicker } from "../../kit/FilePicker";
 
 type LogoOut = components["schemas"]["LogoOut"];
@@ -61,9 +63,11 @@ export function LogoPage() {
       call(() => api.PUT("/api/v1/b/{business_id}/logo", { params: { path: { business_id: businessId } }, body: { image } })),
     onSuccess: done,
   });
+  const [asking, setAsking] = useState(false); // Remove asks first
   const remove = useMutation<LogoOut, ApiError, void>({
     mutationFn: () => call(() => api.DELETE("/api/v1/b/{business_id}/logo", { params: { path: { business_id: businessId } } })),
     onSuccess: done,
+    onSettled: () => setAsking(false),
   });
 
   if (businesses.isPending || (member && logo.isPending)) {
@@ -127,7 +131,7 @@ export function LogoPage() {
                   <Button type="button" variant="secondary" onClick={() => setReplacing(true)}>
                     Replace
                   </Button>
-                  <Button type="button" variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
+                  <Button type="button" variant="danger" onClick={() => setAsking(true)}>
                     Remove
                   </Button>
                 </div>
@@ -175,6 +179,9 @@ export function LogoPage() {
               </div>
             </div>
           </section>
+        )}
+        {asking && (
+          <ConfirmChange text={removePictureText("logo")} busy={remove.isPending} onConfirm={() => remove.mutate()} onBack={() => setAsking(false)} />
         )}
       </main>
     </>

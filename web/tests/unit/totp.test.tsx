@@ -78,6 +78,7 @@ describe("Settings › Two-step sign-in", () => {
     open("/b/b-1/settings/security");
     expect(await screen.findByText(/We recommend turning this on/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn on two-step sign-in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it up" }));
     expect(await screen.findByRole("img", { name: "QR code for your authenticator app" })).toHaveAttribute(
       "src",
       expect.stringMatching(/^data:image\/svg\+xml/),
@@ -109,6 +110,7 @@ describe("Settings › Two-step sign-in", () => {
       server.reply(SETUP, { status: 200, body: { secret: SECRET } });
       open("/b/b-1/settings/security");
       fireEvent.click(await screen.findByRole("button", { name: "Turn on two-step sign-in" }));
+      fireEvent.click(screen.getByRole("button", { name: "Yes, set it up" }));
       await screen.findByText(grouped(SECRET));
       expect(screen.queryByText(/TWO-STEP CODE printed in the terminal/) !== null).toBe(demo === "1");
       cleanup();
@@ -136,6 +138,7 @@ describe("Settings › Two-step sign-in", () => {
     // The 20 s limit is AbortSignal.timeout(20_000): here it runs out at once.
     vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort(new DOMException("slow", "TimeoutError")));
     fireEvent.click(turnOn);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, set it up" }));
     expect(await screen.findByText(/We couldn't reach the server/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Turn on two-step sign-in" })).toBeEnabled());
     globalThis.fetch = real;

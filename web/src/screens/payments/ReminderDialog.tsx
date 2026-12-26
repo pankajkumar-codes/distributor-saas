@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
-import { Dialog } from "./Dialog";
+import { Dialog } from "../../kit/Dialog";
 import { reminderText, whatsappLink, whatsappNumber, type ReminderInvoice } from "./reminder";
 import { TEXT_MAX } from "../../kit/limits";
 

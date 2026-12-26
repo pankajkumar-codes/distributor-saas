@@ -10,10 +10,12 @@ import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Field } from "../../kit/Field";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { supportAccessText } from "./changeTexts";
 import { NoAccess } from "../../kit/NoAccess";
 import { Loading } from "../../kit/Loading";
 
@@ -59,6 +61,7 @@ export function SupportPage() {
   });
   const [reason, setReason] = useState("");
   const [said, setSaid] = useState("");
+  const [asking, setAsking] = useState<"give" | "end" | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey });
 
   const give = useMutation<Grant, ApiError, string>({
@@ -74,6 +77,7 @@ export function SupportPage() {
       setSaid(`Support can view your business until ${formatDateTimeIst(g.expires_at)}. This is in your audit log.`);
       refresh();
     },
+    onSettled: () => setAsking(null),
   });
   const revoke = useMutation<Grant, ApiError, string>({
     mutationFn: (grantId) =>
@@ -90,6 +94,7 @@ export function SupportPage() {
     onError: (e) => {
       if (e.status === 409) refresh();
     },
+    onSettled: () => setAsking(null),
   });
 
   if (businesses.isPending) {
@@ -115,6 +120,9 @@ export function SupportPage() {
   const past = list.filter((g) => g.status !== "active");
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setAsking("give");
+  };
+  const giveNow = () => {
     setSaid("");
     revoke.reset();
     give.mutate(reason);
@@ -164,7 +172,7 @@ export function SupportPage() {
             </p>
             <p>{auditLink}</p>
             {isOwner && (
-              <Button type="button" busy={revoke.isPending} onClick={() => endNow(active.id)}>
+              <Button type="button" onClick={() => setAsking("end")}>
                 End access now
               </Button>
             )}
@@ -188,12 +196,19 @@ export function SupportPage() {
                   Support can see your data but can't change anything or file returns, and they never see your password.
                   Access ends on its own; you can end it sooner.
                 </p>
-                <Button type="submit" busy={give.isPending}>
+                <Button type="submit">
                   Give support read-only access
                 </Button>
               </form>
             )}
           </section>
+        )}
+
+        {asking === "give" && !active && (
+          <ConfirmChange text={supportAccessText(true)} busy={give.isPending} onConfirm={giveNow} onBack={() => setAsking(null)} />
+        )}
+        {asking === "end" && active && (
+          <ConfirmChange text={supportAccessText(false)} busy={revoke.isPending} onConfirm={() => endNow(active.id)} onBack={() => setAsking(null)} />
         )}
 
         {grants.data && past.length > 0 && (

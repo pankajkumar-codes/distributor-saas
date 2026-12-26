@@ -35,6 +35,7 @@ describe("stock setting", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Track stock" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, turn on stock" }));
     expect(await screen.findByText(/Saved\. Stock is on\. Open each product and enter its opening stock\./)).toBeInTheDocument();
     expect(screen.getByText(/Stock has been on since 25 Dec 2026/)).toBeInTheDocument();
     expect(server.sent.filter((s) => s.method === "PATCH").map((s) => s.body)).toEqual([{ stock_tracking: true }]);

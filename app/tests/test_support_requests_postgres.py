@@ -125,6 +125,8 @@ def test_support_viewing_under_a_grant_sees_no_requests(pg, mail):
 def test_bad_input_is_refused(pg, mail):
     b = new_business(pg, "alice")
     assert raise_one(pg, b, category="Not A Code").status_code == 422
+    for code in ("café", "ınvoices", "_x", "x"):  # non-ASCII lowercase letters too: the database check takes a-z only
+        assert raise_one(pg, b, category=code).status_code == 422, code
     assert raise_one(pg, b, subject="   ").status_code == 422
     assert raise_one(pg, b, message="x" * 4001).status_code == 422
     assert pg.client.get(base(b) + "?status=pending", headers=H("alice")).status_code == 422
@@ -160,7 +162,12 @@ def test_staff_inbox_reply_and_status(pg, mail):
     assert r.json()["request"]["status"] == "answered"
     assert [m["author"] for m in r.json()["messages"]] == ["customer", "staff"]
     answered = [p for t, to, p in mail.sent if t == "support_request_answered"]
-    assert answered and answered[0]["link"].endswith(f"/b/{b}/help/requests/{rid}")
+    assert len(answered) == 1, "a retried reply sends no second email"
+    assert answered[0]["link"].endswith(f"/b/{b}/help/requests/{rid}")
+    other = raise_one(pg, b, subject="Another").json()["request"]["id"]
+    taken = pg.client.post(f"/api/v1/support/requests/{other}/messages", json={"message_id": mid, "message": "x"},
+                           headers=H(SAM))
+    assert taken.status_code == 409 and taken.json()["error"]["code"] == "message_id_taken"
 
     seen = pg.client.get(f"{base(b)}/{rid}", headers=H("alice")).json()
     assert seen["request"]["status"] == "answered" and seen["request"]["last_author"] == "staff"

@@ -355,6 +355,7 @@ describe("where you sell", () => {
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Own sales invoices" }));
     fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, save this" }));
     expect(await screen.findByText("Saved. Deadlines updated.")).toBeInTheDocument();
     const put = server.sent.find((s) => s.path === CH && s.method === "PUT");
     expect(put?.body).toEqual({ amazon: true, flipkart: false, meesho: false, own_invoices: true });
@@ -381,6 +382,7 @@ describe("where you sell", () => {
     await ready();
     fireEvent.click(screen.getByRole("checkbox", { name: "Meesho" }));
     fireEvent.click(screen.getByRole("button", { name: "Save where you sell" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, save this" }));
     await vi.waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("checkbox", { name: "Meesho" })).toBeChecked();
   });

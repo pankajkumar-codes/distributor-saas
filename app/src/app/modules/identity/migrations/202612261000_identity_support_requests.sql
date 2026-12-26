@@ -127,29 +127,33 @@ language sql stable security definer set search_path = pg_catalog, identity, pg_
 $$;
 
 -- A staff reply: the message, and the request becomes answered (a reply to a closed request reopens it as answered).
--- Returns false when the caller is not support or the request does not exist. p_message_id makes a retry a no-op.
-create function identity.support_reply_as_staff(p_id uuid, p_message_id uuid, p_body text) returns boolean
+-- Returns null when the caller is not support or the request does not exist; 'added' for a new message; 'repeat' when
+-- p_message_id is already this request's message (a retry: nothing changes and no email goes again); 'taken' when that
+-- id belongs to another request.
+create function identity.support_reply_as_staff(p_id uuid, p_message_id uuid, p_body text) returns text
 language plpgsql volatile security definer set search_path = pg_catalog, identity, pg_temp as $$
 declare
     me uuid := identity.auth_support_caller();
     b uuid;
+    other uuid;
 begin
     if me is null then
-        return false;
+        return null;
     end if;
     select r.business_id into b from identity.support_requests r where r.id = p_id for update;
     if b is null then
-        return false;
+        return null;
     end if;
-    if exists (select 1 from identity.support_request_messages where id = p_message_id) then
-        return true;
+    select m.request_id into other from identity.support_request_messages m where m.id = p_message_id;
+    if other is not null then
+        return case when other = p_id then 'repeat' else 'taken' end;
     end if;
     insert into identity.support_request_messages (id, request_id, business_id, author, author_user_id, body)
     values (p_message_id, p_id, b, 'staff', me, p_body);
     update identity.support_requests
        set status = 'answered', closed_at = null, last_message_at = now(), last_author = 'staff'
      where id = p_id;
-    return true;
+    return 'added';
 end $$;
 
 -- Staff set a status (open, answered, closed). False when not support or no such request.
