@@ -450,6 +450,42 @@ it("doesn't retry a refusal", async () => {
   expect(server.paths().filter((p) => p === HOME)).toHaveLength(1);
 });
 
+describe("the one question about tips and offers (#839)", () => {
+  const SET = "PUT /api/v1/me/tips";
+  const ask = "Want GST tips, new features and offers by email?";
+
+  it.each([
+    ["Yes, email me", true, "Thank you. Tips and offers are on."],
+    ["No thanks", false, "OK. We won't ask you again."],
+  ])("takes %s, goes away and says what happened", async (label, on, says) => {
+    server.reply(HOME, home({ ask_tips: true }), home());
+    server.reply(SET, { status: 204 });
+    open();
+    const list = await screen.findByRole("region", { name: "Needs your attention" });
+    await within(list).findByText(ask);
+    expect(within(list).getByText("Nothing needs your attention right now.")).toBeInTheDocument(); // a question, not a task
+    fireEvent.click(within(list).getByRole("button", { name: label }));
+    expect(within(list).queryByText(ask)).toBeNull();
+    expect(await within(list).findByText(says)).toBeInTheDocument();
+    expect(server.sent.find((s) => s.path === "/api/v1/me/tips")?.body).toEqual({ on, asked: true });
+  });
+
+  it("isn't asked unless the server says so", async () => {
+    server.reply(HOME, home());
+    open();
+    await within(await screen.findByRole("region", { name: "Needs your attention" })).findByText(/Nothing needs your attention/);
+    expect(screen.queryByText(ask)).toBeNull();
+  });
+
+  it("says so when the answer wasn't saved", async () => {
+    server.reply(HOME, home({ ask_tips: true }), home({ ask_tips: true }));
+    server.reply(SET, { status: 500, body: "" });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "No thanks" }));
+    expect(await screen.findByText(/Your answer wasn't saved/)).toBeInTheDocument();
+  });
+});
+
 describe("Two-step sign-in prompt (security audit item 10)", () => {
   const ME_USER = "/api/v1/me";
   const user = (over: Record<string, unknown> = {}) => ({

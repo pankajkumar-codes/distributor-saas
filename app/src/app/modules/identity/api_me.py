@@ -140,6 +140,7 @@ class DueRemindersBody(BaseModel):
 
 class TipsBody(BaseModel):
     on: bool
+    asked: bool | None = None  # true: the answer to the one question on Home (#839), not the switch in Settings
 
 
 class TotpSecretOut(BaseModel):
@@ -209,7 +210,7 @@ def set_due_reminders(body: DueRemindersBody, uow: MeUoW) -> None:
 @router.put("/me/tips", status_code=204, responses=error_responses(403))
 def set_tips(body: TipsBody, uow: MeUoW) -> None:
     """Tips and offers by email on or off for the caller (#833). 403 for a company account."""
-    consent.set_tips(uow, body.on)
+    consent.set_tips(uow, body.on, asked=body.asked is True)
 
 
 @router.post("/me/password", status_code=204, responses=error_responses(401, 422, 429))

@@ -8034,6 +8034,11 @@
       },
       "HomeOut": {
         "properties": {
+          "ask_tips": {
+            "default": false,
+            "title": "Ask Tips",
+            "type": "boolean"
+          },
           "attention": {
             "items": {
               "additionalProperties": true,
@@ -17958,6 +17963,17 @@
       },
       "TipsBody": {
         "properties": {
+          "asked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked"
+          },
           "on": {
             "title": "On",
             "type": "boolean"

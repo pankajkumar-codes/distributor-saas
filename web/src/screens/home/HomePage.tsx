@@ -6,6 +6,7 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { canCreateDocuments, canLockReturns, canViewReturns, canViewUploads, isSupport } from "../../auth/roles";
+import { TIPS_ASK, TIPS_ASK_NOTE } from "../../consent";
 import { FEATURES } from "../../features";
 import { TOTP_PROMPTED, useMe } from "../../auth/useMe";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
@@ -257,6 +258,16 @@ function BusinessHome() {
     mutationFn: () => call(() => api.POST("/api/v1/me/totp-nudge/dismiss")),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["me"] }),
   });
+  // Asked once about tips and offers (#839). It goes away at once; the server's record keeps it away for good. If the
+  // answer didn't get through, the question comes back on the next visit.
+  const [tipsAnswered, setTipsAnswered] = useState(false);
+  const answerTips = useMutation<unknown, ApiError, boolean>({
+    mutationFn: (on) => call(() => api.PUT("/api/v1/me/tips", { body: { on, asked: true } })),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
+      return queryClient.invalidateQueries({ queryKey: ["b", businessId, "home"], exact: true });
+    },
+  });
   // Warnings from creating the business, handed over by /onboarding/business; gone on reload.
   const state = useLocation().state as { warnings?: unknown } | null;
   const warnings = Array.isArray(state?.warnings) ? state.warnings.filter((w): w is string => typeof w === "string") : [];
@@ -363,6 +374,39 @@ function BusinessHome() {
             Not now
           </Button>
         </div>
+      )}
+      {data?.ask_tips && !tipsAnswered && (
+        <div className="issue tips-ask">
+          <span className="ic" aria-hidden="true">
+            ?
+          </span>
+          <div className="tx">
+            <b>{TIPS_ASK}</b> <span>{TIPS_ASK_NOTE}</span>
+          </div>
+          {([[true, "Yes, email me"], [false, "No thanks"]] as const).map(([on, label]) => (
+            <Button
+              key={label}
+              variant="secondary"
+              className="btn-sm"
+              onClick={() => {
+                setTipsAnswered(true);
+                answerTips.mutate(on);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {answerTips.isSuccess && (
+        <p className="hint pad" role="status">
+          {answerTips.variables ? "Thank you. Tips and offers are on." : "OK. We won't ask you again."}
+        </p>
+      )}
+      {answerTips.isError && (
+        <p className="hint pad" role="status">
+          Your answer wasn't saved. You can turn tips and offers on or off in Settings.
+        </p>
       )}
     </div>
   );
