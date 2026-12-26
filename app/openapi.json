@@ -3921,6 +3921,7 @@
               {
                 "enum": [
                   "invoices",
+                  "gst",
                   "both",
                   "not_set_up",
                   "no_business"
@@ -8869,6 +8870,7 @@
           "kind": {
             "enum": [
               "invoices",
+              "gst",
               "both",
               "not_set_up",
               "no_business"
@@ -32809,6 +32811,7 @@
                 {
                   "enum": [
                     "invoices",
+                    "gst",
                     "both",
                     "not_set_up",
                     "no_business"

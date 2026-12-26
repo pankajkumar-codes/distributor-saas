@@ -5537,7 +5537,7 @@ export interface components {
             /** Emails */
             emails: string[];
             /** Kind */
-            kind: ("invoices" | "both" | "not_set_up" | "no_business") | null;
+            kind: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
         };
         /** CustomerIn */
         CustomerIn: {
@@ -7213,7 +7213,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "invoices" | "both" | "not_set_up" | "no_business";
+            kind: "invoices" | "gst" | "both" | "not_set_up" | "no_business";
             /** People */
             people: number;
         };
@@ -18638,7 +18638,7 @@ export interface operations {
     customer_emails_api_v1_staff_customers_emails_get: {
         parameters: {
             query?: {
-                kind?: ("invoices" | "both" | "not_set_up" | "no_business") | null;
+                kind?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
             };
             header?: never;
             path?: never;

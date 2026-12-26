@@ -17,10 +17,11 @@ type Emails = components["schemas"]["CustomerEmails"];
 const KINDS: Record<Kind, { label: string; hint: string }> = {
   both: { label: "Invoices and GST returns", hint: "Bring sales reports or outside invoices too" },
   invoices: { label: "Invoices only", hint: "Don't sell anywhere they bring reports from" },
+  gst: { label: "GST returns only", hint: "Invoicing is turned off" },
   not_set_up: { label: "Setup not finished", hint: "Have a business but haven't said where they sell" },
   no_business: { label: "Signed up, no business yet", hint: "Stopped after creating a login" },
 };
-const ORDER: Kind[] = ["both", "invoices", "not_set_up", "no_business"];
+const ORDER: Kind[] = ["both", "invoices", "gst", "not_set_up", "no_business"];
 
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 

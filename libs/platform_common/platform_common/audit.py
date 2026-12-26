@@ -67,6 +67,9 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "staff.invite_cancelled": frozenset(),
     "staff.role_changed": frozenset({"from", "to"}),
     "staff.removed": frozenset(),
+    # Support requests answered by the team (D-188): the target is the request; never the message or the subject.
+    "staff.request_replied": frozenset({"message_id"}),
+    "staff.request_status_changed": frozenset({"from", "to"}),
     # The audit log's CSV export logs itself with its filters (LLD-2 §7 [D, RM42-11]).
     "audit.export": frozenset({"kind", "actor", "from", "to"}),
     # "Download all your data" (issue #699): who asked and when is the row itself; no figures.

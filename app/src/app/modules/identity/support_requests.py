@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.business import interface as business
+from platform_common import audit
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.mail_templates import SUPPORT_EMAIL, origin
@@ -107,13 +108,15 @@ def create(uow: UnitOfWork, *, category: str, category_label: str, subject: str,
         raise Conflict("too_many_requests", "you have sent many requests today; add to an open one instead")
     rid = uuid7()
     b = uow.principal.business_id
+    name = business.display_name(uow.tx)  # kept on the request: staff can't read it across businesses
     uow.tx.execute(
-        text("insert into identity.support_requests (id, business_id, created_by, category, category_label, subject)"
-             " values (:id, :b, :me, :c, :l, :s)"),
-        {"id": rid, "b": b, "me": me, "c": category, "l": label, "s": subject})
+        text("insert into identity.support_requests"
+             " (id, business_id, business_name, created_by, category, category_label, subject)"
+             " values (:id, :b, :n, :me, :c, :l, :s)"),
+        {"id": rid, "b": b, "n": name or None, "me": me, "c": category, "l": label, "s": subject})
     _insert_message(uow.tx, rid, b, me, body)
     send_after_commit(uow, mailer(), "support_request_new_support", SUPPORT_EMAIL, {
-        "business_name": _one_line(business.display_name(uow.tx) or "A business"),
+        "business_name": _one_line(name or "A business"),
         "requester_email": _own_email(uow.tx) or "unknown",
         "category": _one_line(label), "subject": _one_line(subject), "message": _one_line(body),
         "request_id": str(rid)})
@@ -228,6 +231,8 @@ def staff_reply(uow: UnitOfWork, rid: uuid.UUID, message_id: uuid.UUID, body: st
     req, msgs = for_staff(uow.tx, rid)
     if outcome == "repeat":  # a retry: the message is already there and its email already went
         return req, msgs
+    # On the staff member's own log: the customer sees "Kartaa support", never who.
+    audit.record(uow, "staff.request_replied", "support_request", rid, data={"message_id": str(message_id)}, user_level=True)
     # A login that was deleted (auth_delete_my_login) keeps a placeholder address that must never be mailed.
     if req.requester_email and not req.requester_email.endswith(DELETED_LOGIN_DOMAIN):
         send_after_commit(uow, mailer(), "support_request_answered", req.requester_email, {
@@ -236,9 +241,13 @@ def staff_reply(uow: UnitOfWork, rid: uuid.UUID, message_id: uuid.UUID, body: st
     return req, msgs
 
 
-def staff_set_status(tx: Session, rid: uuid.UUID, status: str):
+def staff_set_status(uow: UnitOfWork, rid: uuid.UUID, status: str):
     if status not in STATUSES:
         raise Invalid("status_invalid", "open, answered or closed", field="status")
-    if not tx.execute(text("select identity.support_set_status_as_staff(:id, :st)"), {"id": rid, "st": status}).scalar():
-        raise Deny("not_found")
-    return for_staff(tx, rid)
+    was = for_staff(uow.tx, rid)[0].status
+    if was != status:
+        if not uow.tx.execute(text("select identity.support_set_status_as_staff(:id, :st)"), {"id": rid, "st": status}).scalar():
+            raise Deny("not_found")
+        audit.record(uow, "staff.request_status_changed", "support_request", rid, data={"from": was, "to": status},
+                     user_level=True)
+    return for_staff(uow.tx, rid)
