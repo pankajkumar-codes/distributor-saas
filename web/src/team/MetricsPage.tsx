@@ -358,7 +358,7 @@ function ListDialog({ metric, label, q, onClose }: { metric: Metric; label: stri
               <tbody>
                 {list.data.rows.map((r, i) => (
                   <tr key={i}>
-                    <th scope="row">{r.business_name ?? <span className="hint">No business yet</span>}</th>
+                    <td>{r.business_name ?? <span className="hint">No business yet</span>}</td>
                     <td>{dateLabel(r.signed_up)}</td>
                     <td>{GROUPS[r.group]}</td>
                     <td>{r.devices.map((x) => DEVICES[x]).join(", ") || "—"}</td>
