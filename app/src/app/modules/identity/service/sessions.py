@@ -71,9 +71,19 @@ def verified_claims(token: str, idp: AuthProvider, *, allow_expired: bool = Fals
 
 
 def refresh(
-    refresh_token: str | None, ip: str, request_id: str, idp: AuthProvider, today: date, *, background: bool
+    refresh_token: str | None,
+    ip: str,
+    request_id: str,
+    idp: AuthProvider,
+    today: date,
+    *,
+    background: bool,
+    usage: tuple[str, str] | None = None,
 ) -> AuthResult:
-    """§5.5. Raises Deny("session_invalid") or RateLimited."""
+    """§5.5. Raises Deny("session_invalid") or RateLimited.
+
+    `usage` is (channel, os) from service/usage.py. A foreground refresh the session check accepts notes it for this
+    month (#808); a background poll notes nothing."""
     per_ip = limits.read(("auth.refresh_per_ip_per_hour",), today, request_id)["auth.refresh_per_ip_per_hour"]
     rate.hit(rate.bucket("refresh:ip", ip), per_ip, HOUR)
     if not refresh_token:
@@ -93,9 +103,24 @@ def refresh(
             text("select deny from identity.auth_resolve(:kind, :value, :sub, null, :touch)"),
             {"kind": key[0], "value": key[1], "sub": sub, "touch": not background},
         ).first()
+        if row is not None and row.deny is None and usage is not None and not background:
+            note_usage(uow, key, sub, usage, request_id)
     if row is None or row.deny is not None:
         _refuse(refresh_token, idp, request_id)
     return tokens
+
+
+def note_usage(uow, key: tuple[str, str], sub: str, usage: tuple[str, str], request_id: str) -> None:
+    """The monthly usage row (#808), in a savepoint: a failure here is logged and rolled back to the savepoint, and
+    never fails the refresh or signs anyone out."""
+    try:
+        with uow.tx.begin_nested():
+            uow.tx.execute(
+                text("select identity.auth_note_usage(:kind, :value, :sub, :channel, :os)"),
+                {"kind": key[0], "value": key[1], "sub": sub, "channel": usage[0], "os": usage[1]},
+            )
+    except Exception:  # statistics only: the session check already decided
+        log.exception("note_usage failed", extra={"request_id": request_id})
 
 
 def _refuse(refresh_token: str, idp: AuthProvider, request_id: str) -> NoReturn:

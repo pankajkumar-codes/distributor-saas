@@ -35,7 +35,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh */
+        /**
+         * Refresh
+         * @description `via` says how the web app is running, for the monthly usage counts (#808); the device group is read from the
+         *     User-Agent, which is not stored. An unknown `via` counts as a browser rather than failing the refresh.
+         */
         post: operations["refresh_api_v1_auth_refresh_post"];
         delete?: never;
         options?: never;
@@ -9960,7 +9964,9 @@ export interface operations {
     };
     refresh_api_v1_auth_refresh_post: {
         parameters: {
-            query?: never;
+            query?: {
+                via?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9983,6 +9989,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
