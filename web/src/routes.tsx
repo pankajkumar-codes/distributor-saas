@@ -24,6 +24,7 @@ import { UploadsPage } from "./screens/uploads/UploadsPage";
 import { HeldRowsPage } from "./screens/uploads/HeldRowsPage";
 import { CrosscheckPage } from "./screens/uploads/CrosscheckPage";
 import { HelpPage } from "./screens/help/HelpPage";
+import { NewSupportRequestPage, SupportRequestPage, SupportRequestsPage } from "./screens/help/SupportRequests";
 import { LegalPage } from "./screens/legal/LegalPage";
 import { HomePage } from "./screens/home/HomePage";
 import { BusinessPage } from "./screens/onboarding/BusinessPage";
@@ -76,6 +77,10 @@ export const routes: RouteObject[] = [
   { path: "/businesses", element: <PageTitle title="Your businesses"><RequireAuth><BusinessesPage /></RequireAuth></PageTitle> },
   { path: "/clients", element: <PageTitle title="Clients"><RequireAuth><ClientsPage /></RequireAuth></PageTitle> }, // D-135, off until the switch is on
   { path: "/b/:businessId/help", element: <PageTitle title="Help"><RequireAuth><HelpPage /></RequireAuth></PageTitle> },
+  // #812: support requests, raised and followed inside Kartaa
+  { path: "/b/:businessId/help/requests", element: <PageTitle title="Your support requests"><RequireAuth><SupportRequestsPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/help/requests/new", element: <PageTitle title="Get help with a problem"><RequireAuth><NewSupportRequestPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/help/requests/:requestId", element: <PageTitle title="Support request"><RequireAuth><SupportRequestPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/home", element: <PageTitle title="Home"><RequireAuth><HomePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/filing", element: <PageTitle title="Your GST filing"><RequireAuth><FilingHomePage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/annual-returns", element: <PageTitle title="Annual return (GSTR-9)"><RequireAuth><AnnualReturnsPage /></RequireAuth></PageTitle> }, // #706, off until the switch is on

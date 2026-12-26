@@ -271,6 +271,47 @@ _TEMPLATES: dict[str, _Email] = {
         note="Sent to Kartaa support only.",
         reason="You got this email because it is the Kartaa support address.",
     ),
+    # Support requests raised inside Kartaa (#812). To support@ until the team's own screens are live, so none is
+    # lost; they name no internal address. The message is the customer's own words, flattened to one line.
+    "support_request_new_support": _Email(
+        subject="Support request: $category from $business_name",
+        preheader="$subject",
+        heading="A new support request",
+        intro=(
+            "Business: $business_name.",
+            "From: $requester_email.",
+            "Problem: $category.",
+            "Subject: $subject",
+            "Message: $message",
+            "Request ID: $request_id.",
+        ),
+        note="Sent to Kartaa support only. Reply to the customer from Kartaa so the reply shows in their app.",
+        reason="You got this email because it is the Kartaa support address.",
+    ),
+    "support_request_reply_support": _Email(
+        subject="Customer replied: $subject",
+        preheader="$business_name added to their support request.",
+        heading="A customer replied to a support request",
+        intro=(
+            "Business: $business_name.",
+            "From: $requester_email.",
+            "Subject: $subject",
+            "Message: $message",
+            "Request ID: $request_id.",
+        ),
+        note="Sent to Kartaa support only. Reply to the customer from Kartaa so the reply shows in their app.",
+        reason="You got this email because it is the Kartaa support address.",
+    ),
+    # To the person who raised the request, when support answers it in Kartaa. The reply itself stays in the app.
+    "support_request_answered": _Email(
+        subject="Kartaa support replied: $subject",
+        preheader="Open Kartaa to read the reply to your request.",
+        heading="We replied to your request",
+        intro=("Kartaa support replied to your request \"$subject\" for $business_name.",),
+        button=("Read the reply", "$link"),
+        note="Reply in Kartaa, on the same request, if you need more help.",
+        reason="You got this email because you asked Kartaa support for help.",
+    ),
     # Part 3 (issue #699): 7 days before the erase, and once it is done.
     "closure_reminder": _Email(
         subject="7 days left: $business_name will be erased on $erase_on",

@@ -40,6 +40,15 @@ PARAMS = {
     "support_access_given": {"business_name": "Vashi Essentials", "given_by": "asha@vashi.example.in",
                              "until": "27-12-2026, 15:04", "reason": "The return looks wrong"},
     "staff_invite": {"role_label": "Marketing", "days": "7", "link": "https://team.example.in/setup"},
+    # issue #812: support requests raised inside Kartaa
+    "support_request_new_support": {"business_name": "Vashi Essentials", "requester_email": "asha@vashi.example.in",
+                                    "category": "Creating or sending an invoice", "subject": "Finalise fails",
+                                    "message": "The Finalise button shows an error.", "request_id": "0190-abc"},
+    "support_request_reply_support": {"business_name": "Vashi Essentials", "requester_email": "asha@vashi.example.in",
+                                      "subject": "Finalise fails", "message": "Still failing.",
+                                      "request_id": "0190-abc"},
+    "support_request_answered": {"subject": "Finalise fails", "business_name": "Vashi Essentials",
+                                 "link": "https://app.example.in/b/x/help/requests/0190-abc"},
 }
 CODE_TEMPLATES = sorted(t for t, p in PARAMS.items() if "code" in p)
 

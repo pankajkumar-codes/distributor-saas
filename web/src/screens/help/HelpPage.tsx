@@ -34,7 +34,7 @@ export function SupportLine() {
   return <p className="help-unset">The support address is not set yet. It will be shown here before Kartaa opens to customers.</p>;
 }
 
-function Body({ base }: { base: string | null }) {
+function Body({ base, canAsk = false }: { base: string | null; canAsk?: boolean }) {
   const features = useFeatures();
   const groups = visibleGroups(features);
   const go = (l?: HelpLink) =>
@@ -51,6 +51,7 @@ function Body({ base }: { base: string | null }) {
         <a href="#filing-day">How filing day works</a>
         <a href="#questions">Common questions</a>
         <a href="#contact">Contact support</a>
+        {canAsk && base && <Link to={`${base}/help/requests/new`}>Get help with a problem</Link>}
       </nav>
 
       <section className="panel" aria-labelledby="filing-day">
@@ -95,6 +96,15 @@ function Body({ base }: { base: string | null }) {
           <h2 id="contact">Contact support</h2>
         </div>
         <div className="pad">
+          {canAsk && base && (
+            // #812: raise a request inside Kartaa and follow its status and our reply here.
+            <div className="help-ask">
+              <Link className="btn btn-primary" to={`${base}/help/requests/new`}>
+                Get help with a problem
+              </Link>
+              <Link to={`${base}/help/requests`}>Your support requests</Link>
+            </div>
+          )}
           <SupportLine />
         </div>
       </section>
@@ -136,7 +146,7 @@ function BusinessHelp({ businessId }: { businessId: string }) {
       ) : (
         // The switches arrive with the business list, so the answers are chosen once it has loaded (or failed: all off).
         <main className="page">
-          <Body base={mine ? `/b/${businessId}` : null} />
+          <Body base={mine ? `/b/${businessId}` : null} canAsk={Boolean(mine && mine.role !== "support")} />
         </main>
       )}
     </>
