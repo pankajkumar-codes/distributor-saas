@@ -363,7 +363,7 @@ export function ImportPage() {
           <>
             <Banner>
               Imported: {n("applied")} applied, {n("skipped")} skipped, {n("stale")} not applied because the product or the GST rate list changed after the
-              preview. New GST rates are marked not confirmed until you confirm them with your CA.
+              preview. New GST rates show in each product's GST rate history as added from a file.
             </Banner>
             {n("stale") > 0 && <p>To bring in the rows that weren't applied, upload the file again for a fresh preview.</p>}
             {table}

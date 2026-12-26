@@ -2136,40 +2136,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm Rate */
-        post: operations["confirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/unconfirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Unconfirm Rate */
-        post: operations["unconfirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__unconfirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/void": {
         parameters: {
             query?: never;
@@ -5346,20 +5312,6 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
-        /** Confirmation */
-        Confirmation: {
-            /** At */
-            at: string;
-            /** By */
-            by: string;
-            /** Note */
-            note: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "confirmed" | "unconfirmed";
-        };
         /** ConfirmedOut */
         ConfirmedOut: {
             /** Accepted Changes */
@@ -7593,11 +7545,6 @@ export interface components {
             /** Pdf Held Rows */
             pdf_held_rows: number;
         };
-        /** NoteIn */
-        NoteIn: {
-            /** Note */
-            note?: string | null;
-        };
         /** NoteOut */
         NoteOut: {
             /** Code */
@@ -8592,8 +8539,6 @@ export interface components {
             no_hsn: number;
             /** Price Needed */
             price_needed: number;
-            /** Rate Unconfirmed */
-            rate_unconfirmed: number;
         };
         /** ProductDetailOut */
         ProductDetailOut: {
@@ -9348,8 +9293,6 @@ export interface components {
         };
         /** RateOnOut */
         RateOnOut: {
-            /** Confirmed */
-            confirmed: boolean;
             /** Rate */
             rate: string;
             /** Rate Id */
@@ -9362,11 +9305,20 @@ export interface components {
         };
         /** RateOut */
         RateOut: {
-            confirmation: components["schemas"]["Confirmation"] | null;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
             /** Id */
             id: string;
             /** Rate */
             rate: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "csv_import";
             /**
              * Valid From
              * Format: date
@@ -14775,7 +14727,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 status?: "active" | "archived" | "all";
-                filter?: ("no_hsn" | "rate_unconfirmed" | "price_needed") | null;
+                filter?: ("no_hsn" | "price_needed") | null;
                 on?: string | null;
                 sort?: ("name" | "-name" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate" | "in_stock" | "-in_stock") | null;
                 limit?: number;
@@ -15066,80 +15018,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RateIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetailOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                product_id: string;
-                rate_id: string;
-                business_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetailOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unconfirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__unconfirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                product_id: string;
-                rate_id: string;
-                business_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__modules__catalog__api_products__ReasonIn"];
             };
         };
         responses: {

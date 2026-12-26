@@ -232,6 +232,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         link: { label: "Stock", to: "/settings/stock" },
       },
       {
+        id: "product-gst-rate",
+        q: "How do I set or change a product's GST rate?",
+        a: [
+          "Choose the rate when you add the product. The rate you choose goes on your invoices and GST returns, so check it if you are not sure.",
+          "When a rate changes, open the product and add the new rate with the date it applies from. Older rates stay in the product's GST rate history, with where each came from and when it was added.",
+        ],
+        link: { label: "Products", to: "/products" },
+      },
+      {
         id: "payments",
         q: "How do I record a payment or remind a customer?",
         a: [

@@ -337,7 +337,7 @@ def test_g12_exempt_lines_are_blocked():
 
 def test_g13_a_recent_rate_change_warns():
     c = run([line(1, 100, 5, rate_changed_within_warning_window=True, rate_confirmed=False)], registered(MH))
-    assert c.blocks == () and [w.code for w in c.warnings] == ["rate_unconfirmed", "rate_changed_recently"]
+    assert c.blocks == () and [w.code for w in c.warnings] == ["rate_changed_recently"]  # no CA mark (#832)
 
 
 def test_g16_place_of_supply_override_needs_a_reason():

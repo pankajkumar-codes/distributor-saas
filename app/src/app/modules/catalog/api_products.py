@@ -5,7 +5,7 @@ something take an Idempotency-Key (run_once); PATCH and DELETE take If-Match wit
 version the user saw (L3-9). The CSV import routes come with S3-c.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
@@ -83,12 +83,6 @@ class ReasonIn(BaseModel):
     reason: Annotated[str, Field(max_length=600)] | None = None
 
 
-class NoteIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    note: Annotated[str, Field(max_length=600)] | None = None
-
-
 class Warning(BaseModel):
     code: str
     field: str | None
@@ -99,7 +93,6 @@ class RateOnOut(BaseModel):
     rate: str
     rate_id: str
     valid_from: date
-    confirmed: bool
 
 
 class ProductOut(BaseModel):
@@ -123,20 +116,14 @@ class ProductOut(BaseModel):
     in_stock: str | None = None  # #800: 3 decimals, may be negative; only on the list, and None while stock is off
 
 
-class Confirmation(BaseModel):
-    state: Literal["confirmed", "unconfirmed"]
-    by: str
-    at: str
-    note: str | None
-
-
 class RateOut(BaseModel):
     id: str
     rate: str
     valid_from: date
     valid_until: date | None  # the next live rate's valid_from (exclusive); computed (L3-1)
     voided: bool
-    confirmation: Confirmation | None
+    source: Literal["manual", "csv_import"]  # typed on the product page, or from a product file (#832)
+    added_at: datetime
 
 
 class ProductDetailOut(ProductOut):
@@ -147,7 +134,6 @@ class ProductDetailOut(ProductOut):
 class ProductCountsOut(BaseModel):
     all: int  # every product the search and status pick, whatever the filter
     no_hsn: int
-    rate_unconfirmed: int
     price_needed: int  # #800: products a purchase bill added that still need a selling price
 
 
@@ -180,7 +166,6 @@ def _rate_str(value) -> str:
 
 
 def _out(p: products.Product, rate: dict | None) -> dict:
-    confirmed = rate["confirmed"] if rate else None
     return {
         "id": str(p.id),
         "code": p.code,
@@ -199,19 +184,16 @@ def _out(p: products.Product, rate: dict | None) -> dict:
         "in_use": p.in_use,
         "rate_on": None if rate is None else {
             "rate": _rate_str(rate["rate"]), "rate_id": str(rate["rate_id"]), "valid_from": rate["valid_from"],
-            "confirmed": confirmed,
         },
-        "warnings": products.warnings(p, confirmed),
+        "warnings": products.warnings(p),
     }
 
 
 def _detail(uow, product_id, on: date) -> dict:
-    p, rows, confirmations = products.get(uow, product_id)
+    p, rows, origins = products.get(uow, product_id)
     found = products.current(uow, product_id, on) if p.tax_category == "taxable" else None
     rate = None if found is None else {
-        "rate": found.row.rate, "rate_id": found.row.id, "valid_from": found.row.valid_from,
-        "confirmed": found.row.confirmed,
-    }
+        "rate": found.row.rate, "rate_id": found.row.id, "valid_from": found.row.valid_from}
     ends = valid_until(rows)
     out = _out(p, rate)
     out["rate_changed_within_warning_window"] = bool(found and found.changed_within_warning_window)
@@ -222,10 +204,8 @@ def _detail(uow, product_id, on: date) -> dict:
             "valid_from": r.valid_from,
             "valid_until": ends.get(r.id),
             "voided": r.voided,
-            "confirmation": None if r.id not in confirmations else {
-                **confirmations[r.id], "by": str(confirmations[r.id]["by"]),
-                "at": confirmations[r.id]["at"].isoformat(),
-            },
+            "source": origins[r.id]["source"],
+            "added_at": origins[r.id]["added_at"],
         }
         for r in rows
     ]
@@ -254,7 +234,7 @@ def list_products(
     page: Annotated[PageParams, Depends(page_params)],
     q: Annotated[str | None, Query(max_length=100)] = None,
     status: Literal["active", "archived", "all"] = "active",
-    filter: Literal["no_hsn", "rate_unconfirmed", "price_needed"] | None = None,  # noqa: A002 (the API's name)
+    filter: Literal["no_hsn", "price_needed"] | None = None,  # noqa: A002 (the API's name)
     on: date | None = None,
     sort: ProductSort | None = None,
 ):
@@ -361,22 +341,4 @@ def void_rate(product_id: str, rate_id: str, body: ReasonIn, uow: BusinessUoW,
               clock: Annotated[Clock, Depends(get_clock)]):
     pid = parse_id(product_id)
     products.void_rate(uow, pid, parse_id(rate_id), body.reason)
-    return _detail(uow, pid, clock.today())
-
-
-@router.post("/b/{business_id}/products/{product_id}/rates/{rate_id}/confirm", status_code=http.HTTP_201_CREATED,
-             response_model=ProductDetailOut, dependencies=EDIT)
-def confirm_rate(product_id: str, rate_id: str, body: NoteIn, uow: BusinessUoW,
-                 clock: Annotated[Clock, Depends(get_clock)]):
-    pid = parse_id(product_id)
-    products.set_confirmed(uow, pid, parse_id(rate_id), True, body.note)
-    return _detail(uow, pid, clock.today())
-
-
-@router.post("/b/{business_id}/products/{product_id}/rates/{rate_id}/unconfirm", status_code=http.HTTP_201_CREATED,
-             response_model=ProductDetailOut, dependencies=EDIT)
-def unconfirm_rate(product_id: str, rate_id: str, body: ReasonIn, uow: BusinessUoW,
-                   clock: Annotated[Clock, Depends(get_clock)]):
-    pid = parse_id(product_id)
-    products.set_confirmed(uow, pid, parse_id(rate_id), False, body.reason)
     return _detail(uow, pid, clock.today())

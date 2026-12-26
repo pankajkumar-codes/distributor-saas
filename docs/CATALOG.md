@@ -6,7 +6,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 
 | Route | Permission | Notes |
 |---|---|---|
-| `GET /products` | `catalog.view` | `q` matches a name fragment, a code prefix or an exact barcode. `status` is `active` (default), `archived` or `all`. `filter` is `no_hsn` or `rate_unconfirmed`. `on` is the date for the rate shown, default today. Paging with `limit` and `offset`. |
+| `GET /products` | `catalog.view` | `q` matches a name fragment, a code prefix or an exact barcode. `status` is `active` (default), `archived` or `all`. `filter` is `no_hsn` or `price_needed`. `on` is the date for the rate shown, default today. Paging with `limit` and `offset`. |
 | `POST /products` | `catalog.edit` | Needs an `Idempotency-Key`. A taxable product needs `rate: {rate, valid_from}`; other categories can't have one. |
 | `GET /products/{pid}` | `catalog.view` | The product, with `version`, `in_use` and its whole rate history. |
 | `PATCH /products/{pid}` | `catalog.edit` | Needs `If-Match: <version>`. A stale version gets 409 `stale_record`. |
@@ -14,7 +14,6 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 | `DELETE /products/{pid}` | `catalog.edit` | Needs `If-Match`. A soft delete, allowed only while the product has never been on an invoice (409 `product_in_use`). |
 | `POST /products/{pid}/rates` | `catalog.edit` | `{rate, valid_from}`, with an `Idempotency-Key`. 409 `rate_exists_on_date`. |
 | `POST /products/{pid}/rates/{rid}/void` | `catalog.edit` | A reason is required. 409 `last_rate`. |
-| `POST /products/{pid}/rates/{rid}/confirm`, `/unconfirm` | `catalog.edit`, owner or admin only | Confirm takes an optional note; unconfirm needs a reason. |
 | `GET /units` | `catalog.view` | The UQC list for the unit picker. |
 | `GET /api/v1/refdata/gst-rates?on=` | signed in (refdata, `me_uow`) | The rates on `gst.allowed_rates` on `on` (default today in India), ascending, as decimal strings, for the rate picker. Empty before GST began. It lists rates and never suggests one. |
 | `GET /products/import-template` | `catalog.view` | The CSV header row (`products-template.csv`): code, name, hsn, unit, sale_rate, gst_rate, gst_rate_valid_from, barcode, tax_category, has_cess, mrp. The `mrp` column is optional: a file without it changes no product's MRP; with it, a blank cell clears the MRP. The web page links to the same bytes as a static file, `web/public/products-template.csv` (#425), so the download needs no sign-in or script; `test_template_file.py` keeps the two equal. |
@@ -38,7 +37,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
   - Nothing fills or suggests a rate or an HSN (GC-P3).
   - The list only catches typos such as 81. Rates are compared as `Decimal`, so `"18.00"` is 18.
 - **History is insert-only.**
-  - `product_rates`, `product_rate_voids` and `product_rate_confirmations` take INSERT only.
+  - `product_rates`, `product_rate_voids` and `product_rate_confirmations` take INSERT only. Since D-192 (#832) nothing writes `product_rate_confirmations` any more and no screen shows it; the rows saved earlier are kept.
   - A rate ends where the next live rate starts, and that end is computed, never stored.
   - A wrong rate is voided, with a reason, and a correct one is added.
   - The last live rate of a taxable product can't be voided.
@@ -76,7 +75,7 @@ LLD-3 parts S3-a (products) and S3-b (customers). The code is in `app/src/app/mo
 
 ## For other modules (`catalog.interface`)
 
-- `product_for_line(tx, product_id, on)` and `products_for_lines(tx, ids, on)`: the product, the rate in force on `on`, whether that rate is confirmed, and the recent-change flag. Sales uses these on invoice lines.
+- `product_for_line(tx, product_id, on)` and `products_for_lines(tx, ids, on)`: the product, the rate in force on `on`, and the recent-change flag. (It still carries an old `rate_confirmed` flag, stored on invoice lines, which no screen or check uses since D-192.) Sales uses these on invoice lines.
 - `customer_snapshot(tx, customer_id)`: name, GSTIN, its state, billing and delivery addresses (delivery is the billing address when they're the same), credit days and status. Deny `not_found` for unknown, another business's or deleted.
 - `mark_used(tx, product_ids, customer_id=None)`: called inside finalize. It sets `first_used_at` once and raises `product_deleted` or `customer_deleted` if one was deleted in the meantime.
 - `setup_counts(tx, on)`: feeds Home's products tile and the first-customer step (`active_customers`).

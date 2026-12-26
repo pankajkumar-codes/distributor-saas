@@ -25,7 +25,6 @@ from platform_common.uow import UnitOfWork
 from . import checks
 from .rates import RateRow, check_rate, live, parse_rate, rate_on
 
-CONFIRMERS = ("owner", "admin")  # L3-3: a rule inside catalog.edit
 EDITABLE = ("code", "name", "hsn", "uqc", "sale_rate", "mrp", "barcode", "tax_category", "has_cess")
 
 _FIELDS = ("id", "code", "name", "hsn", "uqc", "sale_rate", "barcode", "tax_category", "has_cess", "status",
@@ -91,14 +90,12 @@ def rate_rows(uow: UnitOfWork, product_id: uuid.UUID) -> list[RateRow]:
     ]
 
 
-def warnings(p: Product, rate_confirmed: bool | None) -> list[dict]:
-    """Shown on M8; none blocks a save (§4). `rate_confirmed` is None when no rate is in force."""
+def warnings(p: Product) -> list[dict]:
+    """Shown on M8; none blocks a save (§4). A GST rate is the seller's own choice and carries no "confirmed with CA"
+    mark any more (#832): what they enter is what goes on their invoices and returns."""
     out = []
     if p.hsn is None:
         out.append({"code": "hsn_missing", "field": "hsn", "message": "Missing HSN: add it before invoicing a buyer with a GSTIN; GSTR-1 needs it too"})
-    if p.tax_category == "taxable" and rate_confirmed is False:
-        out.append({"code": "rate_unconfirmed", "field": "rate",
-                    "message": "GST rate not confirmed with your CA"})
     if p.uqc == "OTH":
         out.append({"code": "uqc_other", "field": "uqc", "message": "Others: your CA may prefer a specific unit"})
     if p.has_cess:
@@ -115,23 +112,20 @@ def warnings(p: Product, rate_confirmed: bool | None) -> list[dict]:
 
 def get(uow: UnitOfWork, product_id: uuid.UUID) -> tuple[Product, list[RateRow], dict]:
     p = _get(uow, product_id)
-    return p, rate_rows(uow, product_id), confirmations(uow, product_id)
+    return p, rate_rows(uow, product_id), rate_origins(uow, product_id)
 
 
-def confirmations(uow: UnitOfWork, product_id: uuid.UUID) -> dict:
-    """rate_id -> the latest confirmation event (state, by, at, note)."""
-    out = {}
-    for rate_id, action, by, at, note in uow.tx.execute(
-        text(
-            "select distinct on (c.rate_id) c.rate_id, c.action, c.created_by, c.created_at, c.note"
-            " from catalog.product_rate_confirmations c join catalog.product_rates r on r.id = c.rate_id"
-            " where r.product_id = :p and r.business_id = :b order by c.rate_id, c.created_at desc, c.id desc"
-        ),
-        {"p": product_id, "b": _business(uow)},
-    ):
-        out[rate_id] = {"state": "confirmed" if action == "confirm" else "unconfirmed", "by": by, "at": at,
-                        "note": note}
-    return out
+def rate_origins(uow: UnitOfWork, product_id: uuid.UUID) -> dict:
+    """rate_id -> where the rate came from and when it was added, for the rate history (#832). Who added it is in the
+    activity history (audit)."""
+    return {
+        rate_id: {"source": source, "added_at": at}
+        for rate_id, source, at in uow.tx.execute(
+            text("select r.id, r.source, r.created_at from catalog.product_rates r"
+                 " where r.product_id = :p and r.business_id = :b"),
+            {"p": product_id, "b": _business(uow)},
+        )
+    }
 
 
 def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[list[str], dict]:
@@ -167,15 +161,13 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
     params.update(limit=limit + 1, offset=offset, since=since)
     if filter_ == "no_hsn":
         where.append("p.hsn is null")
-    elif filter_ == "rate_unconfirmed":
-        where.append("p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)")
     elif filter_ == "price_needed":  # #800: was the Stock page's "Price needed" view
         where.append("p.price_needed")
     rows = uow.tx.execute(
         text(
             f"select {', '.join('p.' + c for c in _FIELDS)},"
             " p.first_used_at is not null, cr.rate as cr_rate, cr.rate_id as cr_rate_id,"
-            " cr.valid_from as cr_valid_from, cr.confirmed as cr_confirmed,"
+            " cr.valid_from as cr_valid_from,"
             f" {_IN_STOCK} as in_stock"
             " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
             f" where {' and '.join(where)} order by {order_by(sort, _SORTS, 'lower(p.code), p.id')}"
@@ -187,29 +179,25 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
     items = []
     for r in rows[:limit]:
         rate = None if r.cr_rate_id is None else {
-            "rate": r.cr_rate, "rate_id": r.cr_rate_id, "valid_from": r.cr_valid_from, "confirmed": r.cr_confirmed,
-        }
+            "rate": r.cr_rate, "rate_id": r.cr_rate_id, "valid_from": r.cr_valid_from}
         items.append((_product(r), rate, None if since is None else r.in_stock))
     return items, more
 
 
 def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date) -> dict[str, int]:
-    """How many of the business's products match the search, and how many of those lack an HSN or a confirmed rate (#737:
-    the count beside the title and in the filter chips). The same conditions as search(), without the page."""
+    """How many of the business's products match the search, and how many of those lack an HSN or a price (#737: the
+    count beside the title and in the filter chips). The same conditions as search(), without the page."""
     where, params = _matching(uow, q, status, on)
     row = uow.tx.execute(
         text(
             "select count(*) as total,"
             " count(*) filter (where p.hsn is null) as no_hsn,"
-            " count(*) filter (where p.tax_category = 'taxable' and not coalesce(cr.confirmed, false)) as rate_unconfirmed,"
             " count(*) filter (where p.price_needed) as price_needed"
-            " from catalog.products p left join catalog.current_rates(:on) cr on cr.product_id = p.id"
-            f" where {' and '.join(where)}"
+            f" from catalog.products p where {' and '.join(where)}"
         ),
         params,
     ).one()
-    return {"all": row.total, "no_hsn": row.no_hsn, "rate_unconfirmed": row.rate_unconfirmed,
-            "price_needed": row.price_needed}
+    return {"all": row.total, "no_hsn": row.no_hsn, "price_needed": row.price_needed}
 
 
 # --- Writes ------------------------------------------------------------------------
@@ -468,33 +456,6 @@ def void_rate(uow: UnitOfWork, product_id: uuid.UUID, rate_id: uuid.UUID, reason
     audit.record(uow, "product.rate_voided", "product", product_id, reason=reason,
                  data={"rate_id": str(rate_id), "rate": f"{target.rate.normalize():f}",
                        "valid_from": target.valid_from.isoformat()})
-
-
-def set_confirmed(uow: UnitOfWork, product_id: uuid.UUID, rate_id: uuid.UUID, confirmed: bool,
-                  note: str | None) -> None:
-    """L3-2, L3-3: an insert-only event; only owner and admin. Confirm and unconfirm don't
-    bump version (§3): they change nothing an edit or import could overwrite."""
-    if uow.principal.role not in CONFIRMERS:
-        raise Deny("role_denied")
-    _get(uow, product_id, lock=True)
-    target = _rate(uow, product_id, rate_id)
-    if target.voided:
-        raise Conflict("rate_voided", "A voided rate can't be confirmed or unconfirmed")
-    action = "product.rate_confirmed" if confirmed else "product.rate_unconfirmed"
-    if confirmed:
-        note = (note or "").strip() or None
-        if note is not None and len(note) > 500:
-            raise Invalid("note_too_long", "A note is at most 500 characters", field="note")
-    else:
-        note = require_reason(action, note)
-    uow.tx.execute(
-        text("insert into catalog.product_rate_confirmations (id, business_id, rate_id, action, note, created_by)"
-             " values (:id, :b, :r, :a, :n, :me)"),
-        {"id": uuid7(), "b": _business(uow), "r": rate_id, "a": "confirm" if confirmed else "unconfirm",
-         "n": note, "me": _me(uow)},
-    )
-    audit.record(uow, action, "product", product_id, reason=None if confirmed else note,
-                 data={"rate_id": str(rate_id), "rate": f"{target.rate.normalize():f}"})
 
 
 def current(uow: UnitOfWork, product_id: uuid.UUID, on: date):
