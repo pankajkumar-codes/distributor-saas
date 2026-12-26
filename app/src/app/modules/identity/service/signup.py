@@ -30,6 +30,7 @@ from platform_common.uow import Principal, unit_of_work
 from .. import codes
 from ..interface import session_key_from_claims
 from . import limits
+from .account_mail import send_account_mail
 from .came_from import CameFrom
 from .passwords import cached_policy, check_password
 from .sessions import open_session
@@ -124,7 +125,7 @@ def request_code(
                 "m": terms.max_tries,
             },
         )
-        send_after_commit(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
+        send_account_mail(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
         if not staff:
             _count_step(uow, "code_sent", today, request_id)
     return terms

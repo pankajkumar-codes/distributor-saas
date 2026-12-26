@@ -236,7 +236,7 @@ def invite(body: StaffInviteIn, uow: StaffTeamUoW, mail: Annotated[Mailer, Depen
         raise Conflict(code, words, field="email", fix=words) from None  # `fix` is what the page shows
     audit.record(uow, "staff.invited", "staff_invite", invite_id, data={"role": body.role}, user_level=True)
     send_after_commit(uow, mail, "staff_invite", email,
-                      {"role_label": ROLE_LABELS[body.role], "days": str(INVITE_DAYS), "link": f"{team_origin()}/setup"})
+                      {"role_label": ROLE_LABELS[body.role], "days": str(INVITE_DAYS), "team": team_origin()})
     return StaffInviteOut(id=invite_id, email=email, role=body.role, expires_at=expires_at)
 
 

@@ -7,6 +7,8 @@ SES sends both as multipart/alternative.
 Rules the templates keep:
 - A code never appears in a subject line or the inbox preview line, which mail apps show in notifications and lists.
 - Every parameter is a one-line string; in HTML it is escaped, so a business or person's name can't add markup.
+- A company account (D-187) gets the team_ version of an account email, with links to the team site, which the API passes as
+  "team". No customer email names that site (#830).
 - Nothing visible is a placeholder (#658): the footer names only what exists (the support address, the site).
 
 `render` is also the check every Mailer runs before a message leaves the request, so a missing, extra or non-string
@@ -34,6 +36,9 @@ _MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono','Courier New',monospa
 
 _IGNORE = "If this wasn't you, you can ignore this email."
 _SECURE = "If you didn't do this, reset your password now and contact support."
+_TEAM_SECURE = f"If you didn't do this, reset your password now and write to {SUPPORT_EMAIL}."
+_TEAM_SECURE_LINK = f"If you didn't do this, write to {SUPPORT_EMAIL} and reset your password now: $team/reset"
+_TEAM_REASON = "You got this email because it's about your Kartaa team account."
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,7 @@ class _Email:
     reason: str = "You got this email because someone used this address on Kartaa."
     defaults: dict[str, str] = field(default_factory=dict)  # for params that may be empty
     optional: frozenset[str] = frozenset()  # params an older queued message may lack
+    team: bool = False  # to a company account: takes "team", the team site's address, for its links and footer
 
 
 _CODE_OPTIONAL = frozenset({"minutes"})  # messages queued before #676 carry only "code"
@@ -172,10 +178,86 @@ _TEMPLATES: dict[str, _Email] = {
             "You've been added as $role_label. Set up your account with this email address: choose a password, then turn"
             " on two-step sign-in with an authenticator app on your phone.",
         ),
-        button=("Set up your account", "$link"),
+        button=("Set up your account", "$team/setup"),
         outro=("The invitation works for $days days.",),
         note="If you weren't expecting this, you can ignore this email.",
         reason="You got this email because the owner of Kartaa added this address to the team.",
+        team=True,
+    ),
+    # The account emails, for a company account (#830): identity/service/account_mail.py picks these.
+    "team_setup_code": _Email(
+        subject="Your Kartaa team setup code",
+        preheader="Use this code to finish setting up your team account.",
+        heading="Confirm your work email",
+        intro=("Enter this code on the setup page to finish setting up your Kartaa team account.",),
+        code=True,
+        outro=("Don't share this code with anyone. Nobody at Kartaa will ask you for it.",),
+        reason=_TEAM_REASON,
+        optional=_CODE_OPTIONAL,
+        team=True,
+    ),
+    "team_reset_code": _Email(
+        subject="Your Kartaa team password reset code",
+        preheader="Use this code to choose a new password for your team account.",
+        heading="Reset your team password",
+        intro=("Enter this code on the reset page to choose a new password for your Kartaa team account.",),
+        code=True,
+        outro=(
+            "Don't share this code with anyone. Nobody at Kartaa will ask you for it.",
+            "Then sign in here: $team/signin",
+        ),
+        note=f"{_IGNORE} Your password hasn't changed.",
+        reason=_TEAM_REASON,
+        optional=_CODE_OPTIONAL,
+        team=True,
+    ),
+    "team_reset_not_set_up": _Email(
+        subject="Set up your Kartaa team account first",
+        preheader="There's no password to reset yet.",
+        heading="Your team account isn't set up yet",
+        intro=(
+            "Someone, perhaps you, asked to reset the password for this email address. You've been added to the Kartaa"
+            " team, but you haven't set up your account, so there's no password to reset.",
+        ),
+        button=("Set up your account", "$team/setup"),
+        reason="You got this email because the owner of Kartaa added this address to the team.",
+        team=True,
+    ),
+    "team_password_changed": _Email(
+        subject="Your Kartaa team password was changed",
+        preheader="You've been signed out everywhere else.",
+        heading="Your team password was changed",
+        intro=("The password of your Kartaa team account was just changed, and you've been signed out everywhere else.",),
+        button=("Reset your password", "$team/reset"),
+        note=_TEAM_SECURE,
+        reason=_TEAM_REASON,
+        team=True,
+    ),
+    "team_totp_on": _Email(
+        subject="Two-step sign-in is on for your Kartaa team account",
+        preheader="Signing in to the team area now asks for a code from your authenticator app.",
+        heading="Two-step sign-in is on",
+        intro=(
+            "Two-step sign-in with an authenticator app is now on for your Kartaa team account. Each time you sign in to"
+            " the team area, it will ask for the code your app shows.",
+        ),
+        button=("Open the team area", "$team"),
+        note=_TEAM_SECURE_LINK,
+        reason=_TEAM_REASON,
+        team=True,
+    ),
+    "team_totp_off": _Email(
+        subject="Two-step sign-in is off for your Kartaa team account",
+        preheader="Turn it on again to use the team area.",
+        heading="Two-step sign-in is off",
+        intro=(
+            "Two-step sign-in with an authenticator app is now off for your Kartaa team account. The team area needs it,"
+            " so its pages stay closed to you until you turn it on again.",
+        ),
+        button=("Turn it on again", "$team/account/security"),
+        note=_TEAM_SECURE_LINK,
+        reason=_TEAM_REASON,
+        team=True,
     ),
     # Local demo only (never sent in AWS: see identity/demo_hint.py). The fake provider's two-step code is not what an
     # authenticator app shows, so the demo prints it where the sign-up codes are printed.
@@ -397,7 +479,7 @@ def _all_text(e: _Email) -> str:
 
 
 def _expected(e: _Email) -> set[str]:
-    return set(Template(_all_text(e)).get_identifiers()) | (set(e.optional) if e.code else set())
+    return set(Template(_all_text(e)).get_identifiers()) | (set(e.optional) if e.code else set()) | ({"team"} if e.team else set())
 
 
 def _values(template: str, params: dict[str, str]) -> tuple[_Email, dict[str, str]]:
@@ -447,7 +529,9 @@ def _text(e: _Email, values: dict[str, str], fill, site: str) -> str:
     out += [fill(p) for p in e.outro]
     out.append(fill(e.note))
     out.append(
-        "--\nKartaa: GST returns and GST invoices for small businesses\n"
+        f"--\nKartaa team area\nNeed help? Write to {SUPPORT_EMAIL}\n{values['team']}\n{fill(e.reason)}"
+        if e.team
+        else "--\nKartaa: GST returns and GST invoices for small businesses\n"
         f"Need help? Write to {SUPPORT_EMAIL}\n{site}\n{fill(e.reason)}"
     )
     return "\n\n".join(out) + "\n"
@@ -512,7 +596,9 @@ def _html(e: _Email, values: dict[str, str], fill, site: str, subject: str) -> s
         + _p(_linkify(fill(e.note), site), size=14, color=_MUTED, margin="0")
         + "</td></tr></table>"
     )
-    logo = _esc(site + LOGO_PATH)
+    logo = _esc(site + LOGO_PATH)  # a public picture on the site, whoever the email is for
+    home = _esc(values["team"] if e.team else site)
+    tagline = "team area" if e.team else "GST returns and GST invoices for small businesses"
     support = (
         f'Need help? Write to <a href="mailto:{SUPPORT_EMAIL}" style="color:{_ACCENT};text-decoration:underline;">'
         f"{SUPPORT_EMAIL}</a>"
@@ -521,8 +607,8 @@ def _html(e: _Email, values: dict[str, str], fill, site: str, subject: str) -> s
         _p(support, size=13, color=_MUTED, margin="0 0 6px")
         + _p(_esc(fill(e.reason)), size=12, color=_FAINT, margin="0 0 6px")
         + _p(
-            f'<a href="{_esc(site)}" style="color:{_FAINT};text-decoration:underline;">Kartaa</a>'
-            " &middot; GST returns and GST invoices for small businesses",
+            f'<a href="{home}" style="color:{_FAINT};text-decoration:underline;">Kartaa</a>'
+            f" &middot; {tagline}",
             size=12,
             color=_FAINT,
             margin="0",
@@ -549,7 +635,7 @@ def _html(e: _Email, values: dict[str, str], fill, site: str, subject: str) -> s
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
 <tr><td style="padding:4px 8px 16px;">
-<a href="{_esc(site)}" style="text-decoration:none;"><img src="{logo}" width="{LOGO_WIDTH}" height="{LOGO_HEIGHT}" alt="Kartaa" style="display:block;border:0;outline:none;width:{LOGO_WIDTH}px;height:{LOGO_HEIGHT}px;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:{_ACCENT};"></a>
+<a href="{home}" style="text-decoration:none;"><img src="{logo}" width="{LOGO_WIDTH}" height="{LOGO_HEIGHT}" alt="Kartaa" style="display:block;border:0;outline:none;width:{LOGO_WIDTH}px;height:{LOGO_HEIGHT}px;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;color:{_ACCENT};"></a>
 </td></tr>
 <tr><td class="card" bgcolor="#ffffff" style="background:#ffffff;border:1px solid {_LINE};border-top:4px solid {_ACCENT};border-radius:8px;padding:32px 32px 28px;">
 {''.join(body)}

@@ -88,15 +88,15 @@ def test_reset_for_an_unknown_email_looks_the_same_and_sends_a_notice(env):  # A
 
 def test_both_reset_branches_queue_exactly_one_after_commit_mail(env, monkeypatch):  # Staff 2, #48
     client, _, _, _ = env
-    from app.modules.identity.service import reset as reset_mod
+    from app.modules.identity.service import account_mail
 
-    real, queued = reset_mod.send_after_commit, []
+    real, queued = account_mail.send_after_commit, []
 
     def counting(uow, mailer, template, to, params):
         queued.append(template)
         real(uow, mailer, template, to, params)
 
-    monkeypatch.setattr(reset_mod, "send_after_commit", counting)
+    monkeypatch.setattr(account_mail, "send_after_commit", counting)
     for email in (EMAIL, "nobody@example.com"):
         queued.clear()
         assert ask(client, email).status_code == 202

@@ -18,11 +18,12 @@ from sqlalchemy import text
 from platform_common import audit, rate
 from platform_common.authprovider import AuthProvider
 from platform_common.ids import uuid7
-from platform_common.mailer import Mailer, send_after_commit
+from platform_common.mailer import Mailer
 from platform_common.uow import Principal, unit_of_work
 
 from .. import codes
 from . import limits
+from .account_mail import send_account_mail
 from .passwords import cached_policy, check_password
 from .signup import HOUR, CodeNotAccepted, CodeTerms, normalise
 
@@ -57,13 +58,13 @@ def request_reset(email: str, ip: str, request_id: str, mail: Mailer, today: dat
             # The lock auth_issue_code takes and one mail, so both branches do the same
             # work and take the same time (Staff 2, #48).
             uow.tx.execute(text("select pg_advisory_xact_lock(hashtextextended('reset:' || :e, 0))"), {"e": email})
-            send_after_commit(uow, mail, "reset_no_account", email, {})
+            send_account_mail(uow, mail, "reset_no_account", email, {})
             return terms
         uow.tx.execute(
             text("select identity.auth_issue_code(:i, 'reset', :e, :h, :t, :m)"),
             {"i": uuid7(), "e": email, "h": digest, "t": timedelta(minutes=terms.ttl_minutes), "m": terms.max_tries},
         )
-        send_after_commit(uow, mail, "reset_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
+        send_account_mail(uow, mail, "reset_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
     return terms
 
 
@@ -100,4 +101,4 @@ def verify_reset(
         uow.become_user(user.user_id, sub)
         audit.record(uow, "auth.password_reset", "user", user.user_id, user_level=True)
         uow.after_commit(lambda: idp.global_sign_out(sub))  # a failure is logged; the rows are revoked
-        send_after_commit(uow, mail, "password_changed", email, {})
+        send_account_mail(uow, mail, "password_changed", email, {})
