@@ -8,7 +8,7 @@ Bodies are never logged. The refresh token goes only into an HttpOnly cookie sco
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from platform_common.authprovider import AuthProvider
@@ -19,7 +19,7 @@ from platform_common.mailer import Mailer
 from . import demo_hint
 from .providers import auth_provider, mailer
 from .sites import APP, TEAM, Site, is_team, site_of
-from .service import passwords, replace, reset, sessions, signin, signup
+from .service import passwords, replace, reset, sessions, signin, signup, usage
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -374,7 +374,10 @@ def refresh(
     request: Request,
     idp: Annotated[AuthProvider, Depends(auth_provider)],
     clock: Annotated[Clock, Depends(get_clock)],
+    via: Annotated[str | None, Query(max_length=20)] = None,
 ):
+    """`via` says how the web app is running, for the monthly usage counts (#808); the device group is read from the
+    User-Agent, which is not stored. An unknown `via` counts as a browser rather than failing the refresh."""
     try:
         site = site_of(request)
         tokens = sessions.refresh(
@@ -385,6 +388,7 @@ def refresh(
             clock.today(),
             background=request.headers.get("x-background") == "1",
             staff=site.staff,
+            usage=None if site.staff else usage.groups(via, request.headers.get("user-agent")),  # customers only
         )
     except Deny as e:
         failed = deny_response(request, e)

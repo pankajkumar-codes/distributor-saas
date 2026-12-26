@@ -455,6 +455,7 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-AND-1 (Pankaj): answered 2026-12-05.** Capacitor wrapper of the web app (D-132 approved).
 - **OQ-AND-2 (Pankaj, blocks a Play Store release):** final product name and domain, which fix the Play Store id (`appId`, permanent after the first upload) and `webHost`.
 - **OQ-AND-3 (Pankaj, blocks a Play Store release):** Google Play developer account in his name, and an upload key he creates and keeps (never in the repository).
+- **OQ-AND-5 (Pankaj, 2026-12-26): Play Store / App Store apps on hold.** Decide after seeing how customers open Kartaa (D-184 counts: browser vs installed app, Android vs iPhone). Who on his team may see those counts is open with the owner-only customers page.
 - **OQ-AND-4 (build, follow-up):** a Content-Security-Policy for the packed build (on the web it comes from the Pages worker headers); app icon and splash once the logo is final.
 ## AI reading of purchase photos and scans (2026-12-07, D-134, #595)
 - **OQ-AI-1 (Pankaj): answered 2026-12-07.** Claude Haiku on Bedrock, India-only profile.
