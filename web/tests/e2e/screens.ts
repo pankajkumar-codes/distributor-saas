@@ -9,7 +9,7 @@ async function bearer(page: Page): Promise<string> {
   return (await req).headers()["authorization"];
 }
 
-export type Seeded = { customer: string; product: string; invoice: string; note: string; draft: string; gstr1: string; gstr3b: string };
+export type Seeded = { customer: string; product: string; invoice: string; note: string; draft: string; gstr1: string; gstr3b: string; request: string };
 
 export async function seed(page: Page, businessId: string): Promise<Seeded> {
   const auth = await bearer(page);
@@ -31,7 +31,8 @@ export async function seed(page: Page, businessId: string): Promise<Seeded> {
   const returns = (await call("get", "/returns")).returns as { form: string; instance_id: string }[];
   const gstr1 = returns.find((r) => r.form === "GSTR1")!.instance_id;
   const gstr3b = returns.find((r) => r.form === "GSTR3B")!.instance_id;
-  return { customer, product, invoice, note, draft, gstr1, gstr3b };
+  const request = (await call("post", "/support/requests", { category: "invoices", category_label: "Creating or sending an invoice", subject: "Finalise shows an error", message: "I pressed Finalise and saw an error." })).request.id; // #812
+  return { customer, product, invoice, note, draft, gstr1, gstr3b, request };
 }
 
 export const screens = (businessId: string, s: Seeded): [string, string][] => {
@@ -91,6 +92,9 @@ export const screens = (businessId: string, s: Seeded): [string, string][] => {
     ["All businesses", `/clients`],
     ["Add a business", `/onboarding/business`],
     ["Help", `${b}/help`],
+    ["Your support requests", `${b}/help/requests`], // #812
+    ["Get help with a problem", `${b}/help/requests/new`],
+    ["Support request", `${b}/help/requests/${s.request}`],
     ["Help, signed-out frame", `/help`],
   ];
 };
