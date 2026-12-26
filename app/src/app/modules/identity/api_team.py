@@ -12,7 +12,6 @@ same 404 as an unknown business. The owner rules are 409 `owner_rule` with a mes
 since the caller can already see the member list (§3).
 """
 
-import base64
 import hashlib
 import os
 import secrets
@@ -28,7 +27,7 @@ from sqlalchemy.exc import DBAPIError
 from platform_common import audit
 from platform_common.auth import debug_env
 from platform_common.clock import Clock, get_clock
-from platform_common.errors import AppError, Conflict, Deny, Invalid, RateLimited
+from platform_common.errors import Conflict, Deny, Invalid, RateLimited
 from platform_common.idempotency import run_once
 from platform_common.ids import uuid7
 from platform_common.mailer import Mailer, send_after_commit
@@ -47,9 +46,7 @@ router = APIRouter(tags=["team"])
 # Provisional refdata (L2-9; the PO owns both). They move to refdata rows when it lands.
 INVITE_EXPIRY_DAYS = 7  # identity.invite_expiry_days
 INVITES_PER_BUSINESS_PER_DAY = 20  # identity.invites_per_business_per_day
-AUDIT_PAGE = 50
-AUDIT_DEFAULT_DAYS = 7  # no period given: the last 7 days
-AUDIT_MAX_DAYS = 31  # a period is 1 to 31 days, none in the future (D-065)
+AUDIT_MAX_DAYS = 31  # a period is 1 to 31 days, none in the future (D-065); no period given: the last 31 days
 
 
 def audit_range(
@@ -57,7 +54,7 @@ def audit_range(
     date_to: date | None = Query(None, alias="to"),
     clock: Clock = Depends(get_clock),
 ) -> DateRange:
-    return bounded_range(date_from, date_to, clock.today(), default_days=AUDIT_DEFAULT_DAYS, max_days=AUDIT_MAX_DAYS)
+    return bounded_range(date_from, date_to, clock.today(), default_days=AUDIT_MAX_DAYS, max_days=AUDIT_MAX_DAYS)
 
 
 ROLE_LABELS = {"owner": "Owner", "admin": "Admin", "billing": "Billing", "ca": "CA"}
@@ -596,19 +593,8 @@ class AuditRowOut(BaseModel):
 
 class AuditPageOut(BaseModel):
     items: list[AuditRowOut]
-    next_cursor: str | None
-
-
-def _encode_cursor(at: datetime, row_id: uuid.UUID) -> str:
-    return base64.urlsafe_b64encode(f"{at.isoformat()}|{row_id}".encode()).decode()
-
-
-def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
-    try:
-        at, row_id = base64.urlsafe_b64decode(cursor.encode()).decode().split("|")
-        return datetime.fromisoformat(at), uuid.UUID(row_id)
-    except (ValueError, UnicodeDecodeError):
-        raise AppError("cursor_invalid", "this cursor is not valid", field="cursor") from None
+    has_more: bool
+    rows: int  # entries the whole list has with these filters
 
 
 def _href(business_id: uuid.UUID, kind: str, target_id: uuid.UUID | None, role: str) -> str | None:
@@ -620,6 +606,15 @@ def _href(business_id: uuid.UUID, kind: str, target_id: uuid.UUID | None, role: 
     return f"/b/{business_id}" + route[0].format(id=target_id)
 
 
+# The record a support session opened, for the entry's link: route -> the kind of target it is.
+_VIEWED_TARGETS = {"/b/{business_id}/customers/{customer_id}": "customer", "/b/{business_id}/products/{product_id}": "product"}
+
+
+def _target_href(business_id: uuid.UUID, r, role: str) -> str | None:
+    kind = _VIEWED_TARGETS.get((r.data or {}).get("route_template")) if r.action == "support.view" else r.target_kind
+    return None if kind is None else _href(business_id, kind, r.target_id, role)
+
+
 @router.get(
     "/b/{business_id}/audit-log",
     response_model=AuditPageOut,
@@ -627,22 +622,21 @@ def _href(business_id: uuid.UUID, kind: str, target_id: uuid.UUID | None, role: 
 )
 def audit_log(
     uow: BusinessUoW,
-    cursor: str | None = Query(None, max_length=200),
+    page: Annotated[PageParams, Depends(page_params)],
     kind: AuditKind | None = None,
     actor: uuid.UUID | None = None,
+    sort: Literal["when", "-when", "who", "-who", "what", "-what"] | None = None,
     dates: DateRange = Depends(audit_range),
 ):
-    """Newest first, AUDIT_PAGE rows a page. Periods are Indian dates, both ends included."""
+    """Newest first unless sorted. Periods are Indian dates, both ends included."""
     bid = _business(uow)
     filters = audit_log_service.Filters(kind, actor, dates.date_from, dates.date_to)
-    after = None if cursor is None else _decode_cursor(cursor)
-    rows = audit_log_service.rows(uow, filters, after=after, limit=AUDIT_PAGE + 1)
-    more = len(rows) > AUDIT_PAGE
-    rows = rows[:AUDIT_PAGE]
+    found = audit_log_service.rows(uow, filters, limit=page.limit + 1, offset=page.offset, sort=sort)
     role = uow.principal.role
     return AuditPageOut(
-        items=[_audit_row(bid, r, role) for r in rows],
-        next_cursor=_encode_cursor(rows[-1].at, rows[-1].id) if more else None,
+        items=[_audit_row(bid, r, role) for r in found[: page.limit]],
+        has_more=len(found) > page.limit,
+        rows=audit_log_service.count(uow, filters),
     )
 
 
@@ -711,8 +705,8 @@ def _audit_row(business_id: uuid.UUID, r, role: str) -> AuditRowOut:
         at=r.at,
         actor=actor,
         action=r.action,
-        action_label=audit_labels.label(r.action),
-        target=Target(kind=r.target_kind, id=r.target_id, href=_href(business_id, r.target_kind, r.target_id, role)),
-        reason=r.reason,
+        action_label=r.what,
+        target=Target(kind=r.target_kind, id=r.target_id, href=_target_href(business_id, r, role)),
+        reason=audit_log_service.reason_of(r),
         details=audit_log_service.details_of(r),
     )

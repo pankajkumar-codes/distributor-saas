@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canPrepareReturns, canUpload, canViewUploads } from "../../auth/roles";
+import { canUpload, canViewPurchases, canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
@@ -51,7 +51,7 @@ export function PurchasesPage() {
   const [params, setParams] = useSearchParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewUploads(business.role));
+  const allowed = Boolean(business && canViewPurchases(business));
   const at = params.get("section") === "business_use" ? 1 : 0;
   const goodsOpen = useOpenDrafts(businessId, "resale", allowed);
   const useOpen = useOpenDrafts(businessId, "business_use", allowed);
@@ -94,7 +94,7 @@ export function PurchasesPage() {
               Match with GSTR-2B
             </Link>
           )}
-          {canPrepareReturns(business.role) && (
+          {canViewReturns(business) && (
             <Link className="btn btn-secondary" to={`/b/${businessId}/period-files`}>
               Monthly and quarterly files
             </Link>

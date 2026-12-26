@@ -22,6 +22,7 @@ from platform_common.errors import request_id
 from platform_common.mailer import Mailer
 
 from .api_auth import CodeSent, _client_ip, _email, error_responses
+from .api_grants import Section
 from .providers import auth_provider, mailer
 from .service import support_totp
 from .staff import StaffSupportUoW
@@ -37,6 +38,7 @@ class SupportGrant(BaseModel):
     given_by: str | None  # who gave access: their name, or their email if they never set one
     reason: str | None  # what they asked for help with, in their words
     expires_at: datetime
+    sections: list[Section]  # what they shared; empty on access given before sections could be chosen
 
 
 class SupportGrants(BaseModel):
@@ -45,11 +47,13 @@ class SupportGrants(BaseModel):
 
 @router.get("/grants", response_model=SupportGrants, responses=error_responses(404))
 def my_support_grants(uow: StaffSupportUoW):
-    """The businesses whose owner has given support access now, soonest to end first.
+    """The businesses whose owner has given support access now, soonest to end first, with what they shared.
     Support opens one at /b/{business_id}/..., read-only, until expires_at."""
     rows = uow.tx.execute(
-        text("select grant_id, business_id, business_name, starts_at as given_at, given_by, reason, expires_at"
-             " from identity.auth_support_open_grants()")
+        text("select grant_id, business_id, business_name, starts_at as given_at, given_by, reason, expires_at,"
+             " identity.auth_support_grant_sections(grant_id, :sub) as sections"
+             " from identity.auth_support_open_grants()"),
+        {"sub": uow.principal.user_sub},
     ).all()
     # A grant made before the name was kept on it has none: say so plainly rather than fail the list.
     return SupportGrants(grants=[SupportGrant(**{**r._mapping, "business_name": r.business_name or "A business"}) for r in rows])

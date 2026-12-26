@@ -91,14 +91,17 @@ def test_require_refuses_with_role_denied(permission, role):
 
 
 @pytest.mark.parametrize("permission", list(Permission))
-def test_support_principal_may_only_view(permission):
+def test_a_support_session_passes_only_where_the_unit_of_work_let_it_in(permission):
+    """What support may read is support_access.ROUTES (tested with the real routes in app/tests); a session it did not let
+    in is refused whatever its role says, and whatever the permission."""
     check = require(permission)
-    if permission.value.endswith(".view"):
-        assert check(_uow("owner", grant="g")) is None
-    else:
+    for role in ("owner", None):
         with pytest.raises(Deny) as exc:
-            check(_uow("owner", grant="g"))
+            check(_uow(role, grant="g"))
         assert exc.value.reason == "support_no_grant"
+    let_in = _uow(None, grant="g")
+    let_in.support_admitted = True
+    assert check(let_in) is None
 
 
 def test_reason_required_actions():
@@ -146,16 +149,3 @@ def test_permissions_doc_is_generated_from_the_matrix():
         [sys.executable, str(REPO / "scripts" / "gen_permissions_doc.py"), "--check"], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stdout
-
-
-def test_a_support_principal_with_no_role_passes_only_where_the_route_allows_a_read():
-    plain = require(Permission.RETURNS_VIEW)
-    with pytest.raises(Deny) as exc:
-        plain(_uow(None, grant="g"))  # a real support principal has no membership, so no role
-    assert exc.value.reason == "role_denied"
-    assert require(Permission.RETURNS_VIEW, support_may_read=True)(_uow(None, grant="g")) is None
-    with pytest.raises(Deny) as exc:  # the option never lets support past a write permission
-        require(Permission.RETURNS_PREPARE, support_may_read=True)(_uow(None, grant="g"))
-    assert exc.value.reason == "support_no_grant"
-    with pytest.raises(Deny):  # ... nor a signed-in user with no role and no grant
-        require(Permission.RETURNS_VIEW, support_may_read=True)(_uow(None))

@@ -59,7 +59,7 @@ export function HeldRowsPage() {
   const { businessId = "", runId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewUploads(business.role));
+  const allowed = Boolean(business && canViewUploads(business));
   const run = useRun(businessId, runId, allowed);
   const rows = useHeldRows(businessId, runId, allowed);
   const states = useStateCodes();

@@ -1,3 +1,4 @@
+import type { SupportSection } from "../../auth/supportSections";
 import type { Features } from "../../auth/useFeatures";
 import { HELP_GROUPS, visibleGroups, type HelpAnswer } from "./helpContent";
 
@@ -8,9 +9,10 @@ import { HELP_GROUPS, visibleGroups, type HelpAnswer } from "./helpContent";
  * ship the web app; the server needs no change. `code` is stored with each request so the team can count them, and
  * the server keeps the `label` the customer saw, so renaming a label never rewrites old requests. Keep a code once it
  * has been used (lowercase letters and _, 2-40 characters). `answers` are Help answer ids (helpContent.ts), shown
- * before the form so a known question is answered on the spot; an answer behind a switch that is off is left out.
+ * before the form so a known question is answered on the spot; an answer behind a switch that is off is left out. `section`
+ * is the part of the business a problem is usually about, suggested when the owner gives support access from a request.
  */
-export type SupportCategory = { code: string; label: string; hint: string; answers: string[] };
+export type SupportCategory = { code: string; label: string; hint: string; answers: string[]; section?: SupportSection };
 
 export const SUPPORT_CATEGORIES: SupportCategory[] = [
   {
@@ -18,30 +20,35 @@ export const SUPPORT_CATEGORIES: SupportCategory[] = [
     label: "Creating or sending an invoice",
     hint: "Making, changing, cancelling or sharing an invoice, credit note or debit note",
     answers: ["practice", "live-numbering", "change-invoice", "round-off", "send-invoice"],
+    section: "invoices",
   },
   {
     code: "uploads",
     label: "Uploading a report or invoices",
     hint: "Marketplace reports, your own invoice sheets or PDFs, held rows",
     answers: ["which-reports", "other-platforms", "amazon", "held-rows", "who-uploads"],
+    section: "uploads",
   },
   {
     code: "purchases",
     label: "Purchase bills or GSTR-2B",
     hint: "Adding a bill, reading a photo or PDF, matching with GSTR-2B",
     answers: ["bill-photo", "gstr2b", "rcm-unregistered"],
+    section: "purchases",
   },
   {
     code: "returns",
     label: "My GST return or its file",
     hint: "Checks and totals, due dates, making the file, GSTR-3B figures",
     answers: ["due-dates", "frequency", "ca-check", "after-filing"],
+    section: "returns",
   },
   {
     code: "gst_portal",
     label: "Uploading the file on the GST portal",
     hint: "The portal refused the file, or its numbers differ from Kartaa's",
     answers: ["do-you-file", "portal-password"],
+    section: "returns",
   },
   {
     code: "error",

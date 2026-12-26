@@ -116,7 +116,7 @@ def test_support_viewing_under_a_grant_sees_no_requests(pg, mail):
     b = new_business(pg, "alice")
     raise_one(pg, b)
     staff(pg)
-    r = pg.client.post(f"/api/v1/b/{b}/support-grants", json={}, headers=H("alice"))
+    r = pg.client.post(f"/api/v1/b/{b}/support-grants", json={"sections": ["customers"]}, headers=H("alice"))
     assert r.status_code in (200, 201), r.text
     assert pg.client.get(base(b), headers=H(SAM)).status_code == 404
     assert raise_one(pg, b, SAM).status_code == 404

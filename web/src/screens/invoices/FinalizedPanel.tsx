@@ -9,6 +9,7 @@ import { Banner } from "../../kit/Banner";
 import { InvoicingLink, InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
+import { useSupportView } from "../../kit/SupportView";
 import { PaymentsPanel } from "../payments/PaymentsPanel";
 import { usePaymentSettings } from "../payments/usePayments";
 import { pdfFile } from "./share";
@@ -48,6 +49,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
   payments?: { business: string; mayRecord: boolean }; // #599: set only while payments are switched on
 }) {
   const queryClient = useQueryClient();
+  const support = useSupportView() !== undefined; // reads the invoice, never its file
   const off = useInvoicingOff(businessId); // #814: Adjust and New invoice stay, greyed out
   const ask = useDocumentPdfRequest(businessId, doc.id, () => undefined); // the download reads the document itself
   const once = useSingleFlight();
@@ -113,14 +115,16 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
               Adjust invoice
             </InvoicingLink>
           )}
-          {mayShare && (
+          {mayShare && !support && (
             <Button type="button" variant="secondary" disabled={working} onClick={() => setSharing(true)}>
               Send to customer
             </Button>
           )}
-          <Button type="button" variant="primary" busy={working} onClick={download}>
-            {doc.is_practice ? "Download practice PDF" : "Download PDF"}
-          </Button>
+          {!support && (
+            <Button type="button" variant="primary" busy={working} onClick={download}>
+              {doc.is_practice ? "Download practice PDF" : "Download PDF"}
+            </Button>
+          )}
         </div>
       </div>
       {mayAdjust && off && <InvoicingOffNotice businessId={businessId} doing="adjust this invoice or create new ones" />}

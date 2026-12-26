@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { errorText } from "../../api/errors";
+import { MembersOnly, useSupportView } from "../../kit/SupportView";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Code, Panel } from "./ledger";
@@ -99,6 +100,7 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
         </div>
       )}
       <div className="bar pad">
+      <MembersOnly>
       <Button
         variant="secondary"
         className="btn-sm"
@@ -109,15 +111,18 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
       >
         Add a series
       </Button>
+      </MembersOnly>
       <p className="hint">Marketplace series are off until you count them. Whether they belong in your own list is a question for your CA.</p>
       {standing ? (
         <p>
-          <span className="chip chip-ok">Confirmed</span> Version {data.version}. Change a row to confirm again.
+          <span className="chip chip-ok">Confirmed</span> Version {data.version}.<MembersOnly> Change a row to confirm again.</MembersOnly>
         </p>
       ) : (
-        <Button busy={confirm.isPending} disabled={bad !== null || rows.length === 0} onClick={() => confirm.mutate(rows.map(toBody))}>
-          Confirm these rows
-        </Button>
+        <MembersOnly>
+          <Button busy={confirm.isPending} disabled={bad !== null || rows.length === 0} onClick={() => confirm.mutate(rows.map(toBody))}>
+            Confirm these rows
+          </Button>
+        </MembersOnly>
       )}
       </div>
       {confirm.isError && <Banner tone="error">{errorText(confirm.error)}</Banner>}
@@ -134,6 +139,7 @@ const COUNT_OK = (r: Draft) => /^\d{1,8}$/.test(r.total) && /^\d{1,8}$/.test(r.c
  * page holds the query (its step strip needs it too), so the rows are asked for once.
  */
 export function Table13Panel({ businessId, instanceId, t }: { businessId: string; instanceId: string; t: ReturnType<typeof useTable13> }) {
+  const support = useSupportView() !== undefined;
   if (t.isPending) return <p aria-busy="true">Loading documents issued…</p>;
   if (t.isError) return <Banner tone="error">We couldn't load the documents issued. {errorText(t.error)}</Banner>;
   if (!t.data.applies) return null;
@@ -148,7 +154,9 @@ export function Table13Panel({ businessId, instanceId, t }: { businessId: string
     >
       <p className="pad hint">The first and last number of each series of invoices and credit notes issued in this period, from your invoices. Check them, then confirm.</p>
       {!t.data.required && t.data.rows.length === 0 && <p className="pad">This return has no sales yet, so the portal does not ask for this.</p>}
-      <Rows key={`${t.data.fingerprint}-${t.data.version ?? 0}`} businessId={businessId} instanceId={instanceId} data={t.data} />
+      <fieldset disabled={support} className="plain">
+        <Rows key={`${t.data.fingerprint}-${t.data.version ?? 0}`} businessId={businessId} instanceId={instanceId} data={t.data} />
+      </fieldset>
     </Panel>
   );
 }

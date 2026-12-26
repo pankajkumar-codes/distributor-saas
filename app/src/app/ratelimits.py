@@ -154,6 +154,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/runs/{{run_id}}/discard"): "write",
     ("POST", f"{P}/stock-movements/{{movement_id}}/reversals"): "write",
     ("POST", f"{P}/support-grants"): "write",
+    ("PUT", f"{P}/support-grants/{{grant_id}}/sections"): "write",
     ("POST", f"{P}/support-grants/{{grant_id}}/revoke"): "write",
     ("POST", f"{P}/support/requests"): "write",  # issue #812; plus 10 a day per person in the service
     ("POST", f"{P}/support/requests/{{request_id}}/close"): "write",

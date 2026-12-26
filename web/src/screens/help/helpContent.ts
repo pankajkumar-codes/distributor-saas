@@ -309,7 +309,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       {
         id: "support-access",
         q: "Can Kartaa's support team see my business?",
-        a: ["Only if the owner turns on Support access in Settings. Support can then only look, not change anything. Access ends by itself, and each time is in your audit log."],
+        a: ["Only if the owner gives access in Settings, Support access, and only the parts the owner chooses there, such as Customers or Sales invoices. Support can then only look, not change anything. Access ends by itself, and each time is in your audit log."],
       },
       {
         id: "data-location",

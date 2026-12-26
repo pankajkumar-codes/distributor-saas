@@ -100,7 +100,7 @@ class ReturnsOut(BaseModel):
     returns: list[ReturnOut]
 
 
-@router.get("/returns", dependencies=[Depends(require(Permission.RETURNS_VIEW, support_may_read=True))])
+@router.get("/returns", dependencies=[Depends(require(Permission.RETURNS_VIEW))])
 def list_returns(uow: BusinessUoW, clock: Today, fy: Annotated[str | None, Query(pattern=FY)] = None) -> ReturnsOut:
     today = clock.today()
     fy = fy or fy_of(today)

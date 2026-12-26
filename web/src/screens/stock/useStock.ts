@@ -4,6 +4,8 @@ import { useRef } from "react";
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
+import { canViewProducts } from "../../auth/roles";
+import { useSupportView } from "../../kit/SupportView";
 
 export type StockItem = components["schemas"]["StockItemOut"];
 type Profile = components["schemas"]["ProfileOut"];
@@ -14,12 +16,21 @@ type Profile = components["schemas"]["ProfileOut"];
  * the settings pages use); undefined while it loads, so a screen shows nothing about stock until it knows.
  */
 export function useStockOn(businessId: string, enabled = true): boolean | undefined {
+  const support = useSupportView();
   const profile = useQuery<Profile, ApiError>({
     queryKey: ["b", businessId, "profile"],
-    enabled: enabled && Boolean(businessId),
+    enabled: enabled && Boolean(businessId) && !support,
     staleTime: 30_000,
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/profile", { params: { path: { business_id: businessId } } })),
   });
+  // Support shared the products but not the settings can't read the profile (D-195). A stock figure is null while stock is off.
+  const first = useQuery<StockPage, ApiError>({
+    queryKey: [...stockKey(businessId), "on"],
+    enabled: enabled && Boolean(businessId && support && canViewProducts(support)),
+    staleTime: 30_000,
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/stock", { params: { path: { business_id: businessId }, query: { limit: 1 } } })),
+  });
+  if (support) return first.data?.items[0] && first.data.items[0].on_hand !== null;
   return profile.data?.stock_tracking;
 }
 type StockPage = components["schemas"]["StockPageOut"];

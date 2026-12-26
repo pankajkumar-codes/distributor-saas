@@ -220,7 +220,8 @@ export const liveNumberingText = (firstNumber: string): ChangeText => ({
   confirm: "Yes, turn on live numbering",
 });
 
-export const supportAccessText = (on: boolean): ChangeText =>
+/** `sections` names what the owner ticked, as in "Customers and Sales invoices" (D-195). */
+export const supportAccessText = (on: boolean, sections = ""): ChangeText =>
   on
     ? {
         title: "Let our support team view your business?",
@@ -228,7 +229,8 @@ export const supportAccessText = (on: boolean): ChangeText =>
           {
             heading: CHANGES,
             points: [
-              "Our support team can see your business data, including invoices, customers and returns.",
+              `Our support team can see only this: ${sections}.`,
+              "Everything else in your business stays closed to them.",
               "Every page they open goes into your audit log.",
             ],
           },
@@ -236,7 +238,7 @@ export const supportAccessText = (on: boolean): ChangeText =>
             heading: "Limits",
             points: [
               "They can't change anything or file returns, and they never see your password.",
-              "Access ends on its own, and you can end it sooner.",
+              "Access ends on its own. You can end it sooner, or change what they can see.",
             ],
           },
         ],
@@ -253,6 +255,16 @@ export const supportAccessText = (on: boolean): ChangeText =>
         ],
         confirm: "Yes, end access",
       };
+
+/** The owner changes what an access already given shows. */
+export const supportSectionsText = (sections: string): ChangeText => ({
+  title: "Change what our support team can see?",
+  parts: [
+    { heading: CHANGES, points: [`From their next request, our support team can see only this: ${sections}.`, "This change goes into your audit log."] },
+    { heading: STAYS, points: ["Access still ends at the same time.", "They still can't change anything or file returns."] },
+  ],
+  confirm: "Yes, change it",
+});
 
 /** The payment QR code is on while a UPI ID is saved. */
 export const upiQrText = (on: boolean, upiId: string, upiName: string): ChangeText =>

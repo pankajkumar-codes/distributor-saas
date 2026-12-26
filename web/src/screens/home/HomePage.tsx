@@ -5,7 +5,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canCreateDocuments, canLockReturns, canViewReturns, canViewUploads } from "../../auth/roles";
+import { canCreateDocuments, canLockReturns, canViewReturns, canViewUploads, isSupport } from "../../auth/roles";
 import { TIPS_ASK, TIPS_ASK_NOTE } from "../../consent";
 import { FEATURES } from "../../features";
 import { TOTP_PROMPTED, useMe } from "../../auth/useMe";
@@ -16,6 +16,8 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { noPlaces, useChannels } from "../uploads/useChannels";
 import { useInvoicingOff } from "../../kit/Invoicing";
+import { TEAM_SITE } from "../../site";
+import { SupportHome } from "./SupportHome";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs, type Tab } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
@@ -186,6 +188,12 @@ function Timeline({ today, rows, period, frequency, figures, figuresPeriod }: { 
  */
 export function HomePage() {
   const { businessId = "" } = useParams();
+  const business = useMyBusinesses().data?.find((b) => b.business_id === businessId);
+  return TEAM_SITE && business && isSupport(business) ? <SupportHome business={business} /> : <BusinessHome />;
+}
+
+function BusinessHome() {
+  const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const role = business?.role ?? "";
@@ -197,7 +205,7 @@ export function HomePage() {
     enabled: Boolean(business),
   });
   // Only roles that may see returns ask for them; the others would get a 404.
-  const filing = Boolean(business) && canViewReturns(role);
+  const filing = Boolean(business && canViewReturns(business));
   const returns = useReturns(businessId, undefined, filing);
   const open = (form: string) => currentReturn(returns.data?.returns ?? [], form, today);
   const gstr1 = open("GSTR1");
@@ -227,7 +235,7 @@ export function HomePage() {
   });
   const invoicing = FEATURES.invoicing && Boolean(business) && canCreateDocuments(role);
   const invoicingOff = useInvoicingOff(invoicing ? businessId : undefined); // #814
-  const places = useChannels(businessId, Boolean(business) && canViewUploads(role), 5 * 60_000); // the menu reads it too (#816)
+  const places = useChannels(businessId, Boolean(business && canViewUploads(business)), 5 * 60_000); // the menu reads it too (#816)
   const drafts = useQuery<Drafts, ApiError>({
     queryKey: ["b", businessId, "drafts", "list", "home"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/drafts", { params: { path: { business_id: businessId }, query: { kind: "invoice", limit: RECENT } } })),
@@ -290,7 +298,7 @@ export function HomePage() {
         gstr1: filing ? gstr1 : null,
         build: build.data,
         fileTaken: changes.data ? changes.data.reference !== null && changes.data.same : null,
-        canUpload: canViewUploads(role) && (invoicingOff || !noPlaces(places.data)),
+        canUpload: canViewUploads(business) && (invoicingOff || !noPlaces(places.data)),
         canInvoice: invoicing && !invoicingOff,
       })
     : null;

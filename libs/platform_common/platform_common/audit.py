@@ -59,8 +59,9 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "member.accept": frozenset({"role"}),
     "member.role_change": frozenset({"from", "to"}),
     # One row per request under a support grant (LLD-2 §6.2), written by business_uow.
-    "support.view": frozenset({"method", "route_template", "object_id"}),
-    "support.grant": frozenset({"expires_at", "replaced"}),  # replaced: the grant it ended, if any
+    "support.view": frozenset({"method", "route_template", "object_id", "refused"}),  # refused: not a shared section
+    "support.grant": frozenset({"expires_at", "sections", "replaced"}),  # replaced: the grant it ended, if any
+    "support.sections_change": frozenset({"sections", "previous_sections"}),
     "support.revoke": frozenset(),
     # The company's own team (D-187), on the acting person's log. No email: which list was opened and how long it was.
     "staff.joined": frozenset({"role"}),

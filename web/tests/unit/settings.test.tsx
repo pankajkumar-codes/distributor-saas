@@ -63,7 +63,7 @@ describe("business setup page", () => {
     server.reply(CHANNELS, channels);
     server.reply(FILING, filing(null));
     open("staff");
-    expect(await screen.findByText("You haven't chosen a filing frequency yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Not chosen yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Support access" })).toBeNull();
     expect(screen.getByRole("link", { name: "Two-step sign-in" })).toBeInTheDocument();

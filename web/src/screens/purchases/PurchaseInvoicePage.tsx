@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { errorText, type ApiError } from "../../api/errors";
-import { canUpload, canViewUploads } from "../../auth/roles";
+import { canUpload, canViewPurchases } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -65,7 +65,7 @@ export function PurchaseInvoicePage() {
 
   if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!business) return <NotFound />;
-  if (!canViewUploads(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewPurchases(business)) return <NoAccess businessId={businessId} />;
   if (bill.error?.status === 404) return <NotFound />;
   const mayAdd = canUpload(business.role);
   const err = add.error as ApiError | null;

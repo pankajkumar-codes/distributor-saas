@@ -71,8 +71,10 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "worksheet.built": ("Prepared a GSTR-3B worksheet", "gst_filing"),
     "worksheet.entered": ("Entered figures on a GSTR-3B worksheet", "gst_filing"),
     "imports.changed_line_choice": ("Chose how to treat a changed line", "gst_filing"),
-    "support.view": ("Support viewed the business", "support"),
+    # The log names the page a support session opened (service/audit_log.py); this label is for a page it has no name for.
+    "support.view": ("Viewed the business", "support"),
     "support.grant": ("Gave support access", "support"),
+    "support.sections_change": ("Changed what support can see", "support"),
     "support.revoke": ("Ended support access", "support"),
     "audit.export": ("Exported the audit log", "team_settings"),
     "business.data_export": ("Downloaded all the business's data", "team_settings"),

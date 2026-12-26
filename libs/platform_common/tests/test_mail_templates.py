@@ -37,7 +37,7 @@ PARAMS = {
     "login_deleted": {},
     "closure_erased_support": {"business_name": "Vashi Essentials", "gstin": "19AAPFU0939F1ZS", "rows": "1234",
                                "files": "12"},
-    "support_access_given": {"business_name": "Vashi Essentials", "given_by": "asha@vashi.example.in",
+    "support_access_given": {"business_name": "Vashi Essentials", "sections": "Customers, Sales invoices", "given_by": "asha@vashi.example.in",
                              "until": "27-12-2026, 15:04", "reason": "The return looks wrong"},
     "staff_invite": {"role_label": "Marketing", "days": "7", "team": "https://team.example.in"},
     "team_setup_code": {"code": "042424", "minutes": "10", "team": "https://team.example.in"},

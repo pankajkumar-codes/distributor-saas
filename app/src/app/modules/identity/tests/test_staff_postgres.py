@@ -142,7 +142,7 @@ def test_only_support_roles_can_use_a_customers_grant(env):
     support, marketing = hire(env, "support"), hire(env, "marketing")
     page = f"{API}/b/{bid}/profile"
     assert client.get(page, headers=support).status_code == 404  # nobody gave access yet
-    assert client.post(f"{API}/b/{bid}/support-grants", json={}, headers=asha).status_code == 201
+    assert client.post(f"{API}/b/{bid}/support-grants", json={"sections": ["settings"]}, headers=asha).status_code == 201
     assert client.get(page, headers=support).status_code == 200
     assert client.get(page, headers=owner).status_code == 200
     assert client.get(page, headers=marketing).status_code == 404
@@ -415,7 +415,7 @@ def test_the_application_cant_add_an_owner_or_read_invitations(env):
 
 def test_giving_access_emails_support_and_the_list_says_who_and_why(env):
     client, _, mail, _, asha, owner, bid = env
-    given = client.post(f"{API}/b/{bid}/support-grants", json={"reason": "Invoice PDF looks wrong"}, headers=asha)
+    given = client.post(f"{API}/b/{bid}/support-grants", json={"reason": "Invoice PDF looks wrong", "sections": ["invoices"]}, headers=asha)
     assert given.status_code == 201
     sent = mail.last("support_access_given", SUPPORT_EMAIL)
     assert (sent["business_name"], sent["given_by"], sent["reason"]) == ("Vashi Essentials", ASHA, "Invoice PDF looks wrong")

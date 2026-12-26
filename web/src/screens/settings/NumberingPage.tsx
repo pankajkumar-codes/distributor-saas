@@ -1,10 +1,12 @@
 import { useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
+import { canViewSettings } from "../../auth/roles";
+import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { FEATURES } from "../../features";
 import { Banner } from "../../kit/Banner";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
@@ -30,7 +32,8 @@ export function NumberingPage() {
       </main>
     );
   }
-  if (!business || business.role === SUPPORT_ROLE || !FEATURES.invoicing) return <NotFound />;
+  if (!business || !FEATURES.invoicing) return <NotFound />;
+  if (!canViewSettings(business)) return <NoAccess businessId={businessId} />;
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
