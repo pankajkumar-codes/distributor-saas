@@ -59,7 +59,7 @@ def test_creating_a_business_makes_the_caller_its_owner_with_a_profile(pg):
         assert band.band == "up_to_threshold" and band.set_by == alice and len(band.fy) == 7
         audit = c.execute(text("select action, user_id, target_id, data from platform.audit_log where business_id = :b"),
                           {"b": bid}).all()
-        assert [tuple(a) for a in audit] == [("business.create", alice, uuid.UUID(bid), {"registration_kind": "gstin"})]
+        assert [tuple(a) for a in audit] == [("business.create", alice, uuid.UUID(bid), {"registration_kind": "gstin", "invoicing_enabled": True})]
 
     r = pg.client.get("/api/v1/me/businesses", headers=as_user("alice"))
     body = r.json()
@@ -315,3 +315,15 @@ def test_state_codes_come_from_the_loaded_refdata(pg):
                                 "address": None})
     assert (r.status_code, r.json()["error"]["code"]) == (422, "state_code_unknown")
     assert create(pg.client).status_code == 201  # 19, West Bengal
+
+
+def test_invoicing_is_on_unless_the_person_signs_up_only_for_returns(pg):  # #816, D-189
+    q = "select invoicing_enabled from business.profiles where business_id = :b"
+    r = create(pg.client)
+    assert r.status_code == 201, r.text
+    assert scalar(pg.owner, q, b=r.json()["business_id"]) is True
+    r = create(pg.client, sub="bob", body={**BODY, "invoicing_enabled": False})
+    assert r.status_code == 201, r.text
+    assert scalar(pg.owner, q, b=r.json()["business_id"]) is False
+    refused = create(pg.client, sub="carol", body={**BODY, "invoicing_enabled": None})
+    assert refused.status_code == 422

@@ -7533,6 +7533,11 @@ export interface components {
              * @enum {string}
              */
             einvoice_history: "no" | "yes" | "not_sure";
+            /**
+             * Invoicing Enabled
+             * @default true
+             */
+            invoicing_enabled: boolean;
             /** Legal Name */
             legal_name?: string | null;
             registration: components["schemas"]["Registration"];

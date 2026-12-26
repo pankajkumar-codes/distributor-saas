@@ -62,7 +62,7 @@ export function rowPath(href: string | null | undefined, businessId: string): st
   return known.test(rest) ? href : null;
 }
 
-const MARKETPLACE: Record<string, string> = { amazon: "Amazon", flipkart: "Flipkart", meesho: "Meesho", own_invoices: "Own sales invoices" };
+const MARKETPLACE: Record<string, string> = { amazon: "Amazon", flipkart: "Flipkart", meesho: "Meesho", own_invoices: "Invoices made elsewhere" };
 const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", billing: "Billing", ca: "CA" };
 const BAND: Record<string, string> = { up_to_threshold: "up to the limit for quarterly filing (QRMP)", above_threshold: "above that limit" };
 const REGISTRATION: Record<string, string> = { gstin: "Registered with a GSTIN", enrolment: "Registered with an enrolment number" };

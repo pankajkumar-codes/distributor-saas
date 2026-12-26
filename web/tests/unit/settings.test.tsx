@@ -73,7 +73,7 @@ describe("business setup page", () => {
     server.reply(CHANNELS, channels);
     server.reply(FILING, filing(null));
     open("owner");
-    expect(await screen.findByText("Amazon, Meesho, Own sales invoices")).toBeInTheDocument();
+    expect(await screen.findByText("Amazon, Meesho, Invoices made elsewhere")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Change marketplaces you sell on" })).toHaveAttribute("href", "/b/b-1/onboarding/marketplaces");
     expect(screen.queryByRole("button", { name: "Save where you sell" })).toBeNull(); // the form lives on that page now
     expect(screen.queryByRole("heading", { name: "Team, security and plan" })).toBeNull();

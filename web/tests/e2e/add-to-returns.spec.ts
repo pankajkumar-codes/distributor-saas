@@ -48,7 +48,7 @@ function ownInvoicesCsv(): string {
 
 test("a read file of your own invoices goes into the returns with Add to my returns", async ({ page }) => {
   await signUp(page, `e2e-confirm-${Date.now()}@example.com`);
-  await createBusiness(page, undefined, ["Amazon", "Own sales invoices"]);
+  await createBusiness(page, undefined, ["Amazon", "Invoices made elsewhere"]);
 
   await page.goto(page.url().replace(/\/home$/, "/uploads")); // the side menu is folded away on a phone
   await expect(page.getByRole("heading", { level: 1, name: "Upload your reports" })).toBeVisible();

@@ -66,23 +66,26 @@ function fillGstinBusiness() {
 
 const CHANNELS = "/api/v1/b/b-1/channels";
 const channelsSaved = { status: 200, body: { amazon: true, flipkart: false, meesho: false, own_invoices: false, answered: true } };
-/** Step 4's turnover and e-invoicing answers (asked with how you sell and file, mocks v16). */
+/** The last step's turnover and e-invoicing answers. */
 function answerTurnover() {
   pickIn(THIS_YEAR, "Up to the limit for quarterly filing (QRMP)");
   pick("No");
 }
-/** Step 3's Continue, then step 4: turnover, one platform, quarterly, Finish. `onStep4` runs after the turnover answers.
+/** Continue from the business; then both, one platform and quarterly; then the turnover, `onLast` and Finish.
  *  A test that wants the channels call to fail queues its reply first. */
-function submitAll(frequency: string | null = "Quarterly (QRMP)", onStep4?: () => void) {
+function submitAll(frequency: string | null = "Quarterly (QRMP)", onLast?: () => void) {
   server.reply(CHANNELS, channelsSaved);
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  answerTurnover();
-  onStep4?.();
+  next();
+  pick("Both");
   pickPlatform("Amazon");
   if (frequency) pick(frequency);
+  next();
+  answerTurnover();
+  onLast?.();
   finish();
 }
-const finish = () => fireEvent.click(screen.getByRole("button", { name: "Finish and see my filing home" }));
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+const finish = () => fireEvent.click(screen.getByRole("button", { name: "Finish and go to Home" }));
 const pickPlatform = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
 
 const sentTo = (path: string) => server.sent.filter((s) => s.path === path);
@@ -162,20 +165,63 @@ describe("where you sell (step 2 of the form)", () => {
     server.reply(ME, me);
     fillGstinBusiness();
     server.reply(CHANNELS, channelsSaved);
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    answerTurnover();
+    next();
+    pick("Both");
     pickPlatform("Flipkart");
-    pickPlatform("Own sales invoices");
+    pickPlatform("Invoices made elsewhere");
     pick("Monthly");
+    next();
+    answerTurnover();
     finish();
     await screen.findByRole("heading", { name: HOME });
     expect(sentTo(CHANNELS)[0].body).toEqual({ amazon: false, flipkart: true, meesho: false, own_invoices: true });
   });
 
+  it("asks no place of someone who only makes invoices here, and turns none on (#816)", async () => {
+    await open();
+    server.reply(CREATE, created());
+    server.reply(FREQUENCY, chosen());
+    server.reply(ME, me);
+    fillGstinBusiness();
+    server.reply(CHANNELS, channelsSaved);
+    next();
+    pickPlatform("Amazon"); // ticked first, then not needed: it must not be sent
+    pick("Only invoices");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    pick("Monthly");
+    next();
+    answerTurnover();
+    finish();
+    await screen.findByRole("heading", { name: HOME });
+    expect(sentTo(CREATE)[0].body).toMatchObject({ invoicing_enabled: true });
+    expect(sentTo(CHANNELS)[0].body).toEqual({ amazon: false, flipkart: false, meesho: false, own_invoices: false });
+  });
+
+  it("turns invoicing off for someone who only wants GST returns, already picked by the link they followed (#816)", async () => {
+    await open("/onboarding/business?start=gst");
+    server.reply(CREATE, created());
+    server.reply(FREQUENCY, chosen());
+    server.reply(ME, me);
+    fillGstinBusiness();
+    server.reply(CHANNELS, channelsSaved);
+    next();
+    expect(screen.getByRole("radio", { name: "Only GST returns" })).toBeChecked();
+    pick("Monthly");
+    next();
+    expect(screen.getByText("Pick at least one to continue.")).toBeInTheDocument(); // their sales must come from somewhere
+    pickPlatform("Meesho");
+    next();
+    answerTurnover();
+    finish();
+    await screen.findByRole("heading", { name: HOME });
+    expect(sentTo(CREATE)[0].body).toMatchObject({ invoicing_enabled: false });
+    expect(sentTo(CHANNELS)[0].body).toMatchObject({ meesho: true });
+  });
+
   it("keeps what you typed when you go Back, and sends nothing before Finish", async () => {
     await open();
     fillGstinBusiness();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    next();
     pickPlatform("Amazon");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByLabelText("PIN code")).toHaveValue("411001");
@@ -189,10 +235,12 @@ describe("where you sell (step 2 of the form)", () => {
     server.reply(ME, me);
     fillGstinBusiness();
     server.reply(CHANNELS, { status: 400, body: { error: { code: "invalid", message: "x" } } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    answerTurnover();
+    next();
+    pick("Both");
     pickPlatform("Amazon");
     pick("Quarterly (QRMP)");
+    next();
+    answerTurnover();
     finish();
     await screen.findByRole("heading", { name: HOME });
     expect(screen.getByText(/couldn't save where you sell/)).toBeInTheDocument();
@@ -217,6 +265,7 @@ describe("saving the business", () => {
       trade_name: null,
       turnover_band: "up_to_threshold",
       einvoice_history: "no",
+      invoicing_enabled: true,
       address: { line1: "12 Market Road", line2: null, city: "Pune", pin: "411001", state_code: "27" },
     });
     expect(business.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
@@ -336,15 +385,20 @@ describe("saving the business", () => {
 
   it("checks the required answers before sending anything", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    next();
     expect(screen.getByText("Enter your GSTIN.")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "Amazon" })).toBeNull(); // still on step 3
     fillGstinBusiness();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    finish();
-    expect(screen.getAllByText("Choose one.")).toHaveLength(2); // turnover and e-invoicing, now on step 4
+    next();
+    next();
+    expect(screen.getByText("Choose one.")).toBeInTheDocument(); // what you need
     expect(screen.getByText("Pick at least one to continue.")).toBeInTheDocument();
     expect(screen.getByText("Choose how often you file GST.")).toBeInTheDocument();
+    pick("Only invoices");
+    pick("Monthly");
+    next();
+    finish();
+    expect(screen.getAllByText("Choose one.")).toHaveLength(2); // turnover and e-invoicing
     expect(sentTo(CREATE)).toHaveLength(0);
     expect(sentTo(CHANNELS)).toHaveLength(0);
   });

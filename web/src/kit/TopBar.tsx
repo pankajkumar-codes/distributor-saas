@@ -19,6 +19,7 @@ import { KartaaWordmark } from "./KartaaWordmark";
 import { NAV_GROUPS, NAV_HELP_ICON, PHONE_TABS, currentNav, type NavItem } from "./nav";
 import { NavIcon } from "./NavIcon";
 import { PhoneMenu, usePhoneMenu } from "./PhoneMenu";
+import { noPlaces, useChannels } from "../screens/uploads/useChannels";
 import { usePaymentsOn } from "../screens/payments/usePayments";
 import { useEmptyLists } from "./useEmptyLists";
 import { usePracticeMode } from "./useNumbering";
@@ -62,12 +63,16 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const off = useInvoicingOff(base && FEATURES.invoicing ? businessId : undefined);
   const empty = useEmptyLists(businessId, mine?.role, off);
 
+  // #816: nothing to upload for a business that said all its sales are invoices made here. It changes rarely: read once in a while.
+  const places = useChannels(businessId ?? "", !!mine && canViewUploads(mine.role), 5 * 60_000);
+  const nothingToUpload = !off && noPlaces(places.data);
+
   const show = (item: NavItem) => {
     if (!mine) return false;
     if (item.invoicing && !FEATURES.invoicing) return false;
     if (item.payments && !paymentsOn) return false;
     if (empty.has(item.key)) return false;
-    if (item.key === "uploads" && !canViewUploads(mine.role)) return false;
+    if (item.key === "uploads" && (nothingToUpload || !canViewUploads(mine.role))) return false;
     if ((item.key === "invoice" || item.key === "drafts") && !canCreateDocuments(mine.role)) return false;
     if (item.key === "issued" && !canViewDocuments(mine.role)) return false; // documents.view: the CA reads them (#522)
     return true;

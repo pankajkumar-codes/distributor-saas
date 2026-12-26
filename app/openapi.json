@@ -9898,6 +9898,11 @@
             "title": "Einvoice History",
             "type": "string"
           },
+          "invoicing_enabled": {
+            "default": true,
+            "title": "Invoicing Enabled",
+            "type": "boolean"
+          },
           "legal_name": {
             "anyOf": [
               {
