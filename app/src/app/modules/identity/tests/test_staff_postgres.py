@@ -355,7 +355,7 @@ def test_customer_numbers_count_customers_only(env):
     r = client.get(f"{API}/staff/customers", headers=owner).json()
     assert (r["people"], r["owners"], r["businesses"]) == (2, 1, 1)
     kinds = {k["kind"]: (k["businesses"], k["people"]) for k in r["kinds"]}
-    assert kinds == {"invoices": (0, 0), "both": (0, 0), "not_set_up": (1, 1), "no_business": (0, 1)}
+    assert kinds == {"invoices": (0, 0), "gst": (0, 0), "both": (0, 0), "not_set_up": (1, 1), "no_business": (0, 1)}
     assert [m["businesses"] for m in r["new_businesses"]] == [1]
     with admin.begin() as c:
         c.execute(text("update business.profiles set marketplaces_answered_at = now() where business_id = :b"), {"b": bid})
@@ -367,6 +367,11 @@ def test_customer_numbers_count_customers_only(env):
                        " on conflict (business_id, marketplace) do update set enabled = true"), {"b": bid, "e": ASHA})
     kinds = {k["kind"]: k["businesses"] for k in client.get(f"{API}/staff/customers", headers=owner).json()["kinds"]}
     assert (kinds["invoices"], kinds["both"]) == (0, 1)
+    with admin.begin() as c:  # invoicing turned off (D-186): GST returns only, and no longer in the other groups
+        c.execute(text("update business.profiles set invoicing_enabled = false where business_id = :b"), {"b": bid})
+    kinds = {k["kind"]: k["businesses"] for k in client.get(f"{API}/staff/customers", headers=owner).json()["kinds"]}
+    assert (kinds["gst"], kinds["invoices"], kinds["both"], kinds["not_set_up"]) == (1, 0, 0, 0)
+    assert client.get(f"{API}/staff/customers/emails?kind=gst", headers=owner).json()["emails"] == [ASHA]
 
 
 def test_email_lists_are_for_owner_and_marketing_and_opening_one_is_recorded(env):

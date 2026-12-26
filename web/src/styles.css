@@ -358,7 +358,7 @@ main:focus { outline: none; } /* the skip link moves focus here; the page itself
 
 /* Phone: text links get at least a 24 px tall tap area (WCAG 2.2, 2.5.8) instead of the 20 to 22 px of a bare line of text. */
 @media (max-width: 600px) {
-  main a:not(.btn):not(.btn-link):not(.fchip) { display: inline-block; min-height: 24px; padding: 3px 0; line-height: 1.35; }
+  main a:not(.btn):not(.btn-link):not(.fchip):not(.sr-row) { display: inline-block; min-height: 24px; padding: 3px 0; line-height: 1.35; }
   .list li > a, td a:not(.btn) { padding: 6px 0; }
 }
 
@@ -1299,11 +1299,15 @@ button.side-link { width: 100%; border: 0; background: none; font-family: inheri
 .staff-actions select { min-height: 36px; padding: 0 8px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-md); }
 .support-view ~ .side { padding-top: 52px; } /* the banner covers the top of the side bar */
 #email-list { width: 100%; }
+.staff-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.sr-from { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-  .staff-top { gap: 4px; padding: 0 12px; }
+  .staff-top { flex-wrap: wrap; align-content: center; gap: 0 4px; height: auto; padding: 4px 12px 0; }
+  .staff-top nav { order: 1; width: 100%; } /* its own row: four names and Sign out don't fit on one */
   .staff-top > .btn-link { margin-left: auto; }
   .staff-top nav a { padding: 0 8px; }
   .staff-actions select { min-height: 44px; font-size: 16px; }
   .staff-person { flex-direction: column; align-items: stretch; gap: 4px; }
   .staff-actions { justify-content: space-between; }
+  .staff-filter .fchip { min-height: 44px; border-radius: 22px; }
 }

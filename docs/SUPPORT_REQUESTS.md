@@ -35,9 +35,16 @@ an error; signing in or two-step codes; my account, team or data; something else
 `POST .../{id}/messages` (`message_id` chosen by the caller, so a retry adds one message; status becomes answered and
 the person who raised it gets the `support_request_answered` email with a link to the request) and
 `POST .../{id}/status`. Anyone who is not a support account with two-step sign-in on gets the same 404 as an unknown
-route (`support_requests.require_staff`, which asks `identity.auth_support_caller()`). The screens are built in the
+route (`support_requests.require_staff`, which asks `identity.auth_support_caller()`). The screens are in the
 internal team area (team.kartaa.co.in, D-187), not in the customer app; nothing in the customer app mentions or links
 to it.
+
+| Where (team area, D-188, `web/src/team/RequestsPage.tsx`) | What |
+|---|---|
+| `/requests` | Every business's requests, latest activity first. Starts with **Needs a reply** (open); **Replied** (answered), **Solved** (closed) and **All** are filters. 50 at a time, then **Show more**. |
+| `/requests/{rid}` | The business, who raised it, the problem type, every message, a reply box, **Mark as solved** and **Open again**. |
+
+Owner and support roles only. Both pages ask the server again every minute while on screen.
 
 ## Emails
 
@@ -59,7 +66,9 @@ person a day (409 `too_many_requests`, `too_many_messages`).
 - **Closing a business**: the requests and messages are erased with everything else on day 30
   (`identity.erase_closed_business`, migration `202612261010`).
 - **Delete my login**: the requests stay with the business; the person's name and email go with the login.
-- No audit rows: a request is not a financial or stock record.
+- Audit rows: each reply and status change by the team writes one on the staff member's own log (who, which request, what
+  changed; never the text), `staff.request_replied` and `staff.request_status_changed` (D-188). The customer's side writes
+  none: a request is not a financial or stock record.
 - Privacy page sections 2, 3 and 7 say this (docs/LEGAL_PAGES.md).
 
 ## Not built

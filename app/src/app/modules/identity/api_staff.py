@@ -29,8 +29,8 @@ from .staff import AREAS, StaffEmailsUoW, StaffNumbersUoW, StaffTeamUoW, may
 router = APIRouter(prefix="/staff", tags=["staff"])
 
 Role = Literal["owner", "support", "marketing", "product"]
-Kind = Literal["invoices", "both", "not_set_up", "no_business"]
-KINDS: tuple[Kind, ...] = ("invoices", "both", "not_set_up", "no_business")
+Kind = Literal["invoices", "gst", "both", "not_set_up", "no_business"]
+KINDS: tuple[Kind, ...] = ("invoices", "gst", "both", "not_set_up", "no_business")
 INVITE_DAYS = 7
 MONTHS_SHOWN = 12
 
