@@ -48,23 +48,25 @@ function SectionChoice({ chosen, onChange, suggested, error }: { chosen: Support
     <fieldset className="checks share-choice" aria-describedby={error ? "share-error" : undefined}>
       <legend>What can support see?</legend>
       <p className="hint">Tick only what they need to help you. Everything else stays closed to them.</p>
-      {SUPPORT_SECTIONS.map((s) => (
-        <div key={s.value}>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={chosen.includes(s.value)}
-              aria-describedby={`share-${s.value}`}
-              onChange={(e) => onChange(e.target.checked ? [...chosen, s.value] : chosen.filter((c) => c !== s.value))}
-            />{" "}
-            {s.label}
-          </label>
-          {s.value === suggested && <span className="chip chip-info">Suggested for your request</span>}
-          <p className="sub2" id={`share-${s.value}`}>
-            {s.what}
-          </p>
-        </div>
-      ))}
+      <div className="share-parts">
+        {SUPPORT_SECTIONS.map((s) => (
+          <div key={s.value}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={chosen.includes(s.value)}
+                aria-describedby={`share-${s.value}`}
+                onChange={(e) => onChange(e.target.checked ? [...chosen, s.value] : chosen.filter((c) => c !== s.value))}
+              />{" "}
+              {s.label}
+            </label>
+            {s.value === suggested && <span className="chip chip-info">Suggested for your request</span>}
+            <p className="sub2" id={`share-${s.value}`}>
+              {s.what}
+            </p>
+          </div>
+        ))}
+      </div>
       {error && (
         <p className="error" id="share-error" role="alert">
           {error}

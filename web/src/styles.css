@@ -171,10 +171,16 @@ fieldset.line { margin: 0.75rem 0; }
 .pic-option img { display: block; max-width: 100%; max-height: 120px; margin: auto; }
 .pic-option input { width: auto; min-height: 0; margin: 0 4px 0 0; }
 .share-choice { border: 0; margin: 0 0 16px; padding: 0; }
-.shared-note { margin-top: 12px; }
+.shared-note, .card[aria-labelledby="support-off"], .card[aria-labelledby="support-on"] { margin-top: 12px; }
 .share-choice legend { font-weight: 600; padding: 0; }
 .share-choice .check { display: inline-flex; min-height: 32px; align-items: center; margin-right: 8px; font-weight: 500; }
 .share-choice .sub2 { margin: 0 0 8px 26px; }
+/* Side by side on a laptop, so the page still fits one screen (settings.spec.ts). */
+@media (min-width: 900px) {
+  .share-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+  .share-parts .chip { display: table; margin: 0 0 4px 26px; }
+}
+@media (min-width: 1200px) { .share-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .check-line { display: block; }
 .checks .check { flex-wrap: nowrap; }
 .field textarea { display: block; width: 100%; margin: 4px 0 12px; padding: 8px 10px; border: 1px solid var(--control); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
