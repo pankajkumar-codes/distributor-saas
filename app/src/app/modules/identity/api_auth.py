@@ -19,7 +19,7 @@ from platform_common.mailer import Mailer
 from . import demo_hint
 from .providers import auth_provider, mailer
 from .sites import APP, TEAM, Site, is_team, site_of
-from .service import passwords, replace, reset, sessions, signin, signup, usage
+from .service import came_from, passwords, replace, reset, sessions, signin, signup, usage
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -37,10 +37,22 @@ class SignupBody(BaseModel):
     password: str = Field(max_length=1024)  # checked against the rules before a code is sent; never stored here
 
 
+class CameFromBody(BaseModel):
+    """Where the sign-up link came from (web/src/auth/cameFrom.ts). Every field is optional and is cut down to a short
+    tag on the server; a value that doesn't fit is dropped, never refused (service/came_from.py)."""
+
+    source: str | None = Field(default=None, max_length=300)
+    medium: str | None = Field(default=None, max_length=300)
+    campaign: str | None = Field(default=None, max_length=300)
+    referrer: str | None = Field(default=None, max_length=300)
+    start: str | None = Field(default=None, max_length=20)
+
+
 class VerifyBody(BaseModel):
     email: str = Field(max_length=254)
     code: str = Field(max_length=16)
     password: str = Field(max_length=1024)  # the policy's own limit gives the friendly error
+    came_from: CameFromBody | None = None
 
 
 class SigninBody(BaseModel):
@@ -203,9 +215,11 @@ def signup_verify(
     clock: Annotated[Clock, Depends(get_clock)],
 ):
     site = site_of(request)
+    came = body.came_from
     done = signup.verify(
         _email(body.email), body.code, body.password, _client_ip(request), request_id(request), idp, clock.today(),
         staff=site.staff,
+        came_from=None if came is None else came_from.clean(came.source, came.medium, came.campaign, came.referrer, came.start),
     )
     _set_cookie(response, site, done.refresh_token)
     return {

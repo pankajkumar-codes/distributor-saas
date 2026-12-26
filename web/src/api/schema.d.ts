@@ -5016,6 +5016,23 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * CameFromBody
+         * @description Where the sign-up link came from (web/src/auth/cameFrom.ts). Every field is optional and is cut down to a short
+         *     tag on the server; a value that doesn't fit is dropped, never refused (service/came_from.py).
+         */
+        CameFromBody: {
+            /** Campaign */
+            campaign?: string | null;
+            /** Medium */
+            medium?: string | null;
+            /** Referrer */
+            referrer?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Start */
+            start?: string | null;
+        };
         /** CancelIn */
         CancelIn: {
             /**
@@ -10422,6 +10439,7 @@ export interface components {
         };
         /** VerifyBody */
         VerifyBody: {
+            came_from?: components["schemas"]["CameFromBody"] | null;
             /** Code */
             code: string;
             /** Email */

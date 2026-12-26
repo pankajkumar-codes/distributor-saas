@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { keepCameFrom } from "../../auth/cameFrom";
 import { withStart } from "../../auth/startIntent";
 import { CodeStep } from "./CodeStep";
 import { EmailStep } from "./EmailStep";
@@ -21,7 +22,8 @@ export function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const step2 = codeState(location.state);
-  const here = withStart("/signup", location.search); // #624: keeps ?start=marketplace through both steps
+  // #624: keeps ?start=marketplace through both steps, and the campaign tags for the sign-up's "came from"
+  const here = keepCameFrom(withStart("/signup", location.search), location.search);
 
   if (!step2) {
     return (

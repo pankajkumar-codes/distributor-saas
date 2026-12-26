@@ -57,6 +57,24 @@ async function enterCode(code = "123456") {
 }
 
 describe("sign-up", () => {
+  it("carries the campaign tags and the sending site through both steps and sends them once with the sign-up", async () => {
+    window.history.replaceState(null, "", "/signup?start=gst&utm_source=google&utm_medium=cpc&utm_campaign=diwali&ref=t.co");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<App />);
+    await stepOne();
+    expect(window.location.pathname + window.location.search).toBe(
+      "/signup?start=gst&utm_source=google&utm_medium=cpc&utm_campaign=diwali&ref=t.co",
+    );
+    reply(VERIFY, VERIFIED);
+    reply(STATES, { status: 200, body: [] });
+    await enterCode();
+    expect(sent.find((s) => s.path === VERIFY)?.body?.came_from).toEqual({
+      source: "google", medium: "cpc", campaign: "diwali", referrer: "t.co", start: "gst",
+    });
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/onboarding/business?start=gst"));
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
   it("carries the free-summary start from the landing page through both steps to setup, in the URL only (#624)", async () => {
     window.history.replaceState(null, "", "/signup?start=marketplace");
     const setItem = vi.spyOn(Storage.prototype, "setItem");
@@ -86,7 +104,7 @@ describe("sign-up", () => {
     await screen.findByRole("heading", { name: "Your business and GST" });
 
     expect(sent.map((s) => s.path).filter((p) => p !== REFRESH && p !== STATES && p !== POLICY)).toEqual([SIGNUP, VERIFY]);
-    expect(sent.find((s) => s.path === VERIFY)?.body).toEqual({ email: EMAIL, code: "123456", password: PASSWORD });
+    expect(sent.find((s) => s.path === VERIFY)?.body).toEqual({ email: EMAIL, code: "123456", password: PASSWORD, came_from: {} });
     expect(tokenStore.get()).toBe("tok-1");
     expect(window.location.pathname).toBe("/onboarding/business");
     expect(JSON.stringify(window.history.state)).not.toContain(EMAIL);
