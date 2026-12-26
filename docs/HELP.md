@@ -12,6 +12,8 @@ Static help for a shop owner who is not an accountant. Not the "Ask Kartaa" bot 
 - **Common questions**, grouped Filing, Uploads, Invoices, Purchases, Your account.
 - **Contact support**: `support_contact` from `landing/site.config.json`, the landing page's value, read at build time (`vite.config.ts` defines `__SUPPORT_CONTACT__`; `web/src/support.ts`). An email becomes a mailto link, an `https://` address a link, other text is shown as it is. While it starts with `TODO` the page says the address is not set yet. Change it in that file only.
 
+- **Get help with a problem** and **Your support requests** (inside a business, not for support viewing under a grant): support requests raised and followed in the app, `docs/SUPPORT_REQUESTS.md` (#812, D-189).
+
 All text is in `web/src/screens/help/helpContent.ts`. Rules for editing it:
 - Describe only what the app does today, with its on-screen labels. No tax or legal advice beyond the app's own rules; where a rule is open, say so and point to an accountant.
 - An answer about a switched-off feature carries `show`, read from `features` of `GET /me/businesses`. A field the server does not send counts as off.

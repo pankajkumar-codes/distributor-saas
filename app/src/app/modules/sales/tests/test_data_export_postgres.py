@@ -80,6 +80,10 @@ def test_the_zip_holds_the_business_data_and_only_this_business(shop):
     pg, biz, other, jobs_q, store = shop
     doc = _issue(pg, biz)
     _issue(pg, other, "bob")  # bob's invoice must not appear
+    for b_, sub, subject in ((biz, "alice", "Finalise fails"), (other, "bob", "Bob's problem")):  # issue #812
+        r = pg.client.post(f"/api/v1/b/{b_}/support/requests", headers={**h(sub), "Idempotency-Key": uuid.uuid4().hex},
+                           json={"category": "invoices", "category_label": "Invoices", "subject": subject, "message": "Help"})
+        assert r.status_code == 201, r.text
     assert _status(pg, biz).json()["status"] == "none"
 
     r = _start(pg, biz)
@@ -108,6 +112,8 @@ def test_the_zip_holds_the_business_data_and_only_this_business(shop):
     assert sorted(m["role"] for m in _csv(z, "team/members.csv")) == ["admin", "ca", "owner"]
     assert "image" not in z.read("business/logos.csv").decode("utf-8-sig").splitlines()[0].split(",")
     assert "PDFs were still being made" in z.read("README.txt").decode()
+    support = _csv(z, "support/requests.csv")  # issue #812: this business's requests only, one row per message
+    assert [(r["subject"], r["message"], r["category"]) for r in support] == [("Finalise fails", "Help", "Invoices")]
 
 
 def test_a_ready_pdf_is_copied_in_and_a_second_export_picks_up_the_missing_one(shop):

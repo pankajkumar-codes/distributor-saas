@@ -24,6 +24,7 @@ Settings › Your data (`/b/:businessId/settings/data`), owner only (permission 
     (`business/`, `catalog/`, `sales/`, `returns/`, `uploads/`), written with formula-safe cells, JSON columns as
     JSON text, logo and signature images left out;
   - `team/members.csv` (the Team tab's columns) and `team/audit-log.csv` (as the audit log's CSV export writes it);
+  - `support/requests.csv` (every support request raised in Kartaa, one row per message; issue #812);
   - every issued document's PDF that is ready (`sales/pdf/`). A document with no ready PDF gets one asked for now
     through the Download PDF path, at most `account.data_export.max_new_pdfs` per export; README.txt and the screen
     say how many are still to come, and the next export includes them;

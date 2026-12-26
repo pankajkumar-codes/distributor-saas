@@ -67,6 +67,10 @@ permissions:
     row: Close the business and erase its data, or undo the closing
     roles: [owner]
     note: Issue #699. While a business is closing only its owners can sign in, and only to read, download everything and undo.
+  support.request:
+    row: Ask Kartaa support for help and see the replies
+    roles: [owner, admin, billing, ca]
+    note: Issue #812. Every member may raise a request; owners and admins see all of the business's requests, the others see their own. Allowed while a business is closing. A support grant's read-only view does not show requests.
 
 # Actions that need a non-blank reason, which goes into their audit row (HLD list,
 # LLD-0 §3.3). audit.record refuses a blank one; these are its action names.
