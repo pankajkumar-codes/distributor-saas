@@ -104,13 +104,23 @@ def refresh(
             {"kind": key[0], "value": key[1], "sub": sub, "touch": not background},
         ).first()
         if row is not None and row.deny is None and usage is not None and not background:
+            note_usage(uow, key, sub, usage, request_id)
+    if row is None or row.deny is not None:
+        _refuse(refresh_token, idp, request_id)
+    return tokens
+
+
+def note_usage(uow, key: tuple[str, str], sub: str, usage: tuple[str, str], request_id: str) -> None:
+    """The monthly usage row (#808), in a savepoint: a failure here is logged and rolled back to the savepoint, and
+    never fails the refresh or signs anyone out."""
+    try:
+        with uow.tx.begin_nested():
             uow.tx.execute(
                 text("select identity.auth_note_usage(:kind, :value, :sub, :channel, :os)"),
                 {"kind": key[0], "value": key[1], "sub": sub, "channel": usage[0], "os": usage[1]},
             )
-    if row is None or row.deny is not None:
-        _refuse(refresh_token, idp, request_id)
-    return tokens
+    except Exception:  # statistics only: the session check already decided
+        log.exception("note_usage failed", extra={"request_id": request_id})
 
 
 def _refuse(refresh_token: str, idp: AuthProvider, request_id: str) -> NoReturn:

@@ -135,3 +135,20 @@ def test_deleting_the_login_removes_its_rows_and_old_months_are_pruned(env):
     assert rows(admin) == [("bala@example.com", "installed", "ios")]
     refresh(client, b, WINDOWS)  # a new row prunes months older than 24
     assert rows(admin) == [("bala@example.com", "computer_browser", "windows")]
+
+
+def test_a_failure_while_noting_usage_never_fails_the_refresh(env, monkeypatch, caplog):
+    client, idp, mail, admin = env
+    _, rt = account(client, mail, idp, "asha@example.com")
+    from app.modules.identity.service import usage
+
+    monkeypatch.setattr(usage, "groups", lambda via, ua: ("not_a_channel", "android"))  # the table's CHECK refuses it
+    r = refresh(client, rt, ANDROID)
+    assert r.status_code == 200, r.text
+    assert r.json()["access_token"]
+    assert "note_usage failed" in caplog.text
+    assert rows(admin) == []
+    # The session itself was still touched and stays usable.
+    monkeypatch.undo()
+    assert refresh(client, rt, ANDROID).status_code == 200
+    assert rows(admin) == [("asha@example.com", "phone_browser", "android")]
