@@ -6,7 +6,7 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { canConfirmRates, canEditCatalog } from "../../auth/roles";
+import { canEditCatalog } from "../../auth/roles";
 import { todayIst } from "../../format/dates";
 import { formatRate } from "../../format/money";
 import { Banner } from "../../kit/Banner";
@@ -469,7 +469,7 @@ export function ProductPage() {
                     setRateMissing(false);
                     setValues(follow(values, e.target.value || null));
                   }}
-                  hint={ratesNote ?? "The rate your CA advised. It applies from today; an earlier start date can be added in Rate history after saving."}
+                  hint={ratesNote ?? "This rate goes on your invoices and GST returns. It applies from today; an earlier start date can be added in GST rate history after saving."}
                   error={errorFor("rate") ?? errorFor("valid_from")}
                 />
                 {rates.error && (
@@ -484,8 +484,7 @@ export function ProductPage() {
             )}
             {!isNew && base?.tax_category === "taxable" && values.tax_category === "taxable" && base.rate_on && (
               <p className="hint">
-                GST rate today: {formatRate(base.rate_on.rate)}
-                {base.rate_on.confirmed ? ", confirmed with your CA." : ", not confirmed with your CA yet."} Change or confirm it in Rate history.
+                GST rate today: {formatRate(base.rate_on.rate)}. To change it from a date, add a new rate in GST rate history.
               </p>
             )}
             <label className="radio">
@@ -536,7 +535,7 @@ export function ProductPage() {
         {/* One page (Pankaj, 2026-12-25): details, rate history, stock and archive or delete, one after another. */}
         {details}
         {showRates && (
-          <RateHistory businessId={businessId} product={base} canEdit={canEdit} canConfirm={canConfirmRates(business.role)} locked={dirty} onSaved={saved} />
+          <RateHistory businessId={businessId} product={base} canEdit={canEdit} locked={dirty} onSaved={saved} />
         )}
         {!isNew && base && stockOn && (
           <div id="stock" ref={stockRef}>

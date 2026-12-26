@@ -69,9 +69,9 @@ def test_create_and_read_a_product_with_its_first_rate(shop):
     assert (p["code"], p["sale_rate"], p["uqc"], p["version"], p["in_use"], p["status"]) == (
         "SOAP-1", "45.50", "PCS", 1, False, "active")
     assert p["rate_on"]["rate"] == "18" and p["rate_on"]["valid_from"] == "2026-04-01"
-    assert p["rate_on"]["confirmed"] is False
-    assert [w["code"] for w in p["warnings"]] == ["rate_unconfirmed"]
-    assert [(r["rate"], r["valid_until"], r["voided"]) for r in p["rates"]] == [("18", None, False)]
+    assert "confirmed" not in p["rate_on"] and p["warnings"] == []  # no "confirmed with CA" mark (#832)
+    assert [(r["rate"], r["valid_until"], r["voided"], r["source"]) for r in p["rates"]] == [("18", None, False, "manual")]
+    assert p["rates"][0]["added_at"]
     got = pg.client.get(url(biz, f"/{p['id']}"), headers=as_user("alice")).json()
     assert got == p
     assert audit_actions(pg, biz)[-2:] == ["product.created", "product.rate_added"]
@@ -300,32 +300,32 @@ def test_two_concurrent_adds_on_one_date_make_one_row(shop):
     assert n == 1
 
 
-def test_confirm_is_owner_and_admin_only_and_keeps_its_history(shop):
-    """AC3-5, L3-3: billing and CA get the unknown-ID 404 on confirm and unconfirm."""
+def _old_confirmation(pg, biz, rate_id):
+    """A confirmation saved before #832 took the mark away: kept, never shown."""
+    with pg.owner.begin() as c:
+        c.execute(text("insert into catalog.product_rate_confirmations (id, business_id, rate_id, action, note, created_by)"
+                       " values (:id, :b, :r, 'confirm', 'old note', :me)"),
+                  {"id": uuid.uuid4(), "b": biz, "r": rate_id, "me": user_id(pg.owner, "alice")})
+
+
+def test_rates_carry_no_ca_mark_and_old_confirmations_are_kept(shop):
+    """#832: a GST rate is the seller's own choice. The confirm and unconfirm routes and the "rate not confirmed"
+    filter are gone; confirmations saved earlier stay in their insert-only table and change nothing shown."""
     pg, biz = shop
-    seed_member(pg, biz, "ada", "admin")
-    seed_member(pg, biz, "bill", "billing")
-    seed_member(pg, biz, "cara", "ca")
     p = make(pg, biz)
     rid = p["rates"][0]["id"]
-    for sub in ("bill", "cara"):
-        for action, body in (("confirm", {}), ("unconfirm", {"reason": "x"})):
-            r = post(pg, url(biz, f"/{p['id']}/rates/{rid}/{action}"), body, sub=sub)
-            assert r.status_code == 404 and r.json()["error"]["code"] == "not_found", (sub, action)
-    r = post(pg, url(biz, f"/{p['id']}/rates/{rid}/confirm"), {"note": "CA said 18% on 20 Oct"}, sub="ada")
-    assert r.status_code == 201 and r.json()["rate_on"]["confirmed"] is True and r.json()["warnings"] == []
-    assert r.json()["version"] == 1  # confirm doesn't bump version (§3)
-    r = post(pg, url(biz, f"/{p['id']}/rates/{rid}/unconfirm"), {"reason": "  "}, sub="alice")
-    assert r.status_code == 422 and r.json()["error"]["code"] == "reason_required"
-    r = post(pg, url(biz, f"/{p['id']}/rates/{rid}/unconfirm"), {"reason": "CA withdrew it"}, sub="alice")
-    conf = r.json()["rates"][0]["confirmation"]
-    assert conf["state"] == "unconfirmed" and conf["note"] == "CA withdrew it"
+    for action, body in (("confirm", {}), ("unconfirm", {"reason": "x"})):
+        r = post(pg, url(biz, f"/{p['id']}/rates/{rid}/{action}"), body)
+        assert r.status_code in (404, 405), action
+    r = pg.client.get(url(biz, "?filter=rate_unconfirmed"), headers=as_user("alice"))
+    assert r.status_code == 422
+    listed = pg.client.get(url(biz), headers=as_user("alice")).json()
+    assert "rate_unconfirmed" not in listed["counts"] and "confirmed" not in listed["items"][0]["rate_on"]
+    _old_confirmation(pg, biz, rid)
+    got = pg.client.get(url(biz, f"/{p['id']}"), headers=as_user("alice")).json()
+    assert got == p
     with pg.owner.connect() as c:
-        events = c.execute(text("select action from catalog.product_rate_confirmations order by created_at")).all()
-    assert [e for (e,) in events] == ["confirm", "unconfirm"]
-    # The filter and the setup counts see it.
-    unconfirmed = pg.client.get(url(biz, "?filter=rate_unconfirmed"), headers=as_user("bill")).json()
-    assert [i["code"] for i in unconfirmed["items"]] == ["SOAP-1"]
+        assert c.execute(text("select count(*) from catalog.product_rate_confirmations")).scalar() == 1
 
 
 def test_ca_reads_but_never_writes(shop):
@@ -359,7 +359,6 @@ def test_another_business_ids_look_unknown(shop):
         post(pg, url(biz, f"/{pid}/archive")),
         post(pg, url(biz, f"/{pid}/rates"), {"rate": "5", "valid_from": "2026-11-01"}),
         post(pg, url(biz, f"/{pid}/rates/{rid}/void"), {"reason": "x"}),
-        post(pg, url(biz, f"/{pid}/rates/{rid}/confirm")),
         pg.client.delete(url(biz, f"/{pid}"), headers={**as_user("alice"), "If-Match": "1"}),
         # A's own product with B's rate ID.
         post(pg, url(biz, f"/{make(pg, biz)['id']}/rates/{rid}/void"), {"reason": "x"}),
@@ -465,7 +464,7 @@ def test_delete_is_a_soft_delete_that_keeps_the_rate_history(shop):
     post(pg, url(biz, f"/{pid}/rates"), {"rate": "18", "valid_from": "2025-09-22"})
     second = pg.client.get(url(biz, f"/{pid}"), headers=as_user("alice")).json()
     post(pg, url(biz, f"/{pid}/rates/{second['rates'][0]['id']}/void"), {"reason": "wrong"})
-    post(pg, url(biz, f"/{pid}/rates/{second['rates'][1]['id']}/confirm"))
+    _old_confirmation(pg, biz, second["rates"][1]["id"])
     version = pg.client.get(url(biz, f"/{pid}"), headers=as_user("alice")).json()["version"]
     h = {**as_user("alice")}
     r = pg.client.delete(url(biz, f"/{pid}"), headers={**h, "If-Match": str(version - 1)})
@@ -662,7 +661,7 @@ def test_the_interface_for_sales(shop):
         assert set(both) == {uuid.UUID(p["id"]), uuid.UUID(ex["id"])}
         assert both[uuid.UUID(ex["id"])].rate is None
         counts = setup_counts(c, TODAY)
-        assert (counts.active_products, counts.products_missing_hsn, counts.products_unconfirmed_rate) == (2, 1, 1)
+        assert (counts.active_products, counts.products_missing_hsn) == (2, 1)
         from platform_common.errors import Deny
 
         with pytest.raises(Deny):
