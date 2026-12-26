@@ -16,7 +16,7 @@ from platform_common.auth import set_local_verifier
 from platform_common.clock import FrozenClock, get_clock
 from platform_common.fake_auth import CLIENT_ID, ISSUER
 
-from .auth_env import EMAIL, ORIGIN, auth_env, end_sessions, one, sign_up, verify
+from .auth_env import EMAIL, ORIGIN, TEAM, auth_env, end_sessions, one, sign_up, verify
 from .conftest import PG_ADMIN_URL
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
@@ -36,8 +36,8 @@ def env():
         set_local_verifier(None)
 
 
-def signin(client, email=EMAIL):
-    return client.post("/api/v1/auth/signin", json={"email": email, "password": PASSWORD}, headers=ORIGIN)
+def signin(client, email=EMAIL, headers=ORIGIN):
+    return client.post("/api/v1/auth/signin", json={"email": email, "password": PASSWORD}, headers=headers)
 
 
 def totp_in(client, challenge, code, email=EMAIL):
@@ -242,11 +242,11 @@ def test_a_support_user_has_one_active_session_too(env):
     with admin.begin() as c:
         c.execute(text("update identity.users set is_support = true where email = :e"), {"e": sam})
     end_sessions(admin)
-    a = signin(client, sam)
+    a = signin(client, sam, TEAM)
     assert a.json()["user"]["is_support"] is True
-    b = signin(client, sam)
+    b = signin(client, sam, TEAM)
     assert b.json()["step"] == "session_active"
-    done = replace(client, b.json()["access_token"])
+    done = replace(client, b.json()["access_token"], TEAM)
     assert done.status_code == 200 and done.json()["user"]["is_support"] is True
     assert me(client, a) == 401
 

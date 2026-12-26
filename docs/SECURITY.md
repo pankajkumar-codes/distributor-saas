@@ -48,6 +48,7 @@ These sharpen the priorities above for the approved design (docs/ARCHITECTURE.md
 4. Worker: jobs carry IDs, not data. The worker re-opens a unit of work with the job's business ID and its recorded actor, so RLS applies to jobs too.
 5. Mailer: outside the VPC, with no database access; SES only.
 6. Support staff: access only through grants.
+7. Company accounts (D-187): a separate site, separate accounts and a role checked by the database on every call ("The company's own area" below).
 
 **Authorization:** every route declares a permission (`require(permission)`), and a CI route-coverage check fails any route that has neither a permission nor an isolation-matrix entry. Role refusals return 404.
 
@@ -127,9 +128,34 @@ Use synthetic data in development and tests. Do not upload production customer r
 
 ## Two-step sign-in (D-123, #503)
 
-Optional and off by default (TD-4a), required only for support staff. Home asks owners and CAs to turn it on; "Not
+Optional and off by default (TD-4a), required only for company accounts (support staff and the rest of the team, D-187). Home asks owners and CAs to turn it on; "Not
 now" hides the prompt for 30 days on every device (`identity.users.totp_nudge_dismissed_at`,
 `POST /api/v1/me/totp-nudge/dismiss`). Each dismissal is a user-level audit row, `auth.totp_nudge_dismissed` (#509).
+
+## The company's own area (D-187, #813)
+
+A company account (`identity.users.staff_role`: owner, support, marketing or product) and a customer are never the same
+account. What holds that up:
+
+- **Two sites, two cookies.** The API accepts sign-in, sign-up, refresh and reset from two origins (`identity/sites.py`).
+  A company account signs in only from `TEAM_ORIGIN`, with its own refresh cookie; a customer only from `APP_ORIGIN`.
+  The wrong site answers exactly as a wrong password does.
+- **Who can join.** Only an email the owner added (`identity.staff_invites`, 7 days). Adding an email any customer login
+  uses is refused, and it is checked again when the code is entered. The setup page answers the same for every email.
+  A business can't invite a company email; its answer does not say why. Triggers refuse a role for someone who is a
+  member of a business, and a membership for someone with a role.
+- **What each role opens.** `identity.auth_staff_may(area)` decides, inside the database, from the signed-in user:
+  support (owner, support), numbers (owner, marketing, product), emails (owner, marketing), team (owner). It needs
+  two-step sign-in on. The routes and the definer functions both ask it, so a route that forgot would still get no rows.
+  Anyone else gets 404.
+- **Customer data.** No role sees any business's records except support, read-only under a grant the owner gave. The
+  numbers and email lists come from definer functions that return ids, dates, kinds and emails, nothing from inside a
+  business. Opening an email list, and every change to the team, is an audit row; the list's addresses are not.
+- **Removing someone** deletes their login and sessions at once. The owner can't remove or change themselves, so there
+  is always an owner.
+- **Hidden, not secret.** The customers' build names nothing of this site (`web/scripts/check-team-separate.mjs` fails
+  the build otherwise), and every answer says `noindex`. The name itself can still be found: certificates are listed in
+  public logs. What protects the area is the sign-in, not the name.
 
 ## Compressed API answers (production-ready item 7)
 

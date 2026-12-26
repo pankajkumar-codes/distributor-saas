@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
 import { msUntilFirst } from "../../src/screens/settings/SupportPage";
+import { teamRoutes } from "../../src/team/routes";
 import { fakeApi } from "./fakeApi";
+
+vi.mock("../../src/site", () => ({ TEAM_SITE: true })); // they sign in only on the company's own site (D-187)
 
 // Support staff's side of the web (LLD-2 §6.2): their list of businesses and the banner.
 const REFRESH = "/api/v1/auth/refresh";
@@ -28,7 +31,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
-  render(<App />);
+  render(<App routes={teamRoutes} />);
 }
 
 describe("support staff reading filing (returns.view)", () => {
@@ -74,28 +77,7 @@ describe("support staff reading filing (returns.view)", () => {
   });
 });
 
-describe("support staff", () => {
-  it("lists the businesses they may open, with when access ends", async () => {
-    server.reply(GRANTS, { status: 200, body: { grants: [grant] } });
-    open("/support");
-    const item = (await screen.findByRole("link", { name: "Vashi Essentials" })).closest("li") as HTMLElement;
-    expect(within(item).getByRole("link")).toHaveAttribute("href", "/b/b-1/home");
-    expect(item).toHaveTextContent("access ends 25-Oct-2099, 14:20");
-  });
-
-  it("says so when no business has given access", async () => {
-    server.reply(GRANTS, { status: 200, body: { grants: [] } });
-    open("/support");
-    expect(await screen.findByText("No business has given support access right now.")).toBeInTheDocument();
-  });
-
-  it("is not found for anyone who isn't support (the server's 404)", async () => {
-    server.reply(GRANTS, { status: 404, body: { error: { code: "not_found", message: "not found" } } });
-    server.reply("/api/v1/me", { status: 200, body: { user: { id: "u", email: "a@b.in", name: null, totp_enabled: false, is_support: false }, memberships: [] } });
-    open("/support");
-    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
-  });
-
+describe("a business opened under a grant", () => {
   it("shows the read-only banner with the end time on a business opened under a grant", async () => {
     server.reply(ME, support);
     server.reply(GRANTS, { status: 200, body: { grants: [grant] } });

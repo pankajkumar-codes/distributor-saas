@@ -149,6 +149,34 @@ _TEMPLATES: dict[str, _Email] = {
         note=_SECURE,
         reason="You got this email because it's about the security of your Kartaa account.",
     ),
+    # To the support address when a customer gives support access (D-187). "until" is India time.
+    "support_access_given": _Email(
+        subject="$business_name gave support access",
+        preheader="Read-only access until $until (India time).",
+        heading="$business_name gave support access",
+        intro=(
+            "$given_by gave Kartaa support read-only access to $business_name.",
+            "It ends on $until (India time).",
+            "What they need help with: $reason",
+        ),
+        note="Reply to the customer from this mailbox if you need more details.",
+        reason="You got this email because this is Kartaa's support address.",
+        defaults={"business_name": "A business", "reason": "they didn't say"},
+    ),
+    # To a hire the owner added (D-187). The link is the team address.
+    "staff_invite": _Email(
+        subject="Set up your Kartaa team account",
+        preheader="You've been added to the Kartaa team as $role_label.",
+        heading="You've been added to the Kartaa team",
+        intro=(
+            "You've been added as $role_label. Set up your account with this email address: choose a password, then turn"
+            " on two-step sign-in with an authenticator app on your phone.",
+        ),
+        button=("Set up your account", "$link"),
+        outro=("The invitation works for $days days.",),
+        note="If you weren't expecting this, you can ignore this email.",
+        reason="You got this email because the owner of Kartaa added this address to the team.",
+    ),
     # Local demo only (never sent in AWS: see identity/demo_hint.py). The fake provider's two-step code is not what an
     # authenticator app shows, so the demo prints it where the sign-up codes are printed.
     "demo_totp_code": _Email(

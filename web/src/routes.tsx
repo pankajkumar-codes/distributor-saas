@@ -63,8 +63,6 @@ import { SecurityPage } from "./screens/settings/SecurityPage";
 import { MarketplacesPage } from "./screens/settings/MarketplacesPage";
 import { SupportPage } from "./screens/settings/SupportPage";
 import { SigninPage } from "./screens/signin/SigninPage";
-import { SupportBusinessesPage } from "./screens/support/SupportBusinessesPage";
-import { TotpRecoveryPage } from "./screens/support/TotpRecoveryPage";
 import { SignupPage } from "./screens/signup/SignupPage";
 
 // LLD-1 §11.2. Team and My account come in later S1 PRs.
@@ -79,7 +77,6 @@ export const routes: RouteObject[] = [
   { path: "/onboarding/business", element: <PageTitle title="Set up your business"><RequireAuth><BusinessPage /></RequireAuth></PageTitle> },
   { path: "/businesses", element: <PageTitle title="Your businesses"><RequireAuth><BusinessesPage /></RequireAuth></PageTitle> },
   { path: "/clients", element: <PageTitle title="Clients"><RequireAuth><ClientsPage /></RequireAuth></PageTitle> }, // D-135, off until the switch is on
-  { path: "/support", element: <PageTitle title="Support"><RequireAuth><SupportBusinessesPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/help", element: <PageTitle title="Help"><RequireAuth><HelpPage /></RequireAuth></PageTitle> },
   // #812: support requests, raised and followed inside Kartaa
   { path: "/b/:businessId/help/requests", element: <PageTitle title="Your support requests"><RequireAuth><SupportRequestsPage /></RequireAuth></PageTitle> },
@@ -146,6 +143,5 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/delete-login", element: <PageTitle title="Delete my login"><RequireAuth><DeleteLoginPage /></RequireAuth></PageTitle> },
   { path: "/account/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
-  { path: "/support/totp-recovery", element: <PageTitle title="Recover two-step sign-in"><RequireAuth><TotpRecoveryPage /></RequireAuth></PageTitle> },
   { path: "*", element: <PageTitle title="Page not found"><NotFound /></PageTitle> },
 ];

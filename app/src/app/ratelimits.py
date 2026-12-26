@@ -193,6 +193,10 @@ NO_LIMIT: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auth/signout"): "ends the caller's own session; must always work",
     ("POST", "/api/v1/me/password"): "counted under the sign-in limit per email (identity/service/account.py)",
     ("POST", "/api/v1/gstin-lookup"): "has its own per-user limit (business.gstin_lookup.per_user_per_hour)",
+    ("POST", "/api/v1/staff/team/invites"): "the company's owner only (D-187)",
+    ("DELETE", "/api/v1/staff/team/invites/{invite_id}"): "the company's owner only (D-187)",
+    ("PATCH", "/api/v1/staff/team/people/{user_id}"): "the company's owner only (D-187)",
+    ("DELETE", "/api/v1/staff/team/people/{user_id}"): "the company's owner only (D-187)",
     ("POST", "/api/v1/support/totp-recovery"): "has its own limits per support user and per email (support.*)",
     ("POST", "/api/v1/support/totp-recovery/confirm"): "counted under auth.code_checks_per_ip_per_hour",
 }

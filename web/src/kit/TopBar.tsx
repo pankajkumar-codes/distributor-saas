@@ -10,6 +10,7 @@ import { SUPPORT_ROLE } from "../auth/useMyBusinesses";
 import { FEATURES } from "../features";
 import { formatDateTimeIst } from "../format/dates";
 import { pageTitle, showClientView } from "../screens/clients/clients";
+import { TEAM_SITE } from "../site";
 import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
 import { InvoicingLink, useInvoicingOff } from "./Invoicing";
@@ -53,6 +54,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const roles = (businesses ?? []).map((b) => b.role);
   const features = useFeatures();
   const clientsLink = base && !support && features.client_workspace && showClientView(roles) ? `All ${pageTitle(roles) === "Clients" ? "clients" : "businesses"}` : null;
+  const back = TEAM_SITE ? { to: "/support", label: "All businesses" } : clientsLink ? { to: "/clients", label: clientsLink } : null;
 
   // #599: Money owed appears only once the server says payments are switched on for this business.
   const paymentsOn = usePaymentsOn(base && FEATURES.invoicing ? businessId : undefined, !!mine && canViewDocuments(mine.role));
@@ -131,9 +133,9 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             <div>
               <strong>{title ?? mine.display_name}</strong>
               {(gstin ?? mine.gstin) && <span className="num">{gstin ?? mine.gstin}</span>}
-              {clientsLink && (
-                <Link className="clients-link" to="/clients">
-                  {clientsLink}
+              {back && (
+                <Link className="clients-link" to={back.to}>
+                  {back.label}
                 </Link>
               )}
             </div>
@@ -186,9 +188,9 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
                 <strong className="bizname">{title ?? mine.display_name}</strong>
               </span>
             </Link>
-            {clientsLink && (
-              <Link className="clients-link phone-only" to="/clients">
-                {clientsLink}
+            {back && (
+              <Link className="clients-link phone-only" to={back.to}>
+                {back.label}
               </Link>
             )}
             {search()}
@@ -210,6 +212,10 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             </span>
             <strong>{title}</strong>
           </div>
+        ) : TEAM_SITE ? (
+          <Link className="top-brand" to="/" aria-label="Home">
+            <KartaaMark size={28} />
+          </Link>
         ) : (
           <>
             {!base && (

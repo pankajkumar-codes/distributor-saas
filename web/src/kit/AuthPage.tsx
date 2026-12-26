@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
+import { TEAM_SITE } from "../site";
 
 /** The four sign-up steps, as the side panel and the rail name them. */
 const STEPS = [
@@ -167,6 +168,14 @@ export function AuthPage({
   step?: number;
 }) {
   const onHelp = useLocation().pathname === "/help";
+  if (TEAM_SITE) {
+    // The internal area says nothing about itself to someone who isn't signed in (D-187).
+    return (
+      <main className="page page-auth" aria-busy={busy || undefined}>
+        <div className="auth-card">{children}</div>
+      </main>
+    );
+  }
   return (
     <div className={side === "rail" ? "auth auth-with-rail" : "auth"}>
       {side === "rail" ? (

@@ -16,6 +16,7 @@ mobile/node_modules/
 scripts/deploy/cloudflare/node_modules/
 .wrangler/
 web/dist/
+web/dist-team/
 web/test-results/
 web/playwright-report/
 web/*.tsbuildinfo

@@ -237,7 +237,7 @@ def test_a_support_user_cant_be_a_member_and_a_member_cant_become_support(env): 
     r = client.post("/api/v1/b", json=BUSINESS, headers={**user, "Idempotency-Key": "k1"})
     assert r.status_code == 201, r.text
     business = r.json()["business_id"]
-    with pytest.raises(exc.DBAPIError, match="can't be made a support user"):
+    with pytest.raises(exc.DBAPIError, match="can't be made a company account"):
         make_support(admin, USER)
     sam = one(admin, "select id from identity.users where email = :e", e=SUPPORT)
     with pytest.raises(exc.DBAPIError, match="can't be a member"), admin.begin() as c:

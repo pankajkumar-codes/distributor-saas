@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { DemoTwoStepNote } from "../../kit/DemoNote";
 import { OtpInput } from "../../kit/OtpInput";
+import { TEAM_SITE } from "../../site";
 import type { SigninReply } from "./SigninPage";
 
 type Props = {
@@ -60,7 +61,7 @@ export function TotpStep({ email, challenge, onChallenge, onDone, onExpired }: P
           Sign in
         </Button>
         {/* RM2-29, the PO's words; support removes it after an email-code check (LLD-2 §6.3). */}
-        <p className="hint">Lost your phone? Contact support.</p>
+        <p className="hint">Lost your phone? {TEAM_SITE ? "Ask the owner to remove you and add you again." : "Contact support."}</p>
       </form>
     </AuthPage>
   );

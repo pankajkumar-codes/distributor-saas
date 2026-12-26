@@ -18,13 +18,13 @@ from sqlalchemy import text
 from platform_common.auth import current_caller
 from platform_common.authprovider import AuthProvider
 from platform_common.clock import Clock, get_clock
-from platform_common.errors import Deny, request_id
+from platform_common.errors import request_id
 from platform_common.mailer import Mailer
-from platform_common.uow import MeUoW
 
 from .api_auth import CodeSent, _client_ip, _email, error_responses
 from .providers import auth_provider, mailer
 from .service import support_totp
+from .staff import StaffSupportUoW
 
 router = APIRouter(prefix="/support", tags=["support"])
 
@@ -33,6 +33,9 @@ class SupportGrant(BaseModel):
     grant_id: uuid.UUID
     business_id: uuid.UUID
     business_name: str
+    given_at: datetime
+    given_by: str | None  # who gave access: their name, or their email if they never set one
+    reason: str | None  # what they asked for help with, in their words
     expires_at: datetime
 
 
@@ -41,17 +44,12 @@ class SupportGrants(BaseModel):
 
 
 @router.get("/grants", response_model=SupportGrants, responses=error_responses(404))
-def my_support_grants(uow: MeUoW):
+def my_support_grants(uow: StaffSupportUoW):
     """The businesses whose owner has given support access now, soonest to end first.
     Support opens one at /b/{business_id}/..., read-only, until expires_at."""
-    ok = uow.tx.execute(
-        text("select is_support and totp_enabled_at is not null from identity.users where id = :me"),
-        {"me": uow.principal.user_id},
-    ).scalar()
-    if not ok:
-        raise Deny("not_found")
     rows = uow.tx.execute(
-        text("select grant_id, business_id, business_name, expires_at from identity.auth_support_grants()")
+        text("select grant_id, business_id, business_name, starts_at as given_at, given_by, reason, expires_at"
+             " from identity.auth_support_open_grants()")
     ).all()
     # A grant made before the name was kept on it has none: say so plainly rather than fail the list.
     return SupportGrants(grants=[SupportGrant(**{**r._mapping, "business_name": r.business_name or "A business"}) for r in rows])

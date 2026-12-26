@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, type RouteObject } from "react-router-dom";
 
 import { transient } from "./api/errors";
 import { AuthProvider } from "./auth/AuthProvider";
 import { clearOnSessionChange } from "./auth/userCache";
 import { SkipLink } from "./kit/SkipLink";
-import { routes } from "./routes";
+import { routes as customerRoutes } from "./routes";
 
-export function App() {
+/** The app. The company's own area (src/team, D-187) is the same one with its own pages. */
+export function App({ routes = customerRoutes }: { routes?: RouteObject[] }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({

@@ -154,8 +154,9 @@ jobs:
         run: npm run lint
       - name: Unit tests (Vitest)
         run: npm test
+      # Both sites: the customers' and the company's own area (D-187). It also checks that the first names nothing of the second.
       - name: Build
-        run: npx vite build
+        run: npm run build
       - name: No source maps in the production build (#516)
         run: node scripts/check-no-sourcemaps.mjs
       - name: Landing page (only its own script, no inline styles or third-party URLs) and the CloudFront routing function
@@ -165,7 +166,7 @@ jobs:
           node infra/modules/cdn/routing.test.mjs
       - name: No placeholder text (TODO, TBD, FIXME, lorem ipsum) in what customers see (#658)
         working-directory: .
-        run: node web/scripts/check-no-placeholders.mjs web/dist landing/dist
+        run: node web/scripts/check-no-placeholders.mjs web/dist web/dist-team landing/dist
 
   web-e2e:
     # The sign-up flow in a real browser at 360 px and 1280 px, against the API on real

@@ -12,6 +12,7 @@ import { AuthPage } from "../../kit/AuthPage";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
+import { TEAM_SITE } from "../../site";
 import { SessionActiveStep } from "./SessionActiveStep";
 import { TotpStep } from "./TotpStep";
 
@@ -39,7 +40,7 @@ export function SigninPage() {
 
   const done = (reply: SignedIn) => {
     startSession(reply.access_token, reply.expires_in);
-    navigate(safeNext(params.get("next")) ?? landingPath(reply.memberships, reply.user.is_support), { replace: true });
+    navigate(safeNext(params.get("next")) ?? landingPath(reply.memberships), { replace: true });
   };
 
   // The answer to a sign-in or its code: the next step, or the session.
@@ -156,7 +157,15 @@ export function SigninPage() {
         </Button>
       </form>
       <p className="note centred">
-        New here? <Link to="/signup">Create an account</Link>
+        {TEAM_SITE ? (
+          <>
+            First time here? <Link to="/setup">Set up your account</Link>
+          </>
+        ) : (
+          <>
+            New here? <Link to="/signup">Create an account</Link>
+          </>
+        )}
       </p>
     </AuthPage>
   );

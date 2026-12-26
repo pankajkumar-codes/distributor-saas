@@ -26,7 +26,7 @@ function GoHome() {
     queryKey: ["root", "landing"],
     queryFn: async () => {
       const me = await call(() => api.GET("/api/v1/me/businesses"));
-      return landingPath(me.businesses, me.is_support);
+      return landingPath(me.businesses);
     },
   });
   if (mine.data) return <Navigate to={mine.data} replace />;

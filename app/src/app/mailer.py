@@ -7,6 +7,9 @@ multipart email: a branded HTML part and a plain-text part (#676). A message tha
 comes back; after five receives SQS moves it to the mail DLQ, which keeps it an hour
 and raises an alarm.
 
+Until our own domain has mailboxes (OWN_MAILBOXES=1, set with its MX records), mail to it (support@, admin@) is not
+sent: it could only bounce, and bounces count against our SES sending. It is logged and dropped, not failed.
+
 Logs carry the template name, message IDs and, for an AWS error, its error code (such as
 AccessDeniedException or MessageRejected, #665): never the address, the parameters or an
 exception's text, which can quote either (RM2-28).
@@ -33,6 +36,11 @@ def _sender():
     return SesSender(f"no-reply@{domain}")
 
 
+def _no_mailbox_yet(to: str) -> bool:
+    domain = os.environ.get("MAIL_FROM_DOMAIN", "").lower()
+    return bool(domain) and os.environ.get("OWN_MAILBOXES") != "1" and to.strip().lower().endswith("@" + domain)
+
+
 def _aws_code(e: Exception) -> str:
     """The AWS error code of a botocore ClientError, e.g. " (AccessDeniedException)"; empty otherwise.
     Only the code: the message text can quote the address."""
@@ -47,6 +55,9 @@ def handler(event, context):  # noqa: ARG001
         try:
             message = json.loads(record["body"])
             template, to = message["template"], message["to"]
+            if _no_mailbox_yet(to):
+                logger.warning("not sent %s, message %s: our own domain has no mailboxes yet", template, message_id)
+                continue
             mail = render_email(template, message["params"])
             ses_id = _sender().send(to, mail.subject, mail.text, mail.html)
             logger.info("sent %s, message %s, SES %s", template, message_id, ses_id)

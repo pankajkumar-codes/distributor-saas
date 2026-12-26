@@ -49,6 +49,16 @@ def test_messages_are_sent_and_failures_come_back_alone(ses, caplog):
     assert "signup_code" in logged and "RuntimeError" in logged
 
 
+@pytest.mark.parametrize(("ready", "sent"), [(None, ["a@example.com"]), ("0", ["a@example.com"]), ("1", ["support@ours.example", "a@example.com"])])
+def test_mail_to_our_own_domain_waits_for_its_mailboxes(ses, monkeypatch, caplog, ready, sent):
+    monkeypatch.setenv("MAIL_FROM_DOMAIN", "ours.example")
+    monkeypatch.setenv("OWN_MAILBOXES", ready) if ready else monkeypatch.delenv("OWN_MAILBOXES", raising=False)
+    event = {"Records": [record("m1", "password_changed", "support@ours.example", {}), record("m2", "password_changed", "a@example.com", {})]}
+    assert mailer.handler(event, None) == {"batchItemFailures": []}  # dropped, not retried: no dead letter, no alarm
+    assert [to for to, *_ in ses.sent] == sent
+    assert "support@" not in caplog.text
+
+
 def test_without_a_mail_domain_every_message_goes_back(monkeypatch):
     monkeypatch.delenv("MAIL_FROM_DOMAIN", raising=False)
     mailer._sender.cache_clear()

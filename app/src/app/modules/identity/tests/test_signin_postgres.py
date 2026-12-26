@@ -14,7 +14,7 @@ from sqlalchemy import text
 
 from platform_common.clock import FrozenClock
 
-from .auth_env import EMAIL, ORIGIN, PASSWORD, auth_env, end_sessions, one, sign_up, verify
+from .auth_env import EMAIL, ORIGIN, PASSWORD, TEAM, auth_env, end_sessions, one, sign_up, verify
 from .conftest import PG_ADMIN_URL
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
@@ -35,9 +35,9 @@ def signin(client, email=EMAIL, password=PASSWORD, headers=ORIGIN):
     return client.post("/api/v1/auth/signin", json={"email": email, "password": password}, headers=headers)
 
 
-def totp(client, challenge, code, email=EMAIL):
+def totp(client, challenge, code, email=EMAIL, headers=ORIGIN):
     return client.post(
-        "/api/v1/auth/signin/totp", json={"email": email, "challenge": challenge, "code": code}, headers=ORIGIN
+        "/api/v1/auth/signin/totp", json={"email": email, "challenge": challenge, "code": code}, headers=headers
     )
 
 
@@ -286,15 +286,15 @@ def test_every_auth_route_declares_its_reply_for_the_web_client():
         assert "401" in op or "422" in op, path  # the error shape is declared too
 
 
-def test_a_support_user_signs_in_marked_as_support(env):  # LLD-2 §6.2: the SPA lands them on /support
+def test_a_support_user_signs_in_marked_as_support(env):  # on the company's own site only (D-187)
     client, idp, _, admin = env
     code = enrol(idp)
     with admin.begin() as c:
         c.execute(
             text("update identity.users set is_support = true, totp_enabled_at = now() where email = :e"), {"e": EMAIL}
         )
-    challenge = signin(client).json()["challenge"]
-    r = totp(client, challenge, code)
+    challenge = signin(client, headers=TEAM).json()["challenge"]
+    r = totp(client, challenge, code, headers=TEAM)
     assert r.status_code == 200, r.text
     assert (r.json()["user"]["is_support"], r.json()["memberships"]) == (True, [])
     me = client.get("/api/v1/me", headers={"x-debug-user": idp.user(EMAIL).sub})

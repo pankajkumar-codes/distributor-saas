@@ -67,7 +67,7 @@ function landingAtRoot(): Plugin {
 
 export default defineConfig({
   plugins: [react(), landingAtRoot()],
-  define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact) },
+  define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact), __TEAM_SITE__: "false" }, // vite.team.config.ts builds the other site
   // No data: URIs: the CDN's CSP (default-src 'self') would block an inlined font subset.
   // No source maps in production (#516): scripts/check-no-sourcemaps.mjs fails the build if any appear.
   build: { assetsInlineLimit: 0, sourcemap: false },

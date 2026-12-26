@@ -5,6 +5,7 @@
 #                            <domain> redirects to it (../cdn, #745)
 #   api.<domain>             the API, regional API Gateway in Mumbai (D-094, D-096): an alias record only,
 #                            so DNS answers with the Mumbai endpoint and no traffic passes anything else
+#   team.<domain>            the company's own area, a second CloudFront site (D-187), with its own certificate
 #   mail.<domain>            SES's custom MAIL FROM (bounces; SPF), so mail passes DMARC on our own name
 #   <token>._domainkey       SES DKIM, three records
 #   <domain> MX              the mail provider that holds our own mailboxes (support@); SES only sends
@@ -36,6 +37,10 @@ variable "domain" {
 }
 variable "site_target" {
   description = "CloudFront distribution the site's names point at: its domain_name and hosted_zone_id."
+  type        = object({ domain_name = string, zone_id = string })
+}
+variable "team_target" {
+  description = "CloudFront distribution of the company's own area (D-187): its domain_name and hosted_zone_id."
   type        = object({ domain_name = string, zone_id = string })
 }
 variable "api_target" {
@@ -82,6 +87,7 @@ variable "root_txt" {
 locals {
   api_name  = "api.${var.domain}"
   www_name  = "www.${var.domain}"
+  team_name = "team.${var.domain}"
   mail_from = "mail.${var.domain}"
 }
 
@@ -102,6 +108,16 @@ resource "aws_acm_certificate" "site" {
   }
 }
 
+# Its own certificate, so adding it does not replace the site's.
+resource "aws_acm_certificate" "team" {
+  provider          = aws.us_east_1
+  domain_name       = local.team_name
+  validation_method = "DNS"
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "aws_acm_certificate" "api" {
   domain_name       = local.api_name
   validation_method = "DNS"
@@ -113,9 +129,10 @@ resource "aws_acm_certificate" "api" {
 locals {
   # Keyed by the names being validated, which are known at plan time; the record each needs is not.
   validation = {
-    (var.domain)     = aws_acm_certificate.site.domain_validation_options
-    (local.www_name) = aws_acm_certificate.site.domain_validation_options
-    (local.api_name) = aws_acm_certificate.api.domain_validation_options
+    (var.domain)      = aws_acm_certificate.site.domain_validation_options
+    (local.www_name)  = aws_acm_certificate.site.domain_validation_options
+    (local.team_name) = aws_acm_certificate.team.domain_validation_options
+    (local.api_name)  = aws_acm_certificate.api.domain_validation_options
   }
 }
 
@@ -133,6 +150,12 @@ resource "aws_acm_certificate_validation" "site" {
   provider                = aws.us_east_1
   certificate_arn         = aws_acm_certificate.site.arn
   validation_record_fqdns = [for name in [var.domain, local.www_name] : aws_route53_record.validation[name].fqdn]
+}
+
+resource "aws_acm_certificate_validation" "team" {
+  provider                = aws.us_east_1
+  certificate_arn         = aws_acm_certificate.team.arn
+  validation_record_fqdns = [aws_route53_record.validation[local.team_name].fqdn]
 }
 
 resource "aws_acm_certificate_validation" "api" {
@@ -159,6 +182,18 @@ resource "aws_route53_record" "site" {
   alias {
     name                   = var.site_target.domain_name
     zone_id                = var.site_target.zone_id
+    evaluate_target_health = false
+  }
+}
+
+resource "aws_route53_record" "team" {
+  for_each = toset(["A", "AAAA"])
+  zone_id  = data.aws_route53_zone.this.zone_id
+  name     = local.team_name
+  type     = each.key
+  alias {
+    name                   = var.team_target.domain_name
+    zone_id                = var.team_target.zone_id
     evaluate_target_health = false
   }
 }
@@ -267,6 +302,8 @@ output "zone_id" { value = data.aws_route53_zone.this.zone_id }
 # The first name is the site's one public address (the stack makes it CloudFront's canonical host, #745); the
 # other redirects to it. The certificate covers both and does not depend on this order.
 output "site_aliases" { value = [local.www_name, var.domain] }
+output "team_name" { value = local.team_name }
+output "team_certificate_arn" { value = aws_acm_certificate_validation.team.certificate_arn }
 output "api_name" { value = local.api_name }
 output "mail_from_domain" { value = local.mail_from }
 # Validated: anything given these waits until the certificate is issued.

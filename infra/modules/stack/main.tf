@@ -41,6 +41,16 @@ variable "cdn_certificate_arn" {
   type    = string
   default = ""
 }
+variable "team_domain" {
+  description = "Host name of the company's own area (D-187), e.g. team.example.in: a second static site beside the customers' one. Empty: no such site, and the API accepts no company sign-in."
+  type        = string
+  default     = ""
+}
+variable "team_certificate_arn" {
+  description = "Certificate for team_domain, in the region CloudFront takes certificates from (infra/modules/domain makes it)."
+  type        = string
+  default     = ""
+}
 variable "api_domain" {
   description = "Custom domain for the API, a sibling of the web name (api.example.in), served by a regional API Gateway endpoint in Mumbai, not CloudFront (D-094). Empty until the domain is chosen: the API is then on its execute-api name, a different site from the web files, so sign-in's refresh cookie does not work. Set it before staging is used."
   type        = string
@@ -102,6 +112,11 @@ variable "mail_domain" {
   type        = string
   default     = ""
 }
+variable "own_mailboxes" {
+  description = "True once mail_domain can receive mail (its MX records are in infra/modules/domain and support@ exists). Until then the mailer sends nothing to that domain: such mail could only bounce."
+  type        = bool
+  default     = false
+}
 variable "monthly_budget_usd" {
   type = number
 }
@@ -136,6 +151,8 @@ locals {
   upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.name}.amazonaws.com"
   # The static web files and the landing page are on CloudFront + S3 (D-148); the emulator has no CloudFront.
   cloudfront = !var.emulator
+  # The company's own area (D-187): its origin is told to the API (its own sign-in cookie, CORS) and to nothing else.
+  team_origins = var.team_domain == "" ? [] : ["https://${var.team_domain}"]
 }
 
 module "network" {
@@ -273,7 +290,7 @@ locals {
     APP_ORIGIN           = var.web_origins[0]
     CODE_HMAC_KEY_PARAM  = aws_ssm_parameter.app_key["code-hmac-key"].name
     RATE_HMAC_KEY_PARAM  = aws_ssm_parameter.app_key["rate-hmac-key"].name
-  })
+  }, var.team_domain == "" ? {} : { TEAM_ORIGIN = local.team_origins[0] })
   # Jobs sign nothing today, so the worker gets no keys and no Parameter Store access.
   # RENDER_QUEUE_URL: the worker asks the PDF renderer for documents (D-042).
   # APP_ORIGIN: the link in the due-date reminder emails (#616).
@@ -360,7 +377,7 @@ module "api_function" {
 module "api" {
   source              = "../api"
   name                = local.name
-  cors_origins        = var.web_origins
+  cors_origins        = concat(var.web_origins, local.team_origins)
   jwt_issuer          = module.auth.issuer
   jwt_audience        = [module.auth.client_id]
   function_name       = module.api_function.function_name
@@ -378,6 +395,20 @@ module "cdn" {
   canonical_host      = length(var.cdn_aliases) > 0 ? var.cdn_aliases[0] : ""
   acm_certificate_arn = var.cdn_certificate_arn
   upload_origin       = local.upload_origin
+}
+
+# The company's own area (D-187): the same module, its own bucket, distribution and certificate. No upload origin:
+# nothing is uploaded from it.
+module "team_cdn" {
+  count               = local.cloudfront && var.team_domain != "" ? 1 : 0
+  source              = "../cdn"
+  name                = "${local.name}-team"
+  api_origin          = module.api.origin
+  aliases             = [var.team_domain]
+  canonical_host      = var.team_domain
+  acm_certificate_arn = var.team_certificate_arn
+  viewer_request      = "team_viewer_request.js"
+  internal            = true
 }
 
 # Jobs from SQS and the EventBridge schedules (app.worker.handler). Same zip as the API.
@@ -410,7 +441,7 @@ module "mailer" {
   handler              = "app.mailer.handler"
   timeout_seconds      = 30
   reserved_concurrency = local.reserved.mailer
-  environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain, APP_ORIGIN = var.web_origins[0] }
+  environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain, OWN_MAILBOXES = var.own_mailboxes ? "1" : "0", APP_ORIGIN = var.web_origins[0] }
   sqs_trigger          = { arn = module.mail.arn, batch_size = 10 }
   # While SES is in the sandbox it also authorizes the call against the verified recipient identity, so the role needs
   # this account's other identities too (#665); that grant is limited to sending as no-reply@<mail domain>.
@@ -733,6 +764,13 @@ output "renderer_function" { value = module.renderer.function_name }
 output "objects_bucket" { value = module.storage.bucket }
 output "upload_origin" { value = local.upload_origin }
 output "web_bucket" { value = local.cloudfront ? module.cdn[0].web_bucket : "" }
+output "team_web_bucket" { value = one(module.team_cdn[*].web_bucket) }
+output "team_distribution_id" { value = one(module.team_cdn[*].distribution_id) }
+output "team_noindex" { value = one(module.team_cdn[*].robots_header) }
+output "team_target" {
+  description = "Where the company area's name points: its CloudFront distribution."
+  value       = one([for c in module.team_cdn : { domain_name = c.domain_name, zone_id = c.hosted_zone_id }])
+}
 output "cdn_distribution_id" { value = local.cloudfront ? module.cdn[0].distribution_id : "" }
 # For the DNS records (infra/modules/domain).
 output "cdn_target" {
