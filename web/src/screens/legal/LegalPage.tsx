@@ -55,7 +55,7 @@ export function LegalPage({ which }: { which: "privacy" | "terms" }) {
         ))}
       </article>
       <p className="help-back">
-        <Link to="/">Back to Kartaa</Link>
+        <Link to="/" reloadDocument>Back to Kartaa</Link>
       </p>
     </AuthPage>
   );

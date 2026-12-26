@@ -355,7 +355,7 @@ export function HomePage() {
     </div>
   );
 
-  const tabs: Tab[] = [{ label: <>Needs your attention {count(attentionCount)}</>, panel: attention }];
+  const tabs: Tab[] = [{ label: <><span>Needs <span className="tab-long">your</span> attention</span> {count(attentionCount)}</>, panel: attention }];
   if (invoicing) {
     tabs.push({
       label: "Recent invoices",
@@ -379,6 +379,7 @@ export function HomePage() {
                   <tr key={d.id}>
                     <td data-label="Invoice" className="num">
                       <Link to={`/b/${businessId}/documents/${d.id}`}>{d.doc_number}</Link> <span className="sub2">{formatDate(d.doc_date)}</span>
+                      {d.cancel_reason && <span className="chip chip-bad"> Cancelled</span>}
                     </td>
                     <td data-label="Buyer">{d.counterparty_name ?? "—"}</td>
                     <td data-label="Total" className="r num">

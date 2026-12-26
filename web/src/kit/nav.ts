@@ -57,13 +57,18 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 
 const byKey = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((i) => [i.key, i])) as Record<NavKey, NavItem>;
 
-/** The phone's bottom tab bar (mocks v16): five tabs, each lighting up for its group of screens. */
-export const PHONE_TABS: (NavItem & { short: string; covers: NavKey[] })[] = [
+/** Help sits in the top bar on a laptop, and also in the phone menu. */
+export const NAV_HELP_ICON = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>';
+
+const MORE_ICON = '<path d="M4 7h16M4 12h16M4 17h16"/>';
+
+/** The phone's bottom tab bar: five tabs, each lighting up for its group of screens. More opens the menu of every screen (#802). */
+export const PHONE_TABS: (NavItem & { short: string; covers: NavKey[]; menu?: boolean })[] = [
   { ...byKey.home, short: "Home", covers: ["home"] },
   { ...byKey.invoice, short: "New", covers: ["invoice"] },
-  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "receivables", "customers", "products", "purchases"] },
+  { ...byKey.issued, short: "Invoices", covers: ["drafts", "issued", "receivables", "purchases"] },
   { ...byKey.gstr1, short: "GST", covers: ["filing", "gstr1", "w3b", "uploads", "fileperiod", "periodfiles"] },
-  { ...byKey.setup, short: "More", covers: ["setup"] },
+  { ...byKey.setup, icon: MORE_ICON, short: "More", covers: ["customers", "products", "setup"], menu: true },
 ];
 
 /** The open GSTR-1 and GSTR-3B the sidebar links to, when the server has one. */

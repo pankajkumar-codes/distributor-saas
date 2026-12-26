@@ -115,7 +115,7 @@ export function HelpPage() {
       <AuthPage wide side="rail">
         <Body base={null} />
         <p className="help-back">
-          <Link to="/">Back to Kartaa</Link>
+          <Link to="/" reloadDocument>Back to Kartaa</Link>
         </p>
       </AuthPage>
     );
