@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
@@ -15,6 +15,7 @@ import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
+import { SolvedBanner } from "./SolvedBanner";
 import { answersFor, categoryFor, STATUS_LABEL, SUPPORT_CATEGORIES, type SupportCategory } from "./supportCategories";
 import "./help.css";
 
@@ -23,6 +24,10 @@ type RequestList = components["schemas"]["SupportRequestList"];
 
 const SUBJECT_MAX = 150; // NewSupportRequestIn.subject
 const MESSAGE_MAX = 4000; // NewSupportRequestIn.message
+const SENT = "Sent. We'll reply here and email you.";
+type Said = { text: string; at: string };
+/** What a note is tied to: the number of messages and the status. */
+const stamp = (t: Thread) => `${t.messages.length}:${t.request.status}`;
 const NEVER_SEND = "Never send passwords, two-step codes or your GST portal login.";
 
 /** Everyone in the business but support viewing under a grant (the server refuses them too: support.request). */
@@ -333,12 +338,28 @@ function RequestThread() {
   });
   const [reply, setReply] = useState("");
   const location = useLocation();
-  const [said, setSaid] = useState((location.state as { sent?: boolean } | null)?.sent ? "Sent. We'll reply here and email you." : "");
+  const navigate = useNavigate();
+  // A note belongs to the thread as it was when it was said (`at` = its message count and status), so it goes once a
+  // reply arrives or the status changes. "Sent" after raising the request comes once: the history entry forgets it.
+  const [said, setSaid] = useState<Said | null>(() =>
+    (location.state as { sent?: boolean } | null)?.sent ? { text: SENT, at: "1:open" } : null,
+  );
+  useEffect(() => {
+    if ((location.state as { sent?: boolean } | null)?.sent) navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [focusBox, setFocusBox] = useState(false);
+  useEffect(() => {
+    if (focusBox && box.current && !box.current.disabled) {
+      box.current.focus();
+      setFocusBox(false);
+    }
+  });
   const key = useRef(crypto.randomUUID());
   const done = (t: Thread, words: string) => {
     queryClient.setQueryData(threadKey, t);
     queryClient.invalidateQueries({ queryKey: listKey(businessId) });
-    setSaid(words);
+    setSaid({ text: words, at: stamp(t) });
   };
   const send = useMutation<Thread, ApiError>({
     mutationFn: () =>
@@ -351,7 +372,7 @@ function RequestThread() {
     onSuccess: (t) => {
       setReply("");
       key.current = crypto.randomUUID();
-      done(t, "Sent. We'll reply here and email you.");
+      done(t, SENT);
     },
   });
   const close = useMutation<Thread, ApiError>({
@@ -361,7 +382,19 @@ function RequestThread() {
           params: { path: { business_id: businessId, request_id: requestId } },
         }),
       ),
-    onSuccess: (t) => done(t, "Marked as solved. Write again here if it comes back."),
+    onSuccess: (t) => done(t, ""), // the Solved banner says it
+  });
+  const reopen = useMutation<Thread, ApiError>({
+    mutationFn: () =>
+      call(() =>
+        api.POST("/api/v1/b/{business_id}/support/requests/{request_id}/reopen", {
+          params: { path: { business_id: businessId, request_id: requestId } },
+        }),
+      ),
+    onSuccess: (t) => {
+      done(t, "Open again. Write what is still wrong below.");
+      setFocusBox(true);
+    },
   });
 
   if (thread.error?.status === 404) return <NotFound />;
@@ -378,19 +411,32 @@ function RequestThread() {
     );
   }
   const { request: r, messages } = thread.data;
-  const failed = send.error ?? close.error;
+  const failed = send.error ?? close.error ?? reopen.error;
   const known = categoryFor(r.category);
+  const solved = r.status === "closed";
+  const note = said && said.at === stamp(thread.data) ? said.text : "";
   return (
     <>
       <Crumbs businessId={businessId} list />
       <div className="help-head">
         <h1>{r.subject}</h1>
-        <StatusChip status={r.status} />
+        {!solved && <StatusChip status={r.status} />}
       </div>
       <p className="ph-sub">
         {known?.label ?? r.category_label} · raised {formatDateTimeIst(r.created_at)}
       </p>
-      {said && <Banner>{said}</Banner>}
+      {solved && (
+        <SolvedBanner
+          closedAt={r.closed_at}
+          note="Still a problem? Reopen it to write to Kartaa support again."
+          busy={reopen.isPending}
+          onReopen={() => {
+            setSaid(null);
+            reopen.mutate();
+          }}
+        />
+      )}
+      {note && <Banner>{note}</Banner>}
       {failed && <Banner tone="error">{failed.message || errorText(failed)}</Banner>}
       <ol className="sr-thread" aria-label="Messages">
         {messages.map((m) => (
@@ -412,16 +458,18 @@ function RequestThread() {
         </p>
       )}
       <form
-        className="panel pad"
+        className={solved ? "panel pad sr-box-off" : "panel pad"}
         onSubmit={(e) => {
           e.preventDefault();
-          if (reply.trim()) send.mutate();
+          if (reply.trim() && !solved) send.mutate();
         }}
       >
         <div className="field">
-          <label htmlFor="sr-reply">{r.status === "closed" ? "Still a problem? Write here to open it again" : "Add a message"}</label>
+          <label htmlFor="sr-reply">{solved ? "Reopen the request to write a message" : "Add a message"}</label>
           <textarea
             id="sr-reply"
+            ref={box}
+            disabled={solved}
             className="sr-text"
             rows={4}
             maxLength={MESSAGE_MAX}
@@ -434,10 +482,10 @@ function RequestThread() {
           </p>
         </div>
         <div className="sr-actions">
-          <Button type="submit" busy={send.isPending} disabled={!reply.trim()}>
+          <Button type="submit" busy={send.isPending} disabled={solved || !reply.trim()}>
             Send
           </Button>
-          {r.status !== "closed" && (
+          {!solved && (
             <Button type="button" variant="secondary" busy={close.isPending} onClick={() => close.mutate()}>
               Mark as solved
             </Button>

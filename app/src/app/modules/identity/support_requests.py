@@ -8,6 +8,7 @@ grant's read-only view sees none):
     get         one request with its messages (the same visibility)
     reply       adds a customer message; a request that was answered or closed is open again; mails support@
     close       the customer says it is solved
+    reopen      a solved request is open again (issue #844); writing a message does that too
 
 Staff side (the internal team area builds the screens): every call goes through a definer function guarded by
 identity.auth_support_caller(), and `require_staff` refuses anyone else first with the 404 of an unknown route.
@@ -191,6 +192,15 @@ def close(uow: UnitOfWork, rid: uuid.UUID) -> tuple[Request, list[Message]]:
     uow.tx.execute(
         text("update identity.support_requests set status = 'closed', closed_at = coalesce(closed_at, now())"
              " where id = :id"), {"id": rid})
+    return get(uow, rid)
+
+
+def reopen(uow: UnitOfWork, rid: uuid.UUID) -> tuple[Request, list[Message]]:
+    """Open a solved request again (issue #844). It waits for the team again; a request not solved is left as it is."""
+    _find(uow, rid, lock=True)
+    uow.tx.execute(
+        text("update identity.support_requests set status = 'open', closed_at = null where id = :id and status = 'closed'"),
+        {"id": rid})
     return get(uow, rid)
 
 

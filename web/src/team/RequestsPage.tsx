@@ -1,5 +1,5 @@
 import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { api, call } from "../api/client";
@@ -10,6 +10,7 @@ import { Banner } from "../kit/Banner";
 import { Button } from "../kit/Button";
 import { Loading } from "../kit/Loading";
 import "../screens/help/help.css";
+import { SolvedBanner } from "../screens/help/SolvedBanner";
 import { StaffPage } from "./staff";
 
 type Inbox = components["schemas"]["StaffSupportRequestList"];
@@ -119,6 +120,14 @@ function Request({ id }: { id: string }) {
   // The id goes with the text: sending the same text again after a dropped answer adds it once; changed text is a new message.
   const [reply, setReply] = useState(() => ({ id: crypto.randomUUID() as string, text: "" }));
   const [said, setSaid] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [focusBox, setFocusBox] = useState(false);
+  useEffect(() => {
+    if (focusBox && box.current && !box.current.disabled) {
+      box.current.focus();
+      setFocusBox(false);
+    }
+  });
   const done = (t: Thread, words: string) => {
     queryClient.setQueryData([...INBOX, "one", id], t);
     queryClient.invalidateQueries({ queryKey: [...INBOX, "list"] });
@@ -142,7 +151,10 @@ function Request({ id }: { id: string }) {
       setSaid("");
       send.reset();
     },
-    onSuccess: (t) => done(t, t.request.status === "closed" ? "Marked as solved." : "Open again. It is back under Needs a reply."),
+    onSuccess: (t) => {
+      done(t, t.request.status === "closed" ? "" : "Open again. It is back under Needs a reply."); // the Solved banner says solved
+      if (t.request.status !== "closed") setFocusBox(true);
+    },
   });
 
   const back = (
@@ -178,12 +190,20 @@ function Request({ id }: { id: string }) {
       {back}
       <div className="help-head">
         <h1>{r.subject}</h1>
-        <span className={STATUS[r.status].chip}>{STATUS[r.status].label}</span>
+        {!closed && <span className={STATUS[r.status].chip}>{STATUS[r.status].label}</span>}
       </div>
       <p className="hint sr-from">
         {r.business_name} · {r.category_label} · raised {formatDateTimeIst(r.created_at)}
         {r.requester_email ? ` by ${r.requester_email}` : ""}
       </p>
+      {closed && (
+        <SolvedBanner
+          closedAt={r.closed_at}
+          note="Reopen it to reply. The customer can reopen it too."
+          busy={setStatus.isPending}
+          onReopen={() => setStatus.mutate("open")}
+        />
+      )}
       <ol className="sr-thread" aria-label="Messages">
         {messages.map((m) => (
           <li key={m.id} className={m.author === "staff" ? "sr-msg sr-staff" : "sr-msg"}>
@@ -195,16 +215,18 @@ function Request({ id }: { id: string }) {
         ))}
       </ol>
       <form
-        className="card"
+        className={closed ? "card sr-box-off" : "card"}
         onSubmit={(e) => {
           e.preventDefault();
-          send.mutate();
+          if (!closed) send.mutate();
         }}
       >
         <div className="field">
-          <label htmlFor="reply">Your reply</label>
+          <label htmlFor="reply">{closed ? "Reopen the request to reply" : "Your reply"}</label>
           <textarea
             id="reply"
+            ref={box}
+            disabled={closed}
             className="sr-text"
             rows={5}
             maxLength={MESSAGE_MAX}
@@ -219,18 +241,14 @@ function Request({ id }: { id: string }) {
         </div>
         {failed && <Banner tone="error">{errorText(failed)}</Banner>}
         <div className="sr-actions">
-          <Button type="submit" busy={send.isPending} disabled={!reply.text.trim() || setStatus.isPending}>
+          <Button type="submit" busy={send.isPending} disabled={closed || !reply.text.trim() || setStatus.isPending}>
             Send reply
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            busy={setStatus.isPending}
-            disabled={send.isPending}
-            onClick={() => setStatus.mutate(closed ? "open" : "closed")}
-          >
-            {closed ? "Open again" : "Mark as solved"}
-          </Button>
+          {!closed && (
+            <Button type="button" variant="secondary" busy={setStatus.isPending} disabled={send.isPending} onClick={() => setStatus.mutate("closed")}>
+              Mark as solved
+            </Button>
+          )}
         </div>
         <p role="status">{said}</p>
       </form>

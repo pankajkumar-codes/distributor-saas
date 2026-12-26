@@ -17,10 +17,14 @@ const ASK: [path: string, ask: (page: Page) => Promise<void>, title: string][] =
   ["settings/stock", (p) => choose(p, "Track stock"), "Turn on stock?"],
   ["settings/reminders", (p) => button(p, "Turn off reminder emails").click(), "Turn off reminder emails?"],
   ["settings/security", (p) => button(p, "Turn on two-step sign-in").click(), "Turn on two-step sign-in?"],
-  ["settings/support", async (p) => {
-      await p.getByRole("checkbox", { name: /^Customers/ }).check();
+  [
+    "settings/support",
+    async (p) => {
+      await p.getByRole("checkbox", { name: "Customers", exact: true }).check();
       await button(p, "Give support read-only access").click();
-    }, "Let our support team view your business?"],
+    },
+    "Let our support team view your business?",
+  ],
   ["settings/numbering", (p) => button(p, "Turn on live numbering").click(), "Turn on live numbering?"],
   [
     "settings/payments",

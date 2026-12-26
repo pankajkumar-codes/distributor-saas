@@ -133,8 +133,8 @@ def test_a_support_user_under_a_grant_is_refused_cleanly(ret):
         )
         c.execute(
             text(
-                "insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at)"
-                " values (:g, :b, :u, now() - interval '1 hour', now() + interval '23 hours')"
+                "insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at, sections)"
+                " values (:g, :b, :u, now() - interval '1 hour', now() + interval '23 hours', '{returns}')"
             ),
             {"g": uuid.uuid4(), "b": b, "u": scalar_user(pg)},
         )

@@ -12,7 +12,7 @@ the Android app (the same web build).
 | Help page, Contact support (and the page's own menu) | **Get help with a problem** and **Your support requests**. Not shown to support staff viewing a business under a grant, or on the signed-out `/help`. The email address stays as well. |
 | `/b/{id}/help/requests/new` | 1. Pick what it is about (the category list). 2. The matching Help answers, with **I still need help** and **That answered it**. A category with no answers goes straight to 3. 3. "In a few words" (150 characters) and "What were you trying to do, and what did you see?" (4,000), with the warning never to send passwords, two-step codes or the GST portal login. |
 | `/b/{id}/help/requests` | The business's requests, latest activity first, each with its status: **Waiting for Kartaa support** (open), **Kartaa support replied** (answered), **Solved** (closed). |
-| `/b/{id}/help/requests/{rid}` | Every message, a box to add one, and **Mark as solved**. Writing on a solved or answered request opens it again. |
+| `/b/{id}/help/requests/{rid}` | Every message, a box to add one, and **Mark as solved**. A solved request shows a full-width **Solved** banner at the top with **Reopen** right beside the word, and the message box and Send are greyed out until it is reopened; Reopen (`POST .../{rid}/reopen`) turns the box back on and puts the cursor in it (#844). Writing on an answered request keeps it open. The team's request page shows the same banner and greyed reply box. |
 
 Who sees what: owners and admins see every request of the business; billing and CA members see the ones they
 raised. Everyone with a membership can raise one (permission `support.request`, allowed while a business is closing).
