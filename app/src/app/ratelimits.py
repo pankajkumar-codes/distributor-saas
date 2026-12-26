@@ -192,6 +192,7 @@ NO_LIMIT: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auth/session/replace"): OWN,
     ("POST", "/api/v1/auth/session/cancel"): "ends a pending sign-in; nothing to gain by repeating it",
     ("POST", "/api/v1/auth/signout"): "ends the caller's own session; must always work",
+    ("POST", "/api/v1/auth/visit"): "public visit count; limited per IP inside identity.service.visits (300 an hour, extras not counted) and capped at 200 sending sites a day in the database",
     ("POST", "/api/v1/me/password"): "counted under the sign-in limit per email (identity/service/account.py)",
     ("POST", "/api/v1/gstin-lookup"): "has its own per-user limit (business.gstin_lookup.per_user_per_hour)",
     ("POST", "/api/v1/staff/team/invites"): "the company's owner only (D-187)",

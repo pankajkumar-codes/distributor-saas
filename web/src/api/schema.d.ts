@@ -213,6 +213,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/visit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visit
+         * @description One visit to a public page, for the team's visit counts (service/visits.py). Public and cookie-free: the pages
+         *     send it with `credentials: "omit"` as text/plain JSON (no CORS preflight), and the answer is always 204, whatever
+         *     was sent, so it tells a caller nothing. Body: {"page": "/signup", "referrer": "https://www.google.com/"}.
+         */
+        post: operations["visit_api_v1_auth_visit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b": {
         parameters: {
             query?: never;
@@ -3988,6 +4010,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics */
+        get: operations["metrics_api_v1_staff_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/metrics/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metric List */
+        get: operations["metric_list_api_v1_staff_metrics_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/metrics/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support Metrics
+         * @description Support requests by topic: for the numbers roles and for support (who sees only this part of Metrics).
+         */
+        get: operations["support_metrics_api_v1_staff_metrics_support_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/team": {
         parameters: {
             query?: never;
@@ -4263,6 +4339,19 @@ export interface components {
             access_token: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** Acquisition */
+        Acquisition: {
+            /** Codes Sent */
+            codes_sent: number;
+            /** Sources */
+            sources: components["schemas"]["SourceCount"][];
+            /** Visits By Device */
+            visits_by_device: components["schemas"]["KeyCount"][];
+            /** Visits By Page */
+            visits_by_page: components["schemas"]["KeyCount"][];
+            /** Visits By Site */
+            visits_by_site: components["schemas"]["KeyCount"][];
         };
         /** ActionOut */
         ActionOut: {
@@ -5276,6 +5365,15 @@ export interface components {
              */
             status: "code_sent";
         };
+        /** Cohort */
+        Cohort: {
+            /** Active Pct */
+            active_pct: (number | null)[];
+            /** Month */
+            month: string;
+            /** People */
+            people: number;
+        };
         /** CompletedIn */
         CompletedIn: {
             /** Arn */
@@ -5701,6 +5799,16 @@ export interface components {
             /** Job Id */
             job_id: string;
         };
+        /** DayCount */
+        DayCount: {
+            /** Businesses */
+            businesses: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
         /** DebitLineIn */
         DebitLineIn: {
             /** Original Line Id */
@@ -5738,6 +5846,16 @@ export interface components {
         DeleteLoginBody: {
             /** Confirm Email */
             confirm_email: string;
+        };
+        /** DeviceCount */
+        DeviceCount: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "computer_browser" | "phone_browser" | "installed" | "android_app";
+            /** People */
+            people: number;
         };
         /** DocRefOut */
         DocRefOut: {
@@ -6346,6 +6464,17 @@ export interface components {
             unverified_tables: string[];
             /** Version */
             version?: number | null;
+        };
+        /** FeatureCount */
+        FeatureCount: {
+            /** Before */
+            before: number | null;
+            /** Businesses */
+            businesses: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /**
          * Features
@@ -7246,6 +7375,13 @@ export interface components {
             /** Items */
             items: components["schemas"]["JobOut"][];
         };
+        /** KeyCount */
+        KeyCount: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+        };
         /** KindCount */
         KindCount: {
             /** Businesses */
@@ -7257,6 +7393,17 @@ export interface components {
             kind: "invoices" | "gst" | "both" | "not_set_up" | "no_business";
             /** People */
             people: number;
+        };
+        /** Kpi */
+        Kpi: {
+            /** Before */
+            before: number | null;
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
         };
         /** LineIn */
         LineIn: {
@@ -7287,6 +7434,27 @@ export interface components {
             quantity: string;
             /** Unit Price */
             unit_price: string;
+        };
+        /** ListRow */
+        ListRow: {
+            /** Business Name */
+            business_name: string | null;
+            /** Devices */
+            devices: ("computer_browser" | "phone_browser" | "installed" | "android_app")[];
+            /** Email */
+            email: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "invoices" | "gst" | "both" | "not_set_up" | "no_business";
+            /** Last Active */
+            last_active: string | null;
+            /**
+             * Signed Up
+             * Format: date
+             */
+            signed_up: string;
         };
         /** LogoImageOut */
         LogoImageOut: {
@@ -7433,6 +7601,42 @@ export interface components {
             gstin: string | null;
             /** Role */
             role: string;
+        };
+        /** MetricList */
+        MetricList: {
+            /** Emails Shown */
+            emails_shown: boolean;
+            /** Found */
+            found: number;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing";
+            /** Rows */
+            rows: components["schemas"]["ListRow"][];
+        };
+        /** Metrics */
+        Metrics: {
+            acquisition: components["schemas"]["Acquisition"];
+            /** Can See Emails */
+            can_see_emails: boolean;
+            /** Daily */
+            daily: components["schemas"]["DayCount"][];
+            /** Devices */
+            devices: components["schemas"]["DeviceCount"][];
+            /** Features */
+            features: components["schemas"]["FeatureCount"][];
+            /** Funnel */
+            funnel: components["schemas"]["Step"][];
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            period: components["schemas"]["Period"];
+            previous: components["schemas"]["Period"] | null;
+            /** Retention */
+            retention: components["schemas"]["Cohort"][];
+            /** Segments */
+            segments: components["schemas"]["SegmentCount"][];
         };
         /** MismatchOut */
         MismatchOut: {
@@ -8385,6 +8589,19 @@ export interface components {
             status: "queued" | "rendering" | "ready" | "failed";
             /** Url */
             url?: string | null;
+        };
+        /** Period */
+        Period: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
         };
         /** PeriodExportOut */
         PeriodExportOut: {
@@ -9732,6 +9949,17 @@ export interface components {
             /** Sections */
             sections: components["schemas"]["app__modules__imports__api__SectionOut"][];
         };
+        /** SegmentCount */
+        SegmentCount: {
+            /** Count */
+            count: number;
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** SeriesIn */
         SeriesIn: {
             /**
@@ -9867,6 +10095,17 @@ export interface components {
             purpose: "export" | "lock";
             /** Version */
             version: number;
+        };
+        /** SourceCount */
+        SourceCount: {
+            /** Added Business */
+            added_business: number;
+            /** Reached First Invoice Or Upload */
+            reached_first_invoice_or_upload: number;
+            /** Signed Up */
+            signed_up: number;
+            /** Source */
+            source: string;
         };
         /** StaffInviteIn */
         StaffInviteIn: {
@@ -10068,6 +10307,15 @@ export interface components {
             /** States */
             states: components["schemas"]["StateCode"][];
         };
+        /** Step */
+        Step: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** People */
+            people: number;
+        };
         /** StockItemOut */
         StockItemOut: {
             /** Code */
@@ -10174,6 +10422,12 @@ export interface components {
             /** Mine */
             mine: boolean;
         };
+        /** SupportMetrics */
+        SupportMetrics: {
+            period: components["schemas"]["Period"];
+            /** Topics */
+            topics: components["schemas"]["SupportTopic"][];
+        };
         /** SupportRequestList */
         SupportRequestList: {
             /** Requests */
@@ -10222,6 +10476,21 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["SupportMessageOut"][];
             request: components["schemas"]["SupportRequestOut"];
+        };
+        /** SupportTopic */
+        SupportTopic: {
+            /** Closed */
+            closed: number;
+            /** Label */
+            label: string;
+            /** Median Hours To Reply */
+            median_hours_to_reply: string | null;
+            /** Open Now */
+            open_now: number;
+            /** Opened */
+            opened: number;
+            /** Topic */
+            topic: string;
         };
         /** Table13In */
         Table13In: {
@@ -11154,6 +11423,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
+            };
+        };
+    };
+    visit_api_v1_auth_visit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -18805,6 +19092,139 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    metrics_api_v1_staff_metrics_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                group?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
+                device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
+                market?: ("amazon" | "flipkart" | "meesho") | null;
+                cohort?: string | null;
+                compare?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Metrics"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    metric_list_api_v1_staff_metrics_list_get: {
+        parameters: {
+            query: {
+                metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app" | "feature.invoices" | "feature.marketplace" | "feature.own_invoices" | "feature.purchases" | "feature.gstr2b" | "feature.payouts" | "feature.returns" | "feature.filed" | "feature.payments" | "feature.stock" | "feature.customers" | "feature.products" | "feature.team" | "feature.support_access" | "segment.went_quiet" | "segment.stuck_after_setup" | "segment.no_business" | "segment.never_prepared" | "segment.closing";
+                start?: string | null;
+                end?: string | null;
+                group?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
+                device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
+                market?: ("amazon" | "flipkart" | "meesho") | null;
+                cohort?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    support_metrics_api_v1_staff_metrics_support_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportMetrics"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

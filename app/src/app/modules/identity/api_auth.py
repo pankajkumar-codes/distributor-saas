@@ -6,9 +6,11 @@ Bodies are never logged. The refresh token goes only into an HttpOnly cookie sco
 /api/v1/auth, and any route that sets or reads it first checks Origin (§5.6).
 """
 
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from platform_common.authprovider import AuthProvider
@@ -19,7 +21,7 @@ from platform_common.mailer import Mailer
 from . import demo_hint
 from .providers import auth_provider, mailer
 from .sites import APP, TEAM, Site, is_team, site_of
-from .service import came_from, passwords, replace, reset, sessions, signin, signup, usage
+from .service import came_from, passwords, replace, reset, sessions, signin, signup, usage, visits
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -195,6 +197,30 @@ def password_policy(clock: Annotated[Clock, Depends(get_clock)], request: Reques
     return PasswordPolicyOut(
         min_length=policy.min_length, max_length=policy.max_length, specials=policy.specials,
         rules=[PasswordRuleOut(id=i, label=label) for i, label in policy.rules()])
+
+
+@router.post("/visit", status_code=204, response_class=Response)
+async def visit(request: Request, clock: Annotated[Clock, Depends(get_clock)]):
+    """One visit to a public page, for the team's visit counts (service/visits.py). Public and cookie-free: the pages
+    send it with `credentials: "omit"` as text/plain JSON (no CORS preflight), and the answer is always 204, whatever
+    was sent, so it tells a caller nothing. Body: {"page": "/signup", "referrer": "https://www.google.com/"}."""
+    raw = (await request.body())[:2048]
+    try:
+        body = json.loads(raw) if raw else {}
+    except ValueError:
+        body = {}
+    if isinstance(body, dict):
+        page, ref = body.get("page"), body.get("referrer")
+        await run_in_threadpool(
+            visits.count,
+            page if isinstance(page, str) else None,
+            ref if isinstance(ref, str) else None,
+            request.headers.get("user-agent"),
+            _client_ip(request),
+            clock.today(),
+            request_id(request),
+        )
+    return Response(status_code=204)
 
 
 @router.post("/signup", status_code=202, response_model=CodeSent, responses=error_responses(422, 429))

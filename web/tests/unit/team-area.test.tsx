@@ -67,10 +67,10 @@ describe("signing in and setting up", () => {
 
 describe("what each role opens", () => {
   it.each([
-    ["owner", ["Requests", "Support", "Customers", "Team"], "/requests"],
-    ["support", ["Requests", "Support"], "/requests"],
-    ["marketing", ["Customers"], "/customers"],
-    ["product", ["Customers"], "/customers"],
+    ["owner", ["Requests", "Support", "Metrics", "Customers", "Team"], "/requests"],
+    ["support", ["Requests", "Support", "Metrics"], "/requests"],
+    ["marketing", ["Metrics", "Customers"], "/metrics"],
+    ["product", ["Metrics", "Customers"], "/metrics"],
   ] as const)("%s", async (role, names, first) => {
     openAs(role, "/");
     await waitFor(() => expect(window.location.pathname).toBe(first));

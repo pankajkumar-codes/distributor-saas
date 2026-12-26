@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
@@ -8,6 +8,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import { safeNext } from "../../auth/AuthProvider";
 import { landingPath } from "../../auth/landing";
 import { onSignOutNotice, signOutNotice, startSession } from "../../auth/session";
+import { sendVisit } from "../../auth/visit";
 import { AuthPage } from "../../kit/AuthPage";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -27,6 +28,7 @@ export type SigninReply = SignedIn | SessionActive | components["schemas"]["Totp
  */
 export function SigninPage() {
   const navigate = useNavigate();
+  useEffect(() => sendVisit("/signin"), []); // one count per page load, for the team's visit numbers (D-196)
   const [params] = useSearchParams();
   const passwordReset = Boolean((useLocation().state as { passwordReset?: unknown } | null)?.passwordReset);
   const notice = useSyncExternalStore(onSignOutNotice, signOutNotice);
