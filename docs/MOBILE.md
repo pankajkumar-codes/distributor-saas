@@ -13,6 +13,8 @@ same web build and the same API in AWS Mumbai. A change to the web app reaches t
 - No backend change. The app serves the packed web build as `https://<webHost>`, the same origin as the web app, so the
   API's origin check (`APP_ORIGIN`) and its `SameSite=Strict` refresh cookie on `api.<domain>` behave as in a browser.
 - The phone layout is the web app's own phone layout (v16 mocks, bottom tab bar whose More opens every screen, D-181).
+  Everything on the website is also on the phone: `web/tests/e2e/phone-parity.spec.ts` opens every screen at both sizes.
+  Give a new table the class `rowcards` and each cell a `data-label`, and list a new screen in `web/tests/e2e/screens.ts` (#807).
 - Links to other sites (the GST portal, help pages, `mailto:`) open in the phone's browser.
 - Downloads (invoice PDFs, GSTR-1 files, exports) are short-lived signed `https` links; the app hands them to the
   phone's browser, which saves the file.

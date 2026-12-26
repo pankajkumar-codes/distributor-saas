@@ -218,7 +218,7 @@ function Matching({ businessId, report }: { businessId: string; report: Report }
           <p className="empty">{filter === "look" ? "Nothing needs a look this month." : "No records here."}</p>
         ) : (
           <div className="tablewrap" tabIndex={0} role="region" aria-label="Supplier records">
-            <table className="ltable g2b-table">
+            <table className="rowcards ltable g2b-table">
               <thead>
                 <tr>
                   <th scope="col">Supplier</th>
@@ -253,7 +253,7 @@ function Matching({ businessId, report }: { businessId: string; report: Report }
         ) : (
           <>
             <div className="tablewrap" tabIndex={0} role="region" aria-label="Bills not in GSTR-2B">
-              <table className="ltable g2b-table">
+              <table className="rowcards ltable g2b-table">
                 <thead>
                   <tr>
                     <th scope="col">Supplier</th>
@@ -267,17 +267,17 @@ function Matching({ businessId, report }: { businessId: string; report: Report }
                 <tbody>
                   {report.missing.map((b) => (
                     <tr key={`${b.kind}-${b.review_id}-${b.number}`}>
-                      <td>
+                      <td data-label="Supplier">
                         <span className="pname">{b.supplier_name ?? b.supplier_gstin}</span>
                         <div className="sub2 num">{b.supplier_gstin}</div>
                       </td>
-                      <td>
+                      <td data-label="Bill">
                         <BillLink businessId={businessId} bill={b} />
                         <div className="sub2">{formatDate(b.doc_date)}</div>
                         {b.kind !== "bill" && <div className="tags"><span className="chip">{b.kind === "credit" ? "Credit note" : "Debit note"}</span></div>}
                       </td>
-                      <td className="r num">{formatRupees(b.amounts.tax)}</td>
-                      <td className="ims">Ask the supplier to file it in GSTR-1, GSTR-1A or IFF. Claim the credit in the month it shows.</td>
+                      <td data-label="Tax on bill" className="r num">{formatRupees(b.amounts.tax)}</td>
+                      <td data-label="What to do" className="ims">Ask the supplier to file it in GSTR-1, GSTR-1A or IFF. Claim the credit in the month it shows.</td>
                     </tr>
                   ))}
                 </tbody>
@@ -325,11 +325,11 @@ function Row({ businessId, r }: { businessId: string; r: Result }) {
     : [];
   return (
     <tr>
-      <td>
+      <td data-label="Supplier">
         <span className="pname">{rec.supplier_name ?? rec.supplier_gstin}</span>
         <div className="sub2 num">{rec.supplier_gstin}</div>
       </td>
-      <td>
+      <td data-label="Document">
         <span className="num">{rec.doc_number}</span>
         <div className="sub2">{formatDate(rec.doc_date)}</div>
         {tags.length > 0 && (
@@ -348,12 +348,12 @@ function Row({ businessId, r }: { businessId: string; r: Result }) {
         )}
         {r.status === "date_differs" && r.bill && <div className="sub2">Your bill is dated {formatDate(r.bill.doc_date)}</div>}
       </td>
-      <td className="r num">{formatRupees(rec.amounts.tax)}</td>
-      <td className="r">{r.bill ? <BillLink businessId={businessId} bill={r.bill} text={formatRupees(r.bill.amounts.tax)} /> : "—"}</td>
-      <td>
+      <td data-label="GSTR-2B tax" className="r num">{formatRupees(rec.amounts.tax)}</td>
+      <td data-label="Your bill" className="r">{r.bill ? <BillLink businessId={businessId} bill={r.bill} text={formatRupees(r.bill.amounts.tax)} /> : "—"}</td>
+      <td data-label="Result">
         <span className={`chip chip-${s.tone}`}>{s.label}</span>
       </td>
-      <td className="ims">
+      <td data-label="On IMS" className="ims">
         {r.status === "possible" && r.bill ? `Your bill ${r.bill.number} looks like this one. ` : ""}
         {IMS[r.ims]}
         {rec.original_number && " If the original is in another month's GSTR-2B, act on the original first."}

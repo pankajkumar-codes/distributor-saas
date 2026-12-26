@@ -191,7 +191,7 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
     <>
       {undo.error && <Banner tone="error">{undo.error.fix ?? (undo.error.message || errorText(undo.error))}</Banner>}
       <div className="tablewrap">
-        <table className="ltable">
+        <table className="rowcards ltable">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -207,13 +207,13 @@ function History({ businessId, items, uqc, canEdit, more }: { businessId: string
               const undoable = canEdit && m.kind === "adjustment" && !m.is_opening && !m.reversed_by_id;
               return (
                 <tr key={m.id}>
-                  <td className="num">{formatDate(m.occurred_on)}</td>
-                  <td>
+                  <td data-label="Date" className="num">{formatDate(m.occurred_on)}</td>
+                  <td data-label="What">
                     {movementLabel(m)}
                     {m.reason && <div className="sub2">{m.reason}</div>}
                     {m.reversed_by_id && <div className="sub2">Undone later</div>}
                   </td>
-                  <td className="r num">
+                  <td data-label="Quantity" className="r num">
                     {signed(m.quantity)} {uqc}
                   </td>
                   {canEdit && (

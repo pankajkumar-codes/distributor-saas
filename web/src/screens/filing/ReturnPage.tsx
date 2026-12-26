@@ -277,7 +277,7 @@ function SectionRows({ businessId, instanceId, name, count, fingerprint, onBack 
             // Wide sections scroll sideways, so the box takes keyboard focus to scroll with the arrow keys (axe
             // scrollable-region-focusable, #486).
             <div className="tablewrap" tabIndex={0} role="region" aria-label={`Rows of ${info.title}`}>
-              <table className="lt dense">
+              <table className="rowcards lt dense">
                 <thead>
                   <tr>
                     {cols.map((c) => (
@@ -336,7 +336,7 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
       }
     >
       <div className="tablewrap" tabIndex={0} role="region" aria-label="Sections of the return">
-        <table className="lt dense">
+        <table className="rowcards lt dense">
           <thead>
             <tr>
               <th scope="col">Section</th>
@@ -366,15 +366,15 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
               const n = info?.rows_count ?? 0;
               return (
                 <tr key={s.name}>
-                  <td>
+                  <td data-label="Section">
                     {s.title}
                     <Code>{s.code}</Code> <span className="sub2">{s.table}</span>
                   </td>
-                  <td className="r num">{n > 0 ? n.toLocaleString("en-IN") : "—"}</td>
-                  <td className="r num">{amountOrDash(info?.totals.taxable_value)}</td>
-                  <td className="r num">{amountOrDash(info?.totals.igst)}</td>
-                  <td className="r num">{amountOrDash(info?.totals.cgst)}</td>
-                  <td className="r num">{amountOrDash(info?.totals.sgst)}</td>
+                  <td data-label="Rows" className="r num">{n > 0 ? n.toLocaleString("en-IN") : "—"}</td>
+                  <td data-label="Taxable value" className="r num">{amountOrDash(info?.totals.taxable_value)}</td>
+                  <td data-label="IGST" className="r num">{amountOrDash(info?.totals.igst)}</td>
+                  <td data-label="CGST" className="r num">{amountOrDash(info?.totals.cgst)}</td>
+                  <td data-label="SGST" className="r num">{amountOrDash(info?.totals.sgst)}</td>
                   <td className="r">
                     {n > 0 && (
                       <Button variant="link" onClick={() => setOpen(s.name)} aria-label={`See the rows of ${s.title} (${s.code})`}>

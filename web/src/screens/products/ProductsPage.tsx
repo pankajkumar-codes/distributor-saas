@@ -171,7 +171,7 @@ export function ProductsPage() {
               <p className="empty">{page > 0 ? "No more products." : "No products match."}</p>
             ) : (
               <ListScroll at={`${view.key} ${q} ${page} ${per} ${sort}`}>
-                <table className="ltable">
+                <table className="rowcards ltable">
                   <thead>
                     <tr>
                       <SortTh column="name" state={sorting}>Product</SortTh>
@@ -185,15 +185,15 @@ export function ProductsPage() {
                   <tbody>
                     {items.map((p) => (
                       <tr key={p.id}>
-                        <td>
+                        <td data-label="Product">
                           <Link className="pname" to={`/b/${businessId}/products/${p.id}`}>
                             {p.name}
                           </Link>{" "}
                           {p.status === "archived" && <span className="chip">Archived</span>}
                           <span className="sub2 num">{p.code}</span>
                         </td>
-                        <td className="num">{p.hsn ?? <span className="chip chip-warn">HSN missing</span>}</td>
-                        <td className="r num">
+                        <td data-label="HSN" className="num">{p.hsn ?? <span className="chip chip-warn">HSN missing</span>}</td>
+                        <td data-label="GST" className="r num">
                           {p.rate_on ? formatRate(p.rate_on.rate) : p.tax_category === "taxable" ? "—" : CATEGORY[p.tax_category] ?? "—"}
                           {p.rate_on && !p.rate_on.confirmed && (
                             <>
@@ -202,12 +202,12 @@ export function ProductsPage() {
                             </>
                           )}
                         </td>
-                        <td className="r num">{p.mrp ? formatRupees(p.mrp) : "—"}</td>
-                        <td className="r num">
+                        <td data-label="MRP" className="r num">{p.mrp ? formatRupees(p.mrp) : "—"}</td>
+                        <td data-label="Rate (excl. GST)" className="r num">
                           {p.price_needed ? <span className="chip chip-warn">Price needed</span> : formatRupees(p.sale_rate)}
                         </td>
                         {stockOn && (
-                          <td className="r num">
+                          <td data-label="In stock" className="r num">
                             <Link className={inStockClass(p.in_stock)} to={`/b/${businessId}/products/${p.id}#stock`}>
                               {formatQty(p.in_stock)} {p.uqc}
                             </Link>

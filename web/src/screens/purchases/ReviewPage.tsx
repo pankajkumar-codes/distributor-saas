@@ -222,7 +222,9 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
   const decided = draft.decision !== null || done !== null;
   const setLine = (i: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const fieldError = (e: ApiError | null, field: string) => (e?.field === field ? e.message : undefined);
-  const err = confirm.error;
+  const refused = confirm.error;
+  // The server's own words for an empty date are about date formats; on a photo the reader often leaves it empty (#807).
+  const err: ApiError | null = refused?.field === "doc_date" && !head.date ? { ...refused, message: "Enter the invoice date.", fix: "Enter the invoice date, then confirm." } : refused;
 
   // #644: typed values live only on this screen, and a confirm still on its way is cancelled by leaving. So while the
   // form has unsaved edits or a confirm is being sent, leaving asks first: our own dialog for a move inside the app, the

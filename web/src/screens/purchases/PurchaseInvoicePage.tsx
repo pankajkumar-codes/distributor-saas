@@ -117,7 +117,7 @@ export function PurchaseInvoicePage() {
             {notes.data?.length === 0 && <p className="empty">No credit or debit notes on this bill.</p>}
             {!!notes.data?.length && (
               <div className="scrollpanel short" tabIndex={0} role="region" aria-label="Notes on this bill">
-                <table className="ltable">
+                <table className="rowcards ltable">
                   <thead>
                     <tr>
                       <th scope="col">Note</th>
@@ -128,12 +128,12 @@ export function PurchaseInvoicePage() {
                   <tbody>
                     {notes.data.map((n) => (
                         <tr key={n.id}>
-                          <td>
+                          <td data-label="Note">
                             <span className="num">{n.note_number}</span>
                             <div className="sub2">{KIND_NAME[n.kind]}</div>
                           </td>
-                          <td className="num">{formatDate(n.note_date)}</td>
-                          <td className="r num">
+                          <td data-label="Date" className="num">{formatDate(n.note_date)}</td>
+                          <td data-label="Tax" className="r num">
                             {n.kind === "credit" ? "−" : "+"}
                             {formatRupees(n.tax_total)}
                           </td>
