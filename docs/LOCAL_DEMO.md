@@ -390,14 +390,14 @@ private window for one of them. Everything below is made-up demo data.
 
 | # | Do this | You should see |
 | --- | --- | --- |
-| 1 | Signed in as the demo user (owner of Demo Traders), open **Settings**, then **Support access**. Click **Give support read-only access**. | A message "Support can view your business until ... This is in your audit log." with a link **See it in the audit log**, and a card "Support can view your business". |
+| 1 | Signed in as the demo user (owner of Demo Traders), open **Settings**, then **Support access**. Tick **Customers**, then click **Give support read-only access** and confirm. (With nothing ticked it asks you to choose.) | A message "Support can see Customers until ... This is in your audit log." with a link **See it in the audit log**, and a card "Support can view your business". |
 | 2 | Add the first owner. In a terminal run: `docker compose -f docker-compose.demo.yml run --rm -w /srv/migrator api python -m migrator.staff postgresql://postgres:local-only@db:5432/saas boss@example.com` | `{'ok': True, ...}`. With `demo@example.com` instead it refuses: "This email is already enrolled as a customer." |
 | 3 | Open `http://localhost:5174`, click **Set up your account**, enter `boss@example.com` and a password, then the `SIGN-UP CODE` the demo prints (`./demo.sh codes`). | **Turn on two-step sign-in first**. |
-| 4 | Click **Turn on two-step sign-in**, press Turn on, and type the `TWO-STEP CODE` the demo prints. Click **Continue**. | **Businesses you can view**, listing Demo Traders with who gave access and when it ends. |
-| 5 | Click **Demo Traders**, then **All businesses** to come back. | Its Home, under a "Support view · read-only" bar. Anything that changes data is refused. |
+| 4 | Click **Turn on two-step sign-in**, press Turn on, and type the `TWO-STEP CODE` the demo prints. Click **Continue**. | **Businesses you can view**, listing Demo Traders with what was shared, who gave access and when it ends. |
+| 5 | Click **Demo Traders**, open **Customers**, then **Back to team site** in the bar at the top. | What the owner shared, under a "Support view · read-only" bar. Only Home and Customers are in the menu, and nothing can be changed. Another page of the business says the customer didn't share it. |
 | 6 | Open **Customers**. | How many businesses and people there are, by what they use and by month, and an email list on a button. |
 | 7 | Open **Team**, add `demo@example.com`, then `hire@example.com` with the role Product. | The first is refused as a customer's email. The second is added; set it up in a private window as in steps 3 and 4: it opens Customers only, with no emails. |
-| 8 | As the demo user, open **Settings, Audit log**. | "Gave support access" and "Support viewed the business" (one for each page opened). |
+| 8 | As the demo user, open **Settings, Audit log**. | "Gave support access" with what support can see, and "Viewed Customers" with the reason access was given (one row for each page in a visit). |
 | 9 | On the Support access page click **End access now**, then reload `http://localhost:5174/support`. | Demo Traders is gone from the list, and "Ended support access" is in the audit log. |
 
 ## 5. If it does not open

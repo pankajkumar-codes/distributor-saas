@@ -32,9 +32,10 @@ FOOTER = """
 
 - A caller who isn't an active member of the business gets 404 (`not_member`), the same
   as for a business that doesn't exist or a malformed ID.
-- A support user under an owner's grant may only read (`*.view`); any other permission
-  is refused (`support_no_grant`).
-- A support principal has no membership and so no role; a route that support may read under a grant (the returns list) opts in with `require(..., support_may_read=True)`, and only a `.view` permission then passes.
+- A support user under an owner's grant has no membership and so no role. They may read the routes in
+  `support_access.ROUTES`, and of those only the sections the owner picked when giving access (D-195). Anything else, every
+  write and every file included, is refused with the same 404 (`support_not_shared`). A new route is closed to support until
+  it is added there (`app/tests/test_support_sections_postgres.py`).
 - An unknown role string gets no permissions.
 - Identity's member, invitation and audit routes use this table too (`members.manage`,
   `audit.view`); the database allows only these four roles since the LLD-1 reshape.

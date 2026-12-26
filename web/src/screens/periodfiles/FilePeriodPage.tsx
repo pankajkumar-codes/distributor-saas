@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canPrepareReturns } from "../../auth/roles";
+import { canViewReturns, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
@@ -10,6 +10,7 @@ import { Button } from "../../kit/Button";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { SelectField } from "../../kit/SelectField";
+import { MembersOnly, useSupportView } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { ExportPanel, type ExportJob } from "../filing/ExportPanel";
 import { FiledPanel } from "../filing/FiledPanel";
@@ -37,8 +38,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function Checks({ gate, businessId, kind, start }: { gate: Gate; businessId: string; kind: PeriodKind; start: string }) {
   const confirm = useConfirm(businessId, kind, start);
+  const support = useSupportView() !== undefined;
   return (
-    <fieldset disabled={confirm.isPending || !gate.ended} className="checks pad">
+    <fieldset disabled={support || confirm.isPending || !gate.ended} className="checks pad">
       <legend className="visually-hidden">Before you file</legend>
       {gate.confirmations.map((c) => (
         <div key={c.item}>
@@ -112,11 +114,13 @@ function PlatformStep({ gate, businessId, kind, start }: { gate: Gate; businessI
                     <span className="chip">No file yet</span>
                   </td>
                   <td className="r">
-                    <Link to={`/b/${businessId}/uploads`}>Upload it</Link> or{" "}
-                    <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })}>
-                      We had no sales there
-                      <span className="visually-hidden">{` on ${PLATFORM_NAME[p.platform]} in ${monthText(m)}`}</span>
-                    </Button>
+                    <MembersOnly>
+                      <Link to={`/b/${businessId}/uploads`}>Upload it</Link> or{" "}
+                      <Button type="button" variant="link" disabled={none.isPending} onClick={() => none.mutate({ platform: p.platform, month: m })}>
+                        We had no sales there
+                        <span className="visually-hidden">{` on ${PLATFORM_NAME[p.platform]} in ${monthText(m)}`}</span>
+                      </Button>
+                    </MembersOnly>
                   </td>
                 </tr>
               )),
@@ -137,7 +141,7 @@ export function FilePeriodPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canPrepareReturns(business.role));
+  const allowed = Boolean(business && canViewReturns(business));
   const profile = useFilingProfile(businessId, allowed);
   const quarterly = profile.data?.current?.frequency === "quarterly";
   // A link from a return or Home names the period (#525): ?kind=month&start=2026-11-01.
@@ -168,7 +172,7 @@ export function FilePeriodPage() {
   const g = gate.data;
   const reasons = (g?.reasons ?? []).map((r) => GATE_REASON_TEXT[r] ?? "Not ready yet.");
   const opened = g?.gstr1_returns ?? [];
-  const getFile = g && (
+  const getFile = g && !isSupport(business) && (
     <Button type="button" variant={opened.length > 0 ? "secondary" : "primary"} disabled={!g.can_file || open.isPending} onClick={() => open.mutate()}>
       {open.isPending ? "Getting your file…" : "Get my GSTR-1 file"}
     </Button>

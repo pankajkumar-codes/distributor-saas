@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canUpload, canViewUploads } from "../../auth/roles";
+import { canUpload, canViewPurchases } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
@@ -64,7 +64,7 @@ export function Gstr2bPage() {
   const [params, setParams] = useSearchParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewUploads(business.role));
+  const allowed = Boolean(business && canViewPurchases(business));
   const overview = useGstr2bOverview(businessId, allowed);
   const send = useSendGstr2b(businessId);
   const [pickProblem, setPickProblem] = useState<string>();

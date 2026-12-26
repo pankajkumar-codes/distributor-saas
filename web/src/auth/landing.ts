@@ -1,4 +1,5 @@
 import { TEAM_SITE } from "../site";
+import type { SupportSection } from "./supportSections";
 
 export type Membership = {
   business_id: string;
@@ -9,6 +10,10 @@ export type Membership = {
   closing?: boolean;
   /** Only on a support user's list: when the grant that lets them in ends (LLD-2 §6.2). */
   support_ends_at?: string;
+  /** What the owner shared under it (D-195), why, and who gave it. */
+  support_sections?: SupportSection[];
+  support_reason?: string | null;
+  support_given_by?: string | null;
 };
 
 /** LLD-1 §11.2: no business → onboarding; one → its Home; more → the picker. Company

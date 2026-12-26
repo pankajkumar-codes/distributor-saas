@@ -7,7 +7,7 @@ import { errorText, fieldProblems, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useStateCodes } from "../../api/useStateCodes";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { canEditCatalog } from "../../auth/roles";
+import { canEditCatalog, canViewCustomers } from "../../auth/roles";
 import { AddressFields, NO_ADDRESS, addressIn, addressLine, addressOf, sameAddress, type Address } from "../../kit/AddressFields";
 import { Banner } from "../../kit/Banner";
 import { Loading } from "../../kit/Loading";
@@ -77,6 +77,7 @@ export function CustomerPage() {
   const queryClient = useQueryClient();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
+  const allowed = Boolean(business && canViewCustomers(business));
   const states = useStateCodes();
   const formKey = useFormKey(`customer:${businessId}`);
   const path = { business_id: businessId, customer_id: customerId ?? "" };
@@ -84,7 +85,7 @@ export function CustomerPage() {
   const customer = useQuery<Customer, ApiError>({
     queryKey: ["b", businessId, "customer", customerId],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/customers/{customer_id}", { params: { path } })),
-    enabled: Boolean(business) && !isNew,
+    enabled: allowed && !isNew,
   });
   const [values, setValues] = useState<Values>(EMPTY);
   const [opened, setOpened] = useState<Customer | null>(null);
@@ -178,13 +179,14 @@ export function CustomerPage() {
     },
   });
 
-  if (businesses.isPending || (!isNew && customer.isPending && business)) {
+  if (businesses.isPending || (!isNew && customer.isPending && allowed)) {
     return (
       <main className="page" aria-busy="true">
         <Loading />
       </main>
     );
   }
+  if (business && !allowed) return <NoAccess businessId={businessId} />;
   if (!business || customer.error?.status === 404) return <NotFound />;
   const canEdit = canEditCatalog(business.role);
   if (isNew && !canEdit) return <NoAccess businessId={businessId} />;

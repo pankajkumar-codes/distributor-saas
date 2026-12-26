@@ -624,7 +624,7 @@ def test_support_list_names_a_business_made_through_the_route(biz):
         c.execute(text("update identity.users set is_support = true, totp_enabled_at = now() where id = :u"), {"u": sid})
     # No grant yet: an empty list, not an error.
     assert pg.client.get("/api/v1/support/grants", headers=as_user("staff")).json() == {"grants": []}
-    r = pg.client.post(url(bid, "/support-grants"), headers={**as_user("alice"), "Idempotency-Key": uuid.uuid4().hex}, json={})
+    r = pg.client.post(url(bid, "/support-grants"), headers={**as_user("alice"), "Idempotency-Key": uuid.uuid4().hex}, json={"sections": ["customers"]})
     assert r.status_code == 201, r.text
     listed = pg.client.get("/api/v1/support/grants", headers=as_user("staff"))
     assert listed.status_code == 200, listed.text
@@ -639,7 +639,7 @@ def test_support_list_copes_with_a_grant_that_has_no_name(biz):
     with pg.owner.begin() as c:
         sid = c.execute(text("select identity.dev_ensure_user('staff')")).scalar()
         c.execute(text("update identity.users set is_support = true, totp_enabled_at = now() where id = :u"), {"u": sid})
-    r = pg.client.post(url(bid, "/support-grants"), headers={**as_user("alice"), "Idempotency-Key": uuid.uuid4().hex}, json={})
+    r = pg.client.post(url(bid, "/support-grants"), headers={**as_user("alice"), "Idempotency-Key": uuid.uuid4().hex}, json={"sections": ["customers"]})
     assert r.status_code == 201, r.text
     with pg.owner.begin() as c:  # a grant made before the name was kept on it
         c.execute(text("update identity.support_grants set business_name = null where business_id = :b"), {"b": bid})

@@ -10,6 +10,7 @@ import { HeldLink } from "./HeldLink";
 import { useStartUpload, useUpload, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
+import { MembersOnly } from "../../kit/SupportView";
 
 type Props = {
   businessId: string;
@@ -109,7 +110,9 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
           {start.error && <Banner tone="error">{start.error.message || errorText(start.error)}</Banner>}
         </form>
       ) : (
-        <p className="pad hint">Only an owner or admin can upload files.</p>
+        <MembersOnly>
+          <p className="pad hint">Only an owner or admin can upload files.</p>
+        </MembersOnly>
       )}
 
       {others.length > 0 && (

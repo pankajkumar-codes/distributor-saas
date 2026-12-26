@@ -136,8 +136,8 @@ def test_a_support_grant_read_before_any_instance_exists_is_empty_not_a_500(api)
         uid = c.execute(text("select identity.dev_ensure_user('sam-support')")).scalar()
         c.execute(text("update identity.users set is_support = true, totp_enabled_at = now() where id = :u"), {"u": uid})
         c.execute(
-            text("insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at)"
-                 " values (:g, :b, :u, now() - interval '1 hour', now() + interval '23 hours')"),
+            text("insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at, sections)"
+                 " values (:g, :b, :u, now() - interval '1 hour', now() + interval '23 hours', '{returns}')"),
             {"g": uuid.uuid4(), "b": b, "u": scalar_user(pg)},
         )
     r = get(pg, b, "sam-support")

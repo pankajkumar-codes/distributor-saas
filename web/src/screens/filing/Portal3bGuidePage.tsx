@@ -31,7 +31,7 @@ export function Portal3bGuidePage() {
   const { businessId = "", instanceId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const may = Boolean(business && canViewReturns(business.role));
+  const may = Boolean(business && canViewReturns(business));
   const { row, loading, sibling } = useReturnRow(businessId, instanceId, may);
 
   if (businesses.isPending) {
@@ -42,7 +42,7 @@ export function Portal3bGuidePage() {
     );
   }
   if (!business) return <NotFound />;
-  if (!canViewReturns(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewReturns(business)) return <NoAccess businessId={businessId} />;
   if (loading) {
     return (
       <main className="page" aria-busy="true">

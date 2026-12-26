@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canPrepareReturns } from "../../auth/roles";
+import { canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, todayIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
@@ -31,7 +31,7 @@ export function AnnualReturnsPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canPrepareReturns(business.role));
+  const allowed = Boolean(business && canViewReturns(business));
   const years = useAnnualYears(businessId, allowed);
 
   if (businesses.isPending || (allowed && years.isPending)) {

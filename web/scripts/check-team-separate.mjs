@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FORBIDDEN = [/\/api\/v1\/staff\b/, /\bteam\.kartaa\b/, /totp-recovery/, /Needs a reply/, /[`"']\/api\/v1\/support\/requests/, /Remove two-step sign-in/, /Kartaa team/, /Copy emails for a service notice/];
+const FORBIDDEN = [/\/api\/v1\/staff\b/, /\bteam\.kartaa\b/, /totp-recovery/, /Needs a reply/, /[`"']\/api\/v1\/support\/requests/, /Remove two-step sign-in/, /Kartaa team/, /Back to team site/, /team account/, /Copy emails for a service notice/];
 
 const files = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
 

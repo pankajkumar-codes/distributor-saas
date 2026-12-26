@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { formatDate, previousFy, todayIst } from "../../format/dates";
-import { canLockReturns, canPrepareReturns, canViewReturns, canViewUploads } from "../../auth/roles";
+import { canLockReturns, canViewReturns, canViewUploads, isSupport } from "../../auth/roles";
 import { useFeatures } from "../../auth/useFeatures";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
@@ -11,6 +11,7 @@ import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
+import { MembersOnly } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { noPlaces, useChannels } from "../uploads/useChannels";
 import { currentReturn } from "./pick";
@@ -147,7 +148,7 @@ export function FilingHomePage() {
   const features = useFeatures();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   // No `fy`: the server picks the current year, so "today" comes from it alone. Last year's is named from the one it answers with.
-  const may = Boolean(business && canViewReturns(business.role)); // the list needs returns.view
+  const may = Boolean(business && canViewReturns(business)); // the list needs returns.view
   const now = useReturns(businessId, undefined, may);
   const before = useReturns(
     businessId,
@@ -158,7 +159,7 @@ export function FilingHomePage() {
   const [page, setPage] = useState<number | null>(null);
   const [completing, setCompleting] = useState<string | null>(null); // the past-due row whose "Mark as completed" form is open
 
-  const channels = useChannels(businessId, Boolean(business) && business?.role !== "support");
+  const channels = useChannels(businessId, Boolean(business && !isSupport(business)));
 
   if (businesses.isPending) {
     return (
@@ -182,9 +183,9 @@ export function FilingHomePage() {
   const at = Math.min(page ?? startPage(groups, rows, today), Math.max(0, Math.ceil(groups.length / PAGE) - 1));
   const shownGroups = groups.slice(at * PAGE, at * PAGE + PAGE);
   const shown = shownGroups.flat();
-  const prepare = canPrepareReturns(business.role);
+  const support = isSupport(business);
   const lockable = canLockReturns(business.role);
-  const columns = prepare ? 5 : 4;
+  const columns = 5;
   const href = (r: ReturnRow) => (r.form === "GSTR1" ? `/b/${businessId}/filing/${r.instance_id}` : `/b/${businessId}/filing/${r.instance_id}/worksheet`);
   // One blue button on the screen: the GSTR-1 to work on next. Every other row has a plain one.
   const next = (r: ReturnRow) => r.instance_id === links.gstr1Id;
@@ -199,12 +200,12 @@ export function FilingHomePage() {
           lead="We prepare your files and a step-by-step guide. You file on the GST portal yourself."
           actions={
             <>
-              {features.annual_return && prepare && (
+              {features.annual_return && (
                 <Link className="btn btn-secondary" to={`/b/${businessId}/annual-returns`}>
                   Annual return (GSTR-9)
                 </Link>
               )}
-              {!notSet && (
+              {!notSet && !support && (
                 <Link className="btn btn-secondary" to={`/b/${businessId}/settings`}>
                   Change how often you file
                 </Link>
@@ -216,10 +217,12 @@ export function FilingHomePage() {
         {notSet && (
           <Panel title="How often you file">
             <div className="pad">
-              <p>You haven't chosen how often you file yet.</p>
-              <Link className="btn btn-primary" to={`/b/${businessId}/settings`}>
-                Choose your filing frequency
-              </Link>
+              <MembersOnly instead={<p>Not chosen yet, so there are no deadlines to show.</p>}>
+                <p>You haven't chosen how often you file yet.</p>
+                <Link className="btn btn-primary" to={`/b/${businessId}/settings`}>
+                  Choose your filing frequency
+                </Link>
+              </MembersOnly>
             </div>
           </Panel>
         )}
@@ -238,11 +241,9 @@ export function FilingHomePage() {
                         <th scope="col">Return</th>
                         <th scope="col">Due date</th>
                         <th scope="col">Status</th>
-                        {prepare && (
-                          <th scope="col" className="r">
-                            <span className="visually-hidden">Action</span>
-                          </th>
-                        )}
+                        <th scope="col" className="r">
+                          <span className="visually-hidden">Action</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -279,13 +280,11 @@ export function FilingHomePage() {
                                   </button>
                                 )}
                               </td>
-                              {prepare && (
-                                <td className="r">
-                                  <Link className={`btn btn-sm ${next(r) ? "btn-primary" : "btn-secondary"}`} to={href(r)} aria-label={`${r.form === "GSTR1" ? (r.status === "filed_locked" ? "View GSTR-1" : "Open GSTR-1") : "Open the GSTR-3B worksheet"} for ${r.period_label}`}>
-                                    {r.form === "GSTR1" ? (r.status === "filed_locked" ? "View" : "Open") : "Worksheet"}
-                                  </Link>
-                                </td>
-                              )}
+                              <td className="r">
+                                <Link className={`btn btn-sm ${next(r) ? "btn-primary" : "btn-secondary"}`} to={href(r)} aria-label={`${r.form === "GSTR1" ? (r.status === "filed_locked" ? "View GSTR-1" : "Open GSTR-1") : "Open the GSTR-3B worksheet"} for ${r.period_label}`}>
+                                  {r.form === "GSTR1" ? (r.status === "filed_locked" ? "View" : "Open") : "Worksheet"}
+                                </Link>
+                              </td>
                             </tr>
                             {overdue && lockable && completing === r.instance_id && <MarkCompleted businessId={businessId} row={r} columns={columns} onDone={() => setCompleting(null)} />}
                           </Fragment>
@@ -301,11 +300,11 @@ export function FilingHomePage() {
         )}
         {now.isSuccess && !notSet && (
           <div className="grid2">
-            {business.role !== "support" && (
+            {!support && (
               <Panel
                 title="What you can add"
                 aside={
-                  canViewUploads(business.role) && !noPlaces(channels.data) && (
+                  canViewUploads(business) && !noPlaces(channels.data) && (
                     <Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/uploads`}>
                       Upload your reports
                     </Link>
@@ -333,7 +332,7 @@ export function FilingHomePage() {
                 {frequency === "quarterly"
                   ? "GSTR-1 is due on the 13th of the month after the quarter. GSTR-3B is due on the 22nd or the 24th, by the state of your GSTIN."
                   : "GSTR-1 is due on the 11th and GSTR-3B on the 20th of the next month, in every state."}{" "}
-                The government can extend a date; an extension shows here once we add it. Filed a return outside Kartaa? Mark it as completed on its row.
+                The government can extend a date; an extension shows here once we add it.<MembersOnly> Filed a return outside Kartaa? Mark it as completed on its row.</MembersOnly>
               </p>
             </Panel>
           </div>

@@ -37,6 +37,10 @@ _RESOLVE = text(
 )
 
 
+# What an active grant covers. The policies on support_grants hide it from support, so a definer function answers.
+_GRANT_SECTIONS = text("select identity.auth_support_grant_sections(:grant, :sub)")
+
+
 def session_key_from_claims(claims) -> tuple[str, str] | None:
     """The (key_kind, key_value) an access token's claims name, or None. Sign-up opens
     the session under this key and the resolver looks it up the same way."""
@@ -80,6 +84,9 @@ def resolve_principal(
     closing = row.business_status == "closing"
     if closing and row.role != "owner" and row.support_grant_id is None:
         raise Deny("not_found")  # a closing business is open to its owners only (issue #699)
+    sections: frozenset[str] = frozenset()
+    if row.support_grant_id is not None:
+        sections = frozenset(tx.execute(_GRANT_SECTIONS, {"grant": row.support_grant_id, "sub": caller.user_sub}).scalar() or ())
     return Principal(
         user_sub=caller.user_sub,
         request_id=request_id,
@@ -88,6 +95,7 @@ def resolve_principal(
         business_id=business_id,
         role=row.role,
         support_grant_id=row.support_grant_id,
+        support_sections=sections,
         closing=closing,
     )
 

@@ -7,6 +7,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
+import { MembersOnly } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { LedgerHead } from "../filing/ledger";
 import { sectionsFor } from "./sections";
@@ -29,9 +30,9 @@ export function UploadsPage() {
   const [params, setParams] = useSearchParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const channels = useChannels(businessId, Boolean(business && canViewUploads(business.role)));
+  const channels = useChannels(businessId, Boolean(business && canViewUploads(business)));
 
-  const hasOwn = (channels.data?.own_invoices ?? false) && Boolean(business && canViewUploads(business.role));
+  const hasOwn = (channels.data?.own_invoices ?? false) && Boolean(business && canViewUploads(business));
   const cross = useCrosscheck(businessId, hasOwn);
 
   if (businesses.isPending) {
@@ -50,7 +51,7 @@ export function UploadsPage() {
   }
   // The server answers anyone without uploads.view (billing, support-less others) with a 404.
   if (!business) return <NotFound />;
-  if (!canViewUploads(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewUploads(business)) return <NoAccess businessId={businessId} />;
 
   const follow = (section: string, uploadId: string | null) =>
     setParams((prev) => {
@@ -108,7 +109,9 @@ export function UploadsPage() {
         )}
         {channels.data && shown.length === 0 && (
           <Banner>
+            <MembersOnly instead="The business hasn't said where it sells yet.">
             You haven't said where you sell yet. <Link to={`/b/${businessId}/settings`}>Choose it in Business details</Link>, then come back to add your files.
+            </MembersOnly>
           </Banner>
         )}
         <div className="cardgrid flow2">

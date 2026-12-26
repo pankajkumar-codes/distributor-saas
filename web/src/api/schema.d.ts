@@ -425,7 +425,7 @@ export interface paths {
         };
         /**
          * Audit Log
-         * @description Newest first, AUDIT_PAGE rows a page. Periods are Indian dates, both ends included.
+         * @description Newest first unless sorted. Periods are Indian dates, both ends included.
          */
         get: operations["audit_log_api_v1_b__business_id__audit_log_get"];
         put?: never;
@@ -3156,7 +3156,7 @@ export interface paths {
         put?: never;
         /**
          * Give Grant
-         * @description Gives support read-only access for support.grant_hours from now, ending the active
+         * @description Gives support read-only access to the chosen sections for support.grant_hours from now, ending the active
          *     grant if there is one, and tells the support address, so the hours aren't lost unseen.
          */
         post: operations["give_grant_api_v1_b__business_id__support_grants_post"];
@@ -3181,6 +3181,26 @@ export interface paths {
          *     grant on every request. A grant that already ended is 409 grant_ended.
          */
         post: operations["revoke_grant_api_v1_b__business_id__support_grants__grant_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/support-grants/{grant_id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Sections
+         * @description Changes what support can see while the access is on; its end time stays. Support's next request follows it.
+         */
+        put: operations["change_sections_api_v1_b__business_id__support_grants__grant_id__sections_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4152,7 +4172,7 @@ export interface paths {
         };
         /**
          * My Support Grants
-         * @description The businesses whose owner has given support access now, soonest to end first.
+         * @description The businesses whose owner has given support access now, soonest to end first, with what they shared.
          *     Support opens one at /b/{business_id}/..., read-only, until expires_at.
          */
         get: operations["my_support_grants_api_v1_support_grants_get"];
@@ -4748,10 +4768,12 @@ export interface components {
         };
         /** AuditPageOut */
         AuditPageOut: {
+            /** Has More */
+            has_more: boolean;
             /** Items */
             items: components["schemas"]["AuditRowOut"][];
-            /** Next Cursor */
-            next_cursor: string | null;
+            /** Rows */
+            rows: number;
         };
         /** AuditRowOut */
         AuditRowOut: {
@@ -6732,6 +6754,8 @@ export interface components {
         GrantIn: {
             /** Reason */
             reason?: string | null;
+            /** Sections */
+            sections: ("customers" | "products" | "invoices" | "purchases" | "uploads" | "returns" | "settings")[];
         };
         /** GrantOut */
         GrantOut: {
@@ -6758,6 +6782,8 @@ export interface components {
             pages_viewed: number;
             /** Reason */
             reason: string | null;
+            /** Sections */
+            sections: ("customers" | "products" | "invoices" | "purchases" | "uploads" | "returns" | "settings")[];
             /** Status */
             status: string;
         };
@@ -9913,6 +9939,11 @@ export interface components {
                 [key: string]: string;
             }[];
         };
+        /** SectionsIn */
+        SectionsIn: {
+            /** Sections */
+            sections: ("customers" | "products" | "invoices" | "purchases" | "uploads" | "returns" | "settings")[];
+        };
         /** SectionsOut */
         SectionsOut: {
             /** Sections */
@@ -10356,6 +10387,8 @@ export interface components {
             grant_id: string;
             /** Reason */
             reason: string | null;
+            /** Sections */
+            sections: ("customers" | "products" | "invoices" | "purchases" | "uploads" | "returns" | "settings")[];
         };
         /** SupportGrants */
         SupportGrants: {
@@ -11720,9 +11753,11 @@ export interface operations {
     audit_log_api_v1_b__business_id__audit_log_get: {
         parameters: {
             query?: {
-                cursor?: string | null;
                 kind?: ("invoices" | "gst_filing" | "team_settings" | "support") | null;
                 actor?: string | null;
+                sort?: ("when" | "-when" | "who" | "-who" | "what" | "-what") | null;
+                limit?: number;
+                offset?: number;
                 from?: string | null;
                 to?: string | null;
             };
@@ -17460,6 +17495,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_sections_api_v1_b__business_id__support_grants__grant_id__sections_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grant_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

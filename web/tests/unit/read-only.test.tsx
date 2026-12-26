@@ -18,7 +18,7 @@ const PRODUCTS = "/api/v1/b/b-1/products";
 const PRODUCT = "/api/v1/b/b-1/products/p-1";
 const as = (role: string) => ({ status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: null, role }], is_support: false } });
 const support = { status: 200, body: { businesses: [], is_support: true } };
-const grants = { status: 200, body: { grants: [{ grant_id: "g-1", business_id: "b-1", business_name: "Vashi Essentials", expires_at: "2099-10-25T08:50:00Z" }] } };
+const grants = { status: 200, body: { grants: [{ grant_id: "g-1", business_id: "b-1", business_name: "Vashi Essentials", expires_at: "2099-10-25T08:50:00Z", sections: ["customers"] }] } };
 
 const customer = {
   id: "c-1",

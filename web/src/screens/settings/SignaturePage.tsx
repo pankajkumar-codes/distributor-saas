@@ -5,14 +5,17 @@ import { useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
+import { canViewSettings } from "../../auth/roles";
+import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { FEATURES } from "../../features";
 import { formatDate } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
+import { MembersOnly } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { EDITORS } from "./CompanyPage";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -94,7 +97,7 @@ export function SignaturePage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const member = Boolean(business && business.role !== SUPPORT_ROLE);
+  const member = Boolean(business && canViewSettings(business));
   const signature = useSignature(businessId, member && FEATURES.invoicing);
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"draw" | "upload">("draw");
@@ -138,6 +141,7 @@ export function SignaturePage() {
       </main>
     );
   }
+  if (business && !member) return <NoAccess businessId={businessId} />;
   if (!business || !member || !FEATURES.invoicing || signature.data?.available === false || signature.error?.status === 404) return <NotFound />;
 
   const canEdit = EDITORS.has(business.role);
@@ -203,13 +207,17 @@ export function SignaturePage() {
                   </Button>
                 </div>
               )}
-              {!canEdit && <p className="hint">Only an owner or admin can change the signature.</p>}
+              {!canEdit && (
+                <MembersOnly>
+                  <p className="hint">Only an owner or admin can change the signature.</p>
+                </MembersOnly>
+              )}
               {remove.isError && <Banner tone="error">{errorText(remove.error)}</Banner>}
             </div>
           </section>
         )}
 
-        {!saved && !canEdit && <p className="hint">No signature yet. Only an owner or admin can add one.</p>}
+        {!saved && !canEdit && <p className="hint">No signature yet.<MembersOnly> Only an owner or admin can add one.</MembersOnly></p>}
 
         {editing && (
           <section className="panel" aria-labelledby="sig-add">

@@ -46,7 +46,7 @@ export function CrosscheckPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewUploads(business.role));
+  const allowed = Boolean(business && canViewUploads(business));
   const check = useCrosscheck(businessId, allowed);
   const [page, setPage] = useState(0);
 

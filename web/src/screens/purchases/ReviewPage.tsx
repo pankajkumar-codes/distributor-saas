@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useParams } from "react-router-dom";
 
 import { errorText, type ApiError } from "../../api/errors";
-import { canUpload, canViewUploads } from "../../auth/roles";
+import { canUpload, canViewPurchases } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { PRACTICE_READER, readByAi } from "./usePurchases";
@@ -165,7 +165,7 @@ export function ReviewPage() {
     );
   }
   if (!business) return <NotFound />;
-  if (!canViewUploads(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewPurchases(business)) return <NoAccess businessId={businessId} />;
   if (draft.error?.status === 404) return <NotFound />;
   return (
     <>
@@ -218,7 +218,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
   const [lineTab, setLineTab] = useState(0);
   const confirm = useConfirmDraft(businessId, draft.id);
   const discard = useDiscardDraft(businessId, draft.id);
-  const products = useActiveProducts(businessId);
+  const products = useActiveProducts(businessId, mayEdit); // the choices of a list only an editor uses
   const decided = draft.decision !== null || done !== null;
   const setLine = (i: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const fieldError = (e: ApiError | null, field: string) => (e?.field === field ? e.message : undefined);

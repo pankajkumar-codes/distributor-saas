@@ -35,7 +35,7 @@ const pick = async (name: string) => {
 };
 const upi = (upi_id: string | null) => server.reply(`GET ${B}/payments/settings`, ok({ enabled: true, upi_id, upi_name: upi_id && "Vashi", version: 1 }));
 const PICTURE = { image: "data:image/png;base64,iVBORw0KGgo=", saved_at: "2026-12-01T08:00:00Z" };
-const grant = { id: "g-1", given_at: "2026-10-24T08:50:00Z", expires_at: "2099-10-25T08:50:00Z", given_by: { user_id: "u-1", name: "A" }, reason: null, status: "active", ended_at: null, ended_by: null, pages_viewed: 0 };
+const grant = { id: "g-1", given_at: "2026-10-24T08:50:00Z", expires_at: "2099-10-25T08:50:00Z", given_by: { user_id: "u-1", name: "A" }, reason: null, status: "active", ended_at: null, ended_by: null, pages_viewed: 0, sections: ["customers"] };
 
 type Case = { name: string; path: string; ready: () => void; ask: () => Promise<void>; title: string; says: RegExp };
 const saveAfter = (label: string) => async () => {
@@ -62,7 +62,7 @@ const CASES: Case[] = [
   { name: "tips off", path: "settings/tips", ready: () => me({ tips: true }), ask: () => press("Turn off tips and offers"), title: "Turn off tips and offers?", says: /reminders and other emails about your account don't depend on this/ },
   { name: "two-step on", path: "settings/security", ready: () => me({}), ask: () => press("Turn on two-step sign-in"), title: "Turn on two-step sign-in?", says: /6-digit code/ },
   { name: "live numbering", path: "settings/numbering", ready: () => server.reply(`GET ${B}/numbering`, ok({ live: false, live_available: true, scope: "gstin_kind_month", max_prefix_length: 3, series: [{ kind: "invoice", label: "Invoice", prefix: "INV", first_number: 1, width: 6, issued_in_app: true }] })), ask: () => press("Turn on live numbering"), title: "Turn on live numbering?", says: /This can't be turned off again/ },
-  { name: "support access given", path: "settings/support", ready: () => server.reply(`${B}/support-grants`, ok({ grants: [] })), ask: () => press("Give support read-only access"), title: "Let our support team view your business?", says: /can't change anything/ },
+  { name: "support access given", path: "settings/support", ready: () => server.reply(`${B}/support-grants`, ok({ grants: [] })), ask: async () => { fireEvent.click(await screen.findByRole("checkbox", { name: "Customers" })); await press("Give support read-only access"); }, title: "Let our support team view your business?", says: /can't change anything/ },
   { name: "support access ended", path: "settings/support", ready: () => server.reply(`${B}/support-grants`, ok({ grants: [grant] })), ask: () => press("End access now"), title: "End support access now?", says: /from their next request/ },
   {
     name: "payment QR code on", path: "settings/payments", ready: () => upi(null), title: "Print a payment QR code on your invoices?", says: /pay shop@okhdfc \(Vashi\)/,

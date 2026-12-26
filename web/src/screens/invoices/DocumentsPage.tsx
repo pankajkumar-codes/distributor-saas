@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canCreateDocuments, canViewDocuments } from "../../auth/roles";
+import { canCreateDocuments, canViewDocuments, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
@@ -12,6 +12,7 @@ import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
 import { InvoicingLink, InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
 import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
@@ -34,7 +35,7 @@ export function DocumentsPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewDocuments(business.role)); // documents.view: the CA reads too (#522)
+  const allowed = Boolean(business && canViewDocuments(business)); // documents.view: the CA reads too (#522)
   const mayCreate = Boolean(business && canCreateDocuments(business.role));
   const [params, setParams] = useSearchParams();
   const { page, setPage, per, setPer } = useUrlPage(params, setParams);
@@ -50,8 +51,9 @@ export function DocumentsPage() {
         api.GET("/api/v1/b/{business_id}/documents", { params: { path: { business_id: businessId }, query: { sort, limit: per, offset: page * per } } }),
       ),
   });
-  const off = useInvoicingOff(businessId);
+  const off = useInvoicingOff(allowed ? businessId : undefined);
   if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
+  if (business && isSupport(business) && !allowed) return <NoAccess businessId={businessId} />;
   if (!allowed) return <NotFound />;
   const docs = list.data?.documents ?? [];
   return (

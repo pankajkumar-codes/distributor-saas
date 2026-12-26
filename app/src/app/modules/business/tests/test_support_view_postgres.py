@@ -33,14 +33,14 @@ def support_user(pg, sub=SUPPORT, *, totp=True):
     return uid
 
 
-def grant(pg, bid, *, starts="-1 hour", ends="23 hours", revoked=False):
+def grant(pg, bid, *, starts="-1 hour", ends="23 hours", revoked=False, sections=("settings",)):
     gid = uuid.uuid4()
     with pg.owner.connect() as c:
         c.execute(
-            text("insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at, revoked_at)"
+            text("insert into identity.support_grants (id, business_id, granted_by, starts_at, expires_at, revoked_at, sections)"
                  " values (:g, :b, :u, now() + cast(:s as interval), now() + cast(:e as interval),"
-                 " case when :rev then now() end)"),
-            {"g": gid, "b": bid, "u": user_id(pg.owner, "alice"), "s": starts, "e": ends, "rev": revoked},
+                 " case when :rev then now() end, cast(:sec as text[]))"),
+            {"g": gid, "b": bid, "u": user_id(pg.owner, "alice"), "s": starts, "e": ends, "rev": revoked, "sec": list(sections)},
         )
     return gid
 
@@ -72,12 +72,12 @@ def test_a_read_under_a_grant_succeeds_and_records_one_view(biz):
 def test_a_view_is_recorded_even_when_the_read_then_fails(biz):
     pg, bid = biz
     support_user(pg)
-    grant(pg, bid)
     missing = uuid.uuid4()
-    assert get(pg, bid, f"/jobs/{missing}").status_code == 404
+    grant(pg, bid, sections=("customers",))
+    assert get(pg, bid, f"/customers/{missing}").status_code == 404
     [row] = views(pg, bid)
     assert row.target_id == missing
-    assert row.data["route_template"] == "/b/{business_id}/jobs/{job_id}"
+    assert row.data["route_template"] == "/b/{business_id}/customers/{customer_id}"
     assert row.data["object_id"] == str(missing)
 
 
@@ -151,8 +151,8 @@ def test_a_grant_revoked_between_the_steps_is_refused_in_step_two(biz, monkeypat
     gid = grant(pg, bid)
     record = uow_mod._record_support_view
 
-    def then_revoke(uow, request):
-        record(uow, request)
+    def then_revoke(uow, request, admitted):
+        record(uow, request, admitted)
         with pg.owner.connect() as c:
             c.execute(text("update identity.support_grants set revoked_at = now() where id = :g"), {"g": gid})
 

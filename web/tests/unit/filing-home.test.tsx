@@ -11,7 +11,7 @@ const ME = "/api/v1/me/businesses";
 const NOW = `/api/v1/b/b-1/returns`;
 const me = (role = "owner") => ({
   status: 200,
-  body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: "19ABCDE1234F1Z5", role }] },
+  body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: "19ABCDE1234F1Z5", role, support_sections: ["returns"] }] },
 });
 const row = (over: Record<string, unknown>) => ({
   instance_id: crypto.randomUUID(),

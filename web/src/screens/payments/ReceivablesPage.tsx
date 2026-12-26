@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canMarkPaid, canViewDocuments } from "../../auth/roles";
+import { canMarkPaid, canViewDocuments, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
 import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
@@ -40,7 +41,7 @@ export function ReceivablesPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canViewDocuments(business.role));
+  const allowed = Boolean(business && canViewDocuments(business));
   const settings = usePaymentSettings(businessId, allowed);
   const on = settings.data?.enabled === true;
   const [params, setParams] = useSearchParams();
@@ -50,6 +51,7 @@ export function ReceivablesPage() {
   const list = useReceivables(businessId, { page, per, sort }, allowed && on);
   const [remind, setRemind] = useState<Customer | null>(null);
   if (businesses.isPending || (allowed && settings.isPending)) return <main className="page" aria-busy="true"><Loading /></main>;
+  if (business && isSupport(business) && !allowed) return <NoAccess businessId={businessId} />;
   if (!allowed || !on) return <NotFound />;
   const r = list.data;
   return (

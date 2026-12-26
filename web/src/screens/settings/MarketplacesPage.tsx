@@ -1,7 +1,9 @@
 import { useParams } from "react-router-dom";
 
+import { canViewSettings } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -29,6 +31,7 @@ export function MarketplacesPage() {
     );
   }
   if (!business) return <NotFound />;
+  if (!canViewSettings(business)) return <NoAccess businessId={businessId} />;
 
   return (
     <>

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { GATE_REASON_TEXT } from "../periodfiles/useGate";
+import { MembersOnly } from "../../kit/SupportView";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { useExportStatus, useStartExport, type ExportStatus } from "./export";
@@ -96,13 +97,18 @@ export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, on
           {gate.to_accept > 0 && <p>{gate.to_accept === 1 ? "1 warning still needs" : `${gate.to_accept} warnings still need`} you to accept {gate.to_accept === 1 ? "it" : "them"} as shown. Open the check on Checks and totals and choose “Accept as shown”.</p>}
         </div>
       )}
-      {gate.ready && !s && <p>The checks are done. Make the file for the GST portal from this return as it is now. We prepare it; we don't file it for you.</p>}
+      {gate.ready && !s && (
+        <MembersOnly instead={<p>The checks are done. The business can make its file now.</p>}>
+          <p>The checks are done. Make the file for the GST portal from this return as it is now. We prepare it; we don't file it for you.</p>
+        </MembersOnly>
+      )}
       {s?.status === "ready" && <FileResult file={s} title={`Your file (version ${s.version})`} />}
       {s?.status === "ready" && (
         <p>
           You upload it on the GST portal yourself and file it there. <Link to={guideHref}>Open the upload guide</Link>
         </p>
       )}
+      <MembersOnly>
       <div className="row">
         <Button
           variant={s?.status === "ready" ? "secondary" : "primary"}
@@ -113,6 +119,7 @@ export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, on
           {busy ? "Making your file…" : s?.status === "ready" ? "Make the file again" : "Make my GSTR-1 file"}
         </Button>
       </div>
+      </MembersOnly>
       {start.isError && <Banner tone="error">{errorText(start.error)}</Banner>}
       {status.isError && <Banner tone="error">We couldn't check on your file. {errorText(status.error)}</Banner>}
       {s?.status === "failed" && <Banner tone="error">{FAILED[s.error_code ?? ""] ?? "We couldn't make the file. Try again, or contact support."}</Banner>}

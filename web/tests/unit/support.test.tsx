@@ -20,6 +20,7 @@ const grant = (over: Record<string, unknown> = {}) => ({
   expires_at: "2026-10-25T08:50:00Z",
   given_by: PANKAJ,
   reason: "Ticket 1042",
+  sections: ["customers", "invoices"],
   status: "active",
   ended_at: null,
   ended_by: null,
@@ -37,9 +38,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function open(role = "owner") {
+function open(role = "owner", query = "") {
   server.reply(ME, me(role));
-  window.history.replaceState(null, "", "/b/b-1/settings/support");
+  window.history.replaceState(null, "", `/b/b-1/settings/support${query}`);
   render(<App />);
 }
 const posts = (path: string) => server.sent.filter((s) => s.path === path && s.method === "POST");
@@ -59,13 +60,51 @@ describe("support access", () => {
     const table = screen.getByRole("table");
     expect(within(table).getByText("02-Oct-2026, 11:05")).toBeInTheDocument();
     expect(within(table).getByText("02-Oct-2026, 12:40 · ended early by Pankaj Kumar")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("What it's for (optional)"), { target: { value: "  Ticket 1042 " } });
+    fireEvent.change(screen.getByLabelText("What do you need help with? (optional)"), { target: { value: "  Ticket 1042 " } });
+    for (const box of screen.getAllByRole("checkbox")) expect(box).not.toBeChecked(); // nothing is chosen for the owner
     fireEvent.click(screen.getByRole("button", { name: "Give support read-only access" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose at least one part of your business.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Customers" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sales invoices" }));
+    fireEvent.click(screen.getByRole("button", { name: "Give support read-only access" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("can see only this: Customers and Sales invoices.");
     fireEvent.click(screen.getByRole("button", { name: "Yes, give access" }));
-    expect(await screen.findByText(/Support can view your business until 25-Oct-2026, 14:20\./)).toBeInTheDocument();
-    expect(posts(GRANTS).map((s) => s.body)).toEqual([{ reason: "Ticket 1042" }]);
+    expect(await screen.findByText(/Support can see Customers and Sales invoices until 25-Oct-2026, 14:20\./)).toBeInTheDocument();
+    expect(posts(GRANTS).map((s) => s.body)).toEqual([{ sections: ["customers", "invoices"], reason: "Ticket 1042" }]);
     expect(await screen.findByText("On until 25-Oct-2026, 14:20.")).toBeInTheDocument();
     expect(screen.getByText(/Given by Pankaj Kumar on 24-Oct-2026, 14:20 · “Ticket 1042” · 3 pages viewed so far/)).toBeInTheDocument();
+  });
+
+  it("suggests, without ticking, the part a support request is about, and fills in what it was about", async () => {
+    server.reply(GRANTS, list());
+    open("owner", "?for=purchases&why=Bill%20not%20read");
+    expect(await screen.findByLabelText("What do you need help with? (optional)")).toHaveValue("Bill not read");
+    expect(screen.getAllByText("Suggested for your request")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: "Purchase invoices" })).not.toBeChecked();
+  });
+
+  it("changes what support can see while access is on", async () => {
+    server.reply(GRANTS, list(grant()), list(grant({ sections: ["customers", "returns"] })));
+    server.reply(`${GRANTS}/g-1/sections`, { status: 200, body: grant({ sections: ["customers", "returns"] }) });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Change what they can see" }));
+    expect(screen.getByRole("checkbox", { name: "Customers" })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sales invoices" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "GST filing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save what they can see" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, change it" }));
+    expect(await screen.findByText(/Support can now see Customers and GST filing\./)).toBeInTheDocument();
+    const put = server.sent.find((s) => s.method === "PUT")!;
+    expect(put.path).toBe(`${GRANTS}/g-1/sections`);
+    expect(put.body).toEqual({ sections: ["customers", "returns"] });
+  });
+
+  it("asks the owner to choose when an older access has nothing shared", async () => {
+    server.reply(GRANTS, list(grant({ sections: [] })));
+    open();
+    expect(await screen.findByText(/They can't see anything yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose what they can see" })).toBeInTheDocument();
   });
 
   it("links the page to the audit log narrowed to Support access, wherever the grant shows", async () => {

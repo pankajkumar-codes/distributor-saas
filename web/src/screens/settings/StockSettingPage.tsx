@@ -5,14 +5,16 @@ import { useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canEditSettings } from "../../auth/roles";
-import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
+import { canEditSettings, canViewSettings } from "../../auth/roles";
+import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { FEATURES } from "../../features";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
+import { MembersOnly } from "../../kit/SupportView";
 import { RadioGroup } from "../../kit/RadioGroup";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "./SettingsEyebrow";
@@ -34,7 +36,7 @@ export function StockSettingPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(FEATURES.invoicing && business && business.role !== SUPPORT_ROLE);
+  const allowed = Boolean(FEATURES.invoicing && business && canViewSettings(business));
   const client = useQueryClient();
   const path = { business_id: businessId };
   const key = ["b", businessId, "profile"];
@@ -72,6 +74,7 @@ export function StockSettingPage() {
       </main>
     );
   }
+  if (business && !canViewSettings(business)) return <NoAccess businessId={businessId} />;
   if (!business || !allowed) return <NotFound />;
   if (!profile.data) {
     return (
@@ -128,7 +131,9 @@ export function StockSettingPage() {
           ) : (
             <>
               <h2>{OPTIONS.find((o) => o.value === saved)!.label}</h2>
-              <p>An owner or admin can change this.</p>
+              <MembersOnly>
+                <p>An owner or admin can change this.</p>
+              </MembersOnly>
             </>
           )}
           {saved === "on" && since && <p className="mute">Stock has been on since {since}.</p>}

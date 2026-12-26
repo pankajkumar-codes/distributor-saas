@@ -27,9 +27,8 @@ from platform_common.uow import UnitOfWork
 
 from app.modules.refdata import value_on
 
-from . import audit_labels
 from .interface import member_role
-from .service.audit_log import Filters, actor_of, details_of, rows
+from .service.audit_log import Filters, actor_of, details_of, reason_of, rows
 
 JOB = "audit.export_csv"
 FILE_NAME = "audit-log.csv"
@@ -78,8 +77,10 @@ def _filters(ctx: jobs.JobContext) -> Filters:
 
 
 def _detail(r) -> str:
-    parts = [r.reason] if r.reason else []
-    parts += [f"{k}: {v}" for k, v in sorted(details_of(r).items()) if v is not None]
+    reason = reason_of(r)
+    parts = [reason] if reason else []
+    parts += [f"{k}: {', '.join(v) if k in ('sections', 'previous_sections') else v}"
+              for k, v in sorted(details_of(r).items()) if v is not None]
     return "; ".join(parts)
 
 
@@ -91,11 +92,11 @@ def run(ctx: jobs.JobContext) -> dict:
         raise jobs.JobFailed("not_allowed")
     f = _filters(ctx)
     cap = int(value_on(ctx.uow.tx, "audit.export_max_rows", get_clock().today()))
-    found = rows(ctx.uow, f, after=None, limit=cap + 1)
+    found = rows(ctx.uow, f, limit=cap + 1)
     if len(found) > cap:
         raise jobs.JobFailed("narrow_filter")
     body = to_csv(HEADER, (
-        (f"{r.at.astimezone(IST):%Y-%m-%d %H:%M:%S}", actor_of(r)[1], audit_labels.label(r.action), _detail(r))
+        (f"{r.at.astimezone(IST):%Y-%m-%d %H:%M:%S}", actor_of(r)[1], r.what, _detail(r))
         for r in found
     ))
     key = key_for(p.business_id, AREA, ctx.job_id, FILE_NAME)

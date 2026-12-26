@@ -112,7 +112,7 @@ export function OwnAiReviewPage() {
     );
   }
   if (!business) return <NotFound />;
-  if (!canViewUploads(business.role)) return <NoAccess businessId={businessId} />;
+  if (!canViewUploads(business)) return <NoAccess businessId={businessId} />;
   if (draft.error?.status === 404) return <NotFound />;
   const d = draft.data;
   return (

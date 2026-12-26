@@ -24,9 +24,10 @@ export type SectionPage = components["schemas"]["B2BPage"] | components["schemas
 export const returnKey = (businessId: string, instanceId: string) => ["b", businessId, "return", instanceId] as const;
 
 /** GET /b/{id}/returns/{instance} (R1-M7 S5): a fresh, read-only build of the return. */
-export function useReturnDetail(businessId: string, instanceId: string) {
+export function useReturnDetail(businessId: string, instanceId: string, enabled = true) {
   return useQuery<ReturnDetail, ApiError>({
     queryKey: [...returnKey(businessId, instanceId), "detail"],
+    enabled,
     queryFn: () =>
       call(() => api.GET("/api/v1/b/{business_id}/returns/{instance_id}", { params: { path: { business_id: businessId, instance_id: instanceId } } })),
     retry: false,

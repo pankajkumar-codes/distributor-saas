@@ -99,13 +99,12 @@ def has_permission(role: Role | str | None, permission: Permission) -> bool:
     return role in PERMISSION_ROLES[permission]
 
 
-def require(permission: Permission, *, support_may_read: bool = False) -> Callable[[UnitOfWork], None]:
+def require(permission: Permission) -> Callable[[UnitOfWork], None]:
     """FastAPI dependency: refuse the request unless the caller's role has `permission`.
 
-    A support user under a grant may only read, so anything but a `.view` permission is
-    `support_no_grant`. A support principal has no membership, so no role. A route that
-    support may read under a grant (the returns list) says so with `support_may_read=True`,
-    and then a `.view` permission passes for it.
+    A support user under a grant has no membership and so no role: what they may read is
+    `support_access.ROUTES` and the sections the owner shared, which `business_uow` has
+    checked by the time this runs. A support session it did not let in is refused here too.
 
     The function carries `.permission` so the route-coverage check (LLD-0 §7) can find each
     route's permission.
@@ -114,9 +113,9 @@ def require(permission: Permission, *, support_may_read: bool = False) -> Callab
 
     def check(uow: UnitOfWork = Depends(business_uow, scope="function")) -> None:
         principal = uow.principal
-        if principal.support_grant_id is not None and not permission.value.endswith(".view"):
-            raise Deny("support_no_grant")
-        if principal.support_grant_id is not None and support_may_read:
+        if principal.support_grant_id is not None:
+            if not uow.support_admitted:
+                raise Deny("support_no_grant")
             return
         if not has_permission(principal.role, permission):
             raise Deny("role_denied")

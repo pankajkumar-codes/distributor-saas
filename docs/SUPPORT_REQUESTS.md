@@ -19,7 +19,7 @@ raised. Everyone with a membership can raise one (permission `support.request`, 
 
 ## The category list
 
-`web/src/screens/help/supportCategories.ts` is the one place to change it: add, rename, reorder or drop a category and
+`web/src/screens/help/supportCategories.ts` is the one place to change it (`section` names the part of the business to suggest when the owner gives support access from a request, D-195): add, rename, reorder or drop a category and
 ship the web app. Each has a `code` (stored with every request, so we can count them), the `label` the customer sees
 (the server keeps the label as shown, so a rename never rewrites old requests), a one-line `hint`, and the Help answer
 ids to show first. A unit test checks that every answer id exists and every code is one the server takes
