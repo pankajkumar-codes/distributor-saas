@@ -61,7 +61,8 @@ function Done() {
 }
 
 /**
- * A small drawing of the path through Kartaa (#761): reports and your invoices go into Kartaa and come out as GSTR-1;
+ * A small drawing of the path through Kartaa (#761), the same as the front page's (landing/index.template.html): two equal
+ * starting points, invoices made in Kartaa and sales from elsewhere, come out as the same GSTR-1;
  * the same sales go on to GSTR-3B with the tax credit from your purchase bills; GSTR-2B is a
  * check on those bills, beside that line and not part of it; once a year the filed months add up to GSTR-9. Only switched-on features are drawn. Decoration, so hidden from screen readers.
  */
@@ -69,9 +70,8 @@ function FlowScene() {
   return (
     <div className="auth-flow" aria-hidden="true">
       <svg width="420" height="262" viewBox="0 0 420 262" focusable="false">
-        <path d="M128,17 C148,17 140,61 158,61" />
-        <path d="M128,61 L158,61" />
-        <path d="M128,105 C148,105 140,61 158,61" />
+        <path d="M128,26 C148,26 140,61 158,61" />
+        <path d="M128,96 C148,96 140,61 158,61" />
         <path d="M206,61 L292,61" />
         <path className="buy" d="M128,189 C226,189 206,150 292,150" />
         <path className="buy" d="M128,233 L146,233" />
@@ -85,10 +85,14 @@ function FlowScene() {
       <span className="auth-dot d5" />
       <span className="auth-dot d6" />
       <span className="auth-dot d7" />
-      <span className="auth-dot d8" />
-      <span className="auth-src s1">Amazon report</span>
-      <span className="auth-src s2">Flipkart report</span>
-      <span className="auth-src s3">Your invoices</span>
+      <span className="auth-src auth-from s1">
+        <b>Invoices</b>
+        <small>made in Kartaa</small>
+      </span>
+      <span className="auth-src auth-from s2">
+        <b>Sales</b>
+        <small>from elsewhere</small>
+      </span>
       <span className="auth-src s4">Purchase bills</span>
       <span className="auth-src s5">GSTR-2B</span>
       <span className="auth-hub">
@@ -190,7 +194,7 @@ export function AuthPage({
           <div className="auth-pitch">
             {side === "steps" ? (
               <>
-                <p className="auth-headline">Start on your next GST return.</p>
+                <p className="auth-headline">Pick what you need. Change it any time.</p>
                 <ol className="auth-steps">
                   {STEPS.map(([title, sub], i) => (
                     <li key={title} className={i + 1 < (step ?? 1) ? "done" : i + 1 === (step ?? 1) ? "now" : undefined} aria-current={i + 1 === (step ?? 1) ? "step" : undefined}>
@@ -202,11 +206,11 @@ export function AuthPage({
                     </li>
                   ))}
                 </ol>
-                <p className="auth-free">Free for now while we launch.</p>
+                <p className="auth-free">Free during our launch. No card needed.</p>
               </>
             ) : (
               <>
-                <p className="auth-headline">Welcome back to your invoices and GST.</p>
+                <p className="auth-headline">Welcome back to Kartaa.</p>
                 <FlowScene />
               </>
             )}

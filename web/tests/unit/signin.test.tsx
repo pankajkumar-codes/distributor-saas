@@ -65,7 +65,7 @@ describe("sign-in", () => {
     open("/signin");
     await screen.findByRole("heading", { name: "Sign in" });
     const flow = document.querySelector(".auth-flow");
-    for (const label of ["Your invoices", "GSTR-1", "Purchase bills", "GSTR-2B", "GSTR-3B", "GSTR-9"]) expect(flow).toHaveTextContent(label);
+    for (const label of ["made in Kartaa", "from elsewhere", "GSTR-1", "Purchase bills", "GSTR-2B", "GSTR-3B", "GSTR-9"]) expect(flow).toHaveTextContent(label);
     expect(flow).toHaveAttribute("aria-hidden", "true"); // decoration: screen readers skip it
   });
 

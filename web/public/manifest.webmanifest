@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Kartaa",
   "short_name": "Kartaa",
-  "description": "GST invoices, marketplace sales and GST returns for small sellers in India.",
+  "description": "GST returns and GST invoices for small businesses in India.",
   "lang": "en-IN",
   "start_url": "/",
   "scope": "/",

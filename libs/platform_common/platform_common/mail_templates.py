@@ -447,7 +447,7 @@ def _text(e: _Email, values: dict[str, str], fill, site: str) -> str:
     out += [fill(p) for p in e.outro]
     out.append(fill(e.note))
     out.append(
-        "--\nKartaa: GST invoicing and filing\n"
+        "--\nKartaa: GST returns and GST invoices for small businesses\n"
         f"Need help? Write to {SUPPORT_EMAIL}\n{site}\n{fill(e.reason)}"
     )
     return "\n\n".join(out) + "\n"
@@ -522,7 +522,7 @@ def _html(e: _Email, values: dict[str, str], fill, site: str, subject: str) -> s
         + _p(_esc(fill(e.reason)), size=12, color=_FAINT, margin="0 0 6px")
         + _p(
             f'<a href="{_esc(site)}" style="color:{_FAINT};text-decoration:underline;">Kartaa</a>'
-            " &middot; GST invoicing and filing",
+            " &middot; GST returns and GST invoices for small businesses",
             size=12,
             color=_FAINT,
             margin="0",

@@ -39,26 +39,29 @@ const values = {
 // Text that depends on whether issuing numbered invoices is switched on in production (refdata
 // `sales.finalize.enabled` and `.live`): [today, launch]. The page may only claim what is switched on, so
 // site.config.json says which one to print (`invoice_issuing`: "off" or "on"), and --check below fails if
-// issuing words reach the page while it is "off". Wording approved with the claims review of 2026-12-13 (#685).
+// issuing words reach the page while it is "off". Wording approved with the claims review of 2026-12-13 (#685); the
+// headline, the three choices and the price line are from the plan Pankaj approved on 2026-12-26.
 // The launch wording says what is true as shipped (#690 review): a business issues practice invoices until its
 // owner turns on live numbering in Settings; only live invoices carry INV/ numbers and count in GSTR-1.
 const issuing = config.invoice_issuing === "on";
 if (!["on", "off"].includes(config.invoice_issuing)) throw new Error('site.config.json: invoice_issuing must be "on" or "off"');
 const wording = {
-  t_title: ["Kartaa: marketplace sales and GST returns in one place", "Kartaa: GST invoices, marketplace sales and GST returns in one place"],
+  t_title: ["Kartaa: GST returns for small businesses", "Kartaa: GST returns and GST invoices for small businesses"],
   t_description: [
-    "Kartaa is a web app for small GST-registered sellers in India. Upload your Amazon, Flipkart and Meesho sales reports and your own invoices. Kartaa prepares your GST returns for you to review and file.",
-    "Kartaa is a web app for small GST-registered sellers in India. Make GST invoices, upload your Amazon, Flipkart and Meesho sales reports, and Kartaa prepares your GST returns for you to review and file.",
+    "GST returns for small businesses in India. Bring your sales from Amazon, Flipkart, Meesho or your own invoices, and Kartaa prepares your GST returns for you to review and file.",
+    "GST returns, invoices, or both, for small businesses in India. Bring your sales from Amazon, Flipkart, Meesho or your own invoices, or make your invoices in Kartaa. Your GST returns are prepared for you to review and file.",
   ],
-  t_hero_eyebrow: ["GST returns for small sellers in India", "GST invoices and GST returns for small sellers in India"],
+  t_hero_eyebrow: ["GST for small businesses in India", "GST for small businesses in India"],
   t_hero_h1: [
-    'Marketplace sales and GST returns <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>. Invoices open soon.',
-    'GST invoices, marketplace sales and GST returns, <span class="mark-line">in one place<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>',
+    'GST returns now, invoices soon. <span class="hl">Use only <span class="mark-line">what you need<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>.</span>',
+    'GST returns, invoices, or both. <span class="hl">Use only <span class="mark-line">what you need<svg aria-hidden="true" viewBox="0 0 300 14" preserveAspectRatio="none"><path d="M4 8c50-8 90 6 140 0s100-6 152 2"/></svg></span>.</span>',
   ],
   t_hero_sub: [
-    "Kartaa is a web app for small GST-registered sellers. Upload your Amazon, Flipkart and Meesho sales reports and your own invoices. Kartaa prepares your GST returns for you to review and file.",
-    "Kartaa is a web app for small GST-registered sellers. Make GST invoices, upload your Amazon, Flipkart and Meesho sales reports, and Kartaa prepares your GST returns for you to review and file.",
+    "Bring sales from Amazon, Flipkart, Meesho or your own invoices. Your GST returns are prepared for you to review and file.",
+    "Bring sales from Amazon, Flipkart, Meesho or your own invoices, or make your invoices in Kartaa. Either way, your GST returns are prepared for you to review and file.",
   ],
+  t_choice_invoices: ["Draft invoices with the GST worked out. Issuing opens soon", "Make invoices with the GST worked out"],
+  t_choice_both: ["Draft invoices in Kartaa. Issuing opens soon", "Make invoices in Kartaa"],
   t_demo1_tab: ["Draft invoice", "Create invoice"],
   t_demo1_caption: [
     "Pick a customer and products. The GST is worked out in a draft. Issuing opens soon.",
@@ -78,7 +81,7 @@ const wording = {
   t_pillar1_bullet3: ["Issuing numbered invoices opens soon", "Live invoice numbers once you turn them on"],
   t_invoices_body: [
     "Choose a customer, add products, and the GST is worked out as you go. The preview shows how the invoice will look. Today you can save invoices as drafts. Issuing numbered invoices opens soon. Until then, add your invoices with our Excel template.",
-    "Invoices are a big part of Kartaa. Choose a customer, add products, and the GST is worked out as you go. Check the preview, then issue the invoice. You start with practice invoices. Once you turn on live numbering in Settings, each invoice gets its own number and goes into your sales return (GSTR-1), so you do not type it again.",
+    "Use this if you need invoices for your own customers, and leave it off if you don't. Choose a customer, add products, and the GST is worked out as you go. Check the preview, then issue the invoice. You start with practice invoices. Once you turn on live numbering in Settings, each invoice gets its own number and goes into your sales return (GSTR-1), so you do not type it again.",
   ],
   t_inv_point2_title: ["Preview as you go", "Preview before you issue"],
   t_inv_point2_body: [
@@ -97,13 +100,13 @@ const wording = {
   ],
   t_how2_body: [
     "Upload your marketplace reports, add your own invoices with our Excel template, and add your purchase bills.",
-    "Make invoices in Kartaa, upload your marketplace reports and add your purchase bills. Other sales go in with our Excel template.",
+    "Make invoices in Kartaa, or upload marketplace reports and the invoices you make elsewhere. Do either or both. Add your purchase bills too.",
   ],
   t_faq_invoices: [
     "Partly, for now. You can make draft invoices, see the GST worked out and check the preview. Issuing numbered invoices is not switched on yet and opens soon. Until then, add the invoices you make elsewhere with our Excel template.",
     "Yes. Choose the customer and the products, and Kartaa works out the GST from the GSTIN and place of supply. Check the preview, then issue the invoice. You start with practice invoices, which are not counted in your returns. When you turn on live numbering in Settings, each invoice gets its own number and goes into your sales return (GSTR-1). Live numbering cannot be turned off again.",
   ],
-  t_footer_tagline: ["GST return preparation for small sellers in India.", "GST invoices and GST return preparation for small sellers in India."],
+  t_footer_tagline: ["GST returns for small businesses.", "GST returns and GST invoices for small businesses."],
 };
 for (const [k, pair] of Object.entries(wording)) values[k] = pair[issuing ? 1 : 0];
 

@@ -163,12 +163,12 @@ test("R2: purchase, stock, price, practice invoice, PDF request", async ({ page 
   await issued.getByRole("link").click();
   await expect(page.getByRole("button", { name: "Download practice PDF" })).toBeVisible();
 
-  // Stock went down by what was sold, and the plan page counts the invoice against the free ones.
+  // Stock went down by what was sold, and the plan page says invoices are free, with no price (#818).
   await page.goto(`/b/${businessId}/products`);
   await expect(page.getByRole("row").filter({ hasText: "Neem soap" }).getByRole("link", { name: "7 NOS" })).toBeVisible();
   await page.goto(`/b/${businessId}/settings/plan`);
-  await expect(page.getByText("Free for now.")).toBeVisible();
-  await expect(page.getByText(/1 of 10/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free during our launch" })).toBeVisible();
+  await expect(page.getByText(/₹/)).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await noSeriousAxeFindings(page);

@@ -273,20 +273,20 @@ describe("The plan beside the file (R1-M9)", () => {
   const PLAN = "/api/v1/b/b-1/plan";
   const plan = (free: boolean) => ({ status: 200, body: { name: "GST returns", monthly_rupees: 499, quarterly_rupees: 1499, gst_note: "plus GST on our fee at the applicable rate (currently 18%)", free_for_now: free } });
 
-  it("shows the prices and says free for now when the server says so", async () => {
+  it("says it is free and shows no price while the server says so", async () => {
     server.reply(DETAIL, detail({ export: ready }));
     server.reply(PLAN, plan(true));
     open();
-    expect(await screen.findByText(/₹499 a month, or ₹1,499 a quarter, plus GST on our fee at the applicable rate \(currently 18%\)/)).toBeInTheDocument();
-    expect(screen.getByText(/free for now/)).toBeInTheDocument();
+    expect(await screen.findByText("Free during our launch. No card needed. We'll email you 30 days before any price starts.")).toBeInTheDocument();
+    expect(screen.queryByText(/₹499/)).toBeNull();
   });
 
-  it("does not say free once the server stops saying it", async () => {
+  it("shows the prices once the server stops saying it is free", async () => {
     server.reply(DETAIL, detail({ export: ready }));
     server.reply(PLAN, plan(false));
     open();
-    await screen.findByText(/₹499 a month/);
-    expect(screen.queryByText(/free for now/)).toBeNull();
+    await screen.findByText(/₹499 a month, or ₹1,499 a quarter, plus GST on our fee at the applicable rate \(currently 18%\)/);
+    expect(screen.queryByText(/Free during our launch/)).toBeNull();
   });
 });
 
