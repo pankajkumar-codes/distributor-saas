@@ -1,6 +1,9 @@
 """What other modules may use from filing (LLD-5 §12). S6 groundwork: the supply-line
 shape sales produces for a finalized document, and the GSTR-1 section builder."""
 
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from ..data_export import export_files, export_tables
 from ..build import CaFlag, ReturnBuild, build_return
 from ..client_status import ClientStatus, DueReturn, client_status
@@ -27,7 +30,16 @@ def free_for_now() -> bool:
     return plans.FREE_FOR_NOW
 
 
+def has_filed_return(tx: Session) -> bool:
+    """The bound business has marked a return filed that Kartaa prepared. One filed outside Kartaa doesn't count."""
+    return bool(tx.execute(text(
+        "select exists (select 1 from filing.instance_events where kind = 'filed' and snapshot_id is not null"
+        " and business_id = nullif(current_setting('app.tenant_id', true), '')::uuid)"
+    )).scalar())
+
+
 __all__ = [
+    "has_filed_return",
     "export_files",
     "export_tables",
     "ClientStatus",

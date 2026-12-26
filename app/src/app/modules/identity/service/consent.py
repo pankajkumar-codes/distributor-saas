@@ -6,6 +6,7 @@ the record says what the person was shown.
 """
 
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from platform_common import audit
 from platform_common.errors import AppError, Invalid
@@ -17,6 +18,7 @@ from platform_common.uow import UnitOfWork
 TERMS_VERSIONS = ("2026-12-26",)
 TERMS_WORDING = "I agree to the Terms of use and Privacy policy."
 TIPS_SIGNUP = "Email me GST tips, new features and offers. Optional, and you can stop them any time in Settings."
+TIPS_ASK = "Want GST tips, new features and offers by email? You can stop them any time in Settings."
 TIPS_SETTINGS = "GST tips, new features and offers from Kartaa, by email."
 
 
@@ -53,6 +55,16 @@ def _set_tips(uow: UnitOfWork, on: bool) -> bool:
     ).rowcount)
 
 
+def may_ask(tx: Session) -> bool:
+    """Whether Home may ask the signed-in person about tips and offers (#839): a customer who doesn't get them and has
+    not answered since signing up, in Settings or to this question. As app_rw, which may read the caller's answers."""
+    return bool(tx.execute(text(
+        "select not u.tips_opt_in and not u.is_support and not exists ("
+        " select 1 from identity.consents c where c.user_id = u.id and c.kind = 'tips' and c.source <> 'signup')"
+        " from identity.users u where u.id = nullif(current_setting('app.user_id', true), '')::uuid"
+    )).scalar())
+
+
 def record_signup(uow: UnitOfWork, terms_version: str, tips: bool) -> None:
     """Both answers from the sign-up page, in the transaction that makes the account."""
     _add(uow, "terms", True, TERMS_WORDING, "signup", terms_version)
@@ -60,14 +72,27 @@ def record_signup(uow: UnitOfWork, terms_version: str, tips: bool) -> None:
     _set_tips(uow, tips)
 
 
-def set_tips(uow: UnitOfWork, on: bool) -> None:
-    """PUT /me/tips. Recorded and audited when it changes; setting what is already set writes nothing."""
+def set_tips(uow: UnitOfWork, on: bool, *, asked: bool = False) -> None:
+    """PUT /me/tips. Recorded and audited when it changes; setting what is already set writes nothing.
+
+    `asked`: the answer to Home's one question (#839). It is recorded even when it is no, which changes nothing, because
+    the record is what keeps the question from coming back. Only the first answer counts: a second one, from another
+    tab left open, is dropped so it can't undo a choice made since."""
     company = uow.tx.execute(
         text("select is_support or identity.auth_staff_email(email) from identity.users where id = :i"),
         {"i": uow.principal.user_id},
     ).scalar()
     if company:
         raise NotForCompanyAccounts()
-    if _set_tips(uow, on):
+    if asked:
+        # Hold their row, so two answers at once can't both be the first.
+        uow.tx.execute(text("update identity.users set tips_opt_in = tips_opt_in where id = :i"),
+                       {"i": uow.principal.user_id})
+        if not may_ask(uow.tx):
+            return
+        _add(uow, "tips", on, TIPS_ASK, "ask")
+    changed = _set_tips(uow, on)
+    if changed and not asked:
         _add(uow, "tips", on, TIPS_SETTINGS, "settings")
+    if changed:
         audit.record(uow, "auth.tips_on" if on else "auth.tips_off", "user", uow.principal.user_id, user_level=True)
