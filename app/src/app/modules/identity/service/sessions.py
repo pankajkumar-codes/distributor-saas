@@ -108,20 +108,20 @@ def refresh(
         # Each site keeps its own kind of account (D-187).
         accepted = row is not None and row.deny is None and row.staff == staff
         if accepted and usage is not None and not background:
-            note_usage(uow, key, sub, usage, request_id)
+            note_usage(uow, key, sub, usage, request_id, today)
     if not accepted:
         _refuse(refresh_token, idp, request_id)
     return tokens
 
 
-def note_usage(uow, key: tuple[str, str], sub: str, usage: tuple[str, str], request_id: str) -> None:
-    """The monthly usage row (#808), in a savepoint: a failure here is logged and rolled back to the savepoint, and
+def note_usage(uow, key: tuple[str, str], sub: str, usage: tuple[str, str], request_id: str, today: date) -> None:
+    """The monthly usage row (#808) and the day row (#834, India date from the clock), in a savepoint: a failure here is logged and rolled back to the savepoint, and
     never fails the refresh or signs anyone out."""
     try:
         with uow.tx.begin_nested():
             uow.tx.execute(
-                text("select identity.auth_note_usage(:kind, :value, :sub, :channel, :os)"),
-                {"kind": key[0], "value": key[1], "sub": sub, "channel": usage[0], "os": usage[1]},
+                text("select identity.auth_note_usage(:kind, :value, :sub, :channel, :os, :day)"),
+                {"kind": key[0], "value": key[1], "sub": sub, "channel": usage[0], "os": usage[1], "day": today},
             )
     except Exception:  # statistics only: the session check already decided
         log.exception("note_usage failed", extra={"request_id": request_id})

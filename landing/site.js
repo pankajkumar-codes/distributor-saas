@@ -1,7 +1,9 @@
 // The landing page's one script (#685). It moves the page: the three-step demo, the hero's tilt, and the two
 // "Pause motion" boxes. Its one other job is to register the app's service worker, /sw.js (#805), so phone
-// browsers offer to install Kartaa from this page too; the worker stores no business data. No network calls of
-// its own, no storage, no cookies. Without it the page still reads in full: all
+// browsers offer to install Kartaa from this page too; the worker stores no business data. It also passes the
+// campaign tags of the link that brought the visitor here (utm_source, utm_medium, utm_campaign) and the site that
+// sent them (ref, its host name only) on to the Sign up links, so the sign-up can say where it came from
+// (web/src/auth/cameFrom.ts). No network calls of its own, no storage, no cookies. Without it the page still reads in full: all
 // three demo panels show one under the other, and the CSS-only pause still stops the animations.
 (function () {
   "use strict";
@@ -62,6 +64,25 @@
       scene.style.transform = "perspective(1400px) rotateX(" + (-y * 4).toFixed(1) + "deg) rotateY(" + (x * 6).toFixed(1) + "deg)";
     });
     hero.addEventListener("pointerleave", function () { scene.style.transform = ""; });
+  }
+
+  // Where the visitor came from, carried on the Sign up links' own query (never stored here).
+  var keep = [];
+  var here = new URLSearchParams(location.search);
+  ["utm_source", "utm_medium", "utm_campaign"].forEach(function (key) {
+    var value = here.get(key);
+    if (value) keep.push([key, value.slice(0, 200)]);
+  });
+  var from = "";
+  try { from = document.referrer ? new URL(document.referrer).hostname : ""; } catch (e) { from = ""; }
+  if (from && from !== location.hostname) keep.push(["ref", from]);
+  if (keep.length) {
+    Array.prototype.slice.call(document.querySelectorAll("a[href]")).forEach(function (link) {
+      if (link.pathname !== "/signup" || link.host !== location.host) return;
+      var query = new URLSearchParams(link.search);
+      keep.forEach(function (pair) { query.set(pair[0], pair[1]); });
+      link.search = "?" + query.toString();
+    });
   }
 
   // #805: the same worker the app registers (web/src/pwa.ts). Without it the page works the same.
