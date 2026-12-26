@@ -172,6 +172,49 @@ describe("Customers", () => {
     expect(screen.queryByRole("heading", { name: "Email addresses" })).toBeNull();
   });
 
+  it("shows how customers open Kartaa, by way and by kind of device, with the overlap", async () => {
+    server.reply("/api/v1/staff/customers", numbers(false));
+    server.reply("/api/v1/staff/usage", {
+      status: 200,
+      body: {
+        months: [
+          {
+            month: "2026-12",
+            people: 3,
+            channels: [
+              { bucket: "phone_browser", people: 2 },
+              { bucket: "installed", people: 1 },
+              { bucket: "computer_browser", people: 1 },
+            ],
+            devices: [
+              { bucket: "android", people: 2 },
+              { bucket: "windows", people: 1 },
+            ],
+            ways: [
+              { bucket: "1", people: 2 },
+              { bucket: "2+", people: 1 },
+            ],
+          },
+        ],
+      },
+    });
+    openAs("product", "/customers");
+    const ways = await screen.findByRole("region", { name: "How they opened it" });
+    const cells = (region: HTMLElement) => within(within(region).getByRole("row", { name: /Dec 2026/ })).getAllByRole("cell").map((c) => c.textContent);
+    // People, computer browser, phone browser, installed app, Android app, used 2 or more ways
+    expect(cells(ways)).toEqual(["3", "1", "2", "1", "0", "1"]);
+    // People, Android, iPhone or iPad, Windows, Mac, Other
+    expect(cells(screen.getByRole("region", { name: "Kind of device" }))).toEqual(["3", "2", "0", "1", "0", "0"]);
+    expect(screen.getByText(/can add up to more than People/)).toBeInTheDocument();
+  });
+
+  it("says when there are no usage counts yet", async () => {
+    server.reply("/api/v1/staff/customers", numbers(false));
+    server.reply("/api/v1/staff/usage", { status: 200, body: { months: [] } });
+    openAs("product", "/customers");
+    expect(await screen.findByText(/No counts yet/)).toBeInTheDocument();
+  });
+
   it("asks for a list of emails only when told to, for the group chosen", async () => {
     server.reply("/api/v1/staff/customers", numbers(true));
     server.reply("/api/v1/staff/customers/emails", { status: 200, body: { emails: ["a@x.example", "b@x.example"] } });

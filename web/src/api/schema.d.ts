@@ -4040,6 +4040,26 @@ export interface paths {
         patch: operations["change_role_api_v1_staff_team_people__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/staff/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description How customers opened Kartaa (#825, D-184): counts per month by way and kind of device, never who.
+         */
+        get: operations["usage_api_v1_staff_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/support/grants": {
         parameters: {
             query?: never;
@@ -10349,6 +10369,31 @@ export interface components {
             has_more: boolean;
             /** Uploads */
             uploads: components["schemas"]["app__modules__imports__api__UploadOut"][];
+        };
+        /** Usage */
+        Usage: {
+            /** Months */
+            months: components["schemas"]["UsageMonth"][];
+        };
+        /** UsageCount */
+        UsageCount: {
+            /** Bucket */
+            bucket: string;
+            /** People */
+            people: number;
+        };
+        /** UsageMonth */
+        UsageMonth: {
+            /** Channels */
+            channels: components["schemas"]["UsageCount"][];
+            /** Devices */
+            devices: components["schemas"]["UsageCount"][];
+            /** Month */
+            month: string;
+            /** People */
+            people: number;
+            /** Ways */
+            ways: components["schemas"]["UsageCount"][];
         };
         /** UserOut */
         UserOut: {
@@ -18848,6 +18893,35 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    usage_api_v1_staff_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
