@@ -10,6 +10,7 @@ import { HeldLink } from "./HeldLink";
 import { OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
+import { MembersOnly } from "../../kit/SupportView";
 
 type Props = { businessId: string; label: string; hint: string; canUpload: boolean; note?: ReactNode };
 
@@ -123,7 +124,9 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
           )}
         </form>
       ) : (
-        <p className="pad hint">Only an owner or admin can upload files.</p>
+        <MembersOnly>
+          <p className="pad hint">Only an owner or admin can upload files.</p>
+        </MembersOnly>
       )}
     </Panel>
   );

@@ -130,7 +130,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
     label: g.label,
     items: [
       ...g.items.filter(show).map((item) => ({ key: item.key as string, label: item.label, icon: item.icon, to: href(item), current: current === item.key, off: off && item.key === "invoice" })),
-      ...(g.label === "Settings" ? [{ key: "help", label: "Help", icon: NAV_HELP_ICON, to: helpPath, current: onHelp }] : []),
+      ...(g.label === "Settings" && !support ? [{ key: "help", label: "Help", icon: NAV_HELP_ICON, to: helpPath, current: onHelp }] : []),
     ],
   })).filter((g) => g.items.length > 0);
   const search = () => <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine)} customers={!!mine && canViewCustomers(mine)} products={!!mine && canViewProducts(mine)} />;
@@ -270,13 +270,15 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             <span className="sp" />
           </>
         )}
-        <Link className="help-link" to={helpPath} aria-current={onHelp ? "page" : undefined}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01" />
-          </svg>
-          Help
-        </Link>
+        {!support && (
+          <Link className="help-link" to={helpPath} aria-current={onHelp ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01" />
+            </svg>
+            Help
+          </Link>
+        )}
         <Button type="button" variant="link" onClick={out}>
           {/* On the team site a customer's business is open, so say whose account this signs out of. */}
           {TEAM_SITE ? "Sign out of team account" : "Sign out"}

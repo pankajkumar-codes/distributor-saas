@@ -268,7 +268,6 @@ export function AuditPage() {
             max={today}
             value={to}
             onChange={(e) => setFilter("to", e.target.value)}
-            hint="Up to 31 days, none in the future. Leave both empty for the last 31 days."
           />
         </div>
 
@@ -289,6 +288,7 @@ export function AuditPage() {
           )}
           </div>
         </div>
+        <p className="hint">Choose up to 31 days, none in the future. Leave both dates empty for the last 31 days.</p>
         {exportState?.status === "expired" && (
           <Banner>That file isn't available any more. Export again to get a fresh one.</Banner>
         )}

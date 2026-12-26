@@ -125,7 +125,7 @@ describe("the audit log", () => {
     await screen.findByRole("table");
     const to = screen.getByLabelText("To") as HTMLInputElement;
     expect(to.max).toMatch(/^\d{4}-\d{2}-\d{2}$/); // today in India: the picker offers no later day
-    expect(screen.getByText(/Up to 31 days, none in the future/)).toBeInTheDocument();
+    expect(screen.getByText(/up to 31 days, none in the future/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     expect(await screen.findByText("Choose a period of 31 days or less.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull(); // the same dates would be refused again

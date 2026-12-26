@@ -28,7 +28,7 @@ export function SupportHome({ business }: { business: Membership }) {
           {shared.length === 0 ? (
             <EmptyState title="Nothing yet">They gave access but haven't chosen what to share. Ask them to choose in Settings, Support access.</EmptyState>
           ) : (
-            <ul className="set-links pad">
+            <ul className="set-links">
               {shared.map((s) => (
                 <li key={s.value}>
                   <Link to={`${base}${s.path}`}>
@@ -45,7 +45,7 @@ export function SupportHome({ business }: { business: Membership }) {
             </ul>
           )}
         </section>
-        <p className="hint">
+        <p className="note shared-note">
           {business.support_given_by ? `Access given by ${business.support_given_by}. ` : ""}
           {business.support_ends_at ? `It ends ${formatDateTimeIst(business.support_ends_at)}. ` : ""}
           You can look but not change anything, and every page you open goes into the customer's audit log.

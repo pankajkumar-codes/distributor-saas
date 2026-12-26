@@ -171,6 +171,7 @@ fieldset.line { margin: 0.75rem 0; }
 .pic-option img { display: block; max-width: 100%; max-height: 120px; margin: auto; }
 .pic-option input { width: auto; min-height: 0; margin: 0 4px 0 0; }
 .share-choice { border: 0; margin: 0 0 16px; padding: 0; }
+.shared-note { margin-top: 12px; }
 .share-choice legend { font-weight: 600; padding: 0; }
 .share-choice .check { display: inline-flex; min-height: 32px; align-items: center; margin-right: 8px; font-weight: 500; }
 .share-choice .sub2 { margin: 0 0 8px 26px; }
@@ -441,7 +442,8 @@ table.products td select { max-width: 100%; }
 .top-app ~ .page, .top-app ~ main { margin: 0 0 0 calc(var(--side-w) + var(--app-gap)); max-width: var(--app-w); }
 .top-app ~ .page.page-wide, .top-app ~ main.page-wide { max-width: var(--app-w); }
 .support-view { z-index: 25; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; }
-.support-view .btn { background: var(--bg); }
+.support-view .btn { background: var(--bg); flex: none; }
+@media (max-width: 760px) { .support-view { flex-wrap: nowrap; justify-content: space-between; text-align: left; font-size: 13px; } }
 .tabbar { display: none; }
 
 /* Tabs and pages: each screen fits one laptop screen (mocks v16 one-screen rule). */
@@ -615,12 +617,13 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
    shows in full on as many lines as it needs. */
 .audit-bar { display: flex; gap: 16px; align-items: flex-start; }
 .audit-bar .filters { flex: 1; }
+.audit-bar + .hint { margin: 0 0 12px; }
 .audit-bar .actions { margin-top: 24px; }
 @media (min-width: 761px) {
   table.audit { table-layout: fixed; }
-  table.audit th:nth-child(1) { width: 160px; }
-  table.audit th:nth-child(2) { width: 22%; }
-  table.audit th:nth-child(3) { width: 24%; }
+  table.audit th:nth-child(1) { width: 180px; }
+  table.audit th:nth-child(2) { width: 18%; }
+  table.audit th:nth-child(3) { width: 28%; }
   table.audit td { overflow-wrap: anywhere; vertical-align: top; }
 }
 @media (max-width: 760px) {
@@ -1157,13 +1160,14 @@ ul.set-links li:last-child a { border-bottom: 0; border-radius: 0 0 var(--r-lg) 
 ul.set-links a:hover { background: var(--accent-soft); }
 ul.set-links a:hover > span:first-child { text-decoration: underline; }
 ul.set-links a:focus-visible { outline-offset: -2px; }
+ul.set-links .sub2 { display: block; }
 ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
 /* A tile with many links takes half the row and lists them in two columns, so the page still fits one laptop screen. */
 @media (min-width: 901px) {
   .setup-more:has(li:nth-child(6)) { grid-template-columns: 2fr 1fr 1fr; }
   ul.set-links:has(li:nth-child(6)) { display: grid; grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 700px) { main ul.set-links a:not(.btn):not(.btn-link) { display: flex; min-height: 44px; padding: 6px 16px; } }
+@media (max-width: 700px) { main ul.set-links a:not(.btn):not(.btn-link):not(.fchip):not(.sr-row) { display: flex; min-height: 44px; padding: 6px 16px; } }
 .panel-h .btn-sm { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; }
 @media (max-width: 700px) { .panel-h .btn-sm { min-height: 44px; height: auto; } }
 
@@ -1221,6 +1225,7 @@ ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
    rows scroll, under headings and above page buttons that stay put. On a phone the page scrolls. */
 @media (min-width: 761px) {
   .top ~ main.list-page { height: calc(100vh - 60px); min-height: 460px; display: flex; flex-direction: column; }
+  .support-view ~ main.list-page { height: calc(100vh - 112px); }
   .list-page > * { flex: none; }
   .list-page > .panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .list-page > .panel > * { flex: none; }
@@ -1312,7 +1317,7 @@ button.side-link { width: 100%; border: 0; background: none; font-family: inheri
 .staff-rows .hint, .staff-person .hint { display: block; }
 .staff-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .staff-actions select { min-height: 36px; padding: 0 8px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-md); }
-.support-view ~ .side { padding-top: 52px; } /* the banner covers the top of the side bar */
+.support-view ~ .side { padding-top: 62px; } /* the banner covers the top of the side bar */
 #email-list { width: 100%; }
 .staff-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .sr-from { overflow-wrap: anywhere; }
