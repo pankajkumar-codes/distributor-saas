@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import sessionmaker
 
 from app.modules.identity import providers
+from app.modules.identity.service.consent import TERMS_VERSIONS
 from platform_common import uow as uow_mod
 from platform_common.fake_auth import FakeAuthProvider
 from platform_common.mailer import FakeMailer
@@ -90,7 +91,7 @@ def last(mail):
     return SimpleNamespace(template=template, to=to, params=params)
 
 
-def verify(client, code, password=PASSWORD, email=EMAIL, headers=ORIGIN):
-    return client.post(
-        "/api/v1/auth/signup/verify", json={"email": email, "code": code, "password": password}, headers=headers
-    )
+def verify(client, code, password=PASSWORD, email=EMAIL, headers=ORIGIN, **boxes):
+    """`boxes`: the two sign-up boxes, terms_version and tips (#833). The terms are accepted unless a test says not."""
+    body = {"email": email, "code": code, "password": password, "terms_version": TERMS_VERSIONS[-1], **boxes}
+    return client.post("/api/v1/auth/signup/verify", json=body, headers=headers)

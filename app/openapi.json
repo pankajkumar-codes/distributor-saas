@@ -9602,6 +9602,11 @@
             ],
             "title": "Name"
           },
+          "tips": {
+            "default": false,
+            "title": "Tips",
+            "type": "boolean"
+          },
           "totp_enabled": {
             "title": "Totp Enabled",
             "type": "boolean"
@@ -18476,6 +18481,19 @@
         "title": "TenantOut",
         "type": "object"
       },
+      "TipsBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "TipsBody",
+        "type": "object"
+      },
       "TotalsOut": {
         "properties": {
           "gap": {
@@ -18919,6 +18937,29 @@
             "maxLength": 1024,
             "title": "Password",
             "type": "string"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "tips": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tips"
           }
         },
         "required": [
@@ -31608,6 +31649,68 @@
         ]
       }
     },
+    "/api/v1/b/{business_id}/support/requests/{request_id}/reopen": {
+      "post": {
+        "description": "Open a solved request again, so the customer can write and the team sees it waiting (issue #844).\nSafe to repeat; a request that isn't solved is returned unchanged.",
+        "operationId": "reopen_support_request_api_v1_b__business_id__support_requests__request_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequestThread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Support Request",
+        "tags": [
+          "support-requests"
+        ]
+      }
+    },
     "/api/v1/b/{business_id}/turnover-bands/{fy}": {
       "put": {
         "description": "The first band for an FY needs no If-Match; changing one needs the version shown\n(strict: a weak tag or `*` is 409, see platform_common.etag). The reply's ETag is\nthe version to send next.",
@@ -33035,6 +33138,51 @@
           }
         },
         "summary": "Revoke All Sessions",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/tips": {
+      "put": {
+        "description": "Tips and offers by email on or off for the caller (#833). 403 for a company account.",
+        "operationId": "set_tips_api_v1_me_tips_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "This account can't do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Tips",
         "tags": [
           "me"
         ]

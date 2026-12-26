@@ -54,6 +54,10 @@ class VerifyBody(BaseModel):
     email: str = Field(max_length=254)
     code: str = Field(max_length=16)
     password: str = Field(max_length=1024)  # the policy's own limit gives the friendly error
+    # The two boxes on the sign-up page (#833). The version is the one the page showed; without it a customer's account
+    # is refused (terms_required). Both are ignored on the team address.
+    terms_version: str | None = Field(default=None, max_length=20)
+    tips: bool | None = None  # left out means not agreed
     came_from: CameFromBody | None = None
 
 
@@ -158,6 +162,7 @@ class ErrorOut(BaseModel):
 # Python 3.12 and 3.13, so openapi.json comes out the same on both.
 _ERROR_DESCRIPTIONS = {
     400: "Bad Request",
+    403: "This account can't do this",
     401: "Unauthorized",
     404: "Not Found",
     409: "Conflict",
@@ -244,7 +249,7 @@ def signup_verify(
     came = body.came_from
     done = signup.verify(
         _email(body.email), body.code, body.password, _client_ip(request), request_id(request), idp, clock.today(),
-        staff=site.staff,
+        staff=site.staff, terms_version=body.terms_version, tips=body.tips is True,
         came_from=None if came is None else came_from.clean(came.source, came.medium, came.campaign, came.referrer, came.start),
     )
     _set_cookie(response, site, done.refresh_token)

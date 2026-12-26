@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
 import { tokenStore } from "../../src/auth/tokenStore";
+import { OPERATOR } from "../../src/screens/legal/legalContent";
 import { fakeApi, type Reply, type Sent } from "./fakeApi";
 
 const EMAIL = "owner@vashi.example";
@@ -43,10 +44,15 @@ const RULES = {
 const STATES = "/api/v1/refdata/state-codes"; // the onboarding screen loads its state picker
 const VERIFIED = { status: 200, body: { access_token: "tok-1", expires_in: 3600, user: { id: "u1", email: EMAIL } } };
 
+const agree = () => fireEvent.click(screen.getByRole("checkbox", { name: /I agree to the Terms of use/ }));
+const TIPS = /Email me GST tips/;
+const typeEmail = () => fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
+
 async function stepOne(password = PASSWORD) {
   reply(SIGNUP, { status: 202, body: { status: "code_sent" } });
-  fireEvent.change(screen.getByLabelText("Work email"), { target: { value: EMAIL } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
+  agree();
   fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
   await screen.findByRole("heading", { name: "Check your email" });
 }
@@ -60,7 +66,7 @@ async function enterCode(code = "123456") {
 describe("sign-up", () => {
   it("counts one visit to the page, without cookies, naming only the page and the sending site", async () => {
     render(<App />);
-    await screen.findByLabelText("Work email");
+    await screen.findByLabelText("Email");
     const visits = sent.filter((s) => s.path === VISIT);
     expect(visits).toHaveLength(1);
     expect(visits[0].request.credentials).toBe("omit");
@@ -114,7 +120,7 @@ describe("sign-up", () => {
     await screen.findByRole("heading", { name: "Your business and GST" });
 
     expect(sent.map((s) => s.path).filter((p) => p !== REFRESH && p !== STATES && p !== POLICY && p !== VISIT)).toEqual([SIGNUP, VERIFY]);
-    expect(sent.find((s) => s.path === VERIFY)?.body).toEqual({ email: EMAIL, code: "123456", password: PASSWORD, came_from: {} });
+    expect(sent.find((s) => s.path === VERIFY)?.body).toEqual({ email: EMAIL, code: "123456", password: PASSWORD, terms_version: OPERATOR.version, tips: false, came_from: {} });
     expect(tokenStore.get()).toBe("tok-1");
     expect(window.location.pathname).toBe("/onboarding/business");
     expect(JSON.stringify(window.history.state)).not.toContain(EMAIL);
@@ -174,10 +180,11 @@ describe("sign-up", () => {
   it("shows an invalid email inline and a rate limit as minutes", async () => {
     render(<App />);
     reply(SIGNUP, { status: 422, body: { error: { code: "email_invalid", message: "bad", field: "email" } } });
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "not-an-email" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "asha@shop..example" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: PASSWORD } });
+    agree();
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
-    expect(await screen.findByLabelText("Work email")).toHaveAccessibleDescription(/valid email address/);
+    expect(await screen.findByLabelText("Email")).toHaveAccessibleDescription(/valid email address/);
 
     reply(SIGNUP, { status: 429, body: { error: { code: "rate_limited", message: "" } }, headers: { "Retry-After": "90" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
@@ -204,6 +211,8 @@ describe("sign-up", () => {
     const send = screen.getByRole("button", { name: "Email me a code" });
     const password = screen.getByLabelText("Password");
     expect(send).toBeDisabled();
+    typeEmail();
+    agree();
     for (const weak of ["Short1!", "alllowercase-123!", "ALLUPPERCASE-123!", "NoDigitsHere-!!", "NoSpecial12345", "Seven-Lamps-42?"]) {
       fireEvent.change(password, { target: { value: weak } }); // "?" is not in this policy's special characters
       expect(send).toBeDisabled();
@@ -217,6 +226,8 @@ describe("sign-up", () => {
     reply(POLICY, { status: 200, body: { ...RULES, min_length: 16, rules: [{ id: "length", label: "At least 16 characters" }] } });
     render(<App />);
     await screen.findByText("At least 16 characters");
+    typeEmail();
+    agree();
     const send = screen.getByRole("button", { name: "Email me a code" });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Seven-Lamps-42!" } }); // 15
     expect(send).toBeDisabled();
@@ -228,6 +239,8 @@ describe("sign-up", () => {
     reply(POLICY, { status: 200, body: { ...RULES, rules: [...RULES.rules, { id: "no_repeats", label: "No letter three times in a row" }] } });
     render(<App />);
     await screen.findByText("No letter three times in a row");
+    typeEmail();
+    agree();
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Seven-Lamps-42!" } });
     expect(screen.getByRole("button", { name: "Email me a code" })).toBeEnabled(); // the server decides that rule
   });
@@ -240,8 +253,9 @@ describe("sign-up", () => {
       status: 422,
       body: { error: { code: "password_weak", message: "weak", field: "password", fix: "This password is too common. Choose one that is harder to guess.", unmet: ["common"] } },
     });
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: EMAIL } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Password-123!" } });
+    agree();
     fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
     expect(await screen.findByText("This password is too common. Choose one that is harder to guess.")).toBeInTheDocument();
     expect(sent.find((x) => x.path === SIGNUP)?.body).toEqual({ email: EMAIL, password: "Password-123!" });
@@ -269,11 +283,12 @@ describe("sign-up", () => {
       ),
     );
     render(<App />);
-    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: EMAIL } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: PASSWORD } });
+    agree();
     const button = screen.getByRole("button", { name: "Email me a code" });
     fireEvent.click(button);
-    expect(button).toBeDisabled();
+    await waitFor(() => expect(button).toBeDisabled());
     expect(await screen.findByText("The server is taking too long to answer. Try again in a moment.")).toBeInTheDocument();
     expect(button).toBeEnabled();
   });
@@ -338,6 +353,73 @@ describe("sign-up", () => {
     const second = withAuthTimeout(new AbortController().signal);
     await new Promise((r) => setTimeout(r, 80));
     expect(second.aborted).toBe(true);
+  });
+
+  it("keeps the button grey until email, password and the terms are done, and says what is missing; tips never matters (#833)", async () => {
+    reply(POLICY, { status: 200, body: RULES });
+    render(<App />);
+    await screen.findByText("An uppercase letter (A to Z)");
+    const [tips, terms] = screen.getAllByRole("checkbox");
+    expect(tips).toHaveAccessibleName(/Email me GST tips, new features and offers\. Optional/);
+    expect(terms).toHaveAccessibleName("I agree to the Terms of use and Privacy policy.");
+    expect(tips).not.toBeChecked();
+    expect(terms).not.toBeChecked();
+    const button = screen.getByRole("button", { name: "Email me a code" });
+    const says = (text: string) => {
+      expect(button).toBeDisabled();
+      expect(screen.getByText(text)).toHaveAttribute("role", "status");
+    };
+    says("Still needed: a valid email, a strong password and “I agree”.");
+    fireEvent.click(tips);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@vashi" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: PASSWORD } });
+    says("Still needed: a valid email and “I agree”.");
+    typeEmail();
+    says("Still needed: “I agree”.");
+    fireEvent.submit(button.closest("form")!); // Enter can't get round it
+    expect(sent.filter((s) => s.path === SIGNUP)).toHaveLength(0);
+
+    fireEvent.click(terms);
+    fireEvent.click(tips); // unticked again: still fine
+    expect(button).toBeEnabled();
+    expect(screen.queryByText(/Still needed/)).toBeNull();
+    fireEvent.click(terms);
+    says("Still needed: “I agree”.");
+    fireEvent.click(terms);
+    reply(SIGNUP, { status: 202, body: { status: "code_sent" } });
+    fireEvent.click(button);
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(sent.filter((s) => s.path === SIGNUP)).toHaveLength(1);
+  });
+
+  it("counts an email and password the browser filled in by itself (#833)", async () => {
+    render(<App />);
+    // The browser's own setter: the box shows the value and React hears nothing.
+    const fill = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    fill.call(screen.getByLabelText("Email"), EMAIL);
+    fill.call(screen.getByLabelText("Password"), PASSWORD);
+    agree();
+    expect(screen.getByLabelText("Email")).toHaveValue(EMAIL);
+    expect(screen.getByRole("button", { name: "Email me a code" })).toBeEnabled();
+    reply(SIGNUP, { status: 202, body: { status: "code_sent" } });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(sent.find((s) => s.path === SIGNUP)?.body).toEqual({ email: EMAIL, password: PASSWORD });
+  });
+
+  it("carries both answers through a reload to the account it makes, and back to step 1 (#833)", async () => {
+    const first = render(<App />);
+    fireEvent.click(screen.getByRole("checkbox", { name: TIPS }));
+    await stepOne();
+    first.unmount();
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("Password"), { target: { value: PASSWORD } });
+    reply(VERIFY, { status: 400, body: { error: { code: "code_not_accepted", message: "no" } } });
+    await enterCode();
+    expect(sent.find((s) => s.path === VERIFY)?.body).toMatchObject({ terms_version: OPERATOR.version, tips: true });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("checkbox", { name: TIPS })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /I agree/ })).toBeChecked();
   });
 
   it("says where the code is in the local demo build only", async () => {
