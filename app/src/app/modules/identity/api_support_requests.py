@@ -209,4 +209,4 @@ def staff_reply_to_support_request(request_id: str, body: StaffReplyIn, uow: MeU
              responses=error_responses(404, 422))
 def staff_set_support_request_status(request_id: str, body: StaffStatusIn, uow: MeUoW):
     _staff(uow)
-    return _staff_thread(svc.staff_set_status(uow.tx, parse_id(request_id), body.status))
+    return _staff_thread(svc.staff_set_status(uow, parse_id(request_id), body.status))

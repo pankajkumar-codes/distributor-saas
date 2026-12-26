@@ -7,6 +7,7 @@ import { routes } from "../routes";
 import { SecurityPage } from "../screens/settings/SecurityPage";
 import { CustomersPage } from "./CustomersPage";
 import { PeoplePage } from "./PeoplePage";
+import { RequestPage, RequestsPage } from "./RequestsPage";
 import { SetupPage } from "./SetupPage";
 import { StaffHome } from "./staff";
 import { SupportBusinessesPage } from "./SupportBusinessesPage";
@@ -28,6 +29,8 @@ const page = (path: string, title: string, element: ReactNode): RouteObject => (
 export const teamRoutes: RouteObject[] = [
   page("/", "Home", <StaffHome />),
   { path: "/setup", element: <PageTitle title="Set up your account"><SetupPage /></PageTitle> },
+  page("/requests", "Support requests", <RequestsPage />),
+  page("/requests/:requestId", "Support request", <RequestPage />),
   page("/support", "Support", <SupportBusinessesPage />),
   page("/support/totp-recovery", "Remove two-step sign-in", <TotpRecoveryPage />),
   page("/customers", "Customers", <CustomersPage />),

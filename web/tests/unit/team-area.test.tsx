@@ -67,8 +67,8 @@ describe("signing in and setting up", () => {
 
 describe("what each role opens", () => {
   it.each([
-    ["owner", ["Support", "Customers", "Team"], "/support"],
-    ["support", ["Support"], "/support"],
+    ["owner", ["Requests", "Support", "Customers", "Team"], "/requests"],
+    ["support", ["Requests", "Support"], "/requests"],
     ["marketing", ["Customers"], "/customers"],
     ["product", ["Customers"], "/customers"],
   ] as const)("%s", async (role, names, first) => {
@@ -93,7 +93,7 @@ describe("what each role opens", () => {
 
   it("keeps every internal page out of the customers' app", () => {
     const paths = routes.map((r) => r.path);
-    for (const p of ["/support", "/support/totp-recovery", "/customers", "/people", "/setup"]) expect(paths).not.toContain(p);
+    for (const p of ["/requests", "/requests/:requestId", "/support", "/support/totp-recovery", "/customers", "/people", "/setup"]) expect(paths).not.toContain(p);
   });
 });
 
@@ -155,6 +155,7 @@ describe("Customers", () => {
       kinds: [
         { kind: "both", businesses: 1, people: 1 },
         { kind: "invoices", businesses: 2, people: 2 },
+        { kind: "gst", businesses: 4, people: 4 },
         { kind: "no_business", businesses: 0, people: 1 },
       ],
       new_businesses: [{ month: "2026-12", businesses: 3 }],
@@ -167,6 +168,7 @@ describe("Customers", () => {
     openAs("product", "/customers");
     const use = await screen.findByRole("region", { name: "By what they use" });
     expect(within(use).getByText("Invoices only").closest("li")).toHaveTextContent(/2$/);
+    expect(within(use).getByText("GST returns only").closest("li")).toHaveTextContent(/4$/);
     expect(within(use).getByText("Setup not finished").closest("li")).toHaveTextContent(/0$/);
     expect(screen.getByText("December 2026")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Email addresses" })).toBeNull();

@@ -151,9 +151,10 @@ def test_staff_inbox_reply_and_status(pg, mail):
     assert inbox.status_code == 200, inbox.text
     [row] = inbox.json()["requests"]
     assert row["id"] == rid and row["business_id"] == str(b) and row["status"] == "open"
+    assert row["business_name"] == "Test Traders"  # its own name, not "A business" (#822)
 
     detail = pg.client.get(f"/api/v1/support/requests/{rid}", headers=H(SAM)).json()
-    assert detail["request"]["requester_email"]
+    assert detail["request"]["requester_email"] and detail["request"]["business_name"] == "Test Traders"
     mid = str(uuid.uuid4())
     for _ in range(2):  # the same message id twice adds one message
         r = pg.client.post(f"/api/v1/support/requests/{rid}/messages",
@@ -163,6 +164,7 @@ def test_staff_inbox_reply_and_status(pg, mail):
     assert [m["author"] for m in r.json()["messages"]] == ["customer", "staff"]
     answered = [p for t, to, p in mail.sent if t == "support_request_answered"]
     assert len(answered) == 1, "a retried reply sends no second email"
+    assert answered[0]["business_name"] == "Test Traders"
     assert answered[0]["link"].endswith(f"/b/{b}/help/requests/{rid}")
     other = raise_one(pg, b, subject="Another").json()["request"]["id"]
     taken = pg.client.post(f"/api/v1/support/requests/{other}/messages", json={"message_id": mid, "message": "x"},
@@ -175,6 +177,14 @@ def test_staff_inbox_reply_and_status(pg, mail):
 
     s = pg.client.post(f"/api/v1/support/requests/{rid}/status", json={"status": "closed"}, headers=H(SAM))
     assert s.status_code == 200 and s.json()["request"]["status"] == "closed"
+    again = pg.client.post(f"/api/v1/support/requests/{rid}/status", json={"status": "closed"}, headers=H(SAM))
+    assert again.status_code == 200
+    with pg.owner.connect() as c:  # who did what, once each, on the staff member's own log and without the text (OQ-SR-4)
+        rows = c.execute(text("select action, business_id, data from platform.audit_log a join identity.users u on u.id = a.user_id"
+                              " where u.cognito_sub = :s and target_id = :r and action like 'staff.%' order by at, a.id"),
+                         {"s": SAM, "r": rid}).all()
+    assert [tuple(r) for r in rows] == [("staff.request_replied", None, {"message_id": mid}),
+                                        ("staff.request_status_changed", None, {"from": "answered", "to": "closed"})]
 
 
 def test_staff_routes_are_hidden_from_everyone_else(pg, mail):
