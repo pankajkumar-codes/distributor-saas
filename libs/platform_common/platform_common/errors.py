@@ -34,19 +34,29 @@ class AppError(Exception):
     status = 400
     code = "bad_request"
 
-    def __init__(self, code: str | None = None, message: str = "", *, field: str | None = None, fix: str | None = None):
+    def __init__(self, code: str | None = None, message: str = "", *, field: str | None = None, fix: str | None = None,
+                 errors: list[dict] | None = None):
         super().__init__(message or code or self.code)
         self.code = code or self.code
         self.message = message
         self.field = field
         self.fix = fix
+        # Every field problem a form check found, the first of them also being code/message/field above, so a form
+        # can show them all at once (#837). Absent when there is only one.
+        self.errors = errors
+
+    def item(self) -> dict:
+        out = {"code": self.code, "message": self.message}
+        if self.field:
+            out["field"] = self.field
+        if self.fix:
+            out["fix"] = self.fix
+        return out
 
     def body(self) -> dict:
-        error = {"code": self.code, "message": self.message}
-        if self.field:
-            error["field"] = self.field
-        if self.fix:
-            error["fix"] = self.fix
+        error = self.item()
+        if self.errors and len(self.errors) > 1:
+            error["errors"] = self.errors
         return {"error": error}
 
 
@@ -58,6 +68,42 @@ class Conflict(AppError):
 class Invalid(AppError):
     status = 422
     code = "invalid"
+
+
+class Problems:
+    """Collects the field problems of a whole form instead of stopping at the first (#837).
+
+        found = Problems()
+        name = found.check(checks.name, body.get("name"))
+        ...
+        found.raise_if_any()
+
+    `check` returns the checked value, or None when it raised Invalid; raise_if_any raises the first Invalid with all
+    of them in `errors`. Only Invalid is collected: any other error stops at once, as before."""
+
+    def __init__(self) -> None:
+        self.found: list[Invalid] = []
+
+    def check(self, fn, *args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except Invalid as e:
+            self.found.append(e)
+            return None
+
+    def add(self, e: "Invalid") -> None:
+        self.found.append(e)
+
+    def has(self, field_prefix: str) -> bool:
+        return any((e.field or "").startswith(field_prefix) for e in self.found)
+
+    def raise_if_any(self) -> None:
+        if not self.found:
+            return
+        first = self.found[0]
+        if len(self.found) > 1:
+            first.errors = [e.item() for e in self.found]
+        raise first
 
 
 class Gone(AppError):
@@ -122,7 +168,14 @@ def validation_response(request: Request, exc: RequestValidationError) -> JSONRe
     if loc[:1] == ["path"]:
         return deny_response(request, Deny("not_found"))
     field = ".".join(loc[1:]) or None
-    return app_error_response(request, Invalid("invalid", first.get("msg", "invalid request"), field=field))
+    # Every bad field, so a form can show them all at once (#837); the first is also the error itself.
+    errors = []
+    for e in exc.errors():
+        where = [str(part) for part in e.get("loc", ())]
+        if where[:1] != ["path"]:
+            errors.append(Invalid("invalid", e.get("msg", "invalid request"), field=".".join(where[1:]) or None).item())
+    return app_error_response(request, Invalid("invalid", first.get("msg", "invalid request"), field=field,
+                                               errors=errors))
 
 
 def internal_error_response(request: Request, exc: Exception) -> JSONResponse:

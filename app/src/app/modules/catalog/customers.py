@@ -16,7 +16,7 @@ from sqlalchemy import text
 from app.modules.business.interface import check_gstin, check_state, get_profile, gstin_message
 from app.modules.refdata import state_codes, value_on
 from platform_common import audit
-from platform_common.errors import Conflict, Deny, Invalid
+from platform_common.errors import Conflict, Deny, Invalid, Problems
 from platform_common.ids import uuid7
 from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
@@ -164,18 +164,31 @@ def _text(value: str | None, limit: int, field: str) -> str | None:
     return value
 
 
-def _address(uow: UnitOfWork, raw: dict | None, which: str, default_state: str | None, today: date) -> dict:
-    raw = raw or {}
-    out = {f"{which}_{k}": _text(raw.get(k), n, f"{which}.{k}") for k, n in _LIMITS.items()}
+def _pin(uow: UnitOfWork, raw: dict, which: str, today: date) -> str | None:
     pin = (raw.get("pin") or "").strip() or None
     if pin is not None and not value_on(uow.tx, "address.pin_pattern", today).fullmatch(pin):
         raise Invalid("pin_invalid", "A PIN code is 6 digits and doesn't start with 0", field=f"{which}.pin")
-    out[f"{which}_pin"] = pin
+    return pin
+
+
+def _state(uow: UnitOfWork, raw: dict, which: str, default_state: str | None, today: date,
+           required: bool = True) -> str | None:
     state = (raw.get("state_code") or "").strip() or default_state
+    if state is None and not required:
+        return None
     if state is None:
         raise Invalid("state_code_required", "Choose the state", field=f"{which}.state_code")
     check_state(uow.tx, state, today, f"{which}.state_code")
-    out[f"{which}_state_code"] = state
+    return state
+
+
+def _address(uow: UnitOfWork, raw: dict | None, which: str, default_state: str | None, today: date,
+             found: Problems, state_required: bool = True) -> dict:
+    """The address's columns; each part that fails is kept in `found` (#837)."""
+    raw = raw or {}
+    out = {f"{which}_{k}": found.check(_text, raw.get(k), n, f"{which}.{k}") for k, n in _LIMITS.items()}
+    out[f"{which}_pin"] = found.check(_pin, uow, raw, which, today)
+    out[f"{which}_state_code"] = found.check(_state, uow, raw, which, default_state, today, state_required)
     return out
 
 
@@ -192,13 +205,16 @@ def _gstin(uow: UnitOfWork, raw: str | None) -> tuple[str | None, str | None]:
 
 
 def _columns(uow: UnitOfWork, body: dict, today: date) -> dict:
-    """The whole customer as it will be stored, or Invalid."""
-    cols = {"name": checks.name(body.get("name"))}
-    cols["gstin"], cols["gstin_state_code"] = _gstin(uow, body.get("gstin"))
+    """The whole customer as it will be stored, or Invalid naming every bad field (#837)."""
+    found = Problems()
+    cols = {"name": found.check(checks.name, body.get("name"))}
+    cols["gstin"], cols["gstin_state_code"] = found.check(_gstin, uow, body.get("gstin")) or (None, None)
     if cols["gstin_state_code"] is not None:
-        check_state(uow.tx, cols["gstin_state_code"], today, "gstin")
-    # BH-3: the state is required; it defaults to the GSTIN's (§4).
-    cols.update(_address(uow, body.get("billing"), "billing", cols["gstin_state_code"], today))
+        found.check(check_state, uow.tx, cols["gstin_state_code"], today, "gstin")
+    # BH-3: the state is required; it defaults to the GSTIN's (§4). A GSTIN that failed its check gives no default,
+    # and doesn't also ask for the state.
+    cols.update(_address(uow, body.get("billing"), "billing", cols["gstin_state_code"], today, found,
+                         state_required=not found.has("gstin")))
     same = body.get("delivery_same_as_billing", True)
     if not isinstance(same, bool):  # a PATCH null would otherwise read as "two addresses"
         raise Invalid("delivery_same_as_billing_invalid", "Say true or false", field="delivery_same_as_billing")
@@ -209,12 +225,13 @@ def _columns(uow: UnitOfWork, body: dict, today: date) -> dict:
                           field="delivery")
         cols.update({f"delivery_{k}": None for k in ADDRESS})
     else:
-        cols.update(_address(uow, body.get("delivery"), "delivery", None, today))
+        cols.update(_address(uow, body.get("delivery"), "delivery", None, today, found))
     days = body.get("credit_days", 0)
     most = int(value_on(uow.tx, "customer.credit_days_max", today))
     if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= most:
-        raise Invalid("credit_days_invalid", f"Credit days is a whole number from 0 to {most}", field="credit_days")
+        found.add(Invalid("credit_days_invalid", f"Credit days is a whole number from 0 to {most}", field="credit_days"))
     cols["credit_days"] = days
+    found.raise_if_any()
     return cols
 
 
