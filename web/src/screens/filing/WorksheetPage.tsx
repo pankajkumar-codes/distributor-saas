@@ -93,7 +93,7 @@ function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: stri
         if (!r.heads.includes(h)) return <td key={h} className="r" />;
         if (!typed.includes(h)) {
           return (
-            <td key={h} className="r sub2">
+            <td data-label={HEAD_NAME[h]} key={h} className="r sub2">
               Same as Central
             </td>
           );
@@ -101,7 +101,7 @@ function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: stri
         const e = entry.err;
         const error = e?.field === name || (r.copy && h === "cgst" && e?.field === `${table.id}.${r.key}.sgst`) ? (e.fix ?? e.message) : undefined;
         return (
-          <td key={h} className="r">
+          <td data-label={HEAD_NAME[h]} key={h} className="r">
             <input maxLength={TEXT_MAX.amount}
               aria-label={boxLabel(h, r.label, r.copy)}
               inputMode="decimal"
@@ -127,7 +127,7 @@ function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: stri
 function EntryTable({ tables, entry, cols = COLS, first = "Nature of supplies", foot }: { tables: Table[]; entry: Entry; cols?: Head[]; first?: string; foot?: ReactNode }) {
   return (
     <div className="tablewrap">
-      <table className="lt dense ws">
+      <table className="rowcards lt dense ws">
         <thead>
           <tr>
             <th scope="col">{first}</th>
@@ -168,7 +168,7 @@ function EntryTable({ tables, entry, cols = COLS, first = "Nature of supplies", 
 
 function Outward31({ o, entry }: { o: Outward | null; entry: Entry }) {
   const t31 = byId("t3_1");
-  const fig = (v: string | undefined) => <td className="r num">{o && v !== undefined ? amountOrDash(v) : "—"}</td>;
+  const fig = (h: Head, v: string | undefined) => <td data-label={HEAD_NAME[h]} className="r num">{o && v !== undefined ? amountOrDash(v) : "—"}</td>;
   return (
     <>
       {o && o.flags.length > 0 && (
@@ -178,7 +178,7 @@ function Outward31({ o, entry }: { o: Outward | null; entry: Entry }) {
       )}
       <Panel title="3.1 Outward supplies, from your invoices" aside={o && <span className="hint">Build {o.version}, made {formatDateTimeIst(o.built_at)}. From {o.taxable_refs.length} source {o.taxable_refs.length === 1 ? "row" : "rows"}.</span>}>
         <div className="tablewrap">
-          <table className="lt dense ws">
+          <table className="rowcards lt dense ws">
             <thead>
               <tr>
                 <th scope="col">Nature of supplies</th>
@@ -194,11 +194,11 @@ function Outward31({ o, entry }: { o: Outward | null; entry: Entry }) {
                 <th scope="row" className="rowname">
                   (a) Outward taxable supplies (other than zero rated, nil rated and exempted)
                 </th>
-                {fig(o?.taxable.taxable_value)}
-                {fig(o?.taxable.igst)}
-                {fig(o?.taxable.cgst)}
-                {fig(o?.taxable.sgst)}
-                {fig(o?.taxable.cess)}
+                {fig("taxable_value", o?.taxable.taxable_value)}
+                {fig("igst", o?.taxable.igst)}
+                {fig("cgst", o?.taxable.cgst)}
+                {fig("sgst", o?.taxable.sgst)}
+                {fig("cess", o?.taxable.cess)}
               </tr>
               <tr>
                 <th scope="row" className="rowname">
@@ -234,7 +234,7 @@ function Inter32({ o }: { o: Outward | null }) {
         <p className="pad">No inter-state supplies to unregistered buyers in this period.</p>
       ) : (
         <div className="tablewrap">
-          <table className="lt">
+          <table className="rowcards lt">
             <thead>
               <tr>
                 <th scope="col">Place of supply</th>
@@ -249,19 +249,19 @@ function Inter32({ o }: { o: Outward | null }) {
             <tbody>
               {o.inter_state.map((r) => (
                 <tr key={r.pos_state_code}>
-                  <td>State code {r.pos_state_code}</td>
-                  <td className="r num">{formatRupees(r.unregistered_taxable)}</td>
-                  <td className="r num">{formatRupees(r.unregistered_igst)}</td>
+                  <td data-label="Place of supply">State code {r.pos_state_code}</td>
+                  <td data-label="Taxable value" className="r num">{formatRupees(r.unregistered_taxable)}</td>
+                  <td data-label="Integrated Tax" className="r num">{formatRupees(r.unregistered_igst)}</td>
                 </tr>
               ))}
               <tr>
-                <td>
+                <td data-label="Place of supply">
                   <b>Total</b>
                 </td>
-                <td className="r num">
+                <td data-label="Taxable value" className="r num">
                   <b>{formatRupees(o.inter_state_taxable)}</b>
                 </td>
-                <td className="r num">
+                <td data-label="Integrated Tax" className="r num">
                   <b>{formatRupees(o.inter_state_igst)}</b>
                 </td>
               </tr>
@@ -307,7 +307,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
     >
       {/* Scrolls inside once there are many kinds of rows (bills, notes, kept out), so the tab keeps to one screen. */}
       <div className="tablewrap scrollpanel" tabIndex={0} role="region" aria-label="Purchase bills for 4(A)(5)">
-        <table className="ltable">
+        <table className="rowcards ltable">
           <thead>
             <tr>
               <th scope="col">Bills</th>
@@ -325,7 +325,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
                   {SECTION_NAME[s.key] ?? s.key} <span className="sub2">{plural(s.bills)}</span>
                 </th>
                 {TAX_HEADS.map((h) => (
-                  <td className="r num" key={h}>
+                  <td data-label={HEAD_NAME[h]} className="r num" key={h}>
                     {amountOrDash(s.taxes[h])}
                   </td>
                 ))}
@@ -340,7 +340,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
                   </span>
                 </th>
                 {TAX_HEADS.map((h) => (
-                  <td className="r num" key={h}>
+                  <td data-label={HEAD_NAME[h]} className="r num" key={h}>
                     {isZero(n.taxes[h]) ? amountOrDash(n.taxes[h]) : `${n.key === "credit" ? "−" : "+"}${amountOrDash(n.taxes[h])}`}
                   </td>
                 ))}
@@ -355,7 +355,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
                   </span>
                 </th>
                 {TAX_HEADS.map((h) => (
-                  <td className="r num" key={h}>
+                  <td data-label={HEAD_NAME[h]} className="r num" key={h}>
                     {amountOrDash(x.taxes[h])}
                   </td>
                 ))}
@@ -368,7 +368,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
                 For 4(A)(5) All other ITC
               </th>
               {TAX_HEADS.map((h) => (
-                <td className="r num" key={h}>
+                <td data-label={HEAD_NAME[h]} className="r num" key={h}>
                   <b>{amountOrDash(data.total[h])}</b>
                 </td>
               ))}
@@ -480,7 +480,7 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
                       4(C) Net ITC, from what you saved <span className="sub2">Available minus reversed. For your reference only.</span>
                     </th>
                     {TAX_HEADS.map((h) => (
-                      <td className="r num" key={h}>
+                      <td data-label={HEAD_NAME[h]} className="r num" key={h}>
                         {amountOrDash(ws.net_itc[h])}
                       </td>
                     ))}

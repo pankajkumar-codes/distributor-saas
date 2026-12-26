@@ -180,7 +180,7 @@ function Months({ y }: { y: YearDetail }) {
       <div className="pad">
         <p className="hint">The portal lets you file GSTR-9 only after every GSTR-1 and GSTR-3B of the year is filed. Only returns marked filed in Kartaa are counted below.</p>
         <div className="tablewrap" tabIndex={0} role="region" aria-label="The year's months">
-          <table className="ltable">
+          <table className="rowcards ltable">
             <thead>
               <tr>
                 <th scope="col">Month</th>
@@ -191,12 +191,12 @@ function Months({ y }: { y: YearDetail }) {
             <tbody>
               {y.months.map((m) => (
                 <tr key={m.month}>
-                  <th scope="row">{m.label}</th>
-                  <td>
+                  <th scope="row" data-label="Month">{m.label}</th>
+                  <td data-label="GSTR-1">
                     <span className={`chip ${STATUS[m.gstr1].tone}`}>{STATUS[m.gstr1].label}</span>
                     {m.iff_filed && <span className="sub2">IFF filed</span>}
                   </td>
-                  <td>
+                  <td data-label="GSTR-3B">
                     <span className={`chip ${STATUS[m.gstr3b].tone}`}>{STATUS[m.gstr3b].label}</span>
                   </td>
                 </tr>
@@ -244,7 +244,7 @@ function Worksheet({ businessId, y }: { businessId: string; y: YearDetail }) {
         {excel.error && <Banner tone="error">{errorText(excel.error)}</Banner>}
       </div>
       <div className="tablewrap" tabIndex={0} role="region" aria-label="GSTR-9 tables">
-        <table className="ltable">
+        <table className="rowcards ltable">
           <thead>
             <tr>
               <th scope="col">GSTR-9 table</th>
@@ -259,15 +259,15 @@ function Worksheet({ businessId, y }: { businessId: string; y: YearDetail }) {
           <tbody>
             {w.lines.map((ln) => (
               <tr key={ln.code}>
-                <th scope="row">
+                <th scope="row" data-label="GSTR-9 table">
                   <strong>{ln.code}</strong> {ln.label}
                 </th>
-                <td className="r num">{money(ln.taxable_value)}</td>
-                <td className="r num">{money(ln.igst)}</td>
-                <td className="r num">{money(ln.cgst)}</td>
-                <td className="r num">{money(ln.sgst)}</td>
-                <td className="r num">{money(ln.cess)}</td>
-                <td style={{ whiteSpace: "nowrap" }}>{ln.returns === 0 ? "None" : `${ln.source === "GSTR1" ? "GSTR-1" : "GSTR-3B"}, ${ln.returns} filed`}</td>
+                <td data-label="Taxable value" className="r num">{money(ln.taxable_value)}</td>
+                <td data-label="IGST" className="r num">{money(ln.igst)}</td>
+                <td data-label="CGST" className="r num">{money(ln.cgst)}</td>
+                <td data-label="SGST" className="r num">{money(ln.sgst)}</td>
+                <td data-label="Cess" className="r num">{money(ln.cess)}</td>
+                <td data-label="From" style={{ whiteSpace: "nowrap" }}>{ln.returns === 0 ? "None" : `${ln.source === "GSTR1" ? "GSTR-1" : "GSTR-3B"}, ${ln.returns} filed`}</td>
               </tr>
             ))}
           </tbody>
@@ -281,7 +281,7 @@ function Worksheet({ businessId, y }: { businessId: string; y: YearDetail }) {
         <p className="empty">No HSN rows yet: no GSTR-1 of this year is marked filed in Kartaa.</p>
       ) : (
         <div className="tablewrap" tabIndex={0} role="region" aria-labelledby="ar-hsn">
-          <table className="ltable">
+          <table className="rowcards ltable">
             <thead>
               <tr>
                 <th scope="col">HSN</th>
@@ -298,15 +298,15 @@ function Worksheet({ businessId, y }: { businessId: string; y: YearDetail }) {
             <tbody>
               {w.hsn.map((h) => (
                 <tr key={`${h.hsn}|${h.uqc}|${h.rate}`}>
-                  <th scope="row" className="num">{h.hsn}</th>
-                  <td>{h.uqc}</td>
-                  <td className="r num">{formatRate(h.rate)}</td>
-                  <td className="r num">{h.quantity}</td>
-                  <td className="r num">{money(h.taxable_value)}</td>
-                  <td className="r num">{money(h.igst)}</td>
-                  <td className="r num">{money(h.cgst)}</td>
-                  <td className="r num">{money(h.sgst)}</td>
-                  <td className="r num">{money(h.cess)}</td>
+                  <th scope="row" data-label="HSN" className="num">{h.hsn}</th>
+                  <td data-label="Unit">{h.uqc}</td>
+                  <td data-label="Rate" className="r num">{formatRate(h.rate)}</td>
+                  <td data-label="Quantity" className="r num">{h.quantity}</td>
+                  <td data-label="Taxable value" className="r num">{money(h.taxable_value)}</td>
+                  <td data-label="IGST" className="r num">{money(h.igst)}</td>
+                  <td data-label="CGST" className="r num">{money(h.cgst)}</td>
+                  <td data-label="SGST" className="r num">{money(h.sgst)}</td>
+                  <td data-label="Cess" className="r num">{money(h.cess)}</td>
                 </tr>
               ))}
             </tbody>
