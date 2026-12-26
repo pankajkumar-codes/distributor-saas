@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { codeFor, noSeriousAxeFindings, signUp } from "./helpers";
+import { agreeToTerms, codeFor, noSeriousAxeFindings, signUp } from "./helpers";
 
 test("sign up with an emailed code and land on onboarding", async ({ page }, info) => {
   const email = `e2e-${info.project.name}-${Date.now()}@example.com`;
@@ -11,8 +11,9 @@ test("sign up with an emailed code and land on onboarding", async ({ page }, inf
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await noSeriousAxeFindings(page);
 
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
+  await agreeToTerms(page);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await noSeriousAxeFindings(page);
@@ -35,8 +36,9 @@ test("sign up with an emailed code and land on onboarding", async ({ page }, inf
 test("a reload on the code step asks for the password again", async ({ page }, info) => {
   const email = `e2e-reload-${info.project.name}-${Date.now()}@example.com`;
   await page.goto("/signup");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
+  await agreeToTerms(page);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
@@ -112,8 +114,9 @@ test("a code request that gets no answer shows an error and the button works aga
     await route.continue();
   });
   await page.goto("/signup");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
+  await agreeToTerms(page);
   const button = page.getByRole("button", { name: "Email me a code" });
   await button.click();
   await expect(button).toBeDisabled();
@@ -132,8 +135,9 @@ test("a code request the server fails shows an error and the button works again"
   const email = `e2e-fail-${info.project.name}-${Date.now()}@example.com`;
   await page.route("**/api/v1/auth/signup", (route) => route.fulfill({ status: 503, body: "" }));
   await page.goto("/signup");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
+  await agreeToTerms(page);
   const button = page.getByRole("button", { name: "Email me a code" });
   await button.click();
   await expect(page.getByText("Something went wrong on our side. Nothing was lost; try again.")).toBeVisible();

@@ -29,7 +29,7 @@ from platform_common.uow import Principal, unit_of_work
 
 from .. import codes
 from ..interface import session_key_from_claims
-from . import limits
+from . import consent, limits
 from .account_mail import send_account_mail
 from .came_from import CameFrom
 from .passwords import cached_policy, check_password
@@ -153,10 +153,16 @@ def _note_came_from(uow, came: CameFrom, request_id: str) -> None:
 
 
 def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date,
-           *, staff: bool = False, came_from: CameFrom | None = None) -> SignedUp:
-    """§5.2. Raises Invalid("password_weak"), RateLimited or CodeNotAccepted. `came_from` (customers only) is kept
-    for the team's Acquisition dashboard; it never changes the answer."""
+           *, staff: bool = False, terms_version: str | None = None, tips: bool = False,
+           came_from: CameFrom | None = None) -> SignedUp:
+    """§5.2. Raises Invalid("terms_required" or "password_weak"), RateLimited or CodeNotAccepted.
+
+    `terms_version` and `tips` are the two boxes on the sign-up page (#833). A company account has neither box: it is
+    not a customer, and it never gets tips and offers. `came_from` (customers only) is kept for the team's Acquisition
+    dashboard; it never changes the answer."""
     email = normalise(email)
+    if not staff:
+        terms_version = consent.check_terms(terms_version)  # before the code, so it spends no try
     check_password(password, cached_policy(today, request_id))  # before the code, so a weak password spends no try (RM3-6)
     lim = limits.read(("auth.code_checks_per_ip_per_hour", "auth.session_max_days"), today, request_id)
     rate.hit(rate.bucket("code_check:ip", ip), lim["auth.code_checks_per_ip_per_hour"], HOUR)
@@ -197,11 +203,13 @@ def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: 
         uow.become_user(user_id, sub)
         open_session(uow, user_id, key, claims["auth_time"], lim["auth.session_max_days"])
         audit.record(uow, "auth.signup", "user", user_id, user_level=True)
-        if staff:
+        if not staff:
+            consent.record_signup(uow, terms_version, tips)
+            if came_from is not None:
+                _note_came_from(uow, came_from, request_id)
+        else:
             role = uow.tx.execute(text("select identity.auth_staff_join(:i)"), {"i": user_id}).scalar()
             if role is None:  # cancelled or expired this moment: nothing above is kept
                 raise CodeNotAccepted()
             audit.record(uow, "staff.joined", "user", user_id, data={"role": role}, user_level=True)
-        elif came_from is not None:
-            _note_came_from(uow, came_from, request_id)
     return SignedUp(user_id, email, tokens.access_token, tokens.refresh_token, tokens.expires_in)

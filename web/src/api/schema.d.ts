@@ -3790,6 +3790,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Tips
+         * @description Tips and offers by email on or off for the caller (#833). 403 for a company account.
+         */
+        put: operations["set_tips_api_v1_me_tips_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/totp": {
         parameters: {
             query?: never;
@@ -7357,6 +7377,11 @@ export interface components {
             is_support: boolean;
             /** Name */
             name: string | null;
+            /**
+             * Tips
+             * @default false
+             */
+            tips: boolean;
             /** Totp Enabled */
             totp_enabled: boolean;
             /** Totp Nudge Dismissed At */
@@ -10288,6 +10313,11 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
+        /** TipsBody */
+        TipsBody: {
+            /** On */
+            on: boolean;
+        };
         /** TotalsOut */
         TotalsOut: {
             gap: components["schemas"]["Heads"];
@@ -10452,6 +10482,10 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Terms Version */
+            terms_version?: string | null;
+            /** Tips */
+            tips?: boolean | null;
         };
         /** Warning */
         Warning: {
@@ -18456,6 +18490,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    set_tips_api_v1_me_tips_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This account can't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

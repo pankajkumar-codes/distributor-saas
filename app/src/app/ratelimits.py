@@ -174,6 +174,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/me/totp"): "write",
     ("POST", "/api/v1/me/totp-nudge/dismiss"): "write",
     ("PUT", "/api/v1/me/due-reminders"): "write",
+    ("PUT", "/api/v1/me/tips"): "write",
     # write: the internal team answering support requests (issue #812)
     ("POST", "/api/v1/support/requests/{request_id}/messages"): "write",
     ("POST", "/api/v1/support/requests/{request_id}/status"): "write",

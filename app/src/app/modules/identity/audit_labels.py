@@ -21,6 +21,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "auth.totp_nudge_dismissed": ("Chose not to turn on two-step sign-in for now", "team_settings"),
     "auth.due_reminders_on": ("Turned on GST due-date reminder emails", "team_settings"),
     "auth.due_reminders_off": ("Turned off GST due-date reminder emails", "team_settings"),
+    "auth.tips_on": ("Agreed to tips and offers by email", "team_settings"),
+    "auth.tips_off": ("Turned off tips and offers by email", "team_settings"),
     "auth.totp_removed_by_support": ("Support turned off two-step sign-in", "support"),
     "auth.signout_all": ("Signed out everywhere", "team_settings"),
     "auth.login_deleted": ("Deleted their login", "team_settings"),

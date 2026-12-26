@@ -25,7 +25,7 @@ from . import demo_hint
 from .api_auth import clear_refresh_cookie, cookie_site, error_responses
 from .interface import create_business, list_my_businesses
 from .providers import auth_provider, mailer
-from .service import account, delete_login, sessions, totp
+from .service import account, consent, delete_login, sessions, totp
 
 router = APIRouter(tags=["me"])
 
@@ -104,6 +104,8 @@ class MeUser(BaseModel):
     totp_nudge_dismissed_at: datetime | None = None
     # Due-date reminder emails for the businesses this person owns (#622); on unless they turned them off.
     due_reminders: bool = True
+    # Tips and offers by email (#833): off unless the person agreed, at sign-up or in Settings.
+    tips: bool = False
 
 
 class MeMembership(MyBusiness):
@@ -136,6 +138,10 @@ class DueRemindersBody(BaseModel):
     on: bool
 
 
+class TipsBody(BaseModel):
+    on: bool
+
+
 class TotpSecretOut(BaseModel):
     secret: str  # for the QR code only; never logged or stored by us
 
@@ -157,6 +163,7 @@ def _me_out(me: account.Me) -> MeOut:
         user=MeUser(
             id=str(me.user_id), email=me.email, name=me.name, totp_enabled=me.totp_enabled, is_support=me.is_support,
             totp_nudge_dismissed_at=me.totp_nudge_dismissed_at, due_reminders=me.due_reminders,
+            tips=me.tips,
         ),
         memberships=[
             MeMembership(
@@ -197,6 +204,12 @@ def set_due_reminders(body: DueRemindersBody, uow: MeUoW) -> None:
     """Due-date reminder emails on or off for the caller, for every business they own (#622). Kept even while the
     reminders themselves are switched off, so the choice holds when they are switched on."""
     account.set_due_reminders(uow, body.on)
+
+
+@router.put("/me/tips", status_code=204, responses=error_responses(403))
+def set_tips(body: TipsBody, uow: MeUoW) -> None:
+    """Tips and offers by email on or off for the caller (#833). 403 for a company account."""
+    consent.set_tips(uow, body.on)
 
 
 @router.post("/me/password", status_code=204, responses=error_responses(401, 422, 429))

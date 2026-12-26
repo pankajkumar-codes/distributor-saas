@@ -62,9 +62,12 @@ describe("the legal pages (#718)", () => {
 
   it("links to both pages from sign-up and from the foot of the signed-out screens", async () => {
     open("/signup");
-    expect(await screen.findByText(/By creating an account you agree to our/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy");
+    // In a new tab, so what is typed on the form stays (#833).
+    for (const [name, href] of [["Terms of use", "/terms"], ["Privacy policy", "/privacy"]]) {
+      const link = await screen.findByRole("link", { name });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+    }
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
   });
