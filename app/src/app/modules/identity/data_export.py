@@ -56,4 +56,25 @@ def export_tables(uow: UnitOfWork) -> list[Table]:
         (f"{r.at.astimezone(IST):%Y-%m-%d %H:%M:%S}", actor_of(r)[1], audit_labels.label(r.action), _detail(r))
         for r in found
     ])
-    return [team_table, audit]
+    support = uow.tx.execute(text(_SUPPORT), {"b": b}).all()  # issue #812
+    support_table = Table("support", "requests",
+                          ("request_id", "raised_at", "category", "subject", "status", "written_by", "written_at",
+                           "message"),
+                          [(str(r.id), f"{r.created_at.astimezone(IST):%Y-%m-%d %H:%M:%S}", r.category_label,
+                            r.subject, r.status, "Kartaa support" if r.author == "staff" else _member(r.email),
+                            f"{r.written_at.astimezone(IST):%Y-%m-%d %H:%M:%S}", r.body) for r in support])
+    return [team_table, audit, support_table]
+
+
+def _member(email: str | None) -> str:
+    # a deleted login keeps a placeholder address (auth_delete_my_login), never shown as if it were real
+    return "a former member" if not email or email.endswith("@deleted.invalid") else email
+
+
+# Every request of the business with each message on its own row, oldest first (issue #812).
+_SUPPORT = (
+    "select q.id, q.created_at, q.category_label, q.subject, q.status, m.author, u.email, m.created_at as written_at,"
+    " m.body from identity.support_requests q join identity.support_request_messages m on m.request_id = q.id"
+    " left join identity.users u on u.id = m.author_user_id"
+    " where q.business_id = :b order by q.created_at, q.id, m.created_at, m.id"
+)

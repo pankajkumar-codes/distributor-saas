@@ -157,6 +157,9 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/stock-movements/{{movement_id}}/reversals"): "write",
     ("POST", f"{P}/support-grants"): "write",
     ("POST", f"{P}/support-grants/{{grant_id}}/revoke"): "write",
+    ("POST", f"{P}/support/requests"): "write",  # issue #812; plus 10 a day per person in the service
+    ("POST", f"{P}/support/requests/{{request_id}}/close"): "write",
+    ("POST", f"{P}/support/requests/{{request_id}}/messages"): "write",
     ("PUT", f"{P}/turnover-bands/{{fy}}"): "write",
     ("PATCH", f"{P}/upload-bundles/{{bundle_id}}/files/{{n}}"): "write",
     ("POST", f"{P}/uploads/none-this-month"): "write",
@@ -171,6 +174,9 @@ LIMITS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/me/totp"): "write",
     ("POST", "/api/v1/me/totp-nudge/dismiss"): "write",
     ("PUT", "/api/v1/me/due-reminders"): "write",
+    # write: the internal team answering support requests (issue #812)
+    ("POST", "/api/v1/support/requests/{request_id}/messages"): "write",
+    ("POST", "/api/v1/support/requests/{request_id}/status"): "write",
 }
 
 OWN = "has its own limits per email and IP address (refdata auth.*), counted before anyone is signed in"
