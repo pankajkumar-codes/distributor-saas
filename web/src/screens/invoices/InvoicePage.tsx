@@ -40,6 +40,7 @@ import { PreviewPanel } from "./PreviewPanel";
 import { usePreview } from "./usePreview";
 import { useFormKey } from "../../kit/formKey";
 import { useSingleFlight } from "../../kit/singleFlight";
+import { InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { NoAccess } from "../../kit/NoAccess";
 import { useDebounced } from "../../kit/useDebounced";
 import { usePracticeMode } from "../../kit/useNumbering";
@@ -293,6 +294,7 @@ export function InvoicePage() {
       ),
   });
 
+  const off = useInvoicingOff(businessId);
   if (businesses.isPending)
     return (
       <main className="page" aria-busy="true">
@@ -302,6 +304,17 @@ export function InvoicePage() {
   if (!business) return <NotFound />;
   if (!canCreateDocuments(business.role))
     return <NoAccess businessId={businessId} />;
+  if (off) {
+    return (
+      <>
+        <TopBar title={business.display_name} gstin={business.gstin} />
+        <main className="page">
+          <h1>{draftId ? "Draft invoice" : "New invoice"}</h1>
+          <InvoicingOffNotice businessId={businessId} doing={draftId ? "finish this draft" : "create invoices"} />
+        </main>
+      </>
+    );
+  }
   if (loaded.error?.status === 404) return <NotFound />;
   if (loaded.error)
     return (

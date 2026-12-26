@@ -26,7 +26,7 @@ const go = (path: string) => {
 };
 const me = (over: object) =>
   server.reply("/api/v1/me", ok({ user: { id: "u-1", email: "a@b.in", is_support: false, totp_enabled: false, ...over }, memberships: [] }));
-const profile = (over: object) => server.reply(`GET ${B}/profile`, ok({ business_id: "b-1", version: 4, round_off_total: false, stock_tracking: false, stock_since: null, ...over }));
+const profile = (over: object) => server.reply(`GET ${B}/profile`, ok({ business_id: "b-1", version: 4, round_off_total: false, stock_tracking: false, stock_since: null, invoicing_enabled: true, ...over }));
 const press = async (name: string) => {
   fireEvent.click(await screen.findByRole("button", { name }));
 };
@@ -45,6 +45,15 @@ const saveAfter = (label: string) => async () => {
 const CASES: Case[] = [
   { name: "round off on", path: "settings/round-off", ready: () => profile({}), ask: saveAfter("Round to the nearest rupee"), title: "Round invoice totals to the nearest rupee?", says: /from now on will be rounded/ },
   { name: "round off off", path: "settings/round-off", ready: () => profile({ round_off_total: true }), ask: saveAfter("Keep exact paise"), title: "Stop rounding invoice totals?", says: /from now on won't be rounded/ },
+  { name: "invoicing off", path: "settings/invoicing", ready: () => profile({}), ask: saveAfter("Don't make invoices in Kartaa"), title: "Turn off invoicing?", says: /still count in this month's GST/ },
+  {
+    name: "invoicing off with drafts", path: "settings/invoicing", title: "Turn off invoicing?", says: /You have 2 unfinished now/, ask: saveAfter("Don't make invoices in Kartaa"),
+    ready: () => {
+      profile({});
+      server.reply(`GET ${B}/drafts`, ok({ items: [{ id: "x-1" }, { id: "x-2" }], has_more: false, next_cursor: null }));
+    },
+  },
+  { name: "invoicing on", path: "settings/invoicing", ready: () => profile({ invoicing_enabled: false }), ask: saveAfter("Make invoices in Kartaa"), title: "Turn on invoicing?", says: /numbers carry on from where they stopped/ },
   { name: "stock on", path: "settings/stock", ready: () => profile({}), ask: saveAfter("Track stock"), title: "Turn on stock?", says: /opening stock/ },
   { name: "stock off", path: "settings/stock", ready: () => profile({ stock_tracking: true, stock_since: "2026-12-01T08:00:00Z" }), ask: saveAfter("Don't track stock"), title: "Turn off stock?", says: /the count starts afresh/ },
   { name: "reminders on", path: "settings/reminders", ready: () => me({ due_reminders: false }), ask: () => press("Turn on reminder emails"), title: "Turn on reminder emails?", says: /3 days before/ },
@@ -112,6 +121,19 @@ describe("the pop-up before an on/off setting changes", () => {
     }
     expect(screen.getByRole("radio", { name: "Round to the nearest rupee" })).toBeChecked(); // the choice waits for them
     expect(server.sent.some((s) => s.method === "PATCH")).toBe(false);
+  });
+
+  it("keeps Tab inside the pop-up, both ways round", async () => {
+    profile({});
+    go("settings/round-off");
+    await saveAfter("Round to the nearest rupee")();
+    const box = screen.getByRole("dialog");
+    const buttons = within(box).getAllByRole("button");
+    buttons.at(-1)!.focus();
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(buttons[0]).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(buttons.at(-1)).toHaveFocus();
   });
 
   it("changes the UPI ID without asking: the QR code was on and stays on", async () => {

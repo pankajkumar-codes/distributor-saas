@@ -13,6 +13,7 @@ const choose = async (page: Page, radio: string) => {
 };
 const ASK: [path: string, ask: (page: Page) => Promise<void>, title: string][] = [
   ["settings/round-off", (p) => choose(p, "Round to the nearest rupee"), "Round invoice totals to the nearest rupee?"],
+  ["settings/invoicing", (p) => choose(p, "Don't make invoices in Kartaa"), "Turn off invoicing?"],
   ["settings/stock", (p) => choose(p, "Track stock"), "Turn on stock?"],
   ["settings/reminders", (p) => button(p, "Turn off reminder emails").click(), "Turn off reminder emails?"],
   ["settings/security", (p) => button(p, "Turn on two-step sign-in").click(), "Turn on two-step sign-in?"],

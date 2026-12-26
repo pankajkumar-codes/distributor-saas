@@ -10,6 +10,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { useFormKey } from "../../kit/formKey";
+import { InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
@@ -58,9 +59,21 @@ export function AdjustPage() {
     key.reset();
     navigate(`/b/${businessId}/documents/${note.id}`);
   });
+  const off = useInvoicingOff(businessId);
   if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!business) return <NotFound />;
   if (!allowed) return <NoAccess businessId={businessId} />;
+  if (off) {
+    return (
+      <>
+        <TopBar title={business.display_name} gstin={business.gstin} />
+        <main className="page">
+          <h1>Adjust invoice</h1>
+          <InvoicingOffNotice businessId={businessId} doing="adjust an invoice" />
+        </main>
+      </>
+    );
+  }
   if (doc.error?.status === 404 || credit.error?.status === 404) return <NotFound />;
   const byQty = reason === "goods_returned";
   const s = credit.data;

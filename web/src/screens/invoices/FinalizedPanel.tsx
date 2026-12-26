@@ -6,6 +6,7 @@ import { errorText } from "../../api/errors";
 import { formatDate } from "../../format/dates";
 import { formatRupees, formatSigned } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { InvoicingLink, InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { PaymentsPanel } from "../payments/PaymentsPanel";
@@ -47,6 +48,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
   payments?: { business: string; mayRecord: boolean }; // #599: set only while payments are switched on
 }) {
   const queryClient = useQueryClient();
+  const off = useInvoicingOff(businessId); // #814: Adjust and New invoice stay, greyed out
   const ask = useDocumentPdfRequest(businessId, doc.id, () => undefined); // the download reads the document itself
   const once = useSingleFlight();
   const [busy, setBusy] = useState(false);
@@ -103,13 +105,13 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
         <div className="row">
           <Link to={`/b/${businessId}/documents`}>Issued invoices</Link>
           {!mayAdjust ? null : isNote || cancelled ? (
-            <Link className="btn btn-secondary" to={`/b/${businessId}/invoices/new`}>
+            <InvoicingLink businessId={businessId} className="btn btn-secondary" to={`/b/${businessId}/invoices/new`}>
               New invoice
-            </Link>
+            </InvoicingLink>
           ) : (
-            <Link className="btn btn-secondary" to={`/b/${businessId}/documents/${doc.id}/adjust`}>
+            <InvoicingLink businessId={businessId} className="btn btn-secondary" to={`/b/${businessId}/documents/${doc.id}/adjust`} doing="adjust an invoice">
               Adjust invoice
-            </Link>
+            </InvoicingLink>
           )}
           {mayShare && (
             <Button type="button" variant="secondary" disabled={working} onClick={() => setSharing(true)}>
@@ -121,6 +123,7 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
           </Button>
         </div>
       </div>
+      {mayAdjust && off && <InvoicingOffNotice businessId={businessId} doing="adjust this invoice or create new ones" />}
       {sharing && (
         <ShareDialog
           doc={{ kind: doc.kind, doc_number: doc.doc_number, doc_date: doc.doc_date, doc_total: doc.doc_total, buyer: doc.buyer?.name ?? doc.counterparty_name, business: businessName }}

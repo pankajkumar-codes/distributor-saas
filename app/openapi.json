@@ -10145,6 +10145,10 @@
       },
       "NumberingOut": {
         "properties": {
+          "invoicing": {
+            "title": "Invoicing",
+            "type": "boolean"
+          },
           "live": {
             "title": "Live",
             "type": "boolean"
@@ -10179,7 +10183,8 @@
           "max_length",
           "max_prefix_length",
           "live",
-          "live_available"
+          "live_available",
+          "invoicing"
         ],
         "title": "NumberingOut",
         "type": "object"
@@ -13679,6 +13684,10 @@
             ],
             "title": "Einvoice History"
           },
+          "invoicing_enabled": {
+            "title": "Invoicing Enabled",
+            "type": "boolean"
+          },
           "legal_name": {
             "anyOf": [
               {
@@ -13764,6 +13773,7 @@
           "turnover_band",
           "previous_turnover_band",
           "ready_for_documents",
+          "invoicing_enabled",
           "round_off_total",
           "stock_tracking",
           "stock_since",
@@ -13840,6 +13850,17 @@
               }
             ],
             "title": "Einvoice History"
+          },
+          "invoicing_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoicing Enabled"
           },
           "legal_name": {
             "anyOf": [

@@ -35,7 +35,7 @@ from platform_common.ids import uuid7
 from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
-from . import drafts, payments
+from . import drafts, invoicing, payments
 from .compute import Computation, Issue
 
 # The numbering scopes refdata `sales.numbering_scope` may name (D-010). L4-2's first one: a series per GSTIN,
@@ -201,6 +201,7 @@ def finalize(uow: UnitOfWork, draft_id: uuid.UUID, if_match: int | None, today: 
         if done is not None:
             return done
         raise
+    invoicing.require(uow)
     drafts.check_version(d, if_match)
     if d["kind"] != "invoice":
         raise Invalid("kind_unsupported", "Only invoices can be finalized for now", field="kind")

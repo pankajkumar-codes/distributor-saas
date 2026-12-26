@@ -44,6 +44,48 @@ export const roundOffText = (on: boolean): ChangeText =>
         confirm: "Yes, stop rounding",
       };
 
+/** `drafts` says how many are unfinished, such as "3" or "more than 100"; empty when there are none or it isn't known. */
+export const invoicingText = (on: boolean, drafts = ""): ChangeText =>
+  on
+    ? {
+        title: "Turn on invoicing?",
+        parts: [
+          {
+            heading: GET,
+            points: [
+              "You can create invoices, credit notes and debit notes, and adjust or cancel invoices.",
+              "Invoices with live numbers go into your GST returns. Practice invoices don't.",
+            ],
+          },
+          {
+            heading: STAYS,
+            points: ["Your invoice settings are as you left them, and your invoice numbers carry on from where they stopped."],
+          },
+        ],
+        confirm: "Yes, turn on invoicing",
+      }
+    : {
+        title: "Turn off invoicing?",
+        parts: [
+          {
+            heading: LOSE,
+            points: [
+              "You can no longer create invoices, credit notes or debit notes, or adjust or cancel an invoice.",
+              drafts ? `Drafts are kept, but you can't finish them. You have ${drafts} unfinished now.` : "Drafts are kept, but you can't finish them.",
+            ],
+          },
+          {
+            heading: STAYS,
+            points: [
+              "Invoices already issued stay. You can open and download them, and record payments.",
+              "They still count in this month's GST and in your other returns.",
+            ],
+          },
+        ],
+        warning: "If an issued invoice needs correcting, do that before you turn invoicing off.",
+        confirm: "Yes, turn off invoicing",
+      };
+
 export const stockText = (on: boolean): ChangeText =>
   on
     ? {
