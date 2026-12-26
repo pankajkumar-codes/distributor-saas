@@ -59,6 +59,7 @@ import { LogoPage } from "./screens/settings/LogoPage";
 import { InvoicingSettingPage } from "./screens/settings/InvoicingSettingPage";
 import { RoundOffPage } from "./screens/settings/RoundOffPage";
 import { RemindersPage } from "./screens/settings/RemindersPage";
+import { TipsPage } from "./screens/settings/TipsPage";
 import { SecurityPage } from "./screens/settings/SecurityPage";
 import { MarketplacesPage } from "./screens/settings/MarketplacesPage";
 import { SupportPage } from "./screens/settings/SupportPage";
@@ -139,6 +140,7 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/settings/audit", element: <PageTitle title="Audit log"><RequireAuth><AuditPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/team", element: <PageTitle title="Your team"><RequireAuth><TeamPage /></RequireAuth></PageTitle> },
   { path: "/invite/:token", element: <PageTitle title="Accept your invitation"><AcceptInvitePage /></PageTitle> },
+  { path: "/b/:businessId/settings/tips", element: <PageTitle title="Tips and offers"><RequireAuth><TipsPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/reminders", element: <PageTitle title="Email reminders"><RequireAuth><RemindersPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/security", element: <PageTitle title="Two-step sign-in"><RequireAuth><SecurityPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/settings/delete-login", element: <PageTitle title="Delete my login"><RequireAuth><DeleteLoginPage /></RequireAuth></PageTitle> },

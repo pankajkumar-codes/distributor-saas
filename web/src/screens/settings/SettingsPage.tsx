@@ -219,6 +219,7 @@ export function SettingsPage() {
       links: [
         [member, "security", "Two-step sign-in"],
         [member && Boolean(features.due_reminders) && REMINDER_ROLES.has(business.role), "reminders", "Email reminders"],
+        [member, "tips", "Tips and offers"],
         [member && Boolean(features.data_export) && DATA_EXPORTERS.has(business.role), "data", "Your data"],
       ],
     },

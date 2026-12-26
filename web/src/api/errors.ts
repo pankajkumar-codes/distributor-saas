@@ -82,6 +82,7 @@ const BY_CODE: Record<string, string> = {
   // Invoicing (R2)
   invoice_plan_required: "You have used your free invoices. Choose the invoicing plan to keep creating invoices.",
   code_not_accepted: "That code didn't work. Check it, or send a new code.",
+  terms_required: "Go back and agree to the Terms of use and Privacy policy to create your account.",
   email_invalid: "Enter a valid email address, like name@business.in.",
   password_weak: "Choose a stronger password.",
   signin_not_accepted: "The email or password is wrong.",
