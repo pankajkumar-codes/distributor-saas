@@ -20,7 +20,7 @@ type Device = components["schemas"]["DeviceCount"]["channel"];
 type SupportMetrics = components["schemas"]["SupportMetrics"];
 type Area = import("./staff").Area;
 
-/** The team metrics dashboards (D-194). Filters live in the address, so a view can be shared with a teammate. */
+/** The team metrics dashboards (D-196). Filters live in the address, so a view can be shared with a teammate. */
 export function MetricsPage() {
   return <StaffPage area={["numbers", "support"]}>{(me) => <Dashboards areas={me.areas} />}</StaffPage>;
 }

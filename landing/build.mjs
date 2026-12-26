@@ -143,7 +143,7 @@ if (process.argv.includes("--check")) {
     problems.push('a script other than <script src="site.js" defer></script> (only our own same-origin file may load)');
   if (/\beval\s*\(|new Function\b|innerHTML|document\.write|XMLHttpRequest|sendBeacon|document\.cookie|localStorage|sessionStorage|setAttribute\(\s*["']style/.test(js))
     problems.push("site.js doing more than moving the page (no storage, cookies, eval or injected markup)");
-  // D-194: its one network call is the cookie-free visit count, to our own API, and nothing else.
+  // D-196: its one network call is the cookie-free visit count, to our own API, and nothing else.
   const calls = [...js.matchAll(/\bfetch\s*\(([^,]*),\s*\{([^}]*)/g)];
   if (calls.length !== (/\bfetch\s*\(/.test(js) ? js.match(/\bfetch\s*\(/g).length : 0) || calls.length > 1 ||
       calls.some((c) => !c[1].includes('"/api/v1/auth/visit"') || !/credentials:\s*"omit"/.test(c[2])))

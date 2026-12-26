@@ -1,5 +1,5 @@
 /**
- * One visit to a public page, for the team's visit counts (D-194). The server keeps only the date, the page, the
+ * One visit to a public page, for the team's visit counts (D-196). The server keeps only the date, the page, the
  * sending site's host name and phone or computer; no cookie is sent (`credentials: "omit"`) and nothing is stored in
  * the browser. text/plain keeps it a simple request with no CORS preflight; the answer is ignored and a failure is
  * silent. Not sent on the team site, which has no public pages to count.

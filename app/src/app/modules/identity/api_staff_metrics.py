@@ -1,4 +1,4 @@
-"""/api/v1/staff/metrics (D-194): the team's metrics dashboards. Counts for a date range, compared with the period
+"""/api/v1/staff/metrics (D-196): the team's metrics dashboards. Counts for a date range, compared with the period
 before it, and the list of businesses behind any number.
 
 Both routes need a role that covers customer numbers (owner, marketing, product). Business names are shown to all of

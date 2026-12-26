@@ -176,7 +176,7 @@ app.include_router(identity_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(auth_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(me_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(staff_router, prefix=API_PREFIX, dependencies=THROTTLE)  # the company's own area (D-187)
-app.include_router(staff_metrics_router, prefix=API_PREFIX, dependencies=THROTTLE)  # team metrics dashboards (D-194)
+app.include_router(staff_metrics_router, prefix=API_PREFIX, dependencies=THROTTLE)  # team metrics dashboards (D-196)
 app.include_router(support_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(support_requests_router, prefix=API_PREFIX, dependencies=THROTTLE)  # issue #812
 app.include_router(grants_router, prefix=API_PREFIX, dependencies=THROTTLE)

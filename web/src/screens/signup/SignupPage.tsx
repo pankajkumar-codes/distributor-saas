@@ -23,7 +23,7 @@ export function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const step2 = codeState(location.state);
-  useEffect(() => sendVisit("/signup"), []); // one count per page load, for the team's visit numbers (D-194)
+  useEffect(() => sendVisit("/signup"), []); // one count per page load, for the team's visit numbers (D-196)
   // #624: keeps ?start=marketplace through both steps, and the campaign tags for the sign-up's "came from"
   const here = keepCameFrom(withStart("/signup", location.search), location.search);
 

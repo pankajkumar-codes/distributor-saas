@@ -1,4 +1,4 @@
--- The team metrics dashboards (D-194): one row per customer and business they own (or per customer with no business),
+-- The team metrics dashboards (D-196): one row per customer and business they own (or per customer with no business),
 -- with what the dashboards count for the dates asked. The API filters and counts them (service/metrics.py); the page
 -- never gets this function's rows, only counts and, after a click, a list of businesses.
 --

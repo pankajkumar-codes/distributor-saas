@@ -1,4 +1,4 @@
-"""The team metrics dashboards (D-194): counts, comparisons and customer lists from identity.auth_metrics_rows.
+"""The team metrics dashboards (D-196): counts, comparisons and customer lists from identity.auth_metrics_rows.
 
 The database function returns one row per customer and business they own, for one date range, and only to a role
 that covers customer numbers. Everything here is plain counting over those rows, so the filters and the lists behind

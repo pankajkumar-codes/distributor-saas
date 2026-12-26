@@ -1,4 +1,4 @@
--- The team metrics dashboards (D-194) count what customers do from the activity log: which day, which business,
+-- The team metrics dashboards (D-196) count what customers do from the activity log: which day, which business,
 -- which kind of action. Only these columns, never the data, target or reason. Readable by identity_auth only while
 -- the bound caller is a company account whose role covers customer numbers.
 grant usage on schema platform to identity_auth;

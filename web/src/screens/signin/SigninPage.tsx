@@ -28,7 +28,7 @@ export type SigninReply = SignedIn | SessionActive | components["schemas"]["Totp
  */
 export function SigninPage() {
   const navigate = useNavigate();
-  useEffect(() => sendVisit("/signin"), []); // one count per page load, for the team's visit numbers (D-194)
+  useEffect(() => sendVisit("/signin"), []); // one count per page load, for the team's visit numbers (D-196)
   const [params] = useSearchParams();
   const passwordReset = Boolean((useLocation().state as { passwordReset?: unknown } | null)?.passwordReset);
   const notice = useSyncExternalStore(onSignOutNotice, signOutNotice);

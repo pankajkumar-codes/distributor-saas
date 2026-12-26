@@ -1,4 +1,4 @@
-"""The team metrics dashboards (D-194): GET /staff/metrics and /staff/metrics/list on PostgreSQL as app_rw.
+"""The team metrics dashboards (D-196): GET /staff/metrics and /staff/metrics/list on PostgreSQL as app_rw.
 
 Counts and lists for roles that cover customer numbers; business names for all of them, owners' emails only for roles
 that cover email lists, and opening such a list is audited. Skipped unless PG_ADMIN_URL points at a disposable server.

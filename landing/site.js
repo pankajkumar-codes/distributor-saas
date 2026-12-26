@@ -3,7 +3,7 @@
 // browsers offer to install Kartaa from this page too; the worker stores no business data. It also passes the
 // campaign tags of the link that brought the visitor here (utm_source, utm_medium, utm_campaign) and the site that
 // sent them (ref, its host name only) on to the Sign up links, so the sign-up can say where it came from
-// (web/src/auth/cameFrom.ts). Its one network call counts the visit for the team's visit numbers (D-194): the page,
+// (web/src/auth/cameFrom.ts). Its one network call counts the visit for the team's visit numbers (D-196): the page,
 // the sending site's host name and nothing else, sent without cookies; the server adds the date and phone or computer.
 // No storage, no cookies. Without it the page still reads in full: all
 // three demo panels show one under the other, and the CSS-only pause still stops the animations.
@@ -87,7 +87,7 @@
     });
   }
 
-  // One count per page load (D-194). On www.<domain> the API is api.<domain>; elsewhere (the demo) it is this host.
+  // One count per page load (D-196). On www.<domain> the API is api.<domain>; elsewhere (the demo) it is this host.
   try {
     var api = /^www\./.test(location.hostname) ? location.protocol + "//api." + location.hostname.slice(4) : "";
     fetch(api + "/api/v1/auth/visit", {

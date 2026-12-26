@@ -1,4 +1,4 @@
-"""Public-site visit counts for the team's Acquisition dashboard (D-194).
+"""Public-site visit counts for the team's Acquisition dashboard (D-196).
 
 One count per page load of a public page: the landing page (landing/site.js) and the app's sign-in and sign-up pages
 (web/src/auth/visit.ts) call POST /api/v1/auth/visit. Kept: the India date, the page (fixed list), the sending site's
