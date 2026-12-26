@@ -126,15 +126,15 @@ def request_code(
         )
         send_after_commit(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
         if not staff:
-            _count_step(uow, "code_sent", request_id)
+            _count_step(uow, "code_sent", today, request_id)
     return terms
 
 
-def _count_step(uow, step: str, request_id: str) -> None:
+def _count_step(uow, step: str, day: date, request_id: str) -> None:
     """A daily count for the team's sign-up funnel, in a savepoint: a failure is logged and never stops the sign-up."""
     try:
         with uow.tx.begin_nested():
-            uow.tx.execute(text("select identity.auth_count_signup_step(:s)"), {"s": step})
+            uow.tx.execute(text("select identity.auth_count_signup_step(:s, :d)"), {"s": step, "d": day})
     except Exception:  # statistics only
         log.exception("count_signup_step failed", extra={"request_id": request_id})
 

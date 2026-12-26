@@ -5,7 +5,7 @@
 --   came by (utm_source, utm_medium, utm_campaign), the web address of the site that sent them (its host name only,
 --   never the full address), and which "Start with" card they picked. Each value is a short tag, checked below; no
 --   IP, no User-Agent, nothing typed by the person.
--- identity.usage_days: one row per customer login and day (India time) they opened Kartaa in the foreground, beside
+-- identity.usage_days: one row per customer login and India date (from the API's clock) they opened Kartaa in the foreground, beside
 --   the monthly row of 202612260900. Nothing finer: no time, no count, no device.
 -- identity.signup_steps: a count per day and step, with no person in it. 'code_sent' is counted when a sign-up code
 --   goes to a new email; 'page_opened' is reserved for the public-site visit counts that come in their own change.
@@ -56,15 +56,17 @@ grant select, insert, update on identity.signup_steps to identity_auth;
 grant create on schema identity to identity_auth;
 set role identity_auth;
 
--- 202612260900's function, now also noting the day. Same checks: the session's own user only, a live session only.
-create or replace function identity.auth_note_usage(
-    p_key_kind text, p_key_value text, p_sub text, p_channel text, p_os text
+-- 202612260900's identity.auth_note_usage, with the day added: the same checks (the session's own user only, a live
+-- session only), the same monthly row, and the day row. `p_day` is the India date from the API's clock (Clock.today()),
+-- because SQL never decides a date here (LLD-0 §3.5). The API calls this one from now on; the five-argument function
+-- stays as it was, unused.
+create function identity.auth_note_usage(
+    p_key_kind text, p_key_value text, p_sub text, p_channel text, p_os text, p_day date
 ) returns void
 language plpgsql volatile security definer set search_path = pg_catalog, identity, pg_temp as $$
 declare
     me uuid;
     added int;
-    today date := (now() at time zone 'Asia/Kolkata')::date;
 begin
     select u.id into me
     from identity.users u
@@ -76,16 +78,16 @@ begin
         return;
     end if;
     insert into identity.usage_months (month, user_id, channel, os)
-    values (date_trunc('month', now())::date, me, p_channel, p_os)
+    values (date_trunc('month', p_day)::date, me, p_channel, p_os)
     on conflict do nothing;
     get diagnostics added = row_count;
     if added > 0 then
-        delete from identity.usage_months where month < (date_trunc('month', now()) - interval '24 months')::date;
+        delete from identity.usage_months where month < (date_trunc('month', p_day) - interval '24 months')::date;
     end if;
-    insert into identity.usage_days (day, user_id) values (today, me) on conflict do nothing;
+    insert into identity.usage_days (day, user_id) values (p_day, me) on conflict do nothing;
     get diagnostics added = row_count;
     if added > 0 then
-        delete from identity.usage_days where day < (date_trunc('month', today) - interval '24 months')::date;
+        delete from identity.usage_days where day < (date_trunc('month', p_day) - interval '24 months')::date;
     end if;
 end $$;
 
@@ -112,11 +114,11 @@ begin
     on conflict do nothing;
 end $$;
 
--- One more of this step today (India time). No person is named.
-create function identity.auth_count_signup_step(p_step text) returns void
+-- One more of this step on `p_day` (the API's India date). No person is named.
+create function identity.auth_count_signup_step(p_step text, p_day date) returns void
 language sql volatile security definer set search_path = pg_catalog, identity, pg_temp as $$
     insert into identity.signup_steps (day, step, n)
-    values ((now() at time zone 'Asia/Kolkata')::date, p_step, 1)
+    values (p_day, p_step, 1)
     on conflict (day, step) do update set n = identity.signup_steps.n + 1;
 $$;
 
@@ -134,6 +136,8 @@ reset role;
 revoke create on schema identity from identity_auth;
 
 revoke all on function identity.auth_note_signup_source(text, text, text, text, text) from public;
-revoke all on function identity.auth_count_signup_step(text) from public;
+revoke all on function identity.auth_note_usage(text, text, text, text, text, date) from public;
+revoke all on function identity.auth_count_signup_step(text, date) from public;
 grant execute on function identity.auth_note_signup_source(text, text, text, text, text) to app_rw;
-grant execute on function identity.auth_count_signup_step(text) to app_rw;
+grant execute on function identity.auth_note_usage(text, text, text, text, text, date) to app_rw;
+grant execute on function identity.auth_count_signup_step(text, date) to app_rw;

@@ -58,7 +58,7 @@ def days(admin):
             tuple(r)
             for r in c.execute(
                 text(
-                    "select u.email, d.day = (now() at time zone 'Asia/Kolkata')::date"
+                    "select u.email, d.day is not null"
                     " from identity.usage_days d join identity.users u on u.id = d.user_id"
                 )
             )
@@ -167,3 +167,24 @@ def test_a_failure_while_noting_the_source_never_fails_the_sign_up(env, monkeypa
     assert "note_signup_source failed" in caplog.text
     assert sources(admin) == []
     assert one(admin, "select count(*) from identity.users where email = 'asha@example.com'") == 1
+
+
+def test_the_day_and_month_come_from_the_api_clock_not_the_database(env, monkeypatch):
+    client, idp, mail, admin = env
+    from datetime import datetime, timedelta, timezone
+
+    from platform_common.clock import FrozenClock, get_clock
+
+    from app.api import app
+
+    # Half past midnight in India is still 31 December in UTC: the India date must win.
+    ist = timezone(timedelta(hours=5, minutes=30))
+    app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2027, 1, 1, 0, 30, tzinfo=ist))
+    try:
+        rt = join(client, mail, "asha@example.com", {})
+        assert refresh(client, rt).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_clock, None)
+    assert one(admin, "select day::text from identity.usage_days") == "2027-01-01"
+    assert one(admin, "select month::text from identity.usage_months") == "2027-01-01"
+    assert one(admin, "select day::text from identity.signup_steps") == "2027-01-01"
