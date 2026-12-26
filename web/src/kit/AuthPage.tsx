@@ -5,12 +5,13 @@ import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
 import { TEAM_SITE } from "../site";
 
-/** The four sign-up steps, as the side panel and the rail name them. */
+/** The five sign-up steps, as the side panel and the rail name them. */
 const STEPS = [
   ["Create your account", "Email and a password."],
   ["Confirm your email", "A 6-digit code we email you."],
   ["Add your business", "Your GSTIN and address."],
-  ["Say where you sell", "Your shop, marketplaces, or both."],
+  ["Say what you need", "GST returns, invoices, or both."],
+  ["Your turnover", "It decides which GST rules apply."],
 ] as const;
 
 function Tick() {
@@ -120,8 +121,8 @@ function FlowScene() {
 }
 
 /**
- * The narrow strip beside sign-up steps 3 and 4 and the signed-out Help page (Look C, #685): the mark, and with
- * `step` the four step dots. The wide panel would not leave those screens room to fit one laptop screen.
+ * The narrow strip beside sign-up steps 3 to 5 and the signed-out Help page (Look C, #685): the mark, and with
+ * `step` the step dots. The wide panel would not leave those screens room to fit one laptop screen.
  */
 export function StepRail({ step }: { step?: number }) {
   return (
@@ -149,7 +150,7 @@ export function StepRail({ step }: { step?: number }) {
 /**
  * The frame of every signed-out page (Look C, #685): a grid-paper side panel and the page's own content beside
  * it, with the India-only line, a Help link (#615) and the Privacy and Terms links (#718) under it. The side panel says "welcome" with a small flow
- * drawing (sign-in, reset, invitations), lists the four sign-up steps (`side="steps"` with `step`), or shrinks to
+ * drawing (sign-in, reset, invitations), lists the sign-up steps (`side="steps"` with `step`), or shrinks to
  * a rail (`side="rail"`). On a phone the brand and the welcome line sit above
  * the form, and the drawing and the facts under it (#803); the sign-up panel keeps only its brand row there. Links to "/" load the page afresh
  * (`reloadDocument`): the front page is a separate static site, and inside the app "/" only leads back to sign-in. `wide` is the 720px column.

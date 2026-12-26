@@ -202,7 +202,7 @@ fieldset.line { margin: 0.75rem 0; }
   .btn-block-phone { width: 100%; }
   .actions { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
 }
-.progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 14px; }
+.progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 14px; }
 .progress span { height: 5px; border-radius: 3px; background: var(--line); }
 .progress span.on { background: var(--accent); }
 input:-webkit-autofill, input:-webkit-autofill:focus {
@@ -816,6 +816,13 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
   .onboard .radios .opt .hint, .onboard .radios .opt .sub { display: none; }
   .onboard .radios > .hint { margin: 0 0 6px; }
   .onboard .actions { margin-top: 8px; }
+}
+/* "What do you need?" (#816): three equal cards, each with its line of explanation. */
+@media (min-width: 761px) {
+  .onboard .need .radios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
+  .onboard .need .radios > legend, .onboard .need .radios > .error { grid-column: 1 / -1; }
+  .onboard .need .radios .opt { display: flex; justify-content: flex-start; margin-right: 0; }
+  .onboard .need .radios .opt .sub { display: block; margin: -4px 12px 8px 42px; font-size: 12px; }
 }
 @media (max-width: 760px) { .grid3 { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 761px) {

@@ -353,7 +353,7 @@ describe("where you sell", () => {
     await ready();
     const save = screen.getByRole("button", { name: "Save where you sell" });
     expect(save).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Own sales invoices" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Invoices made elsewhere" }));
     fireEvent.click(save);
     fireEvent.click(screen.getByRole("button", { name: "Yes, save this" }));
     expect(await screen.findByText("Saved. Deadlines updated.")).toBeInTheDocument();
@@ -361,9 +361,20 @@ describe("where you sell", () => {
     expect(put?.body).toEqual({ amazon: true, flipkart: false, meesho: false, own_invoices: true });
   });
 
-  it("won't save with nothing ticked", async () => {
-    server.reply(CH, ch());
+  it("lets a business that makes its invoices here tick no place (#816)", async () => {
+    server.reply(CH, ch(), ch({ amazon: false }));
     await ready();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Amazon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save where you sell" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, save this" }));
+    await vi.waitFor(() => expect(server.sent.find((s) => s.path === CH && s.method === "PUT")?.body).toMatchObject({ amazon: false, own_invoices: false }));
+  });
+
+  it("won't save with nothing ticked while invoicing is off", async () => {
+    server.reply(CH, ch());
+    server.reply("/api/v1/b/b-1/numbering", { status: 200, body: { live: true, live_available: true, invoicing: false, scope: "gstin_kind_month", max_length: 16, max_prefix_length: 3, series: [] } });
+    await ready();
+    await screen.findByText(/At least one is needed while invoicing is off/);
     fireEvent.click(screen.getByRole("checkbox", { name: "Amazon" }));
     expect(screen.getByText("Pick at least one to continue.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save where you sell" })).toBeDisabled();

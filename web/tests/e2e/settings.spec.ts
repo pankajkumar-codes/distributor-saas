@@ -15,13 +15,17 @@ test("Business setup and its sub-pages fit one laptop screen", async ({ page }, 
   await page.getByLabel("PIN code").fill("411001");
   await test.step("Onboarding: your business and GST", () => fitsOneScreen(page));
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
-  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByRole("radio", { name: "Both", exact: true }).check();
   await page.getByRole("checkbox", { name: "Amazon" }).check();
   await page.getByRole("radio", { name: "Quarterly (QRMP)" }).check();
-  await test.step("Onboarding: how you sell and file", () => fitsOneScreen(page));
+  await test.step("Onboarding: how you will use Kartaa", () => fitsOneScreen(page));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("button", { name: "Finish and see my filing home" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
+  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await test.step("Onboarding: turnover and e-invoicing", () => fitsOneScreen(page));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Finish and go to Home" }).click();
   await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/home$/);
   const main = page.getByRole("main");
 
