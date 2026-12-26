@@ -61,7 +61,15 @@ test("A customer raises a support request from Help and follows it, at both size
   expect(overflow).toBeLessThanOrEqual(0);
 
   await page.getByRole("button", { name: "Mark as solved" }).click();
-  await expect(page.getByText("Solved", { exact: true })).toBeVisible();
+  // Solved (#844): a banner at the top with Reopen beside it; the message box greyed out until it is reopened
+  const banner = page.getByLabel("This request is solved");
+  await expect(banner).toBeVisible();
+  await expect(page.getByLabel("Reopen the request to write a message")).toBeDisabled();
+  await expect(page.getByText("Sent. We'll reply here and email you.")).toHaveCount(0);
+  await noSeriousAxeFindings(page);
+  await banner.getByRole("button", { name: "Reopen" }).click();
+  await expect(page.getByLabel("Add a message")).toBeFocused();
+  await expect(page.getByText("Waiting for Kartaa support")).toBeVisible();
   await page.getByRole("link", { name: "Your support requests" }).click();
   await expect(page.getByRole("link", { name: /Finalise shows an error/ })).toBeVisible();
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
