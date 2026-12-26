@@ -6,11 +6,12 @@ import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useStateCodes } from "../../api/useStateCodes";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { canEditCatalog } from "../../auth/roles";
+import { canEditCatalog, canViewCustomers } from "../../auth/roles";
 import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { PageHead, SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
@@ -45,6 +46,7 @@ export function CustomersPage() {
   const [params, setParams] = useSearchParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
+  const allowed = Boolean(business && canViewCustomers(business));
   const states = useStateCodes();
   const added = (useLocation().state as { added?: string } | null)?.added;
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "active") as Status;
@@ -74,7 +76,7 @@ export function CustomersPage() {
         }),
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(business),
+    enabled: allowed,
   });
 
   if (businesses.isPending) {
@@ -91,6 +93,7 @@ export function CustomersPage() {
       </main>
     );
   }
+  if (business && !allowed) return <NoAccess businessId={businessId} />;
   if (!business) return <NotFound />;
 
   const items = list.data?.items ?? [];

@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canEditSettings, canViewDocuments } from "../../auth/roles";
+import { canEditSettings, canViewDocuments, canViewSettings } from "../../auth/roles";
 import { useFeatures } from "../../auth/useFeatures";
 import { SUPPORT_ROLE, useMyBusinesses } from "../../auth/useMyBusinesses";
 import { usePaymentsOn } from "../payments/usePayments";
@@ -14,6 +14,7 @@ import { addressOf } from "../../kit/AddressFields";
 import { Banner } from "../../kit/Banner";
 import { useInvoicingOff } from "../../kit/Invoicing";
 import { Loading } from "../../kit/Loading";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { BAND_OPTIONS, PLATFORM_OPTIONS } from "../onboarding/BusinessPage";
@@ -113,7 +114,7 @@ function FilingSummary({ businessId, canEdit }: { businessId: string; canEdit: b
         <Kv label="How often you file">
           {cur
             ? `${FREQUENCY_LABEL[cur.frequency as keyof typeof FREQUENCY_LABEL] ?? cur.frequency}, from ${formatDate(cur.effective_from)}.`
-            : "You haven't chosen a filing frequency yet."}
+            : "Not chosen yet."}
         </Kv>
       )}
     </Panel>
@@ -124,7 +125,7 @@ function FilingSummary({ businessId, canEdit }: { businessId: string; canEdit: b
  * Where the business sells, as saved (#743). Change opens the Marketplaces page, which also holds the
  * marketplaces' GSTINs and the unit for marketplace sales; the ticks used to be a form on this page.
  */
-function PlatformsSummary({ businessId }: { businessId: string }) {
+function PlatformsSummary({ businessId, canEdit }: { businessId: string; canEdit: boolean }) {
   const channels = useQuery<ChannelsOut, ApiError>({
     queryKey: ["b", businessId, "channels"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/channels", { params: { path: { business_id: businessId } } })),
@@ -134,7 +135,7 @@ function PlatformsSummary({ businessId }: { businessId: string }) {
     <Panel
       id="set-platforms"
       title="Marketplaces you sell on"
-      action={<Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/onboarding/marketplaces`} aria-label="Change marketplaces you sell on">Change</Link>}
+      action={<Link className="btn btn-secondary btn-sm" to={`/b/${businessId}/onboarding/marketplaces`} aria-label={`${canEdit ? "Change" : "See"} marketplaces you sell on`}>{canEdit ? "Change" : "See details"}</Link>}
     >
       {channels.isPending && <Loading rows={3} />}
       {channels.isError && <p className="pad">{errorText(channels.error)}</p>}
@@ -156,12 +157,13 @@ export function SettingsPage() {
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const member = Boolean(business && business.role !== SUPPORT_ROLE);
-  const paymentsSwitch = usePaymentsOn(businessId, Boolean(FEATURES.invoicing && business && canViewDocuments(business.role)));
+  const paymentsSwitch = usePaymentsOn(businessId, Boolean(FEATURES.invoicing && business && canViewDocuments(business)));
   // #601: the Invoice signature link shows only while the feature is switched on (the server says so).
-  const signature = useSignature(businessId, member && FEATURES.invoicing);
+  const sees = Boolean(business && canViewSettings(business)); // a member, or support the owner shared the settings with (D-195)
+  const signature = useSignature(businessId, sees && FEATURES.invoicing);
   // #613: likewise the Invoice logo link.
-  const logo = useLogo(businessId, member && FEATURES.invoicing);
-  const off = useInvoicingOff(member && FEATURES.invoicing ? businessId : undefined); // #814: its settings wait until it is on again
+  const logo = useLogo(businessId, sees && FEATURES.invoicing);
+  const off = useInvoicingOff(sees && FEATURES.invoicing ? businessId : undefined); // #814: its settings wait until it is on again
   const features = useFeatures(); // #622: Email reminders shows only while the reminders switch is on
 
   if (businesses.isPending) {
@@ -179,6 +181,7 @@ export function SettingsPage() {
     );
   }
   if (!business) return <NotFound />;
+  if (!sees) return <NoAccess businessId={businessId} />;
 
   const base = `/b/${businessId}/settings`;
   const canEdit = EDITORS.has(business.role);
@@ -194,13 +197,13 @@ export function SettingsPage() {
       id: "set-invoices",
       title: "Invoices and payments",
       links: [
-        [member && FEATURES.invoicing, "invoicing", "Invoicing on or off"],
+        [sees && FEATURES.invoicing, "invoicing", "Invoicing on or off"],
         [member && FEATURES.invoicing && !off, "plan", "Invoicing plan"],
-        [member && FEATURES.invoicing && !off, "numbering", "Invoice numbering"],
-        [member && FEATURES.invoicing && !off, "round-off", "Round off"],
-        [member && FEATURES.invoicing, "stock", "Stock"],
-        [member && FEATURES.invoicing && !off && Boolean(logo.data?.available), "logo", "Invoice logo"],
-        [member && FEATURES.invoicing && !off && Boolean(signature.data?.available), "signature", "Invoice signature"],
+        [sees && FEATURES.invoicing && !off, "numbering", "Invoice numbering"],
+        [sees && FEATURES.invoicing && !off, "round-off", "Round off"],
+        [sees && FEATURES.invoicing, "stock", "Stock"],
+        [sees && FEATURES.invoicing && !off && Boolean(logo.data?.available), "logo", "Invoice logo"],
+        [sees && FEATURES.invoicing && !off && Boolean(signature.data?.available), "signature", "Invoice signature"],
         [member && FEATURES.invoicing && !off && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],
       ],
     },
@@ -249,7 +252,7 @@ export function SettingsPage() {
         <SettingsEyebrow businessId={businessId} />
         <h1>Business setup</h1>
         {/* While a part's form is open, the lead gives way so the form fits one laptop screen (#404). */}
-        {!part && <p className="lead">Change how you file or where you sell at any time. Deadlines update straight away.</p>}
+        {!part && member && <p className="lead">Change how you file or where you sell at any time. Deadlines update straight away.</p>}
 
         {part ? (
           <>
@@ -260,12 +263,12 @@ export function SettingsPage() {
           </>
         ) : (
           <>
-            {member && (
+            {sees && (
               <div className="grid2 setup-grid">
                 <CompanySummary businessId={businessId} canEdit={canEdit} />
                 <div>
                   <FilingSummary businessId={businessId} canEdit={canEdit} />
-                  <PlatformsSummary businessId={businessId} />
+                  <PlatformsSummary businessId={businessId} canEdit={canEdit} />
                 </div>
               </div>
             )}

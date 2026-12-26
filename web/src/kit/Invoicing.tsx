@@ -8,6 +8,7 @@ import { canEditSettings } from "../auth/roles";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { useSupportView } from "./SupportView";
 import { useNumbering } from "./useNumbering";
 
 /**
@@ -30,6 +31,7 @@ const ASK = "Ask an owner or admin of this business to turn it on.";
 /** The same message on a page: Issued invoices, an invoice, and the pages that can't be used while it is off. */
 export function InvoicingOffNotice({ businessId, doing = "create invoices" }: { businessId: string; doing?: string }) {
   const mayTurnOn = useMayTurnOn(businessId);
+  if (useSupportView()) return <Banner>This business has turned invoicing off.</Banner>;
   return (
     <Banner>
       Invoicing is off. {mayTurnOn ? <><Link to={settingPath(businessId)}>Turn it on in Settings</Link> to {doing}.</> : ASK}

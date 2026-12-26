@@ -5,12 +5,13 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { canEditCatalog } from "../../auth/roles";
+import { canEditCatalog, canViewProducts } from "../../auth/roles";
 import { formatRate, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { Button } from "../../kit/Button";
+import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { PageHead, SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
@@ -57,6 +58,7 @@ export function ProductsPage() {
   const added = (useLocation().state as { added?: string } | null)?.added;
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
+  const allowed = Boolean(business && canViewProducts(business));
   // Old links still work: ?filter=no_hsn and ?status=archived pick the matching chip.
   const view =
     VIEWS.find((v) => v.key === params.get("view")) ??
@@ -65,7 +67,7 @@ export function ProductsPage() {
   const { search, setSearch, q } = useUrlSearch(params, setParams);
   const { page, setPage, per, setPer } = useUrlPage(params, setParams);
   const sorting = useUrlSort(params, setParams, SORT_KEYS);
-  const stockOn = useStockOn(businessId, Boolean(business));
+  const stockOn = useStockOn(businessId, allowed);
   // While stock is off an old "In stock" sort in the URL is left out, so the list keeps its usual order.
   const sort = sorting.sort === "in_stock" || sorting.sort === "-in_stock" ? (stockOn ? sorting.sort : undefined) : sorting.sort;
 
@@ -89,7 +91,7 @@ export function ProductsPage() {
         }),
       ),
     placeholderData: keepPreviousData,
-    enabled: Boolean(business),
+    enabled: allowed,
   });
 
   if (businesses.isPending) {
@@ -106,6 +108,7 @@ export function ProductsPage() {
       </main>
     );
   }
+  if (business && !allowed) return <NoAccess businessId={businessId} />;
   if (!business) return <NotFound />;
 
   const items = list.data?.items ?? [];

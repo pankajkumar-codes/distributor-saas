@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { errorText } from "../../api/errors";
 import { canLockReturns, canUnlockReturns } from "../../auth/roles";
 import { formatDate, todayIst } from "../../format/dates";
+import { MembersOnly } from "../../kit/SupportView";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
@@ -180,11 +181,13 @@ function Locked({ businessId, instance, role }: { businessId: string; instance: 
       </div>
       <div className="pad stack">
       <p className="hint">This return is locked: new invoices dated in this period are refused.</p>
-      <div className="row">
-        <Button variant="secondary" className="btn-sm" busy={kept.isPending} onClick={() => kept.mutate()}>
-          Download the file we kept
-        </Button>
-      </div>
+      <MembersOnly>
+        <div className="row">
+          <Button variant="secondary" className="btn-sm" busy={kept.isPending} onClick={() => kept.mutate()}>
+            Download the file we kept
+          </Button>
+        </div>
+      </MembersOnly>
       {kept.isError && <Banner tone="error">{errorText(kept.error)}</Banner>}
       {kept.data && <FileResult file={kept.data} title={`The file kept when you filed (version ${kept.data.version})`} />}
       {canUnlockReturns(role) &&

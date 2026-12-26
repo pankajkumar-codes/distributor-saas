@@ -27,6 +27,9 @@ export function useMyBusinesses() {
         gstin: null,
         role: SUPPORT_ROLE,
         support_ends_at: g.expires_at,
+        support_sections: g.sections,
+        support_reason: g.reason,
+        support_given_by: g.given_by,
       }));
     },
   });

@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
@@ -17,11 +17,18 @@ import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
 import { warningText } from "../onboarding/warnings";
 import { NoAccess } from "../../kit/NoAccess";
+import { useUrlPage, useUrlSort } from "../../kit/lists";
 import { Loading } from "../../kit/Loading";
 import { Pager } from "../../kit/Pager";
+import { ListScroll, SortSelect, SortTh } from "../../kit/SortableTable";
 import { SettingsEyebrow } from "./SettingsEyebrow";
 
-const PER = 6;
+const SORTS = [
+  { key: "when", label: "When" },
+  { key: "who", label: "Who" },
+  { key: "what", label: "What happened" },
+] as const;
+const SORT_KEYS = SORTS.map((s) => s.key);
 
 type Page = components["schemas"]["AuditPageOut"];
 type Row = components["schemas"]["AuditRowOut"];
@@ -108,6 +115,12 @@ export function detailText(row: Pick<Row, "reason" | "details">): string {
     const [a, b] = [String(take("from")), String(take("to"))];
     parts.push(`From ${ROLE[a] ?? words(a)} to ${ROLE[b] ?? words(b)}`);
   }
+  if ("sections" in d) {
+    const before = take("previous_sections");
+    parts.push(`Can see: ${plainValue(take("sections")) || "nothing"}`);
+    if (before !== undefined) parts.push(`Before: ${plainValue(before) || "nothing"}`);
+  }
+  if (typeof d.expires_at === "string") parts.push(`Until ${formatDateTimeIst(String(take("expires_at")))}`);
   if ("fy" in d && "band" in d) {
     const [fy, band] = [String(take("fy")), String(take("band"))];
     parts.push(`Turnover for FY ${fy}: ${BAND[band] ?? words(band)}`);
@@ -139,36 +152,42 @@ export function detailText(row: Pick<Row, "reason" | "details">): string {
 
 /**
  * Settings › Audit log (LLD-2 §7, mocks v9 [D]). Insert-only: nothing here edits or deletes.
- * Filters are the server's (period, person, kind); "Load more" follows its cursor; Export
- * CSV queues a file of what the filters show and polls until it is ready.
+ * Filters, sorting and pages are the server's, as on Products and Customers (#841). Support looking around in one visit is
+ * one row for each page they opened, in plain words, with why access was given. Export CSV queues a file of what the
+ * filters show and polls until it is ready.
  */
 export function AuditPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const canView = Boolean(business && AUDIT_VIEWERS.has(business.role));
-  // A link may open the log already narrowed to one kind (?kind=support); anything else is ignored.
-  const asked = useSearchParams()[0].get("kind") ?? "";
-  const [kind, setKind] = useState(KINDS.some((k) => k.value === asked) ? asked : "");
-  const [actor, setActor] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(0);
+  // The filters live in the URL, so Back and a link (?kind=support) open the same list. An unknown kind is ignored.
+  const [params, setParams] = useSearchParams();
+  const kind = KINDS.find((k) => k.value === params.get("kind"))?.value ?? "";
+  const [actor, from, to] = [params.get("actor") ?? "", params.get("from") ?? "", params.get("to") ?? ""];
+  const { page, setPage, per, setPer } = useUrlPage(params, setParams);
+  const sorting = useUrlSort(params, setParams, SORT_KEYS, "-when");
+  const { sort } = sorting;
   const today = todayIst();
-  // A new filter starts again at the first page.
-  useEffect(() => setPage(0), [kind, actor, from, to]);
-  const filters = { kind: (kind || undefined) as Kind | undefined, actor: actor || undefined, from: from || undefined, to: to || undefined };
+  const setFilter = (name: "kind" | "actor" | "from" | "to", value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("page"); // a new filter starts again at the first page
+      if (value) next.set(name, value);
+      else next.delete(name);
+      return next;
+    });
+  const filters = { kind: kind || undefined, actor: actor || undefined, from: from || undefined, to: to || undefined };
 
-  const list = useInfiniteQuery<Page, ApiError>({
-    queryKey: ["b", businessId, "audit-log", filters],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
+  const list = useQuery<Page, ApiError>({
+    queryKey: ["b", businessId, "audit-log", filters, page, per, sort],
+    queryFn: () =>
       call(() =>
         api.GET("/api/v1/b/{business_id}/audit-log", {
-          params: { path: { business_id: businessId }, query: { ...filters, cursor: pageParam as string | undefined } },
+          params: { path: { business_id: businessId }, query: { ...filters, sort, limit: per, offset: page * per } },
         }),
       ),
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
     enabled: canView,
   });
   // The Team tab's list (same key), for the person filter.
@@ -220,16 +239,7 @@ export function AuditPage() {
   if (!canView) return <NoAccess businessId={businessId} />;
   if (list.error?.status === 404) return <NotFound />;
 
-  const all = list.data?.pages.flatMap((p) => p.items) ?? [];
-  // One screen at a time (mocks v16): PER rows per page; Next asks the server for more when the loaded rows run out.
-  const lastPage = Math.max(0, Math.ceil(all.length / PER) - 1);
-  const at = Math.min(page, lastPage);
-  const rows = all.slice(at * PER, at * PER + PER);
-  const more = all.length > (at + 1) * PER || Boolean(list.hasNextPage);
-  const toPage = (n: number) => {
-    if (n > at && all.length <= n * PER && list.hasNextPage) void list.fetchNextPage().then(() => setPage(n));
-    else setPage(n);
-  };
+  const rows = list.data?.items ?? [];
   const people = (members.data?.members ?? []).map((m) => ({ value: m.user_id, label: m.name || m.email || "Former member" }));
   const narrowed = Boolean(kind || actor || from || to);
   const exportState = exported.data;
@@ -241,24 +251,24 @@ export function AuditPage() {
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
-      <main className="page page-wide">
+      <main className="page page-wide list-page">
         <SettingsEyebrow businessId={businessId} here="Audit log" />
         <h1>Audit log</h1>
-        <p className="lead">Everything that changed in this business, newest first. Entries can't be edited or deleted.</p>
+        <p className="lead">Everything that changed in this business, and what our support team opened. Entries can't be edited or deleted.</p>
 
         <div className="audit-bar">
           <div className="filters" role="group" aria-label="Filters">
-          <SelectField label="Kind" placeholder="All kinds" options={KINDS} value={kind} onChange={(e) => setKind(e.target.value)} />
-          <SelectField label="Person" placeholder="Everyone" options={people} value={actor} onChange={(e) => setActor(e.target.value)} />
-          <Field label="From" type="date" max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
+          <SelectField label="Kind" placeholder="All kinds" options={KINDS} value={kind} onChange={(e) => setFilter("kind", e.target.value)} />
+          <SelectField label="Person" placeholder="Everyone" options={people} value={actor} onChange={(e) => setFilter("actor", e.target.value)} />
+          <Field label="From" type="date" max={to || today} value={from} onChange={(e) => setFilter("from", e.target.value)} />
           <Field
             label="To"
             type="date"
             min={from || undefined}
             max={today}
             value={to}
-            onChange={(e) => setTo(e.target.value)}
-            hint="Up to 31 days, none in the future. Leave both empty for the last 7 days."
+            onChange={(e) => setFilter("to", e.target.value)}
+            hint="Up to 31 days, none in the future. Leave both empty for the last 31 days."
           />
         </div>
 
@@ -301,38 +311,46 @@ export function AuditPage() {
           </Banner>
         )}
         {list.isPending && <Loading query={list} />}
-        {list.isSuccess && rows.length === 0 && narrowed && <p>No entries match.</p>}
-        {list.isSuccess && rows.length === 0 && !narrowed && (
+        {list.isSuccess && rows.length === 0 && (narrowed || page > 0) && <p>{page > 0 ? "No more entries." : "No entries match."}</p>}
+        {list.isSuccess && rows.length === 0 && !narrowed && page === 0 && (
           <EmptyState title="No entries yet">Changes your team makes in this business are listed here, newest first.</EmptyState>
         )}
 
-        {rows.length > 0 && (
-          <table className="products audit">
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">Who</th>
-                <th scope="col">What happened</th>
-                <th scope="col">Reason or detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => {
-                const path = rowPath(r.target.href, businessId);
-                return (
-                  <tr key={`${r.at}-${i}`}>
-                    <td data-label="When">{formatDateTimeIst(r.at)}</td>
-                    <td data-label="Who" title={r.actor.name}>{r.actor.name}</td>
-                    <td data-label="What happened">{path ? <Link to={path}>{r.action_label}</Link> : r.action_label}</td>
-                    <td data-label="Reason or detail" title={detailText(r) || undefined}>{detailText(r) || "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-        {all.length > 0 && (
-          <Pager page={at} size={PER} shown={rows.length} hasMore={more} noun="entries" onPage={toPage} />
+        {list.isSuccess && (rows.length > 0 || page > 0) && (
+          <section className="panel" aria-labelledby="audit-h">
+            <div className="panel-h">
+              <h2 id="audit-h">Entries</h2>
+              {rows.length > 0 && <SortSelect options={SORTS} state={sorting} />}
+            </div>
+            {rows.length > 0 && (
+              <ListScroll at={`${JSON.stringify(filters)} ${page} ${per} ${sort}`}>
+                <table className="products audit">
+                  <thead>
+                    <tr>
+                      <SortTh column="when" state={sorting}>When</SortTh>
+                      <SortTh column="who" state={sorting}>Who</SortTh>
+                      <SortTh column="what" state={sorting}>What happened</SortTh>
+                      <th scope="col">Reason or detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => {
+                      const path = rowPath(r.target.href, businessId);
+                      return (
+                        <tr key={`${r.at}-${i}`}>
+                          <td data-label="When">{formatDateTimeIst(r.at)}</td>
+                          <td data-label="Who">{r.actor.name}</td>
+                          <td data-label="What happened">{path ? <Link to={path}>{r.action_label}</Link> : r.action_label}</td>
+                          <td data-label="Reason or detail">{detailText(r) || "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ListScroll>
+            )}
+            <Pager page={page} size={per} onSize={setPer} shown={rows.length} total={list.data.rows} hasMore={list.data.has_more} noun="entries" onPage={setPage} />
+          </section>
         )}
       </main>
     </>

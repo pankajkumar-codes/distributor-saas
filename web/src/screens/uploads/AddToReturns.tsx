@@ -7,6 +7,8 @@ import { useSingleFlight } from "../../kit/singleFlight";
 import { useReturns, type ReturnRow } from "../filing/returns";
 import { useConfirmCheck, useConfirmRun, type ChangedChoice, type ConfirmCheck } from "./useConfirmRun";
 import type { Run } from "./useHeldRows";
+import { canViewReturns } from "../../auth/roles";
+import { useSupportView } from "../../kit/SupportView";
 
 const LEFT_OUT: Record<string, string> = {
   set_aside: "left out by you",
@@ -133,7 +135,10 @@ export function fyOf(month: string): string {
 function ReturnLinks({ businessId, months }: { businessId: string; months: string[] }) {
   const fys = [...new Set(months.map(fyOf))];
   const fy = fys.length === 1 ? fys[0] : undefined;
-  const returns = useReturns(businessId, fy, fys.length === 1);
+  const support = useSupportView();
+  const mayOpen = !support || canViewReturns(support); // support sees the returns only when they were shared too
+  const returns = useReturns(businessId, fy, fys.length === 1 && mayOpen);
+  if (!mayOpen) return null;
   const found: ReturnRow[] = [];
   for (const m of months) {
     const day = `${m}-01`;

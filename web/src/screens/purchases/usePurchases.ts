@@ -146,12 +146,12 @@ export async function alreadyConfirmed(businessId: string, supplierGstin: string
 }
 
 /** The business's active products (up to a page), for putting a line into one that exists. */
-export function useActiveProducts(businessId: string) {
+export function useActiveProducts(businessId: string, enabled = true) {
   return useQuery({
     queryKey: ["b", businessId, "products", "for-purchases"],
     queryFn: async () =>
       (await call(() => api.GET("/api/v1/b/{business_id}/products", { params: { path: { business_id: businessId }, query: { status: "active", limit: 100, offset: 0 } } }))).items,
-    enabled: Boolean(businessId),
+    enabled: enabled && Boolean(businessId),
   });
 }
 

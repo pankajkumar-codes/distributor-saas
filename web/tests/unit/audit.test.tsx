@@ -25,7 +25,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   details: { code: "SOAP-1" },
   ...over,
 });
-const page = (items: unknown[], next_cursor: string | null = null) => ({ status: 200, body: { items, next_cursor } });
+const page = (items: unknown[], rows = items.length, has_more = false) => ({ status: 200, body: { items, rows, has_more } });
 const members = {
   status: 200,
   body: { members: [{ user_id: "u-1", name: "Pankaj Kumar", email: "p@example.com", role: "owner", status: "active", can_do: [] }], invites: [] },
@@ -48,9 +48,9 @@ function open(role = "owner") {
 const gets = (path: string) => server.sent.filter((s) => s.path === path && s.method === "GET");
 
 describe("the audit log", () => {
-  it("lists entries newest first, links what exists, and loads more by cursor", async () => {
+  it("lists entries newest first, links what exists, 25 a page, and asks for the next page", async () => {
     server.reply(LOG, page([row(), row({ action: "returns.unlock", action_label: "Unlocked a filed period", reason: "Filed twice", details: {},
-      target: { kind: "return_instance", id: "r-1", href: `/b/${B}/returns/r-1` }, actor: { kind: "support", name: "Support team" } })], "c-1"),
+      target: { kind: "return_instance", id: "r-1", href: `/b/${B}/returns/r-1` }, actor: { kind: "support", name: "Support team" } })], 30, true),
       page([row({ action_label: "Started an invoice draft", details: {} })]));
     open();
     const table = await screen.findByRole("table");
@@ -62,8 +62,24 @@ describe("the audit log", () => {
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next" })); // the server has more: Next asks for them
     expect(await screen.findByText("Started an invoice draft")).toBeInTheDocument();
-    expect(new URL(gets(LOG)[1].url).searchParams.get("cursor")).toBe("c-1");
+    const asked = gets(LOG).map((g) => new URL(g.url).searchParams);
+    expect(asked.map((q) => [q.get("limit"), q.get("offset")])).toEqual([["25", "0"], ["25", "25"]]);
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("sorts the whole log by a column, and shows more rows when asked", async () => {
+    server.reply(LOG, page([row()]), page([row()]), page([row()]));
+    open();
+    fireEvent.click(within(await screen.findByRole("table")).getByRole("button", { name: /^Who/ }));
+    await vi.waitFor(() => expect(new URL(gets(LOG).at(-1)!.url).searchParams.get("sort")).toBe("who"));
+    fireEvent.change(await screen.findByLabelText("Rows per page"), { target: { value: "100" } });
+    await vi.waitFor(() => expect(new URL(gets(LOG).at(-1)!.url).searchParams.get("limit")).toBe("100"));
+  });
+
+  it("says in plain words what support opened and what the owner let them see", () => {
+    expect(detailText({ reason: "Access was given for: Bill not read", details: {} })).toBe("Access was given for: Bill not read");
+    expect(detailText({ reason: null, details: { sections: ["Customers", "Sales invoices"], previous_sections: ["Customers"] } })).toBe("Can see: Customers, Sales invoices; Before: Customers");
+    expect(detailText({ reason: null, details: { sections: ["Customers"], expires_at: "2026-10-25T08:50:00Z" } })).toBe("Can see: Customers; Until 25-Oct-2026, 14:20");
   });
 
   it("sends the filters to the server", async () => {
@@ -167,7 +183,7 @@ describe("the audit log", () => {
     } else {
       open(role);
     }
-    expect(await screen.findByRole("heading", { name: "You don't have access to this page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: role === "support" ? "The customer didn't share this part" : "You don't have access to this page" })).toBeInTheDocument();
     expect(gets(LOG)).toHaveLength(0);
   });
 });

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { errorText, type ApiError } from "../../api/errors";
-import { canPrepareReturns } from "../../auth/roles";
+import { canViewReturns, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
@@ -10,6 +10,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs } from "../../kit/Tabs";
+import { MembersOnly, useSupportView } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { usePurchaseTax, useBuildWorksheet, useSaveEntries, useStartWorksheetPdf, useWorksheetExcel, useWorksheetPdfStatus, useWorksheet, type Outward, type PurchaseTax, type Worksheet } from "./worksheet";
 import { HEAD_NAME, TABLES, typedHeads, type Head, type Table } from "./worksheetRows";
@@ -85,6 +86,7 @@ const boxLabel = (h: Head, rowLabel: string, copy?: boolean) => `${h === "cgst" 
 /** One typed row as table cells: a box per head the seller types; on a `copy` row the State/UT cell says it follows Central. */
 function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: string; entry: Entry; cols: Head[] }) {
   const r = table.rows.find((x) => x.key === rowKey)!;
+  const readOnly = useSupportView() !== undefined;
   const typed = typedHeads(r);
   return (
     <>
@@ -108,6 +110,7 @@ function EntryCells({ table, rowKey, entry, cols }: { table: Table; rowKey: stri
               autoComplete="off"
               className="num"
               value={entry.values[name] ?? ""}
+              readOnly={readOnly}
               onChange={(ev) => entry.set(name, ev.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${name}-err` : undefined}
@@ -300,9 +303,11 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
     <Panel
       title="From your purchase bills (by date received, or bill date)"
       aside={
-        <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0 || below} onClick={copy}>
-          Copy into 4(A)(5)
-        </Button>
+        <MembersOnly>
+          <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0 || below} onClick={copy}>
+            Copy into 4(A)(5)
+          </Button>
+        </MembersOnly>
       }
     >
       {/* Scrolls inside once there are many kinds of rows (bills, notes, kept out), so the tab keeps to one screen. */}
@@ -398,6 +403,7 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
 }
 
 function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId: string; instanceId: string; ws: Worksheet; tab: number; onTab: (i: number) => void }) {
+  const support = useSupportView() !== undefined;
   const save = useSaveEntries(businessId, instanceId);
   const purchaseTax = usePurchaseTax(businessId, instanceId);
   const [copied, setCopied] = useState(false);
@@ -521,9 +527,11 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
     <form onSubmit={submit} noValidate aria-label="What you enter yourself">
       <Tabs label="GSTR-3B tables" tabs={tabs} current={tab} onChange={onTab} keepMounted />
       <div className="bar">
-        <Button type="submit" variant={ws.built ? "primary" : "secondary"} busy={save.isPending}>
-          Save what I entered
-        </Button>
+        <MembersOnly instead={<span className="hint">What the business typed. Only its own people can change it.</span>}>
+          <Button type="submit" variant={ws.built ? "primary" : "secondary"} busy={save.isPending}>
+            Save what I entered
+          </Button>
+        </MembersOnly>
         {saved && <Banner>Saved.</Banner>}
         {stale && (
           <Banner tone="error">
@@ -539,7 +547,7 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
             Some amounts need a change{tabOfField(err.field) >= 0 ? ` in ${WORKSHEET_TAB_LABELS[tabOfField(err.field)]}` : ""}. {errorText(err)}
           </Banner>
         )}
-        {!saved && !err && <span className="hint">Saves the boxes on every tab. The boxes are typed by you: we keep them and show them back, and do not check them against the GST rules. Leave a box empty if it is nil.</span>}
+        {!saved && !err && !support && <span className="hint">Saves the boxes on every tab. The boxes are typed by you: we keep them and show them back, and do not check them against the GST rules. Leave a box empty if it is nil.</span>}
       </div>
     </form>
   );
@@ -559,7 +567,7 @@ export function WorksheetPage() {
   const { businessId = "", instanceId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = business !== undefined && canPrepareReturns(business.role);
+  const allowed = business !== undefined && canViewReturns(business);
   const q = useWorksheet(businessId, instanceId, allowed);
   const build = useBuildWorksheet(businessId, instanceId);
   const { row } = useReturnRow(businessId, instanceId, allowed);
@@ -591,7 +599,7 @@ export function WorksheetPage() {
           lead={ws ? `${ws.note} ${ws.offset_note} Nothing here is sent to the portal.` : undefined}
           actions={
             <>
-              {ws?.available && ws.built && (
+              {ws?.available && ws.built && !isSupport(business) && (
                 <>
                   <Button variant="secondary" className="btn-sm" disabled={!ws.can_build} busy={build.isPending} onClick={() => build.mutate()} title="The Excel file and the PDF have what you have saved.">
                     Build again
@@ -615,14 +623,16 @@ export function WorksheetPage() {
         )}
         {ws?.available && (
           <>
-            {ws.out_of_date && <Banner tone="error">Your GSTR-1 has changed since this worksheet was built. Build it again to see the new figures. What you entered is kept.</Banner>}
+            {ws.out_of_date && <Banner tone="error">Your GSTR-1 has changed since this worksheet was built. <MembersOnly>Build it again to see the new figures. What you entered is kept.</MembersOnly></Banner>}
             {ws.build_blocked_by && <Banner>{ws.build_blocked_by}</Banner>}
             {build.isError && <Banner tone="error">{errorText(build.error)}</Banner>}
             {!ws.built && (
               <div className="toolbar">
-                <Button disabled={!ws.can_build} busy={build.isPending} onClick={() => build.mutate()}>
-                  Build the worksheet
-                </Button>
+                <MembersOnly>
+                  <Button disabled={!ws.can_build} busy={build.isPending} onClick={() => build.mutate()}>
+                    Build the worksheet
+                  </Button>
+                </MembersOnly>
                 <span className="hint">The outward supplies have not been built yet.</span>
               </div>
             )}

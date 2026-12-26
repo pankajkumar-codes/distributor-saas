@@ -4,6 +4,7 @@ PostgreSQL as app_rw with FORCE row-level security. Callers are X-Debug-User use
 Skipped unless PG_ADMIN_URL points at a disposable server.
 """
 
+import json
 import threading
 import uuid
 from datetime import datetime, timedelta
@@ -32,8 +33,9 @@ def url(tid, path=""):
     return f"/api/v1/b/{tid}/support-grants{path}"
 
 
-def give(client, tid, reason=None, by="alice"):
-    return client.post(url(tid), json={} if reason is None else {"reason": reason}, headers=H(by))
+def give(client, tid, reason=None, by="alice", sections=("returns",)):
+    body = {"sections": list(sections)} | ({} if reason is None else {"reason": reason})
+    return client.post(url(tid), json=body, headers=H(by))
 
 
 def grants(client, tid, by="alice"):
@@ -61,7 +63,7 @@ def test_an_owner_gives_access_for_the_refdata_hours_and_it_is_audited(team):
         b=tid,
     )
     assert (row.reason, row.target_kind, str(row.target_id)) == ("Invoice PDF looks wrong", "support_grant", g["id"])
-    assert set(row.data) == {"expires_at"}
+    assert set(row.data) == {"expires_at", "sections"} and row.data["sections"] == ["returns"]
 
 
 def test_a_new_grant_ends_the_active_one(team):
@@ -121,19 +123,133 @@ def test_an_expired_grant_reads_as_expired_and_cant_be_revoked(team):
     assert (r.status_code, r.json()["error"]["code"]) == (409, "grant_ended")
 
 
-def test_pages_viewed_counts_this_grants_support_views_only(team):
+def request_row(tid, grant_id, route, *, minutes_ago, target=None, refused=False, method="GET"):
+    """One stored request of a support session, `minutes_ago`."""
+    owner_sql(
+        "insert into platform.audit_log (id, business_id, user_id, support_grant_id, action, target_kind, target_id, data,"
+        " request_id, at) values (gen_random_uuid(), :b, null, :g, 'support.view', 'route', cast(:t as uuid),"
+        " cast(:d as jsonb), 't', now() - make_interval(secs => :s))",
+        b=tid, g=grant_id, t=target, s=round(minutes_ago * 60),
+        d=json.dumps({"method": method, "route_template": f"/b/{{business_id}}{route}", "object_id": target,
+                      **({"refused": True} if refused else {})}),
+    )
+
+
+def log(client, tid, **params):
+    r = client.get(f"/api/v1/b/{tid}/audit-log", params={"kind": "support", **params}, headers=H("alice"))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_the_log_shows_one_line_for_each_page_support_opened_and_why(team):
+    client, _, _, tid = team
+    g = give(client, tid, reason="Can't add a customer", sections=("customers", "products")).json()["id"]
+    one, two = str(uuid.uuid4()), str(uuid.uuid4())
+    # A first visit to the list: the page asks for it twice and for a switch. Then a customer, another, and the list again later.
+    request_row(tid, g, "/customers", minutes_ago=60)
+    request_row(tid, g, "/units", minutes_ago=60)
+    request_row(tid, g, "/customers", minutes_ago=57)
+    request_row(tid, g, "/customers/{customer_id}", minutes_ago=56, target=one)
+    request_row(tid, g, "/customers/{customer_id}", minutes_ago=56, target=one)
+    request_row(tid, g, "/customers/{customer_id}", minutes_ago=55, target=two)
+    request_row(tid, g, "/customers", minutes_ago=40)
+    request_row(tid, g, "/documents", minutes_ago=39, refused=True)
+    request_row(tid, g, "/units", minutes_ago=20)  # on its own: shown, so nothing support did goes unseen
+
+    page = log(client, tid)
+    seen = [(i["action_label"], i["target"]["href"]) for i in page["items"] if i["action"] == "support.view"]
+    assert seen == [
+        ("Viewed the business", None),
+        ("Tried to open something you did not share", None),
+        ("Viewed Customers", None),
+        ("Viewed a customer", f"/b/{tid}/customers/{two}"),
+        ("Viewed a customer", f"/b/{tid}/customers/{one}"),
+        ("Viewed Customers", None),
+    ]
+    assert page["rows"] == 7 and page["has_more"] is False  # those and "Gave support access"
+    for i in page["items"]:
+        if i["action"] == "support.view":
+            assert i["actor"]["name"] == "Support team"
+            assert i["reason"] == "Access was given for: Can't add a customer" and i["details"] == {}
+    assert "route_template" not in json.dumps(page) and "GET" not in json.dumps(page)
+    given = next(i for i in page["items"] if i["action"] == "support.grant")
+    assert given["details"]["sections"] == ["Customers", "Products and stock"]
+    # Pages are counted as the log shows them; a refused attempt opened none. Every request is still stored.
+    assert grants(client, tid)[0]["pages_viewed"] == 5
+    assert owner_sql("select count(*) as n from platform.audit_log where action = 'support.view' and business_id = :b", b=tid)[0].n == 9
+    # Paging and counting agree with the grouping.
+    assert [i["at"] for n in range(4) for i in log(client, tid, limit=2, offset=2 * n)["items"]] == [i["at"] for i in page["items"]]
+
+
+def test_a_visit_without_a_written_reason_says_so(team):
+    client, _, _, tid = team
+    g = give(client, tid).json()["id"]
+    request_row(tid, g, "/returns", minutes_ago=1)
+    [view] = [i for i in log(client, tid)["items"] if i["action"] == "support.view"]
+    assert (view["action_label"], view["reason"]) == ("Viewed Your GST filing", "No reason was written when access was given")
+
+
+def test_pages_viewed_is_counted_for_each_grant(team):
     client, _, _, tid = team
     first = give(client, tid).json()
     second = give(client, tid).json()
     for gid, n in ((first["id"], 2), (second["id"], 3)):
-        for _ in range(n):
-            owner_sql(
-                "insert into platform.audit_log (id, business_id, user_id, support_grant_id, action, target_kind,"
-                " data, request_id) values (gen_random_uuid(), :b, null, :g, 'support.view', 'route', '{}', 't')",
-                b=tid,
-                g=gid,
-            )
+        for k in range(n):
+            request_row(tid, gid, "/returns", minutes_ago=10 * k)
     assert {g["id"]: g["pages_viewed"] for g in grants(client, tid)} == {first["id"]: 2, second["id"]: 3}
+
+
+def change(client, tid, gid, sections, by="alice"):
+    return client.put(url(tid, f"/{gid}/sections"), json={"sections": sections}, headers=H(by))
+
+
+@pytest.mark.parametrize("body", [{}, {"sections": []}, {"sections": ["everything"]}, {"sections": "customers"}])
+def test_access_needs_at_least_one_known_section(team, body):
+    client, _, _, tid = team
+    assert client.post(url(tid), json=body, headers=H("alice")).status_code == 422
+    assert grants(client, tid) == []
+
+
+def test_the_owner_changes_what_support_can_see_and_it_is_audited(team):
+    client, _, mail, tid = team
+    support_user()
+    g = give(client, tid, sections=("products", "customers")).json()
+    assert g["sections"] == ["customers", "products"]  # one order, however they were ticked
+    r = change(client, tid, g["id"], ["invoices", "customers"])
+    assert r.status_code == 200, r.text
+    assert r.json()["sections"] == ["customers", "invoices"] and r.json()["expires_at"] == g["expires_at"]
+    assert support_grants(client).json()["grants"][0]["sections"] == ["customers", "invoices"]
+    assert change(client, tid, g["id"], ["customers", "invoices"]).status_code == 200  # the same again: no second entry
+    [row] = owner_sql("select data, target_id from platform.audit_log where action = 'support.sections_change' and business_id = :b", b=tid)
+    assert str(row.target_id) == g["id"]
+    assert row.data == {"sections": ["customers", "invoices"], "previous_sections": ["customers", "products"]}
+    assert change(client, tid, g["id"], []).status_code == 422
+    join(client, mail, tid, "bob", "admin")
+    for who in ("bob", SUPPORT):  # only an owner changes it: not an admin, not support itself
+        assert change(client, tid, g["id"], ["settings"], by=who).status_code == 404
+    client.post(url(tid, f"/{g['id']}/revoke"), headers=H("alice"))
+    ended = change(client, tid, g["id"], ["settings"])
+    assert (ended.status_code, ended.json()["error"]["code"]) == (409, "grant_ended")
+    assert grants(client, tid)[0]["sections"] == ["customers", "invoices"]
+
+
+def test_another_businesss_grant_cannot_be_changed(team):
+    client, _, _, tid = team
+    other = client.post("/api/v1/identity/tenants", json={"name": "Bob Co"}, headers=H("bob")).json()["id"]
+    theirs = give(client, other, by="bob").json()
+    for gid in (theirs["id"], str(uuid.uuid4()), "junk"):
+        assert change(client, tid, gid, ["settings"]).status_code == 404
+    assert grants(client, other, by="bob")[0]["sections"] == ["returns"]
+
+
+def test_access_given_before_sections_existed_opens_nothing_until_the_owner_chooses(team):
+    client, _, _, tid = team
+    support_user()
+    g = give(client, tid, sections=("customers",)).json()
+    owner_sql("update identity.support_grants set sections = default where id = :g", g=g["id"])
+    assert grants(client, tid)[0]["sections"] == [] == support_grants(client).json()["grants"][0]["sections"]
+    assert client.get(f"/api/v1/b/{tid}/audit-log", headers=H(SUPPORT)).status_code == 404
+    assert change(client, tid, g["id"], ["customers"]).json()["sections"] == ["customers"]
 
 
 @pytest.mark.parametrize(("role", "can_list"), [("admin", True), ("billing", False), ("ca", False)])
@@ -221,7 +337,8 @@ def test_support_lists_the_businesses_it_may_open_now(team):
     [listed] = r.json()["grants"]
     assert listed.pop("given_at") and listed.pop("given_by") == "alice@debug.invalid" and listed.pop("reason") is None
     assert listed == {
-        "grant_id": mine["id"], "business_id": tid, "business_name": "Alice Co", "expires_at": mine["expires_at"]
+        "grant_id": mine["id"], "business_id": tid, "business_name": "Alice Co", "expires_at": mine["expires_at"],
+        "sections": ["returns"],
     }
     owner_sql("update identity.support_grants set expires_at = now() - interval '1 second' where id = :g", g=mine["id"])
     assert support_grants(client).json() == {"grants": []}

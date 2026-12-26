@@ -1372,6 +1372,10 @@
       },
       "AuditPageOut": {
         "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AuditRowOut"
@@ -1379,21 +1383,15 @@
             "title": "Items",
             "type": "array"
           },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
           }
         },
         "required": [
           "items",
-          "next_cursor"
+          "has_more",
+          "rows"
         ],
         "title": "AuditPageOut",
         "type": "object"
@@ -7129,8 +7127,29 @@
               }
             ],
             "title": "Reason"
+          },
+          "sections": {
+            "items": {
+              "enum": [
+                "customers",
+                "products",
+                "invoices",
+                "purchases",
+                "uploads",
+                "returns",
+                "settings"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
           }
         },
+        "required": [
+          "sections"
+        ],
         "title": "GrantIn",
         "type": "object"
       },
@@ -7191,6 +7210,22 @@
             ],
             "title": "Reason"
           },
+          "sections": {
+            "items": {
+              "enum": [
+                "customers",
+                "products",
+                "invoices",
+                "purchases",
+                "uploads",
+                "returns",
+                "settings"
+              ],
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -7202,6 +7237,7 @@
           "expires_at",
           "given_by",
           "reason",
+          "sections",
           "status",
           "ended_at",
           "ended_by",
@@ -16455,6 +16491,33 @@
         "title": "RunOut",
         "type": "object"
       },
+      "SectionsIn": {
+        "properties": {
+          "sections": {
+            "items": {
+              "enum": [
+                "customers",
+                "products",
+                "invoices",
+                "purchases",
+                "uploads",
+                "returns",
+                "settings"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "SectionsIn",
+        "type": "object"
+      },
       "SectionsOut": {
         "properties": {
           "sections": {
@@ -17465,6 +17528,22 @@
               }
             ],
             "title": "Reason"
+          },
+          "sections": {
+            "items": {
+              "enum": [
+                "customers",
+                "products",
+                "invoices",
+                "purchases",
+                "uploads",
+                "returns",
+                "settings"
+              ],
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
           }
         },
         "required": [
@@ -17474,7 +17553,8 @@
           "given_at",
           "given_by",
           "reason",
-          "expires_at"
+          "expires_at",
+          "sections"
         ],
         "title": "SupportGrant",
         "type": "object"
@@ -20052,7 +20132,7 @@
     },
     "/api/v1/b/{business_id}/audit-log": {
       "get": {
-        "description": "Newest first, AUDIT_PAGE rows a page. Periods are Indian dates, both ends included.",
+        "description": "Newest first unless sorted. Periods are Indian dates, both ends included.",
         "operationId": "audit_log_api_v1_b__business_id__audit_log_get",
         "parameters": [
           {
@@ -20062,23 +20142,6 @@
             "schema": {
               "title": "Business Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
             }
           },
           {
@@ -20118,6 +20181,54 @@
                 }
               ],
               "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "when",
+                    "-when",
+                    "who",
+                    "-who",
+                    "what",
+                    "-what"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           },
           {
@@ -30708,7 +30819,7 @@
         ]
       },
       "post": {
-        "description": "Gives support read-only access for support.grant_hours from now, ending the active\ngrant if there is one, and tells the support address, so the hours aren't lost unseen.",
+        "description": "Gives support read-only access to the chosen sections for support.grant_hours from now, ending the active\ngrant if there is one, and tells the support address, so the hours aren't lost unseen.",
         "operationId": "give_grant_api_v1_b__business_id__support_grants_post",
         "parameters": [
           {
@@ -30806,6 +30917,68 @@
           }
         },
         "summary": "Revoke Grant",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/support-grants/{grant_id}/sections": {
+      "put": {
+        "description": "Changes what support can see while the access is on; its end time stays. Support's next request follows it.",
+        "operationId": "change_sections_api_v1_b__business_id__support_grants__grant_id__sections_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "title": "Grant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Sections",
         "tags": [
           "support"
         ]
@@ -33245,7 +33418,7 @@
     },
     "/api/v1/support/grants": {
       "get": {
-        "description": "The businesses whose owner has given support access now, soonest to end first.\nSupport opens one at /b/{business_id}/..., read-only, until expires_at.",
+        "description": "The businesses whose owner has given support access now, soonest to end first, with what they shared.\nSupport opens one at /b/{business_id}/..., read-only, until expires_at.",
         "operationId": "my_support_grants_api_v1_support_grants_get",
         "responses": {
           "200": {

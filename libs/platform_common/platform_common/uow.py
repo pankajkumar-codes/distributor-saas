@@ -20,7 +20,8 @@ transaction-local, so nothing leaks into the next request on the same connection
 A support user under a grant takes two steps (LLD-0 §3.1 [L0v3-2], LLD-2 §6.2): a short
 read-write transaction records the `support.view` row and commits, then the request runs
 in a read-only one that resolves the caller again, so a grant revoked in between is
-refused and the view stays recorded even if the read fails.
+refused and the view stays recorded even if the read fails. Between the two, a route the
+owner did not share is refused (`support_access`), with the attempt recorded as refused.
 """
 
 import logging
@@ -39,6 +40,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .auth import Caller, current_caller
 from .errors import Deny, request_id
+from .support_access import may_read
 
 log = logging.getLogger("platform_common.uow")
 
@@ -54,6 +56,7 @@ class Principal:
     business_id: uuid.UUID | None = None
     role: str | None = None  # owner | admin | billing | ca
     support_grant_id: uuid.UUID | None = None
+    support_sections: frozenset[str] = frozenset()  # what the grant covers (support_access.SECTIONS); empty for a member
     # The business is closing (issue #699): its owner may read, download and undo; nothing else is written.
     closing: bool = False
 
@@ -147,6 +150,8 @@ class UnitOfWork:
         self.tx = tx
         self.principal = principal
         self.read_only = read_only
+        # A support session was let in to this route by the sections its grant covers. `require` relies on it.
+        self.support_admitted = False
         self._after_commit: list[Callable[[], None]] = []
 
     def after_commit(self, fn: Callable[[], None]) -> None:
@@ -273,9 +278,13 @@ def _resolve(uow: UnitOfWork, caller: Caller, business_id: uuid.UUID | None) -> 
     return principal
 
 
-def _record_support_view(uow: UnitOfWork, request: Request) -> None:
-    """Step 1: one `support.view` row in the business's log (NF-1). Method, route template
-    and the object's ID only: never the query string or body."""
+def _route_template(request: Request) -> str | None:
+    return getattr(request.scope.get("route"), "path", None)
+
+
+def _record_support_view(uow: UnitOfWork, request: Request, admitted: bool) -> None:
+    """Step 1: one `support.view` row in the business's log (NF-1). Method, route template,
+    the object's ID and whether it was refused: never the query string or body."""
     from . import audit  # audit -> permissions -> uow
 
     business = str(uow.principal.business_id)
@@ -289,9 +298,10 @@ def _record_support_view(uow: UnitOfWork, request: Request) -> None:
             continue
     if object_id is not None and str(object_id) == business:
         object_id = None  # the business itself is no object: target_id and data agree (Staff 2 (3), #59)
-    route = request.scope.get("route")
-    data = {"method": request.method, "route_template": getattr(route, "path", None),
+    data = {"method": request.method, "route_template": _route_template(request),
             "object_id": None if object_id is None else str(object_id)}
+    if not admitted:
+        data["refused"] = True
     audit.record(uow, "support.view", "route", object_id, data=data)
 
 
@@ -310,13 +320,16 @@ def _bind_resolved(uow: UnitOfWork, caller: Caller, business_id: uuid.UUID | Non
     return principal
 
 
-def _read_only_step(uow: UnitOfWork, caller: Caller, business_id: uuid.UUID, first: Principal) -> None:
+def _read_only_step(uow: UnitOfWork, caller: Caller, business_id: uuid.UUID, first: Principal, request: Request) -> None:
     uow.tx.execute(text("set transaction read only"))
     again = _resolve(uow, caller, business_id)
     if again.support_grant_id != first.support_grant_id:
         raise Deny("support_no_grant")  # revoked, expired or replaced since step 1
+    if not may_read(request.method, _route_template(request), again.support_sections):
+        raise Deny("support_not_shared")  # the owner took this section back since step 1
     uow._bind(again)
     uow.become_read_only()
+    uow.support_admitted = True
 
 
 async def business_uow(business_id: str, request: Request) -> AsyncIterator[UnitOfWork]:
@@ -329,12 +342,15 @@ async def business_uow(business_id: str, request: Request) -> AsyncIterator[Unit
         if principal.support_grant_id is None:
             yield uow
             return
-        await run_in_threadpool(_record_support_view, uow, request)
+        admitted = may_read(request.method, _route_template(request), principal.support_sections)
+        await run_in_threadpool(_record_support_view, uow, request, admitted)
+    if not admitted:
+        raise Deny("support_not_shared")
     # Step 2. Read only from here on: Postgres refuses any write, definer functions
     # included, and the mode can't be turned back. The resolver still runs as app_rw
     # (identity.auth_resolve is app_rw only) and skips its session touch when read only.
     async with _async_unit_of_work(Principal(user_sub=caller.user_sub, request_id=rid)) as uow:
-        await run_in_threadpool(_read_only_step, uow, caller, bid, principal)
+        await run_in_threadpool(_read_only_step, uow, caller, bid, principal, request)
         yield uow
 
 

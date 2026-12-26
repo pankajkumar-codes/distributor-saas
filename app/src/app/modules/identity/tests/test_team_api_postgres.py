@@ -494,10 +494,10 @@ def test_audit_log_view_filters_and_pages(team):
             b=tid, u=alice,
         )
     first = client.get(f"/api/v1/b/{tid}/audit-log", headers=H("erin")).json()
-    assert len(first["items"]) == 50 and first["next_cursor"]
-    second = client.get(f"/api/v1/b/{tid}/audit-log", params={"cursor": first["next_cursor"]}, headers=H("erin")).json()
+    assert (len(first["items"]), first["has_more"], first["rows"]) == (50, True, 55 + 4)
+    second = client.get(f"/api/v1/b/{tid}/audit-log", params={"offset": 50}, headers=H("erin")).json()
     total = first["items"] + second["items"]
-    assert second["next_cursor"] is None and len(total) == 55 + 4
+    assert (second["has_more"], second["rows"]) == (False, 55 + 4) and len(total) == 55 + 4
     # Newest first, nothing repeated or skipped across the page boundary (each row here
     # was committed on its own, so their times differ).
     ats = [i["at"] for i in total]
@@ -512,7 +512,17 @@ def test_audit_log_view_filters_and_pages(team):
     assert team_rows[2]["details"] == {"role": "billing"}
     by_bob = client.get(f"/api/v1/b/{tid}/audit-log", params={"actor": uid("bob")}, headers=H("alice")).json()["items"]
     assert [i["action"] for i in by_bob] == ["member.accept"]
-    assert client.get(f"/api/v1/b/{tid}/audit-log", params={"cursor": "junk"}, headers=H("alice")).status_code == 400
+    # Sorting orders the whole list, not the page, and only by the columns it has.
+    def sorted_by(key, **more):
+        return client.get(f"/api/v1/b/{tid}/audit-log", params={"sort": key, "limit": 200, **more}, headers=H("alice")).json()["items"]
+
+    assert [i["at"] for i in sorted_by("when")] == ats[::-1]
+    for key, value in (("who", lambda i: i["actor"]["name"].lower()), ("what", lambda i: i["action_label"].lower())):
+        up = [value(i) for i in sorted_by(key)]
+        assert len(set(up)) > 1 and sorted_by(f"-{key}")[0] != sorted_by(key)[0]
+        assert [up.index(v) for v in up] == sorted(up.index(v) for v in up)  # each value's rows are together
+        assert [value(i) for i in sorted_by(key, limit=3)] == up[:3]
+    assert client.get(f"/api/v1/b/{tid}/audit-log", params={"sort": "reason"}, headers=H("alice")).status_code == 422
     # Another business's rows never show, whatever the filter.
     other = client.post("/api/v1/identity/tenants", json={"name": "O"}, headers=H("olga")).json()["id"]
     assert [i["action"] for i in client.get(f"/api/v1/b/{other}/audit-log", headers=H("olga")).json()["items"]] == [

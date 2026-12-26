@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canPrepareReturns } from "../../auth/roles";
+import { canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
@@ -10,6 +10,7 @@ import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { SelectField } from "../../kit/SelectField";
 import { Pager } from "../../kit/Pager";
+import { MembersOnly } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { formatDate } from "../../format/dates";
 import { LedgerHead, Panel } from "../filing/ledger";
@@ -64,9 +65,11 @@ function PastRow({ businessId, exp }: { businessId: string; exp: PeriodExport })
         </td>
         <td data-label="Made" className="num">{formatDate(exp.created_at.slice(0, 10))}</td>
         <td className="r">
-          <Button type="button" variant="secondary" className="btn-sm" onClick={() => fresh.mutate(exp.id)} disabled={fresh.isPending} aria-label={`Get the files for ${periodText(exp)}`}>
-            Get the files
-          </Button>
+          <MembersOnly instead={<span className="hint">Made</span>}>
+            <Button type="button" variant="secondary" className="btn-sm" onClick={() => fresh.mutate(exp.id)} disabled={fresh.isPending} aria-label={`Get the files for ${periodText(exp)}`}>
+              Get the files
+            </Button>
+          </MembersOnly>
         </td>
       </tr>
       {(fresh.error || fresh.data) && (
@@ -92,7 +95,7 @@ export function PeriodFilesPage() {
   const { businessId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canPrepareReturns(business.role));
+  const allowed = Boolean(business && canViewReturns(business));
   const profile = useFilingProfile(businessId, allowed);
   const exports = useExports(businessId, allowed);
   const make = useMakeFiles(businessId);
@@ -141,6 +144,7 @@ export function PeriodFilesPage() {
             </Link>
           }
         />
+        <MembersOnly>
         <section className="panel pad" aria-label="Make the files">
           <form
             className="f-line"
@@ -178,7 +182,8 @@ export function PeriodFilesPage() {
             </>
           )}
         </section>
-        <Panel title="Files made before" aside={<span className="hint">Download links work for a minute; ask again if one has expired.</span>}>
+        </MembersOnly>
+        <Panel title="Files made before" aside={<MembersOnly><span className="hint">Download links work for a minute; ask again if one has expired.</span></MembersOnly>}>
           {exports.error && <Banner tone="error">{errorText(exports.error)}</Banner>}
           {exports.data && past.length === 0 && <p className="pad hint">None yet.</p>}
           {past.length > 0 && (

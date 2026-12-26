@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 
 log = logging.getLogger("platform_common.errors")
 
-DenyReason = Literal["not_member", "role_denied", "not_found", "support_no_grant", "session_invalid"]
+DenyReason = Literal["not_member", "role_denied", "not_found", "support_no_grant", "support_not_shared", "session_invalid"]
 DENY_REASONS: frozenset[str] = frozenset(DenyReason.__args__)
 
 

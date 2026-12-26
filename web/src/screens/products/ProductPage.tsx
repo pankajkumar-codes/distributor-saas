@@ -6,7 +6,7 @@ import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { canConfirmRates, canEditCatalog } from "../../auth/roles";
+import { canConfirmRates, canEditCatalog, canViewProducts } from "../../auth/roles";
 import { todayIst } from "../../format/dates";
 import { formatRate } from "../../format/money";
 import { Banner } from "../../kit/Banner";
@@ -113,14 +113,15 @@ export function ProductPage() {
   const queryClient = useQueryClient();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const stockOn = useStockOn(businessId, Boolean(business) && productId !== undefined); // #800: the section shows only when on
+  const allowed = Boolean(business && canViewProducts(business));
+  const stockOn = useStockOn(businessId, allowed && productId !== undefined); // #800: the section shows only when on
   const formKey = useFormKey(`product:${businessId}`);
   const path = { business_id: businessId };
 
   const units = useQuery<components["schemas"]["UnitOut"][], ApiError>({
     queryKey: ["b", businessId, "units"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/units", { params: { path } })),
-    enabled: Boolean(business),
+    enabled: allowed,
     staleTime: Infinity,
   });
   const product = useQuery<Detail, ApiError>({
@@ -131,7 +132,7 @@ export function ProductPage() {
           params: { path: { ...path, product_id: productId ?? "" } },
         }),
       ),
-    enabled: Boolean(business) && !isNew,
+    enabled: allowed && !isNew,
   });
 
   // Sent here from an invoice line that needs this product's HSN: offer the way back.
@@ -281,13 +282,14 @@ export function ProductPage() {
     },
   });
 
-  if (businesses.isPending || (!isNew && product.isPending && business)) {
+  if (businesses.isPending || (!isNew && product.isPending && allowed)) {
     return (
       <main className="page" aria-busy="true">
         <Loading />
       </main>
     );
   }
+  if (business && !allowed) return <NoAccess businessId={businessId} />;
   if (!business || product.error?.status === 404) return <NotFound />;
   const canEdit = canEditCatalog(business.role);
   if (isNew && !canEdit) return <NoAccess businessId={businessId} />;

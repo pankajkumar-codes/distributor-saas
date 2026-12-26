@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canPrepareReturns } from "../../auth/roles";
+import { canPrepareReturns, canViewReturns, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRate } from "../../format/money";
@@ -16,6 +16,7 @@ import { NoAccess } from "../../kit/NoAccess";
 import { Loading } from "../../kit/Loading";
 import { Pager } from "../../kit/Pager";
 import { Tabs } from "../../kit/Tabs";
+import { useSupportView } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { ExportPanel, type ExportJob } from "./ExportPanel";
 import { useAccept, useExportStatus } from "./export";
@@ -132,6 +133,7 @@ function TotalsPanel({ totals, banner }: { totals: ReturnDetail["totals"]; banne
 
 function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean }) {
   const level = LEVEL[group.level] ?? LEVEL.info;
+  const support = useSupportView() !== undefined; // the links below are for whoever can change the settings
   const mine = findings.filter((f) => f.code === group.code);
   const accept = useAccept(businessId, instanceId);
   const [note, setNote] = useState("");
@@ -165,12 +167,12 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
             </li>
           ))}
         </ul>
-        {group.code === "C-21" && (
+        {!support && group.code === "C-21" && (
           <p className="hint">
             <Link to={`/b/${businessId}/onboarding/marketplaces`}>Enter Flipkart's GSTIN for your state</Link>, then this check clears by itself.
           </p>
         )}
-        {group.code === "C-18" && mine.some((f) => f.message.includes("Marketplaces you sell on")) && (
+        {!support && group.code === "C-18" && mine.some((f) => f.message.includes("Marketplaces you sell on")) && (
           <p className="hint">
             <Link to={`/b/${businessId}/onboarding/marketplaces`}>Choose the unit for marketplace sales</Link>, then this check clears by itself.
           </p>
@@ -405,12 +407,13 @@ export function ReturnPage() {
   const { businessId = "", instanceId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const detail = useReturnDetail(businessId, instanceId);
+  const detail = useReturnDetail(businessId, instanceId, !business || canViewReturns(business));
   const d = detail.data;
   const role = business?.role ?? "";
   const filed = d?.instance.status === "filed_locked";
-  const editable = Boolean(d && d.instance.form === "GSTR1" && !filed && canPrepareReturns(role));
-  const t13 = useTable13(businessId, instanceId, editable);
+  // Who sees Documents issued: whoever prepares the return, and support, who only reads it.
+  const listed = Boolean(d && d.instance.form === "GSTR1" && !filed && business && canViewReturns(business));
+  const t13 = useTable13(businessId, instanceId, listed);
   const [job, setJob] = useState<ExportJob>(null);
   const made = useExportStatus(businessId, instanceId, job?.id ?? null);
   useEffect(() => {
@@ -419,12 +422,12 @@ export function ReturnPage() {
 
   const groups = d?.finding_groups ?? [];
   const left = groups.reduce((n, g) => n + (g.level === "block" ? g.count : g.level === "warn" ? g.count - (g.accepted ?? 0) : 0), 0);
-  const docsShown = editable && t13.isSuccess && t13.data.applies;
-  const docsDone = !editable || (t13.isSuccess && (!t13.data.applies || (t13.data.confirmed && !t13.data.stale)));
+  const docsShown = listed && t13.isSuccess && t13.data.applies;
+  const docsDone = !listed || (t13.isSuccess && (!t13.data.applies || (t13.data.confirmed && !t13.data.stale)));
   const fileMade = filed || made.data?.status === "ready";
   // Without ?tab, the page opens where the work is, chosen once when the return (and Table 13) have loaded, so a tab
   // never changes under the person while they work.
-  const settled = Boolean(d) && (!editable || !t13.isPending);
+  const settled = Boolean(d) && (!listed || !t13.isPending);
   const [opening, setOpening] = useState<number | null>(null);
   useEffect(() => {
     if (opening === null && settled) setOpening(filed ? 3 : left > 0 ? 0 : !docsDone && docsShown ? 2 : 3);
@@ -439,10 +442,14 @@ export function ReturnPage() {
     );
   }
   if (!business) return <NotFound />;
-  if (detail.isError && detail.error.status === 404) return <NoAccess businessId={businessId} />;
+  if (!canViewReturns(business) || (detail.isError && detail.error.status === 404)) return <NoAccess businessId={businessId} />;
   const form = d ? (FORM[d.instance.form] ?? d.instance.form) : "";
   const lead = !d
     ? undefined
+    : isSupport(business)
+      ? left > 0
+        ? `${left === 1 ? "1 thing" : `${left} things`} still to fix before the file can be made.`
+        : undefined
     : filed
       ? "Filed on the portal and locked here."
       : left > 0

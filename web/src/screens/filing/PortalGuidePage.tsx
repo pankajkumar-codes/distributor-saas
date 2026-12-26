@@ -21,7 +21,7 @@ export function PortalGuidePage() {
   const { businessId = "", instanceId = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const may = Boolean(business && canViewReturns(business.role));
+  const may = Boolean(business && canViewReturns(business));
   const { row, loading, sibling } = useReturnRow(businessId, instanceId, may);
   const [tab, setTab] = useTab(["ready", "upload", "file"]);
 

@@ -170,6 +170,10 @@ fieldset.line { margin: 0.75rem 0; }
 .pic-option.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pic-option img { display: block; max-width: 100%; max-height: 120px; margin: auto; }
 .pic-option input { width: auto; min-height: 0; margin: 0 4px 0 0; }
+.share-choice { border: 0; margin: 0 0 16px; padding: 0; }
+.share-choice legend { font-weight: 600; padding: 0; }
+.share-choice .check { display: inline-flex; min-height: 32px; align-items: center; margin-right: 8px; font-weight: 500; }
+.share-choice .sub2 { margin: 0 0 8px 26px; }
 .check-line { display: block; }
 .checks .check { flex-wrap: nowrap; }
 .field textarea { display: block; width: 100%; margin: 4px 0 12px; padding: 8px 10px; border: 1px solid var(--control); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
@@ -436,7 +440,8 @@ table.products td select { max-width: 100%; }
 /* Beside the sidebar, every page has the same widest size and sits in the middle of the space, so nothing jumps between pages. */
 .top-app ~ .page, .top-app ~ main { margin: 0 0 0 calc(var(--side-w) + var(--app-gap)); max-width: var(--app-w); }
 .top-app ~ .page.page-wide, .top-app ~ main.page-wide { max-width: var(--app-w); }
-.support-view { z-index: 25; }
+.support-view { z-index: 25; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; }
+.support-view .btn { background: var(--bg); }
 .tabbar { display: none; }
 
 /* Tabs and pages: each screen fits one laptop screen (mocks v16 one-screen rule). */
@@ -606,8 +611,8 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
 .ltabpanel .list li.card { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; margin: 0; }
 .ltabpanel .list li.card:last-child { border-bottom: 0; }
 
-/* Audit log on a laptop (mocks v16, one screen): Export sits beside the filters, and each entry is one line.
-   A long name or detail ends in an ellipsis; the cell's title and the CSV export carry the full text. */
+/* Audit log on a laptop: Export sits beside the filters. The table scrolls in its panel like Products (#841), and a reason
+   shows in full on as many lines as it needs. */
 .audit-bar { display: flex; gap: 16px; align-items: flex-start; }
 .audit-bar .filters { flex: 1; }
 .audit-bar .actions { margin-top: 24px; }
@@ -616,7 +621,7 @@ fieldset.field legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; p
   table.audit th:nth-child(1) { width: 160px; }
   table.audit th:nth-child(2) { width: 22%; }
   table.audit th:nth-child(3) { width: 24%; }
-  table.audit td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.audit td { overflow-wrap: anywhere; vertical-align: top; }
 }
 @media (max-width: 760px) {
   .audit-bar { display: block; }

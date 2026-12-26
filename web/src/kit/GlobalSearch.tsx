@@ -13,9 +13,9 @@ const LIMIT = 5;
  * The top bar's search (mocks v16: always visible, no shortcut key). Nothing is suggested:
  * results appear only once a letter is typed, from the server's own invoice, customer and
  * product searches for this business. The server scopes each to the signed-in member's
- * business; issued invoices are asked for only by a role that may see them (`invoices`).
+ * business; each list is asked for only by someone who may see it (a role, or what support was shared).
  */
-export function GlobalSearch({ businessId, invoices = false }: { businessId: string; invoices?: boolean }) {
+export function GlobalSearch({ businessId, invoices = false, customers: mayCustomers = true, products: mayProducts = true }: { businessId: string; invoices?: boolean; customers?: boolean; products?: boolean }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const q = useDebounced(text.trim(), 250);
@@ -35,7 +35,7 @@ export function GlobalSearch({ businessId, invoices = false }: { businessId: str
       call(() =>
         api.GET("/api/v1/b/{business_id}/customers", { params: { path: { business_id: businessId }, query: { q, status: "active", limit: LIMIT, offset: 0 } } }),
       ),
-    enabled: on,
+    enabled: on && mayCustomers,
     retry: false,
     staleTime: 30_000,
   });
@@ -45,11 +45,13 @@ export function GlobalSearch({ businessId, invoices = false }: { businessId: str
       call(() =>
         api.GET("/api/v1/b/{business_id}/products", { params: { path: { business_id: businessId }, query: { q, status: "active", limit: LIMIT, offset: 0 } } }),
       ),
-    enabled: on,
+    enabled: on && mayProducts,
     retry: false,
     staleTime: 30_000,
   });
 
+  const kinds = [invoices && "invoices", mayCustomers && "customers", mayProducts && "products"].filter(Boolean) as string[];
+  if (kinds.length === 0) return null;
   const ds = (invoices && documents.data?.documents) || [];
   const cs = customers.data?.items ?? [];
   const ps = products.data?.items ?? [];
@@ -70,8 +72,8 @@ export function GlobalSearch({ businessId, invoices = false }: { businessId: str
         type="text"
         role="combobox"
         aria-autocomplete="list"
-        aria-label={invoices ? "Search invoices, customers and products" : "Search customers and products"}
-        placeholder={invoices ? "Search invoices, customers, products" : "Search customers, products"}
+        aria-label={`Search ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0]}`}
+        placeholder={`Search ${kinds.join(", ")}`}
         value={text}
         autoComplete="off"
         aria-controls={listId}

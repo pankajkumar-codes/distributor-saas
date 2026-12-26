@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
-import { canLockReturns, canPrepareReturns, canUnlockReturns } from "../../auth/roles";
+import { canLockReturns, canUnlockReturns, canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, formatDateTimeIst, todayIst } from "../../format/dates";
 import { formatRate, formatRupees } from "../../format/money";
@@ -14,6 +14,7 @@ import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { PageHead } from "../../kit/PageHead";
 import { RadioGroup } from "../../kit/RadioGroup";
+import { MembersOnly } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import {
   useAnnualExcel,
@@ -61,7 +62,7 @@ export function AnnualYearPage() {
   const { businessId = "", fy = "" } = useParams();
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
-  const allowed = Boolean(business && canPrepareReturns(business.role));
+  const allowed = Boolean(business && canViewReturns(business));
   const year = useAnnualYear(businessId, fy, allowed);
 
   if (businesses.isPending || (allowed && year.isPending)) {
@@ -232,9 +233,11 @@ function Worksheet({ businessId, y }: { businessId: string; y: YearDetail }) {
     <section className="panel" aria-labelledby="ar-sheet">
       <div className="panel-h">
         <h2 id="ar-sheet">3. Worksheet</h2>
-        <Button variant="secondary" className="btn-sm" busy={excel.isPending} onClick={() => excel.mutate()}>
-          Download Excel
-        </Button>
+        <MembersOnly>
+          <Button variant="secondary" className="btn-sm" busy={excel.isPending} onClick={() => excel.mutate()}>
+            Download Excel
+          </Button>
+        </MembersOnly>
       </div>
       <div className="pad">
         <p>

@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { sectionNames } from "../auth/supportSections";
+import { useSupportView } from "./SupportView";
 import { TopBar } from "./TopBar";
 
 /**
@@ -8,6 +10,19 @@ import { TopBar } from "./TopBar";
  * stays vague on purpose, LLD-1 §11.2: it must not reveal which businesses exist).
  */
 export function NoAccess({ businessId }: { businessId: string }) {
+  const support = useSupportView();
+  if (support) {
+    return (
+      <>
+        <TopBar />
+        <main className="page">
+          <h1>The customer didn't share this part</h1>
+          <p>{support.support_sections?.length ? `They shared ${sectionNames(support.support_sections)}.` : "They haven't chosen what to share yet."} If you need this page to help them, ask them to add it in Settings, Support access.</p>
+          <Link to={`/b/${businessId}/home`}>See what they shared</Link>
+        </main>
+      </>
+    );
+  }
   return (
     <>
       <TopBar />

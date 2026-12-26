@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api, call } from "../api/client";
 import { errorText, type ApiError } from "../api/errors";
 import type { components } from "../api/schema";
+import { sectionNames } from "../auth/supportSections";
 import { formatDateTimeIst } from "../format/dates";
 import { Banner } from "../kit/Banner";
 import { Button } from "../kit/Button";
@@ -34,7 +35,7 @@ function Businesses() {
     <>
         <h1>Businesses you can view</h1>
         <p className="hint">
-          Owners give support read-only access for a limited time. Every page you open goes into that business's audit log.
+          Owners give support read-only access for a limited time and choose what you can see. Every page you open goes into that business's audit log.
         </p>
         {grants.isPending && <Loading query={grants} />}
         {grants.error && (
@@ -52,6 +53,7 @@ function Businesses() {
               <li key={g.grant_id}>
                 <Link to={`/b/${g.business_id}/home`}>{g.business_name}</Link>
                 <span className="hint"> · access ends {formatDateTimeIst(g.expires_at)}</span>
+                <p>{g.sections.length ? `Shared with you: ${sectionNames(g.sections)}` : "Nothing shared yet. Ask them to choose in Settings, Support access."}</p>
                 <p className="hint">
                   Given {formatDateTimeIst(g.given_at)}
                   {g.given_by ? ` by ${g.given_by}` : ""}

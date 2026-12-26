@@ -2,11 +2,11 @@
 
 Read under the caller's tenant transaction, so row-level security keeps it to the bound business. The team
 list carries the same columns the Team tab shows; no password, code, session or token is exported. The audit
-log is every row the Audit log screen shows, written as its CSV export writes them (same labels, same
+log has every stored row (the screen shows a page support opened once, this lists each request), written as its CSV export writes them (same labels, same
 allowlisted details).
 """
 
-from datetime import datetime
+from datetime import timedelta
 
 from sqlalchemy import text
 
@@ -14,8 +14,7 @@ from platform_common.clock import IST, get_clock
 from platform_common.data_export import Table
 from platform_common.uow import UnitOfWork
 
-from . import audit_labels
-from .service.audit_log import Filters, actor_of, details_of, rows
+from .service.audit_log import Filters, actor_of, details_of, reason_of, rows
 
 _TEAM = """
     select p.name, p.email, m.role, m.status, m.created_at, m.deactivated_at, m.deactivation_reason
@@ -26,12 +25,17 @@ _TEAM = """
     where m.business_id = :b
     order by m.created_at, m.user_id
 """
+_MONTH_MAX = 10_000_000  # no real limit: the list asks for one
 _AUDIT_HEADER = ("When (IST)", "Who", "What happened", "Reason or detail")
 
 
 def _detail(r) -> str:
-    parts = [r.reason] if r.reason else []
-    parts += [f"{k}: {v}" for k, v in sorted(details_of(r).items()) if v is not None]
+    reason = reason_of(r)
+    parts = [reason] if reason else []
+    parts += [f"{k}: {', '.join(v) if k in ('sections', 'previous_sections') else v}"
+              for k, v in sorted(details_of(r).items()) if v is not None]
+    if r.action == "support.view":  # this copy lists every request support made, not one line per page visit
+        parts.append(f"request: {(r.data or {}).get('method')} {(r.data or {}).get('route_template')}")
     return "; ".join(parts)
 
 
@@ -44,16 +48,13 @@ def export_tables(uow: UnitOfWork) -> list[Table]:
                        ("name", "email", "role", "status", "joined_at", "deactivated_at", "deactivation_reason"),
                        [tuple(r) for r in team])
     found = []
-    after: tuple[datetime, object] | None = None
-    f = Filters(None, None, first_day, get_clock().today())
-    while True:  # newest first, a page at a time, so a long log is never one huge query
-        page = rows(uow, f, after=after, limit=1000)
-        found += page
-        if len(page) < 1000:
-            break
-        after = (page[-1].at, page[-1].id)
+    last = get_clock().today()
+    while last >= first_day:  # newest first, a month at a time, so a long log is never one huge query
+        since = max(first_day, last - timedelta(days=30))
+        found += rows(uow, Filters(None, None, since, last), limit=_MONTH_MAX, every_request=True)
+        last = since - timedelta(days=1)
     audit = Table("team", "audit-log", _AUDIT_HEADER, [
-        (f"{r.at.astimezone(IST):%Y-%m-%d %H:%M:%S}", actor_of(r)[1], audit_labels.label(r.action), _detail(r))
+        (f"{r.at.astimezone(IST):%Y-%m-%d %H:%M:%S}", actor_of(r)[1], r.what, _detail(r))
         for r in found
     ])
     support = uow.tx.execute(text(_SUPPORT), {"b": b}).all()  # issue #812

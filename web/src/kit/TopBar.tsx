@@ -4,9 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { signOut } from "../auth/session";
 import type { Membership } from "../auth/landing";
-import { canCreateDocuments, canViewDocuments, canViewUploads } from "../auth/roles";
+import { canCreateDocuments, canViewCustomers, canViewDocuments, canViewDrafts, canViewProducts, canViewPurchases, canViewReturns, canViewSettings, canViewUploads, isSupport } from "../auth/roles";
 import { useFeatures } from "../auth/useFeatures";
-import { SUPPORT_ROLE } from "../auth/useMyBusinesses";
 import { FEATURES } from "../features";
 import { formatDateTimeIst } from "../format/dates";
 import { pageTitle, showClientView } from "../screens/clients/clients";
@@ -16,7 +15,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { InvoicingLink, useInvoicingOff } from "./Invoicing";
 import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
-import { NAV_GROUPS, NAV_HELP_ICON, PHONE_TABS, currentNav, type NavItem } from "./nav";
+import { NAV_GROUPS, NAV_HELP_ICON, PHONE_TABS, currentNav, type NavItem, type NavKey } from "./nav";
 import { NavIcon } from "./NavIcon";
 import { PhoneMenu, usePhoneMenu } from "./PhoneMenu";
 import { noPlaces, useChannels } from "../screens/uploads/useChannels";
@@ -24,6 +23,36 @@ import { usePaymentsOn } from "../screens/payments/usePayments";
 import { useEmptyLists } from "./useEmptyLists";
 import { usePracticeMode } from "./useNumbering";
 import { useReturnLinks } from "./useReturnLinks";
+
+/** Whether support was shared the part of the business a menu item opens (D-195). Home lists what was shared, so it is always there. */
+function canOpen(support: Membership, key: NavKey): boolean {
+  switch (key) {
+    case "home":
+      return true;
+    case "invoice":
+      return false;
+    case "drafts":
+    case "issued":
+    case "receivables":
+      return canViewDocuments(support);
+    case "customers":
+      return canViewCustomers(support);
+    case "products":
+      return canViewProducts(support);
+    case "purchases":
+      return canViewPurchases(support);
+    case "uploads":
+      return canViewUploads(support);
+    case "filing":
+    case "gstr1":
+    case "w3b":
+    case "fileperiod":
+    case "periodfiles":
+      return canViewReturns(support);
+    case "setup":
+      return canViewSettings(support);
+  }
+}
 
 /** Two letters for the brand tile, from the business name ("Vaashi Essentials" gives "VE"). */
 function initials(name: string): string {
@@ -46,35 +75,37 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   // already loaded it, and TopBar must never fetch it or refetch it on its own.
   const businesses = useQueryClient().getQueryData<Membership[]>(["me", "businesses"]);
   const mine = businesses?.find((b) => b.business_id === businessId);
-  const support = mine?.role === SUPPORT_ROLE ? mine : undefined;
+  const support = mine && isSupport(mine) ? mine : undefined;
   const base = businessId && mine ? `/b/${businessId}` : null;
   const returns = useReturnLinks(businessId ?? "", !!base);
   // #477: the practice label follows the business's own numbering, not a build flag.
-  const numbering = usePracticeMode(base && FEATURES.invoicing ? businessId : undefined);
+  const numbering = usePracticeMode(base && !support && FEATURES.invoicing ? businessId : undefined);
   // The client view's way back (D-135): only while its switch is on, and not for a support session.
   const roles = (businesses ?? []).map((b) => b.role);
   const features = useFeatures();
   const clientsLink = base && !support && features.client_workspace && showClientView(roles) ? `All ${pageTitle(roles) === "Clients" ? "clients" : "businesses"}` : null;
-  const back = TEAM_SITE ? { to: "/support", label: "All businesses" } : clientsLink ? { to: "/clients", label: clientsLink } : null;
+  const back = clientsLink ? { to: "/clients", label: clientsLink } : null;
 
   // #599: Money owed appears only once the server says payments are switched on for this business.
-  const paymentsOn = usePaymentsOn(base && FEATURES.invoicing ? businessId : undefined, !!mine && canViewDocuments(mine.role));
+  const paymentsOn = usePaymentsOn(base && FEATURES.invoicing ? businessId : undefined, !!mine && canViewDocuments(mine));
 
-  const off = useInvoicingOff(base && FEATURES.invoicing ? businessId : undefined);
-  const empty = useEmptyLists(businessId, mine?.role, off);
+  const off = useInvoicingOff(base && !support && FEATURES.invoicing ? businessId : undefined);
+  const empty = useEmptyLists(businessId, mine, off);
 
   // #816: nothing to upload for a business that said all its sales are invoices made here. It changes rarely: read once in a while.
-  const places = useChannels(businessId ?? "", !!mine && canViewUploads(mine.role), 5 * 60_000);
+  const places = useChannels(businessId ?? "", !!mine && !support && canViewUploads(mine), 5 * 60_000);
   const nothingToUpload = !off && noPlaces(places.data);
 
   const show = (item: NavItem) => {
     if (!mine) return false;
     if (item.invoicing && !FEATURES.invoicing) return false;
     if (item.payments && !paymentsOn) return false;
+    if (support && !canOpen(support, item.key)) return false;
     if (empty.has(item.key)) return false;
-    if (item.key === "uploads" && (nothingToUpload || !canViewUploads(mine.role))) return false;
-    if ((item.key === "invoice" || item.key === "drafts") && !canCreateDocuments(mine.role)) return false;
-    if (item.key === "issued" && !canViewDocuments(mine.role)) return false; // documents.view: the CA reads them (#522)
+    if (item.key === "uploads" && (nothingToUpload || !canViewUploads(mine))) return false;
+    if (item.key === "invoice" && !canCreateDocuments(mine.role)) return false;
+    if (item.key === "drafts" && !canViewDrafts(mine)) return false;
+    if (item.key === "issued" && !canViewDocuments(mine)) return false; // documents.view: the CA reads them (#522)
     return true;
   };
   const href = (item: NavItem) => {
@@ -102,9 +133,9 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
       ...(g.label === "Settings" ? [{ key: "help", label: "Help", icon: NAV_HELP_ICON, to: helpPath, current: onHelp }] : []),
     ],
   })).filter((g) => g.items.length > 0);
-  const search = () => <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />;
+  const search = () => <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine)} customers={!!mine && canViewCustomers(mine)} products={!!mine && canViewProducts(mine)} />;
   const practice = () =>
-    FEATURES.invoicing && !off && numbering.practice ? (
+    FEATURES.invoicing && !support && !off && numbering.practice ? (
       numbering.liveAvailable ? (
         <Link className="practice" to={`${base}/settings/numbering`}>
           Practice mode · Turn on live numbering
@@ -123,10 +154,17 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
     <>
       {support && (
         // LLD-2 §6.2: fixed on every screen of a business opened under a grant.
-        <p className="banner banner-info support-view" role="status">
-          Support view · read-only
-          {support.support_ends_at ? ` · ends ${formatDateTimeIst(support.support_ends_at)}` : ""}
-        </p>
+        <div className="banner banner-info support-view" role="status">
+          <span>
+            Support view · read-only
+            {support.support_ends_at ? ` · ends ${formatDateTimeIst(support.support_ends_at)}` : ""}
+          </span>
+          {TEAM_SITE && (
+            <Link className="btn btn-secondary btn-sm" to="/support">
+              Back to team site
+            </Link>
+          )}
+        </div>
       )}
       {base && mine && (
         <aside className="side" aria-label="Business">
@@ -240,12 +278,13 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
           Help
         </Link>
         <Button type="button" variant="link" onClick={out}>
-          Sign out
+          {/* On the team site a customer's business is open, so say whose account this signs out of. */}
+          {TEAM_SITE ? "Sign out of team account" : "Sign out"}
         </Button>
       </header>
       {base && mine && (
         <nav className="tabbar" aria-label="Phone">
-          {PHONE_TABS.filter(show).map((item) => {
+          {PHONE_TABS.filter((item) => item.menu || show(item)).map((item) => {
             const here = !menu.open && !!current && item.covers.includes(current); // the open menu is what the person is looking at
             return item.menu ? (
               <button key={item.key} ref={moreButton} type="button" className={here || menu.open ? "on" : undefined} aria-expanded={menu.open} aria-controls={menuId} onClick={menu.toggle}>

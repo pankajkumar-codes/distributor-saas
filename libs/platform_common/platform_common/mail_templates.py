@@ -162,6 +162,7 @@ _TEMPLATES: dict[str, _Email] = {
         heading="$business_name gave support access",
         intro=(
             "$given_by gave Kartaa support read-only access to $business_name.",
+            "What they shared: $sections",
             "It ends on $until (India time).",
             "What they need help with: $reason",
         ),

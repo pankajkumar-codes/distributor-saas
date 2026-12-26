@@ -101,11 +101,12 @@ describe("Support", () => {
   const grant = { grant_id: "g-1", business_id: "b-1", business_name: "Vashi Essentials", expires_at: "2099-10-25T08:50:00Z", given_at: "2099-10-24T08:50:00Z", given_by: "asha@shop.example", reason: "Return looks wrong" };
 
   it("lists the businesses with who gave access, why, and when it ends", async () => {
-    server.reply("/api/v1/support/grants", { status: 200, body: { grants: [grant] } });
+    server.reply("/api/v1/support/grants", { status: 200, body: { grants: [{ ...grant, sections: ["customers", "returns"] }] } });
     openAs("support", "/support");
     const item = (await screen.findByRole("link", { name: "Vashi Essentials" })).closest("li")!;
     expect(item).toHaveTextContent("access ends 25-Oct-2099, 14:20");
     expect(item).toHaveTextContent("by asha@shop.example. Reason: Return looks wrong");
+    expect(item).toHaveTextContent("Shared with you: Customers and GST filing");
   });
 
   it("says so when no business has given access", async () => {

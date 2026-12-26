@@ -318,7 +318,8 @@ export function SupportRequestPage() {
 }
 
 function RequestThread() {
-  const { businessId, requestId = "" } = useParams();
+  const { requestId = "" } = useParams();
+  const { businessId, business } = useRequestsBusiness();
   const queryClient = useQueryClient();
   const threadKey = ["b", businessId, "support-requests", requestId];
   const thread = useQuery<Thread, ApiError>({
@@ -326,7 +327,7 @@ function RequestThread() {
     queryFn: () =>
       call(() =>
         api.GET("/api/v1/b/{business_id}/support/requests/{request_id}", {
-          params: { path: { business_id: businessId!, request_id: requestId } },
+          params: { path: { business_id: businessId, request_id: requestId } },
         }),
       ),
   });
@@ -336,14 +337,14 @@ function RequestThread() {
   const key = useRef(crypto.randomUUID());
   const done = (t: Thread, words: string) => {
     queryClient.setQueryData(threadKey, t);
-    queryClient.invalidateQueries({ queryKey: listKey(businessId!) });
+    queryClient.invalidateQueries({ queryKey: listKey(businessId) });
     setSaid(words);
   };
   const send = useMutation<Thread, ApiError>({
     mutationFn: () =>
       call(() =>
         api.POST("/api/v1/b/{business_id}/support/requests/{request_id}/messages", {
-          params: { path: { business_id: businessId!, request_id: requestId }, header: { "idempotency-key": key.current } },
+          params: { path: { business_id: businessId, request_id: requestId }, header: { "idempotency-key": key.current } },
           body: { message: reply.trim() },
         }),
       ),
@@ -357,7 +358,7 @@ function RequestThread() {
     mutationFn: () =>
       call(() =>
         api.POST("/api/v1/b/{business_id}/support/requests/{request_id}/close", {
-          params: { path: { business_id: businessId!, request_id: requestId } },
+          params: { path: { business_id: businessId, request_id: requestId } },
         }),
       ),
     onSuccess: (t) => done(t, "Marked as solved. Write again here if it comes back."),
@@ -381,7 +382,7 @@ function RequestThread() {
   const known = categoryFor(r.category);
   return (
     <>
-      <Crumbs businessId={businessId!} list />
+      <Crumbs businessId={businessId} list />
       <div className="help-head">
         <h1>{r.subject}</h1>
         <StatusChip status={r.status} />
@@ -401,6 +402,15 @@ function RequestThread() {
           </li>
         ))}
       </ol>
+      {r.status !== "closed" && business?.role === "owner" && (
+        <p className="hint">
+          If we need to look at your screens to help, you can{" "}
+          <Link to={`/b/${businessId}/settings/support?${new URLSearchParams({ ...(known?.section ? { for: known.section } : {}), why: r.subject })}`}>
+            give support access
+          </Link>{" "}
+          and choose what we can see.
+        </p>
+      )}
       <form
         className="panel pad"
         onSubmit={(e) => {
