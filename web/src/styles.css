@@ -1304,6 +1304,39 @@ button.side-link { width: 100%; border: 0; background: none; font-family: inheri
 .staff-stats > div { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 16px; }
 .staff-stats dt { color: var(--muted); font-size: 13px; }
 .staff-stats dd { margin: auto 0 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Team metrics dashboards (D-196). Phone first: filters and cards stack, then spread out on wider screens. */
+.metrics-filters { display: grid; grid-template-columns: 1fr; gap: 10px 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.metrics-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.metrics-filters select, .metrics-filters input[type="date"], .metrics-filters input[type="month"] { min-height: 40px; padding: 0 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-md); font: inherit; }
+.metrics-filters .metrics-check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); align-self: end; min-height: 40px; }
+.metrics-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 20px; padding: 0; list-style: none; }
+.metrics-kpis button { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 12px 14px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); cursor: pointer; font: inherit; }
+.metrics-kpis button:hover, .metrics-kpis button:focus-visible { border-color: var(--accent); }
+.metrics-kpi-label { color: var(--muted); font-size: 13px; }
+.metrics-kpi-num { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.metrics-kpi-change { color: var(--muted); font-size: 12px; }
+.metrics-bars { display: block; width: 100%; height: 140px; background: var(--sunk); border-radius: var(--r-md); }
+.metrics-bars rect { fill: var(--accent); }
+.metrics-funnel { margin: 12px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.metrics-funnel button { display: grid; grid-template-columns: 1fr; gap: 6px; width: 100%; padding: 10px 14px; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; font: inherit; }
+.metrics-funnel button:hover, .metrics-funnel button:focus-visible { border-color: var(--accent); }
+.metrics-bar { display: block; width: 100%; height: 10px; }
+.metrics-bar rect { fill: var(--accent); }
+.metrics-bar .metrics-bar-bg { fill: var(--panel); }
+.metrics-split { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.metrics-cohorts td.num { min-width: 56px; }
+/* Retention heat: deeper teal for a larger share; text turns white where the fill is dark enough. */
+.heat-0 { background: #f7fbfa; } .heat-1 { background: #e8f3f1; } .heat-2 { background: #d4ebe7; }
+.heat-3 { background: #bfe0db; } .heat-4 { background: #a3d1ca; } .heat-5 { background: #7fbdb4; }
+.heat-6 { background: #5aa69b; color: #fff; } .heat-7 { background: #3b8f84; color: #fff; } .heat-8 { background: #237a6f; color: #fff; }
+.heat-9 { background: #156a60; color: #fff; } .heat-10 { background: #0f5f57; color: #fff; }
+@media (min-width: 720px) {
+  /* The team pages are a narrow column: fit as many as the column holds rather than a fixed count. */
+  .metrics-filters { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .metrics-kpis { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .metrics-funnel button { grid-template-columns: 180px 1fr 200px; align-items: center; }
+  .metrics-split { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
 .staff-rows li, .staff-person { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .staff-rows li > :first-child, .staff-person > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .staff-rows .hint, .staff-person .hint { display: block; }

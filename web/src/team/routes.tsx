@@ -6,6 +6,7 @@ import { PageTitle } from "../kit/PageTitle";
 import { routes } from "../routes";
 import { SecurityPage } from "../screens/settings/SecurityPage";
 import { CustomersPage } from "./CustomersPage";
+import { MetricsPage } from "./MetricsPage";
 import { PeoplePage } from "./PeoplePage";
 import { RequestPage, RequestsPage } from "./RequestsPage";
 import { SetupPage } from "./SetupPage";
@@ -33,6 +34,7 @@ export const teamRoutes: RouteObject[] = [
   page("/requests/:requestId", "Support request", <RequestPage />),
   page("/support", "Support", <SupportBusinessesPage />),
   page("/support/totp-recovery", "Remove two-step sign-in", <TotpRecoveryPage />),
+  page("/metrics", "Metrics", <MetricsPage />),
   page("/customers", "Customers", <CustomersPage />),
   page("/people", "Team", <PeoplePage />),
   page("/account/security", "Two-step sign-in", <SecurityPage />),

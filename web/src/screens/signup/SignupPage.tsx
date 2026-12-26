@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { keepCameFrom } from "../../auth/cameFrom";
 import { withStart } from "../../auth/startIntent";
+import { sendVisit } from "../../auth/visit";
 import { NO_CHOICES, type SignupChoices } from "../../consent";
 import { CodeStep } from "./CodeStep";
 import { EmailStep } from "./EmailStep";
@@ -26,6 +27,7 @@ export function SignupPage() {
   const [password, setPassword] = useState("");
   const [choices, setChoices] = useState(NO_CHOICES);
   const step2 = codeState(location.state);
+  useEffect(() => sendVisit("/signup"), []); // one count per page load, for the team's visit numbers (D-196)
   // #624: keeps ?start=marketplace through both steps, and the campaign tags for the sign-up's "came from"
   const here = keepCameFrom(withStart("/signup", location.search), location.search);
 
