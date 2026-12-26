@@ -317,7 +317,7 @@ def test_state_codes_come_from_the_loaded_refdata(pg):
     assert create(pg.client).status_code == 201  # 19, West Bengal
 
 
-def test_invoicing_is_on_unless_the_person_signs_up_only_for_returns(pg):  # #816, D-189
+def test_invoicing_is_on_unless_the_person_signs_up_only_for_returns(pg):  # #816, D-190
     q = "select invoicing_enabled from business.profiles where business_id = :b"
     r = create(pg.client)
     assert r.status_code == 201, r.text

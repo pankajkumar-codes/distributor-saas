@@ -131,6 +131,6 @@ test("catalogue screens: MRP, sorting, rows per page, one screen each", async ({
   await page.unroute(/\/purchase-drafts\/[0-9a-f-]{36}$/);
 
   await page.goto(`${b}/settings/plan`);
-  await expect(page.getByText(/of 10 used/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Free during our launch" })).toBeVisible(); // no price and no count while everything is free (#818)
   await fitsOneScreen(page);
 });

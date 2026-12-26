@@ -21,7 +21,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
 
   await page.goto("/signin");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
+  await expect(page.getByText("Welcome back to Kartaa.")).toBeVisible();
   await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
   await expect(page.locator("h1")).toHaveCSS("font-family", /Fraunces/);
   await fitsOneScreen(page, "sign-in");
@@ -74,7 +74,7 @@ test("on a phone the welcome line sits above the form and the drawing under it (
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Kartaa home" })).toBeVisible();
   if (info.project.name === "phone-360") {
-    await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
+    await expect(page.getByText("Welcome back to Kartaa.")).toBeVisible();
     await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
     const top = (el: Element) => el.getBoundingClientRect().top;
     const card = await page.locator(".auth-card").evaluate(top);
@@ -98,6 +98,6 @@ test("on a phone the welcome line sits above the form and the drawing under it (
 test("the Kartaa logo on sign-in opens the front page, not sign-in again (#803)", async ({ page }) => {
   await page.goto("/signin");
   await page.getByRole("link", { name: "Kartaa home" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /GST invoices/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /GST returns, invoices, or both/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
 });

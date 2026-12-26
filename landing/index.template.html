@@ -43,16 +43,24 @@
   <p class="pill up1">{{t_hero_eyebrow}}</p>
   <h1 class="up2">{{t_hero_h1}}</h1>
   <p class="lead up3">{{t_hero_sub}}</p>
-  <div class="cta up3"><a class="btn pri big" href="{{signup_url}}">Sign up</a><a class="btn sec big" href="#see">See how it works</a></div>
-  <p class="fine up3">Free for now while we launch. You file on the GST portal yourself.</p>
+  <div class="choices up3">
+    <article class="choice"><h2>Only GST returns</h2><p>You already make your invoices somewhere else.</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Upload your own invoices as PDF or Excel</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Add Amazon, Flipkart or Meesho reports</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Get your GSTR-1 file each month or quarter</span></li></ul>
+      <a class="btn pri" href="{{signup_url}}?start=gst">Start with GST returns</a></article>
+    <article class="choice"><h2>Only invoices</h2><p>You need GST invoices for your own customers.</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>{{t_choice_invoices}}</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Send them and see who owes you</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Get your GSTR-1 file each month or quarter</span></li></ul>
+      <a class="btn pri" href="{{signup_url}}?start=invoices">Start with invoices</a></article>
+    <article class="choice"><h2>Invoices and GST returns</h2><p>You sell in more than one way.</p>
+      <ul class="ticks"><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>{{t_choice_both}}</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Add marketplace reports and outside invoices</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span>Get one GSTR-1 file for all your sales</span></li></ul>
+      <a class="btn pri" href="{{signup_url}}?start=both">Start with both</a></article>
+  </div>
+  <p class="fine up3">Free during our launch. No card needed. We'll email you 30 days before any price starts. Change your choice any time in Settings. You file on the GST portal yourself.</p>
   <div class="scene" id="scene">
     <div class="scene-card">
-      <div class="flow" role="img" aria-label="Illustration: marketplace reports and your invoices flow into Kartaa and come out as a GSTR-1 file; unclear rows are held for you. The same sales go on to the GSTR-3B worksheet, with the tax credit from your purchase bills, which you check against GSTR-2B from the GST portal. Once a year, the filed months add up to a GSTR-9 worksheet for the annual return">
+      <div class="flow" role="img" aria-label="Illustration: there are two equal ways to start, invoices made in Kartaa and sales from elsewhere, such as marketplace reports or invoices you make outside Kartaa. Both come out as the same GSTR-1 file; unclear rows are held for you. The same sales go on to the GSTR-3B worksheet, with the tax credit from your purchase bills, which you check against GSTR-2B from the GST portal. Once a year, the filed months add up to a GSTR-9 worksheet for the annual return">
         <svg class="pipes" width="560" height="420" viewBox="0 0 560 420" aria-hidden="true">
-          <path class="bed c1" d="M150 36 C 205 36, 195 114, 250 114"/><path class="run c1 mo" d="M150 36 C 205 36, 195 114, 250 114"/>
-          <path class="bed c2" d="M150 88 C 205 88, 195 114, 250 114"/><path class="run c2 mo" d="M150 88 C 205 88, 195 114, 250 114"/>
-          <path class="bed c3" d="M150 140 C 205 140, 195 114, 250 114"/><path class="run c3 mo" d="M150 140 C 205 140, 195 114, 250 114"/>
-          <path class="bed c4" d="M150 192 C 205 192, 195 114, 250 114"/><path class="run c4 mo" d="M150 192 C 205 192, 195 114, 250 114"/>
+          <path class="bed c1" d="M170 58 C 215 58, 205 114, 250 114"/><path class="run c1 mo" d="M170 58 C 215 58, 205 114, 250 114"/>
+          <path class="bed c2" d="M170 170 C 215 170, 205 114, 250 114"/><path class="run c2 mo" d="M170 170 C 215 170, 205 114, 250 114"/>
           <path class="bed c1" d="M250 114 C 320 114, 330 86, 390 86"/><path class="run c1 mo" d="M250 114 C 320 114, 330 86, 390 86"/>
           <path class="bed held" d="M250 150 L250 200"/>
           <path class="bed c1" d="M475 114 L475 196"/><path class="run c1 mo" d="M475 114 L475 196"/>
@@ -60,8 +68,8 @@
           <path class="bed c5" d="M150 366 L200 366"/><path class="run c5 mo" d="M150 366 L200 366"/>
           <path class="bed c4" d="M475 252 L475 334"/><path class="run yr mo" d="M475 252 L475 334"/>
         </svg>
-        <span class="dot d1 mo"></span><span class="dot d2 mo"></span><span class="dot d3 mo"></span><span class="dot d4 mo"></span><span class="dot d5 mo"></span><span class="dot d6 mo"></span><span class="dot d7 mo"></span><span class="dot d8 mo"></span><span class="dot d9 mo"></span><span class="dot-held mo"></span>
-        <span class="src s1">Amazon report</span><span class="src s2">Flipkart report</span><span class="src s3">Meesho report</span><span class="src s4">Your invoices</span>
+        <span class="dot d1 mo"></span><span class="dot d2 mo"></span><span class="dot d5 mo"></span><span class="dot d6 mo"></span><span class="dot d7 mo"></span><span class="dot d8 mo"></span><span class="dot d9 mo"></span><span class="dot-held mo"></span>
+        <span class="src from s1"><b>Invoices made in Kartaa</b><small>GST worked out for you</small></span><span class="src from s2"><b>Sales from elsewhere</b><small>Marketplace reports, or invoices you make outside Kartaa</small></span>
         <span class="lane">Purchases</span>
         <span class="src p1">Purchase bills</span><span class="src p2"><b>GSTR-2B</b><small>from the GST portal</small></span>
         <span class="match"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg>Checks your bills</span>
@@ -124,7 +132,7 @@
 
 <section class="band" id="what"><div class="in2">
   <p class="eyebrow">What you get</p>
-  <h2 class="rv">Three things Kartaa does for you</h2>
+  <h2 class="rv">Three things Kartaa can do for you</h2>
   <div class="cards">
     <article class="card lift rv"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z"/><path d="M10 8h4M10 12h4"/></svg></span>
       <h3>Invoices with the GST worked out</h3><p>{{t_pillar1_body}}</p>
@@ -152,7 +160,7 @@
 </div></div></section>
 
 <section class="band" id="marketplaces"><div class="in2"><div class="spot">
-  <div class="spot-text"><p class="eyebrow">Marketplaces</p><h2 class="rv">Your marketplace sales, read row by row</h2><p class="rv">Download your sales report from the marketplace and upload it to Kartaa. Each row is read one by one. Sales from all three marketplaces go into your sales return (GSTR-1), along with your own invoices.</p></div>
+  <div class="spot-text"><p class="eyebrow">Marketplaces</p><h2 class="rv">Your marketplace sales, read row by row</h2><p class="rv">Download your sales report from the marketplace and upload it to Kartaa. Each row is read one by one. Sales from every marketplace you use go into your sales return (GSTR-1), along with your own invoices if you have any.</p></div>
   <div class="spot-box"><ul class="points">
     <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Three marketplaces today</b><span>Amazon monthly tax reports (B2C and B2B), the Flipkart Sales Report and the Meesho GST report.</span></span></li>
     <li class="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ok"/></svg><span><b>Duplicates are caught</b><span>If the same rows come in twice, Kartaa catches the duplicates so a sale is counted once.</span></span></li>
@@ -173,7 +181,7 @@
   <div class="fact rv"><span class="fig"><span class="count to3 mo" aria-hidden="true"></span><span class="vh">3</span></span><b>marketplaces read</b><span>Amazon, Flipkart and Meesho sales reports</span></div>
   <div class="fact rv"><span class="fig"><span class="count to3 mo" aria-hidden="true"></span><span class="vh">3</span></span><b>returns prepared</b><span>A GSTR-1 file, plus worksheets for GSTR-3B and the annual GSTR-9. You file them.</span></div>
   <div class="fact rv"><span class="fig"><span class="count to0 mo" aria-hidden="true"></span><span class="vh">0</span></span><b>portal passwords asked</b><span>Kartaa never asks for your GST portal password</span></div>
-  <div class="fact rv"><span class="fig">₹<span class="count to0 mo" aria-hidden="true"></span><span class="vh">0</span></span><b>while we launch</b><span>We will tell you before paid plans start</span></div>
+  <div class="fact rv"><span class="fig">₹<span class="count to0 mo" aria-hidden="true"></span><span class="vh">0</span></span><b>during our launch</b><span>No card needed. We'll email you 30 days before any price starts.</span></div>
 </div></section>
 
 <section class="band tint" id="how"><div class="in2">
@@ -181,8 +189,8 @@
   <h2 class="rv">Three steps to a return you can review</h2>
   <div class="dashes mo" aria-hidden="true"></div>
   <div class="cards">
-    <article class="card lift rv"><span class="stepn">1</span><h3>Set up your business</h3><p>Sign up and enter your GSTIN and business details. Tell Kartaa which marketplaces you sell on.</p></article>
-    <article class="card lift rv"><span class="stepn">2</span><h3>Add your sales and purchases</h3><p>{{t_how2_body}}</p></article>
+    <article class="card lift rv"><span class="stepn">1</span><h3>Pick what you need</h3><p>Sign up with your GSTIN and choose GST returns, invoices, or both. If you sell on marketplaces, tick the ones you use.</p></article>
+    <article class="card lift rv"><span class="stepn">2</span><h3>Add or make your sales</h3><p>{{t_how2_body}}</p></article>
     <article class="card lift rv"><span class="stepn">3</span><h3>Review and file</h3><p>Sort out any rows Kartaa has held. Check the GSTR-1 file and the GSTR-3B worksheet, then file on the GST portal yourself.</p></article>
   </div>
 </div></section>
@@ -212,8 +220,8 @@
 </div></section>
 
 <section class="band tint" id="free"><div class="in2"><div class="offer">
-  <div class="offer-free rv"><p class="eyebrow">Free</p><h2>See your GSTR-1 summary from a marketplace report, free</h2><p>Sign up, set up your business and upload a Flipkart or Meesho sales report. Kartaa shows you a GSTR-1 summary made from it. This summary stays free in every plan.</p><a class="btn light" href="{{signup_url}}?start=marketplace">Get my free summary</a></div>
-  <div class="offer-price rv" id="pricing"><p class="eyebrow">Pricing</p><h2>Free while we launch</h2><p>Kartaa is free for now while we launch. Paid plans will start later, and we will tell you before they do. The GSTR-1 summary from a Flipkart or Meesho report stays free in every plan.</p></div>
+  <div class="offer-free rv"><p class="eyebrow">Free</p><h2>See your <span class="nb">GSTR-1</span> summary from a marketplace report, free</h2><p>Sign up, set up your business and upload a Flipkart or Meesho sales report. Kartaa shows you a GSTR-1 summary made from it.</p><a class="btn light" href="{{signup_url}}?start=marketplace">Get my free summary</a></div>
+  <div class="offer-price rv" id="pricing"><p class="eyebrow">Pricing</p><h2>Free during our launch</h2><p>GST returns, invoices, or both: all of it is free during our launch. No card needed. We'll email you 30 days before any price starts. The GSTR-1 summary from a Flipkart or Meesho report stays free after that too.</p></div>
 </div></div></section>
 
 <section class="band" id="faq"><div class="in2">
@@ -221,20 +229,22 @@
   <h2 class="rv">Before you sign up</h2>
   <div class="faq">
     <details class="rv" open><summary>Does Kartaa file my GST return for me?<span class="plus" aria-hidden="true">+</span></summary><p>No. Kartaa prepares a file for your sales return (GSTR-1) and a worksheet for your summary return (GSTR-3B), with a guide for the GST portal. Once a year, it also prepares a worksheet for your annual return (GSTR-9). You review them and file on the portal yourself. Kartaa never asks for your GST portal password.</p></details>
-    <details class="rv"><summary>Who is Kartaa for?<span class="plus" aria-hidden="true">+</span></summary><p>Small GST-registered sellers in India: shop owners, online and marketplace sellers, retailers, wholesalers and distributors. It suits you most if you sell both to your own customers and on marketplaces. You need a GSTIN to set up your business.</p></details>
+    <details class="rv"><summary>Who is Kartaa for?<span class="plus" aria-hidden="true">+</span></summary><p>Small GST-registered businesses in India: shop owners, online and marketplace sellers, retailers, wholesalers and distributors. Some only want their GST returns prepared, some only need invoices, and some use both. You need a GSTIN to set up your business.</p></details>
+    <details class="rv"><summary>Do I have to make invoices in Kartaa?<span class="plus" aria-hidden="true">+</span></summary><p>No. Upload the invoices you make elsewhere, and leave invoicing off.</p></details>
+    <details class="rv"><summary>Do I have to sell on a marketplace?<span class="plus" aria-hidden="true">+</span></summary><p>No. Tick only the places you sell on, or none if you only make invoices.</p></details>
     <details class="rv"><summary>Which marketplace reports can I upload?<span class="plus" aria-hidden="true">+</span></summary><p>Amazon, Flipkart and Meesho. For Amazon, the monthly tax reports (B2C and B2B). For Flipkart, the Sales Report. For Meesho, the GST report, including returns. All three go into your sales return (GSTR-1).</p></details>
     <details class="rv"><summary>Can I create invoices in Kartaa?<span class="plus" aria-hidden="true">+</span></summary><p>{{t_faq_invoices}}</p></details>
     <details class="rv"><summary>Does Kartaa make e-invoices?<span class="plus" aria-hidden="true">+</span></summary><p>No. Kartaa does not create e-invoices, the invoices that need an invoice reference number (IRN) from the government's e-invoice system. If e-invoicing applies to your business, Kartaa will not issue invoices to your GST-registered buyers. You can still upload your marketplace reports and prepare your returns.</p></details>
     <details class="rv"><summary>I sell on Shopify or my own website. Can I use Kartaa?<span class="plus" aria-hidden="true">+</span></summary><p>Yes. Add those sales with our Excel template for your own invoices. They go into your return like any other invoice. Kartaa does not read Shopify reports directly. If you sell on another marketplace, ask us first.</p></details>
     <details class="rv"><summary>Can my accountant use it?<span class="plus" aria-hidden="true">+</span></summary><p>Yes. Invite your accountant or staff and give them limited access. Every change is recorded with who made it and when.</p></details>
-    <details class="rv"><summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary><p>Kartaa is free for now while we launch. Paid plans will start later, and we will tell you before they do. The GSTR-1 summary from a Flipkart or Meesho report stays free in every plan.</p></details>
+    <details class="rv"><summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary><p>Free during our launch. No card needed. We'll email you 30 days before any price starts. The GSTR-1 summary from a Flipkart or Meesho report stays free after that too.</p></details>
     <details class="rv"><summary>Where is my data kept?<span class="plus" aria-hidden="true">+</span></summary><p>{{hosting_line}} Each business's data is kept separate from every other business.</p></details>
   </div>
   <p class="fine">{{support_question}}</p>
 </div></section>
 
 <section class="closer"><div class="in2">
-  <h2 class="rv">Get your next GST return prepared in Kartaa</h2>
+  <h2 class="rv">Start with what you need today. Add the rest later.</h2>
   <div class="acts"><a class="btn pri big" href="{{signup_url}}">Sign up</a><a class="btn sec big" href="{{signin_url}}">Sign in</a></div>
 </div></section>
 </main>

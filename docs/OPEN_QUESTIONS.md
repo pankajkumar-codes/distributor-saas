@@ -553,3 +553,6 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 - **OQ-SR-2 (Pankaj): the category list.** Nine to start (in the spec). Change any time in `supportCategories.ts`; keep a code once used.
 - **OQ-SR-3 (Product): limits.** 10 new requests and 50 messages per person a day; attachments not offered.
 - **OQ-SR-4 (closed 2026-12-26, #821): audit rows for staff actions.** Each reply and status change by the team is on the staff member's own audit log: who, which request, what changed, never the text.
+
+## Prices after the free launch (2026-12-26, #818, D-191)
+- **OQ-PRICE-1 (Pankaj, before paid plans, #818):** when the free launch ends, and the price of GST returns, invoices, and both. The figures in `filing/plans.py` are from before this decision. Before the switch `FREE_FOR_NOW` is turned off: set the new prices, and email every customer at least 30 days ahead, as the front page and the terms promise.

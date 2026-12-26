@@ -967,7 +967,9 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth-flow > svg path.buy { stroke: #e3c48d; }
 .auth-src, .auth-out { position: absolute; display: flex; align-items: center; background: #fff; border: 1px solid #d5e5e2; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 18px rgba(15, 95, 87, 0.07); }
 .auth-src { left: 0; width: 128px; height: 34px; padding: 0 12px; white-space: nowrap; }
-.auth-src.s1 { top: 0; } .auth-src.s2 { top: 44px; } .auth-src.s3 { top: 88px; }
+.auth-from { height: 52px; flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.25; }
+.auth-from small { font-size: 12px; font-weight: 500; color: #44504e; }
+.auth-src.s1 { top: 0; } .auth-src.s2 { top: 70px; }
 .auth-src.s4 { top: 172px; border-left: 4px solid #d99a2b; } .auth-src.s5 { top: 216px; border-left: 4px solid #d99a2b; font-family: var(--mono); }
 .auth-hub { position: absolute; left: 158px; top: 37px; width: 48px; height: 48px; border-radius: 14px; background: #fff; border: 1px solid #b9d2cd; display: grid; place-items: center; box-shadow: 0 10px 22px rgba(15, 95, 87, 0.12); }
 .auth-match { position: absolute; left: 146px; top: 220px; width: 118px; height: 26px; border-radius: 999px; background: #fff7e6; border: 1px solid #d99a2b; color: #7a4300; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
@@ -980,14 +982,13 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .auth-out svg circle { fill: var(--accent); }
 .auth-out svg path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .auth-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: none; offset-rotate: 0deg; }
-.auth-dot.d1 { offset-path: path("M128,17 C148,17 140,61 158,61"); }
-.auth-dot.d2 { offset-path: path("M128,105 C148,105 140,61 158,61"); }
+.auth-dot.d1 { offset-path: path("M128,26 C148,26 140,61 158,61"); }
+.auth-dot.d2 { offset-path: path("M128,96 C148,96 140,61 158,61"); }
 .auth-dot.d3 { offset-path: path("M206,61 L292,61"); }
 .auth-dot.d4 { offset-path: path("M128,189 C226,189 206,150 292,150"); background: #d99a2b; }
 .auth-dot.d5 { offset-path: path("M356,83 L356,128"); }
 .auth-dot.d6 { offset-path: path("M128,233 L146,233"); background: #d99a2b; }
 .auth-dot.d7 { offset-path: path("M356,172 L356,218"); }
-.auth-dot.d8 { offset-path: path("M128,61 L158,61"); }
 @keyframes auth-run { 0% { offset-distance: 0%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 @keyframes auth-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* The dots run three times and stop (under five seconds each, so no pause control is needed), and only for people who have not asked for less motion. */
@@ -995,7 +996,7 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   @supports (offset-path: path("M0,0 L1,1")) {
     .auth-dot { display: block; opacity: 0; animation: auth-run 1.5s linear 3 both; }
     .auth-dot.d2 { animation-delay: 0.2s; } .auth-dot.d3 { animation-delay: 0.6s; } .auth-dot.d4 { animation-delay: 0.3s; }
-    .auth-dot.d5 { animation-delay: 0.9s; } .auth-dot.d6 { animation-delay: 0.7s; } .auth-dot.d7 { animation-delay: 1.05s; } .auth-dot.d8 { animation-delay: 0.1s; }
+    .auth-dot.d5 { animation-delay: 0.9s; } .auth-dot.d6 { animation-delay: 0.7s; } .auth-dot.d7 { animation-delay: 1.05s; }
   }
   .auth .auth-card { animation: auth-in 0.4s var(--ease) both; }
 }
@@ -1046,7 +1047,9 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
   /* Phone: the panel is only its brand row, and the form follows. */
   .auth { display: block; }
   .auth-side { padding: 14px 16px; border-right: 0; border-bottom: 1px solid #d5e5e2; }
-  .auth-pitch, .auth-trust { display: none; }
+  .auth-steps, .auth-trust { display: none; }
+  .auth-side .auth-headline { max-width: none; margin: 10px 0 0; font-size: 21px; line-height: 1.25; }
+  .auth-side .auth-free { margin-top: 10px; }
   .auth > .page-auth { max-width: 28rem; margin: 0 auto; padding: 24px 16px 32px; }
   .auth .auth-card > h1 { font-size: 28px; }
   .auth-rail { position: static; width: auto; flex-direction: row; justify-content: flex-start; gap: 0; padding: 8px 16px; border-right: 0; border-bottom: 1px solid #d5e5e2; }

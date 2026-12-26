@@ -15,8 +15,9 @@ import { Loading } from "../../kit/Loading";
 type Plan = components["schemas"]["InvoicingPlanOut"];
 
 /**
- * The invoicing plan (R2-M7): the first free invoices and how many are left, and the plan's prices. While payments
- * are a placeholder the server says "free for now" and nothing is charged. Every figure is the server's.
+ * The invoicing plan (R2-M7): the first free invoices and how many are left, and the plan's prices. While the server
+ * says "free for now" nothing is charged or limited and no price is decided, so none is shown (#818): only that it is
+ * free, and that people hear 30 days before a price starts. Every figure is the server's.
  */
 export function PlanPage() {
   const { businessId = "" } = useParams();
@@ -45,11 +46,21 @@ export function PlanPage() {
         <PageHead
           crumbs={[{ label: "Settings", to: `/b/${businessId}/settings` }, { label: "Invoicing plan" }]}
           title="Invoicing plan"
-          sub={p?.free_for_now ? "Free for now. Payments are not switched on yet." : undefined}
         />
         {plan.error && <Banner tone="error">{errorText(plan.error)}</Banner>}
         {plan.isPending && <Loading query={plan} />}
-        {p && (
+        {p?.free_for_now && (
+          <section className="panel" aria-labelledby="plan-free">
+            <div className="panel-h">
+              <h2 id="plan-free">Free during our launch</h2>
+            </div>
+            <div className="pad">
+              <p>No card needed. We'll email you 30 days before any price starts.</p>
+              <p className="hint">There is no limit on how many invoices you make while Kartaa is free.</p>
+            </div>
+          </section>
+        )}
+        {p && !p.free_for_now && (
           <div className="cols2 plan-cols">
             <section className="panel" aria-labelledby="free-count">
               <div className="panel-h">
@@ -64,12 +75,12 @@ export function PlanPage() {
                   <i style={{ width: `${Math.min(100, p.free_invoices ? (p.used / p.free_invoices) * 100 : 0)}%` }} />
                 </div>
                 <p className="hint">Practice invoices count too.</p>
-                {p.needs_plan && !p.free_for_now && <Banner tone="error">You have used your free invoices. Choose a plan to keep creating invoices.</Banner>}
+                {p.needs_plan && <Banner tone="error">You have used your free invoices. Choose a plan to keep creating invoices.</Banner>}
               </div>
             </section>
             <section className="panel" aria-labelledby="plan-name">
               <div className="panel-h">
-                <h2 id="plan-name">{p.free_for_now ? `${p.name}: prices once plans start` : p.name}</h2>
+                <h2 id="plan-name">{p.name}</h2>
               </div>
               <dl className="kvs">
                 <div>
