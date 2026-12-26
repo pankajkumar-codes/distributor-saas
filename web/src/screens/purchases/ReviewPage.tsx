@@ -15,7 +15,7 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
-import { Dialog } from "../payments/Dialog";
+import { Dialog } from "../../kit/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
 import { useStockOn } from "../stock/useStock";
 

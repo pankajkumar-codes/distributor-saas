@@ -750,6 +750,8 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .scrim { position: fixed; inset: 0; background: rgba(17, 17, 17, 0.35); z-index: 80; display: grid; place-items: center; padding: 16px; }
 .dlg { background: var(--bg); border-radius: var(--r-lg); padding: 22px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 24px 64px rgba(17, 17, 17, 0.25); }
 .dlg h2 { margin: 0; }
+.dlg > .between { flex-wrap: nowrap; align-items: flex-start; } /* the × stays beside a long title on a phone */
+.dlg > .between .xbtn { flex: none; }
 .dlg > .banner { margin: 12px 0; }
 .dlg .field { margin-bottom: 10px; }
 .dlg .radio { min-height: 36px; font-size: 14px; }
@@ -931,6 +933,12 @@ fieldset.field legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
 .paylist li.removed { color: var(--muted); }
 .reminder-text { width: 100%; min-height: 150px; font: inherit; border: 1px solid var(--control); border-radius: var(--r-md); padding: 8px 10px; resize: vertical; }
 .dlg-actions { justify-content: flex-end; margin-top: 14px; }
+/* The pop-up before an on/off setting changes (#811) */
+.change-part { margin-top: 14px; }
+.change-part h3 { margin: 0 0 4px; font-size: 14px; }
+.change-part ul { margin: 0; padding-left: 20px; }
+.change-part li + li { margin-top: 4px; }
+.change-warn { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); color: #5c3200; font-weight: 600; }
 @media (max-width: 720px) {
   .stats3 { grid-template-columns: minmax(0, 1fr); }
   .ages { grid-template-columns: repeat(2, minmax(0, 1fr)); }

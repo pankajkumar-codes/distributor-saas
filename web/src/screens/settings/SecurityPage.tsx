@@ -12,6 +12,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { APP_NAME } from "../../brand";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { DemoTwoStepNote } from "../../kit/DemoNote";
 import { Loading as KitLoading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
@@ -19,6 +20,7 @@ import { OtpInput } from "../../kit/OtpInput";
 import { TopBar } from "../../kit/TopBar";
 import { TEAM_SITE } from "../../site";
 import { SettingsEyebrow } from "./SettingsEyebrow";
+import { twoStepText } from "./changeTexts";
 
 /** The key URI authenticator apps read (LLD-1 §5.9): issuer and account in the label, issuer again as a parameter. */
 export function otpauthUri(secret: string, email: string, issuer = APP_NAME): string {
@@ -53,7 +55,7 @@ export function SecurityPage() {
   const [qr, setQr] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [incomplete, setIncomplete] = useState<string>();
-  const [asking, setAsking] = useState(false); // "Turn it off?" shown
+  const [asking, setAsking] = useState(false); // the pop-up before turning it on or off
   const [done, setDone] = useState<"on" | "off" | null>(null);
 
   const refreshMe = () => {
@@ -64,7 +66,6 @@ export function SecurityPage() {
   const stale = (e: ApiError) => {
     if (e.code === "totp_already_on" || e.code === "totp_already_off") {
       forget();
-      setAsking(false);
       refreshMe();
     } else if (e.status === 0 || e.status >= 500) {
       // No answer or a server fault: the change may still have gone through, so show what is true now.
@@ -81,6 +82,7 @@ export function SecurityPage() {
       setDone(null);
     },
     onError: stale,
+    onSettled: () => setAsking(false),
   });
   // The secret lives only in this page's state and the setup reply: drop both together.
   function forget() {
@@ -102,11 +104,11 @@ export function SecurityPage() {
   const remove = useMutation<unknown, ApiError>({
     mutationFn: () => call(() => api.DELETE("/api/v1/me/totp")),
     onSuccess: () => {
-      setAsking(false);
       setDone("off");
       refreshMe();
     },
     onError: stale,
+    onSettled: () => setAsking(false),
   });
 
   const email = me.data?.user.email ?? "";
@@ -189,18 +191,6 @@ export function SecurityPage() {
                   Sign in again
                 </Button>
               </Banner>
-            ) : asking ? (
-              <>
-                <p>Turning it off makes your account easier to break into. Turn it off?</p>
-                <div className="actions">
-                  <Button type="button" variant="link" onClick={() => setAsking(false)}>
-                    Keep it on
-                  </Button>
-                  <Button type="button" busy={remove.isPending} onClick={() => remove.mutate()}>
-                    Yes, turn it off
-                  </Button>
-                </div>
-              </>
             ) : (
               <Button type="button" variant="link" onClick={() => setAsking(true)}>
                 Turn off two-step sign-in
@@ -220,7 +210,7 @@ export function SecurityPage() {
               </p>
             )}
             <p className="hint">You'll need an authenticator app, such as Google Authenticator or Microsoft Authenticator.</p>
-            <Button type="button" busy={setup.isPending} onClick={() => setup.mutate()}>
+            <Button type="button" onClick={() => setAsking(true)}>
               Turn on two-step sign-in
             </Button>
           </section>
@@ -253,6 +243,15 @@ export function SecurityPage() {
               </div>
             </form>
           </section>
+        )}
+
+        {asking && (
+          <ConfirmChange
+            text={twoStepText(!on, !business)}
+            busy={setup.isPending || remove.isPending}
+            onConfirm={() => (on ? remove.mutate() : setup.mutate())}
+            onBack={() => setAsking(false)}
+          />
         )}
 
         {business && features.account_closure && (

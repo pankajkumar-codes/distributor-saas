@@ -6,12 +6,14 @@ import { canEditSettings } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { ConfirmChange } from "../../kit/ConfirmChange";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { TopBar } from "../../kit/TopBar";
 import { SettingsEyebrow } from "../settings/SettingsEyebrow";
+import { upiQrText } from "../settings/changeTexts";
 import { usePaymentSettings, useSavePaymentSettings } from "./usePayments";
 
 const fieldError = (e: ApiError | null, field: string) => (e && e.field === field ? e.message : undefined);
@@ -26,6 +28,7 @@ export function PaymentSettingsPage() {
   const [upiId, setUpiId] = useState("");
   const [upiName, setUpiName] = useState("");
   const [saved, setSaved] = useState(false);
+  const [asking, setAsking] = useState(false);
   const once = useSingleFlight();
   const s = settings.data;
   useEffect(() => {
@@ -43,8 +46,14 @@ export function PaymentSettingsPage() {
       save
         .mutateAsync({ upi_id: upiId.trim(), upi_name: upiId.trim() ? upiName.trim() : "", version: s.version ?? 0 })
         .catch(() => undefined)
-        .finally(done);
+        .finally(() => {
+          setAsking(false);
+          done();
+        });
     });
+  // A saved UPI ID is what puts the QR code on invoices, so filling it in or emptying it is the on/off change that asks first.
+  const turnsOn = Boolean(upiId.trim());
+  const press = () => (turnsOn === Boolean(s.upi_id) ? go() : setAsking(true));
   return (
     <>
       <TopBar title={business!.display_name} gstin={business!.gstin} />
@@ -62,12 +71,15 @@ export function PaymentSettingsPage() {
             {save.error && !save.error.field && <Banner tone="error">{save.error.fix ? `${save.error.message}. ${save.error.fix}.` : errorText(save.error)}</Banner>}
             {saved && !save.isPending && <p className="hint" role="status">Saved.</p>}
             <div className="row">
-              <Button type="button" busy={save.isPending} onClick={go}>
+              <Button type="button" busy={save.isPending} onClick={press}>
                 Save
               </Button>
             </div>
           </div>
         </section>
+        {asking && (
+          <ConfirmChange text={upiQrText(turnsOn, upiId.trim(), upiName.trim())} busy={save.isPending} onConfirm={go} onBack={() => setAsking(false)} />
+        )}
       </main>
     </>
   );

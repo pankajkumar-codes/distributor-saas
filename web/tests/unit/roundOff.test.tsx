@@ -34,6 +34,7 @@ describe("round off setting", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Round to the nearest rupee" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, round totals" }));
     expect(await screen.findByText("Saved. New invoices round to the nearest rupee.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Round to the nearest rupee" })).toBeChecked();
     const sent = server.sent.filter((s) => s.method === "PATCH");
@@ -46,6 +47,7 @@ describe("round off setting", () => {
     open("admin");
     fireEvent.click(await screen.findByRole("radio", { name: "Round to the nearest rupee" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, round totals" }));
     expect(await screen.findByText(/Press Save again/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Round to the nearest rupee" })).toBeChecked();
     await vi.waitFor(() => expect(server.sent.filter((s) => s.method === "GET" && s.path.endsWith("/profile"))).toHaveLength(2));
