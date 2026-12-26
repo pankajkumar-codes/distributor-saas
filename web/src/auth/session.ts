@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN } from "../api/origin";
 import { withAuthTimeout } from "../api/timeout";
 import { tokenStore } from "./tokenStore";
+import { currentVia } from "./usage";
 
 // LLD-1 §11.3. The refresh cookie is HttpOnly, so the page never sees it: a reload asks
 // /auth/refresh for a new access token. Tabs share one refresh under a Web Lock, and the
@@ -114,7 +115,7 @@ async function refreshNow(background: boolean, rejected: string | null): Promise
   if (Date.now() - receivedAt < RECENT_MS && held && held !== rejected) return "ok";
   let response: Response;
   try {
-    response = await globalThis.fetch(API_ORIGIN + REFRESH, {
+    response = await globalThis.fetch(`${API_ORIGIN}${REFRESH}?via=${currentVia()}`, {
       method: "POST",
       credentials: API_CREDENTIALS,
       headers: background ? { "X-Background": "1" } : {},

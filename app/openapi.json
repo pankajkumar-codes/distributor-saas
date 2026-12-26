@@ -18483,7 +18483,27 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
+        "description": "`via` says how the web app is running, for the monthly usage counts (#808); the device group is read from the\nUser-Agent, which is not stored. An unknown `via` counts as a browser rather than failing the refresh.",
         "operationId": "refresh_api_v1_auth_refresh_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "via",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Via"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18504,6 +18524,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "429": {
             "content": {
