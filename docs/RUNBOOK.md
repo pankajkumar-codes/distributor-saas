@@ -74,16 +74,17 @@ Steps marked **Pankaj** need his accounts. Do them in order.
 9. **Pankaj: SES production access.** SES (Mumbai) > Account dashboard > Request production access, for
    `kartaa.co.in`, transactional mail (sign-in codes, invites, reminders). Until AWS approves it, SES only delivers
    to addresses verified in SES. The domain's DKIM, SPF and DMARC records are already in place from step 6.
-10. **Pankaj: support mailbox.** The landing page and the app's Help page show `support@kartaa.co.in` (#634), but
-    nothing receives mail for `kartaa.co.in` yet: Route 53 has no MX record for it, so mail to that address bounces.
-    Until it has one, the mailer sends nothing to our own domain (`own_mailboxes = false` in `infra/envs/prod`), so
-    support alerts are dropped with a log line instead of bouncing against our SES sending. In order:
-    1. Sign up with a mail provider, for example Zoho Mail's free plan (check its current limits; choose the India data
-       centre), for `kartaa.co.in`, and send the team the records it asks for: verification TXT, MX, SPF and DKIM.
-    2. They go into `infra/modules/domain` through a normal PR, not by hand in Route 53, so every record of the domain
-       stays in one reviewed place. The same PR sets `own_mailboxes = true`. The provider's SPF line is a separate record
-       on `kartaa.co.in` and does not change SES's on `mail.kartaa.co.in`. Merge and deploy.
-    3. Verify the domain with the provider and create `support@` and the owner's mailbox straight after that deploy.
+10. **Our own mailboxes** (`support@`, shown on the landing page and Help (#634), and the owner's `admin@`). They are at
+    Zoho Mail, on an account made at zoho.in, so in its India data centre (D-094). Its records are in `infra/envs/prod`
+    (`root_mx`, `root_txt`, `mailbox_dkim`), never typed by hand in Route 53. After the deploy that brings them, press
+    **Verify all records** on Zoho's DNS Mapping page and send a test email to each mailbox. To move to another provider,
+    or for another domain:
+    1. Sign up for the domain and get the provider's verification TXT value. Add it to `root_txt`, merge, deploy, verify.
+    2. Create the mailboxes, and put the provider's MX, SPF and DKIM values in the same three settings. A name holds one
+       TXT record set, so SPF goes in `root_txt` beside the verification value, and only one SPF value is allowed. SES's
+       own MX and SPF are on `mail.kartaa.co.in` and stay as they are. Merge and deploy.
+    `own_mailboxes = true` lets the app email our own domain. While it is false the mailer drops that mail with a log line,
+    because without mailboxes it could only bounce, and bounces count against our SES sending.
 11. **Pankaj: first owner of the team area** (D-187), once step 10 is done and the owner's mailbox
     receives mail. The email is typed here, never kept in the repository. In AWS CloudShell (Mumbai), signed in as
     `pankaj-admin`:
