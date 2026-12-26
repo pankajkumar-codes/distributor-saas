@@ -200,7 +200,15 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             <strong>{title}</strong>
           </div>
         ) : (
-          <span className="sp" />
+          <>
+            {!base && (
+              <Link className="phone-brand" to="/businesses">
+                <KartaaMark size={30} />
+                <KartaaWordmark height={16} />
+              </Link>
+            )}
+            <span className="sp" />
+          </>
         )}
         <Link className="help-link" to={helpPath} aria-current={onHelp ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">

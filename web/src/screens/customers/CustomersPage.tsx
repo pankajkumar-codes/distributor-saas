@@ -155,7 +155,7 @@ export function CustomersPage() {
               <p className="empty">{page > 0 ? "No more customers." : "No customers match."}</p>
             ) : (
               <ListScroll at={`${status} ${q} ${page} ${per} ${sort}`}>
-                <table className="ltable">
+                <table className="rowcards ltable">
                   <thead>
                     <tr>
                       <SortTh column="name" state={sorting}>Customer</SortTh>
@@ -167,7 +167,7 @@ export function CustomersPage() {
                   <tbody>
                     {items.map((c) => (
                       <tr key={c.id}>
-                        <td>
+                        <td data-label="Customer">
                           <Link className="pname" to={`/b/${businessId}/customers/${c.id}`}>
                             {c.name}
                           </Link>{" "}
@@ -179,11 +179,11 @@ export function CustomersPage() {
                             </span>
                           ))}
                         </td>
-                        <td className={c.gstin ? "num" : "sub2"}>{c.gstin ?? "None"}</td>
-                        <td>
+                        <td data-label="GSTIN" className={c.gstin ? "num" : "sub2"}>{c.gstin ?? "None"}</td>
+                        <td data-label="Billing state">
                           {stateName(c.billing.state_code)} {c.billing.state_code && <span className="faint">({c.billing.state_code})</span>}
                         </td>
-                        <td className="r num">{c.credit_days}</td>
+                        <td data-label="Credit days" className="r num">{c.credit_days}</td>
                       </tr>
                     ))}
                   </tbody>

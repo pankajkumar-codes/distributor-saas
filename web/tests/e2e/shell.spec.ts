@@ -22,8 +22,10 @@ test("the v16 shell: sidebar and search on a laptop, tab bar on a phone", async 
     await more.click();
     for (const name of ["Draft invoices", "Customers", "Products", "Purchase invoices", "Your GST filing", "Upload your reports", "Settings", "Help"])
       await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(page.locator("main")).toBeHidden(); // covered, so not reachable by Tab or a screen reader either (#807)
     await noSeriousAxeFindings(page);
     await page.goBack();
+    await expect(page.locator("main")).toBeVisible();
     await expect(menu).toBeHidden();
     await expect(more).toHaveAttribute("aria-expanded", "false");
     expect(page.url()).toBe(home);
