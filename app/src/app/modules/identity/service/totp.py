@@ -23,8 +23,10 @@ from platform_common import audit
 from platform_common.auth import Caller
 from platform_common.authprovider import AuthProvider, AuthRefused
 from platform_common.errors import AppError, Conflict, Deny, RateLimited
-from platform_common.mailer import Mailer, send_after_commit
+from platform_common.mailer import Mailer
 from platform_common.uow import UnitOfWork
+
+from .account_mail import send_account_mail
 
 
 class TotpCodeWrong(AppError):
@@ -101,4 +103,4 @@ def _record(uow: UnitOfWork, mail: Mailer, *, on: bool) -> None:
     email = uow.tx.execute(
         text("select email from identity.users where id = :me"), {"me": uow.principal.user_id}
     ).scalar_one()
-    send_after_commit(uow, mail, "totp_on" if on else "totp_off", email, {})
+    send_account_mail(uow, mail, "totp_on" if on else "totp_off", email, {})

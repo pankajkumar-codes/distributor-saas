@@ -39,7 +39,11 @@ PARAMS = {
                                "files": "12"},
     "support_access_given": {"business_name": "Vashi Essentials", "given_by": "asha@vashi.example.in",
                              "until": "27-12-2026, 15:04", "reason": "The return looks wrong"},
-    "staff_invite": {"role_label": "Marketing", "days": "7", "link": "https://team.example.in/setup"},
+    "staff_invite": {"role_label": "Marketing", "days": "7", "team": "https://team.example.in"},
+    "team_setup_code": {"code": "042424", "minutes": "10", "team": "https://team.example.in"},
+    "team_reset_code": {"code": "042424", "minutes": "10", "team": "https://team.example.in"},
+    **{t: {"team": "https://team.example.in"}
+       for t in ("team_reset_not_set_up", "team_password_changed", "team_totp_on", "team_totp_off")},
     # issue #812: support requests raised inside Kartaa
     "support_request_new_support": {"business_name": "Vashi Essentials", "requester_email": "asha@vashi.example.in",
                                     "category": "Creating or sending an invoice", "subject": "Finalise fails",
@@ -77,6 +81,27 @@ def test_every_template_renders_both_parts_and_keeps_codes_out_of_the_subject_an
     assert SUPPORT_EMAIL in mail.text and f"mailto:{SUPPORT_EMAIL}" in mail.html
     for marker in ("TODO", "TBD", "lorem", "placeholder", "example.com"):
         assert marker.lower() not in (mail.text + mail.html).lower()
+
+
+TEAM_TEMPLATES = sorted(t for t, p in PARAMS.items() if "team" in p)
+
+
+@pytest.mark.parametrize("template", TEAM_TEMPLATES)
+def test_a_company_accounts_email_links_only_to_the_team_site(template):  # #830
+    mail = render_email(template, PARAMS[template])
+    links = set(re.findall(r'href="(https?://[^"]+)"', mail.html)) | set(re.findall(r"https?://\S+", mail.text))
+    assert links and all(link.startswith("https://team.example.in") for link in links), links
+    words = (mail.text + mail.html).lower()
+    assert "team" in mail.subject.lower() and "kartaa team area" in mail.text.lower()
+    for customers in ("sign-up", "small businesses", "create an account", "your profile"):
+        assert customers not in words, customers
+
+
+@pytest.mark.parametrize("template", sorted(TEMPLATES - set(TEAM_TEMPLATES)))
+def test_no_other_email_names_the_team_site(template):  # D-187: no customer sees it
+    mail = render_email(template, PARAMS.get(template, {}))
+    words = (mail.subject + mail.text + mail.html).lower()
+    assert "team." not in words.replace("your team.", "") and "team area" not in words and "team account" not in words
 
 
 def test_a_code_mail_queued_before_the_expiry_param_still_renders():

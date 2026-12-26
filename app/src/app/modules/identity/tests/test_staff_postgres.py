@@ -53,7 +53,7 @@ def ask_code(client, email, headers):
 
 
 def code_for(mail, email):
-    return next((p["code"] for t, a, p in reversed(mail.sent) if t == "signup_code" and a == email), None)
+    return next((p["code"] for t, a, p in reversed(mail.sent) if t in ("signup_code", "team_setup_code") and a == email), None)
 
 
 def two_step(client, idp, me):
@@ -294,7 +294,7 @@ def test_a_hire_is_added_by_email_and_role(env):
     r = invite(client, owner, "Sam@Company.example", "support")
     assert r.status_code == 201 and r.json()["email"] == "sam@company.example"
     sent = mail.last("staff_invite", "sam@company.example")
-    assert sent == {"role_label": "Support", "days": "7", "link": "http://localhost:5174/setup"}
+    assert sent == {"role_label": "Support", "days": "7", "team": "http://localhost:5174"}
     waiting = client.get(f"{API}/staff/team", headers=owner).json()["people"][-1]
     assert (waiting["joined"], waiting["role"], waiting["invite_expired"]) == (False, "support", False)
     # Added again with another role: the new one counts.
@@ -422,3 +422,58 @@ def test_giving_access_emails_support_and_the_list_says_who_and_why(env):
     [g] = client.get(f"{API}/support/grants", headers=owner).json()["grants"]
     assert (g["business_name"], g["given_by"], g["reason"]) == ("Vashi Essentials", ASHA, "Invoice PDF looks wrong")
     assert g["given_at"] and g["expires_at"] == given.json()["expires_at"]
+
+
+# --- Emails to a company account (#830) --------------------------------------------
+
+
+def reset(client, email, at):
+    return client.post(f"{API}/auth/reset", json={"email": email}, headers=at)
+
+
+def test_a_company_account_gets_the_team_version_of_every_account_email(env):
+    client, idp, mail, _, _, owner, _ = env
+    site = {"team": TEAM["origin"]}
+    assert [(t, set(p)) for t, a, p in mail.sent if a == OWNER and t != "demo_totp_code"] == [
+        ("team_setup_code", {"code", "minutes", "team"}), ("team_totp_on", {"team"})]
+    assert client.delete(f"{API}/me/totp", headers=owner).status_code == 204
+    assert mail.last("team_totp_off", OWNER) == site
+    r = client.post(f"{API}/me/password", json={"current_password": PASSWORD, "new_password": "Another-Horse-77!"}, headers=owner)
+    assert r.status_code == 204, r.text
+    assert mail.last("team_password_changed", OWNER) == site
+    assert all(t.startswith("team_") for t, a, _ in mail.sent if a == OWNER and t != "demo_totp_code")
+
+
+@pytest.mark.parametrize("asked_at", [TEAM, ORIGIN], ids=["team site", "customers' site"])
+def test_a_company_account_resets_its_password_and_signs_in_on_the_team_site(env, asked_at):
+    client, idp, mail, _, _, _, _ = env
+    new = "Another-Horse-77!"
+    assert reset(client, OWNER, asked_at).status_code == 202
+    sent = mail.last("team_reset_code", OWNER)
+    assert sent["team"] == TEAM["origin"]
+    done = client.post(f"{API}/auth/reset/verify", json={"email": OWNER, "code": sent["code"], "new_password": new}, headers=asked_at)
+    assert done.status_code == 200, done.text
+    assert mail.last("team_password_changed", OWNER) == {"team": TEAM["origin"]}
+    sign_in = lambda at: client.post(f"{API}/auth/signin", json={"email": OWNER, "password": new}, headers=at)  # noqa: E731
+    on_team = sign_in(TEAM)
+    assert on_team.status_code == 200 and "access_token" not in on_team.json()  # two-step sign-in is still asked for
+    assert sign_in(ORIGIN).status_code == 401  # why the emailed links must open the team site
+
+
+def test_a_reset_before_the_setup_points_an_invited_person_to_the_setup_page(env):
+    client, _, mail, _, _, owner, _ = env
+    assert invite(client, owner, "sam@company.example", "support").status_code == 201
+    sam, nobody = reset(client, "sam@company.example", TEAM), reset(client, "nobody@example.com", TEAM)
+    assert (sam.status_code, sam.json()) == (nobody.status_code, nobody.json())  # the page doesn't say who is invited
+    assert mail.last("team_reset_not_set_up", "sam@company.example") == {"team": TEAM["origin"]}
+    assert mail.last("reset_no_account", "nobody@example.com") == {}
+
+
+def test_a_customer_never_gets_a_team_email_even_when_it_asks_on_the_team_site(env):
+    client, _, mail, _, _, _, _ = env
+    assert reset(client, ASHA, TEAM).status_code == 202
+    code = mail.last("reset_code", ASHA)["code"]
+    r = client.post(f"{API}/auth/reset/verify", json={"email": ASHA, "code": code, "new_password": "Another-Horse-77!"}, headers=TEAM)
+    assert r.status_code == 200
+    assert mail.last("password_changed", ASHA) == {}
+    assert not [t for t, a, p in mail.sent if a == ASHA and (t.startswith("team_") or "team" in p)]
