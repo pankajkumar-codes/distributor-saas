@@ -797,3 +797,24 @@ def test_another_business_cant_read_or_set_mrp(shop):
     assert pg.client.get(url(other), headers=as_user("alice")).status_code == 404
     got = pg.client.get(url(other, f"/{theirs['id']}"), headers=as_user("bob")).json()
     assert (got["mrp"], got["version"]) == ("80.00", 1)
+
+
+def test_one_answer_names_every_bad_field(shop):
+    """#837: an empty form gets all its problems at once, each on its field; the first is also the error itself."""
+    pg, biz = shop
+    r = post(pg, url(biz), product(code="", name="", uqc="", mrp="") | {"rate": None})
+    assert r.status_code == 422, r.text
+    error = r.json()["error"]
+    fields = [e["field"] for e in error["errors"]]
+    assert {"code", "name", "uqc", "mrp", "rate"} <= set(fields), fields
+    assert error["field"] == fields[0] and error["code"] == error["errors"][0]["code"]
+    one = post(pg, url(biz), product(code="bad code!"))
+    assert one.json()["error"]["field"] == "code" and "errors" not in one.json()["error"]  # one problem: as before
+
+
+def test_a_request_with_several_type_errors_names_each(shop):
+    """#837: the framework's own checks (wrong types) also come back together."""
+    pg, biz = shop
+    r = post(pg, url(biz), product(tax_category="soap", has_cess="maybe"))
+    assert r.status_code == 422
+    assert {e["field"] for e in r.json()["error"]["errors"]} >= {"tax_category", "has_cess"}

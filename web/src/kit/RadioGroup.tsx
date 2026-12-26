@@ -9,15 +9,16 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   hint?: string;
   error?: string;
+  required?: boolean; // shows * after the legend (#837)
 };
 
 /** Radios in a fieldset: the legend is the question, and the hint and error are read with it. */
-export function RadioGroup<T extends string>({ legend, name, options, value, onChange, hint, error }: Props<T>) {
+export function RadioGroup<T extends string>({ legend, name, options, value, onChange, hint, error, required }: Props<T>) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <fieldset className="field radios" aria-describedby={described || undefined}>
-      <legend>{legend}</legend>
+      <legend className={required ? "required" : undefined}>{legend}</legend>
       {options.map((o) => (
         <div key={o.value} className="opt">
           <label className="radio">
@@ -28,6 +29,7 @@ export function RadioGroup<T extends string>({ legend, name, options, value, onC
             value={o.value}
             checked={value === o.value}
             aria-invalid={error ? true : undefined}
+            required={required}
             onChange={() => onChange(o.value)}
           />
           {o.label}
