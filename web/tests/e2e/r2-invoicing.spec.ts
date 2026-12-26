@@ -22,11 +22,13 @@ async function createDistributor(page: Page) {
   await page.getByLabel("PIN code").fill("411001");
   await page.getByRole("checkbox", { name: "Distributor" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
-  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByRole("radio", { name: "Both", exact: true }).check();
   await page.getByRole("checkbox", { name: "Amazon" }).check();
   await page.getByRole("radio", { name: "Quarterly (QRMP)" }).check();
-  await page.getByRole("button", { name: "Finish and see my filing home" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
+  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByRole("button", { name: "Finish and go to Home" }).click();
   await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/home$/);
 }
 

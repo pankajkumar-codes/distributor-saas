@@ -13,6 +13,7 @@ import { formatDate, todayIst } from "../../format/dates";
 import { addAmounts, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { noPlaces, useChannels } from "../uploads/useChannels";
 import { useInvoicingOff } from "../../kit/Invoicing";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs, type Tab } from "../../kit/Tabs";
@@ -225,6 +226,7 @@ export function HomePage() {
   });
   const invoicing = FEATURES.invoicing && Boolean(business) && canCreateDocuments(role);
   const invoicingOff = useInvoicingOff(invoicing ? businessId : undefined); // #814
+  const places = useChannels(businessId, Boolean(business) && canViewUploads(role), 5 * 60_000); // the menu reads it too (#816)
   const drafts = useQuery<Drafts, ApiError>({
     queryKey: ["b", businessId, "drafts", "list", "home"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/drafts", { params: { path: { business_id: businessId }, query: { kind: "invoice", limit: RECENT } } })),
@@ -277,7 +279,7 @@ export function HomePage() {
         gstr1: filing ? gstr1 : null,
         build: build.data,
         fileTaken: changes.data ? changes.data.reference !== null && changes.data.same : null,
-        canUpload: canViewUploads(role),
+        canUpload: canViewUploads(role) && (invoicingOff || !noPlaces(places.data)),
         canInvoice: invoicing && !invoicingOff,
       })
     : null;

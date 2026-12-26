@@ -36,11 +36,19 @@ export const PLATFORM_OPTIONS: { value: keyof Channels; label: string; sub?: str
   { value: "amazon", label: "Amazon" },
   { value: "flipkart", label: "Flipkart" },
   { value: "meesho", label: "Meesho" },
-  { value: "own_invoices", label: "Own sales invoices", sub: "Invoices you make yourself, as PDF and/or Excel" },
+  { value: "own_invoices", label: "Invoices made elsewhere", sub: "PDF or Excel" },
 ];
 export const NO_PLATFORMS: Channels = { amazon: false, flipkart: false, meesho: false, own_invoices: false };
-/** The fields that belong to step 3; a refusal naming one sends the user back there. Turnover and
- * e-invoicing are asked on step 4 with how you sell and file (mocks v16: each step fits one laptop screen). */
+/** What the business came for (#816). It is never stored: it only sets the invoicing switch and whether places are asked. */
+type Need = "gst" | "invoices" | "both";
+const NEED_OPTIONS: { value: Need; label: string; sub: string }[] = [
+  { value: "gst", label: "Only GST returns", sub: "I make my invoices somewhere else, or sell only on marketplaces" },
+  { value: "invoices", label: "Only invoices", sub: "Includes the GST file for those invoices" },
+  { value: "both", label: "Both", sub: "Invoices here, plus sales from other places" },
+];
+const TITLES = { 3: "Your business and GST", 4: "How you will use Kartaa", 5: "Turnover and e-invoicing" };
+/** The fields that belong to step 3; a refusal naming one sends the user back there. The rest is on two more steps, so that
+ * each fits one laptop screen: what you need and how you file (4), turnover and e-invoicing (5). */
 const STEP3_FIELDS = /^(registration|legal_name|trade_name|business_types?|address)(\.|$)/;
 
 export const BAND_OPTIONS: { value: Band; label: string }[] = [
@@ -105,7 +113,7 @@ function LookupNote({ lookup, gstin }: { lookup: { isPending: boolean; isError: 
 }
 
 /**
- * /onboarding/business (M2 step 3). The GSTIN check here is a hint only, from the same
+ * /onboarding/business (steps 3 to 5 of sign-up). The GSTIN check here is a hint only, from the same
  * cases the server tests; POST /b decides. One Idempotency-Key per form for the business
  * and one for the frequency, so a retry or a double tap creates one of each (LLD-0 §3.8).
  */
@@ -135,8 +143,11 @@ export function BusinessPage() {
   const [addressState, setAddressState] = useState("");
   const [missing, setMissing] = useState<Errors>({});
   const [tries, setTries] = useState(0);
-  const [step, setStep] = useState<3 | 4>(3);
+  const [step, setStep] = useState<3 | 4 | 5>(3);
   const [platforms, setPlatforms] = useState<Channels>(NO_PLATFORMS);
+  const start = startFrom(location.search);
+  const [need, setNeed] = useState<Need | "">(start && start !== "marketplace" ? start : "");
+  const asksPlaces = need !== "invoices"; // someone who only makes invoices here has no other place to tick
 
   // GSTIN lookup (#249): a well-formed GSTIN is looked up once, and what comes back fills only fields that are empty or
   // still hold what an earlier lookup put there. It never blocks anything: any failure leaves the form as it was.
@@ -185,7 +196,7 @@ export function BusinessPage() {
 
   // #624: a seller who came for the free marketplace summary goes straight to the upload. Setup warnings need Home.
   const finish = (id: string, warnings: string[]) =>
-    startFrom(location.search) === "marketplace" && warnings.length === 0
+    start === "marketplace" && asksPlaces && warnings.length === 0
       ? navigate(`/b/${id}/uploads`, { replace: true })
       : navigate(`/b/${id}/home`, { replace: true, state: { warnings } });
 
@@ -228,7 +239,7 @@ export function BusinessPage() {
       // Platforms are saved after the create, like last year's band: a failure only asks the user to
       // set them in Settings. The same answer twice is harmless, so a replay needs no special case.
       try {
-        await call(() => api.PUT("/api/v1/b/{business_id}/channels", { params: { path: { business_id: out.business_id } }, body: platforms }));
+        await call(() => api.PUT("/api/v1/b/{business_id}/channels", { params: { path: { business_id: out.business_id } }, body: asksPlaces ? platforms : NO_PLATFORMS }));
       } catch {
         warnings = [...warnings, "platforms_not_saved"];
       }
@@ -263,25 +274,28 @@ export function BusinessPage() {
     return found;
   };
   const step4Errors = (): Errors => ({
-    turnover_band: band ? undefined : "Choose one.",
-    einvoice_history: einvoice ? undefined : "Choose one.",
-    platforms: Object.values(platforms).some(Boolean) ? undefined : "Pick at least one to continue.",
+    need: need ? undefined : "Choose one.",
+    platforms: !asksPlaces || Object.values(platforms).some(Boolean) ? undefined : "Pick at least one to continue.",
     frequency: kind === "gstin" && !frequency ? "Choose how often you file GST." : undefined,
   });
+  const step5Errors = (): Errors => ({
+    turnover_band: band ? undefined : "Choose one.",
+    einvoice_history: einvoice ? undefined : "Choose one.",
+  });
 
-  // Step 3 only checks what step 3 asks; nothing is sent until the last step.
+  // Steps 3 and 4 only check what they ask; nothing is sent until the last step.
   const next = (e: FormEvent) => {
     e.preventDefault();
-    const found = step3Errors();
+    const found = step === 3 ? step3Errors() : step4Errors();
     setMissing(found);
     setTries((n) => n + 1);
-    if (!Object.values(found).some(Boolean)) setStep(4);
+    if (!Object.values(found).some(Boolean)) setStep(step === 3 ? 4 : 5);
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (create.isPending || create.isSuccess) return;
-    const found = step4Errors();
+    const found = step5Errors();
     setMissing(found);
     setTries((n) => n + 1);
     if (Object.values(found).some(Boolean) || !band || !einvoice) return;
@@ -295,6 +309,7 @@ export function BusinessPage() {
         trade_name: blank(tradeName),
         turnover_band: band,
         einvoice_history: einvoice,
+        invoicing_enabled: need !== "gst",
         ...(businessType.length ? { business_types: businessType } : {}),
         address: {
           line1: blank(line1),
@@ -344,7 +359,7 @@ export function BusinessPage() {
         <StepRail step={3} />
         <TopBar />
         <main className="page onboard">
-          <p className="step">Step 3 of 4</p>
+          <p className="step">Step 3 of 5</p>
           <h1>Your business and GST</h1>
           {choose.isError ? (
             <>
@@ -373,8 +388,8 @@ export function BusinessPage() {
       <StepRail step={step} />
       <TopBar />
       <main className="page page-auth-wide onboard">
-        <StepProgress step={step} title={step === 3 ? "Your business and GST" : "How you sell and file"} />
-        <form onSubmit={step === 3 ? next : submit} noValidate>
+        <StepProgress step={step} title={TITLES[step]} />
+        <form onSubmit={step === 5 ? submit : next} noValidate>
           {bannerError &&
             (bannerError.code === "idempotency_mismatch" ? (
               <Banner tone="error">
@@ -501,9 +516,52 @@ export function BusinessPage() {
           )}
           {step === 4 && (
             <>
-          <section className="ob-part" aria-labelledby="ob-turnover">
-          <h2 id="ob-turnover">Turnover and e-invoicing</h2>
+          <div className="need">
+            <RadioGroup<Need>
+              legend="What do you need?"
+              name="need"
+              options={NEED_OPTIONS}
+              value={need}
+              onChange={setNeed}
+              error={err("need")}
+            />
+          </div>
+          {asksPlaces && (
+            <CheckboxGroup<keyof Channels>
+              legend={need === "both" ? "Where do your other sales come from?" : "Where do your sales come from?"}
+              options={PLATFORM_OPTIONS}
+              value={platforms}
+              onChange={setPlatforms}
+              hint="Tick every one that applies. You can change this later."
+              error={err("platforms")}
+            />
+          )}
+          {kind === "gstin" && (
+            <RadioGroup<Frequency>
+              legend="How often do you file GST?"
+              name="frequency"
+              options={[
+                { value: "monthly", label: "Monthly", sub: "GSTR-1 and GSTR-3B every month" },
+                { value: "quarterly", label: "Quarterly (QRMP)", sub: "GSTR-1 and GSTR-3B every quarter" },
+              ]}
+              value={frequency}
+              onChange={setFrequency}
+              hint="This sets the deadlines we show. It doesn't change anything on the GST portal."
+              error={err("frequency")}
+            />
+          )}
 
+          <div className="actions">
+            <Button type="button" variant="link" onClick={() => setStep(3)}>
+              Back
+            </Button>
+            <Button type="submit">Continue</Button>
+          </div>
+            </>
+          )}
+          {step === 5 && (
+            <>
+          <section className="ob-part">
           <RadioGroup<Band>
             legend="Turnover this financial year (declared)"
             name="turnover_band"
@@ -535,36 +593,12 @@ export function BusinessPage() {
           />
 
           </section>
-
-          <CheckboxGroup<keyof Channels>
-            legend="Which platforms do you sell on?"
-            options={PLATFORM_OPTIONS}
-            value={platforms}
-            onChange={setPlatforms}
-            hint="Tick every one that applies. At least one is needed. You can change this later."
-            error={err("platforms")}
-          />
-          {kind === "gstin" && (
-            <RadioGroup<Frequency>
-              legend="How often do you file GST?"
-              name="frequency"
-              options={[
-                { value: "monthly", label: "Monthly", sub: "GSTR-1 and GSTR-3B every month" },
-                { value: "quarterly", label: "Quarterly (QRMP)", sub: "GSTR-1 and GSTR-3B every quarter" },
-              ]}
-              value={frequency}
-              onChange={setFrequency}
-              hint="This sets the deadlines we show. It doesn't change anything on the GST portal."
-              error={err("frequency")}
-            />
-          )}
-
           <div className="actions">
-            <Button type="button" variant="link" onClick={() => setStep(3)}>
+            <Button type="button" variant="link" onClick={() => setStep(4)}>
               Back
             </Button>
             <Button type="submit" busy={create.isPending || choose.isPending}>
-              Finish and see my filing home
+              Finish and go to Home
             </Button>
           </div>
             </>

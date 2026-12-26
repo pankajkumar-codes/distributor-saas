@@ -35,7 +35,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     # One active session per user: the person said yes to ending the other one (sessions = how many ended), or no.
     "auth.session_replaced": frozenset({"sessions"}),
     "auth.signin_declined": frozenset(),
-    "business.create": frozenset({"registration_kind"}),
+    "business.create": frozenset({"registration_kind", "invoicing_enabled"}),
     # Business profile (LLD-1 §8.2, L1-13, L1-14).
     "business.profile_update": frozenset({"fields", "round_off_total", "stock_tracking", "invoicing_enabled"}),
     "business.turnover_band_set": frozenset({"fy", "band"}),

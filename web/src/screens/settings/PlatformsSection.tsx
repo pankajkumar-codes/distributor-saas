@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ConfirmChange } from "../../kit/ConfirmChange";
 import { CheckboxGroup } from "../../kit/CheckboxGroup";
+import { useInvoicingOff } from "../../kit/Invoicing";
 import { PLATFORM_OPTIONS, type Channels } from "../onboarding/BusinessPage";
 import { placesText } from "./changeTexts";
 
@@ -35,7 +36,9 @@ export function PlatformsSection({ businessId, canEdit }: { businessId: string; 
     },
     onSettled: () => setAsking(false),
   });
-  const none = shown ? !Object.values(shown).some(Boolean) : false;
+  // Someone who only makes invoices in Kartaa has no other place (#816); with invoicing off, sales must come from somewhere.
+  const invoicingOff = useInvoicingOff(businessId);
+  const none = invoicingOff && shown ? !Object.values(shown).some(Boolean) : false;
   const dirty = Boolean(shown && saved.data && !same(shown, pick(saved.data)));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -52,14 +55,14 @@ export function PlatformsSection({ businessId, canEdit }: { businessId: string; 
       {shown && (
         <form onSubmit={submit} noValidate>
           <CheckboxGroup<keyof Channels>
-            legend="Which platforms do you sell on?"
+            legend="Where do your sales come from, besides invoices made in Kartaa?"
             options={PLATFORM_OPTIONS}
             value={shown}
             onChange={(v) => {
               if (save.isSuccess || save.isError) save.reset();
               setEdited(v);
             }}
-            hint="Tick every one that applies. At least one is needed."
+            hint={invoicingOff ? "Tick every one that applies. At least one is needed while invoicing is off." : "Tick every one that applies, or none if you only make invoices in Kartaa."}
             error={none ? "Pick at least one to continue." : undefined}
             disabled={!canEdit}
           />

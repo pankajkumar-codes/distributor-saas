@@ -138,7 +138,8 @@ def create_business(uow: UnitOfWork, profile_in: business.NewBusinessProfile, *,
     )
     warnings = business.create_profile(tx, business_id, profile_in, by=me, today=today)
     audit.record(uow, "business.create", "business", business_id,
-                 data={"registration_kind": profile_in.registration.kind})
+                 data={"registration_kind": profile_in.registration.kind,
+                       "invoicing_enabled": profile_in.invoicing_enabled})
     return CreatedBusiness(business_id, warnings)
 
 

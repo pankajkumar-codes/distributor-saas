@@ -77,7 +77,7 @@ function setupPath(items: ChecklistItem[], businessId: string): NextStep {
  * file was made for this return (null when this role can't ask). Without the build, the steps
  * are listed and the button opens the return.
  */
-function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: boolean | null, businessId: string, today: string, canUpload: boolean): NextStep {
+function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: boolean | null, businessId: string, today: string, canUpload: boolean, canInvoice: boolean, canNil: boolean): NextStep {
   const ret = `/b/${businessId}/filing/${row.instance_id}`;
   const due = row.due_date ?? null; // shown whether or not the refdata row is confirmed yet (D-106, #424)
   const hint = `${due ? `Due ${formatDate(due)}, ${dueWords(daysUntil(due, today))}. ` : ""}You file it on the GST portal yourself; we prepare the file.`;
@@ -103,7 +103,7 @@ function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: bool
   const gateWaits = Boolean(pg?.reasons.includes("period_not_ended"));
   if (gate) subs[3] = gateWaits ? "After the period ends" : "Two checks first";
   const actions = [
-    canUpload ? { label: "Upload your reports", to: `/b/${businessId}/uploads` } : { label: "Open the return", to: ret },
+    canUpload ? { label: "Upload your reports", to: `/b/${businessId}/uploads` } : canInvoice ? { label: "New invoice", to: `/b/${businessId}/invoices/new` } : { label: "Open the return", to: ret },
     { label: toFix === 1 ? "Fix 1 thing" : `Fix ${toFix} things`, to: ret },
     { label: "Confirm documents issued", to: ret },
     gate ? { label: gateWaits ? "See when you can file" : "Confirm the two checks", to: gate } : { label: "Make the file", to: ret },
@@ -115,7 +115,7 @@ function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: bool
     current,
     action: actions[current] ?? null,
     // No sales found: the seller may simply have had none. The return page takes a nil return through the same steps.
-    alt: current === 0 && canUpload ? { label: `No sales in ${row.period_label}? Go on to a nil return`, to: ret } : null,
+    alt: current === 0 && canNil ? { label: `No sales in ${row.period_label}? Go on to a nil return`, to: ret } : null,
   };
 }
 
@@ -135,7 +135,7 @@ export function nextStep(input: {
 }): NextStep {
   const { businessId, checklist } = input;
   if (checklist.some((i) => i.key in SETUP && !i.done && !SETUP[i.key].optional)) return setupPath(checklist, businessId);
-  if (input.gstr1) return gstr1Path(input.gstr1, input.build, input.fileTaken ?? null, businessId, input.today, !!input.canUpload);
+  if (input.gstr1) return gstr1Path(input.gstr1, input.build, input.fileTaken ?? null, businessId, input.today, !!input.canUpload, !!input.canInvoice, !!(input.canUpload || input.canInvoice));
   return {
     kind: "clear",
     title: "Nothing is waiting for you",

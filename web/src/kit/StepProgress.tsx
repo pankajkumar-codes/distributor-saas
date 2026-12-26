@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-/** "Step n of 4" above the page heading and the 4-segment bar below it. The bar is decoration; the text is the accessible name. */
-export function StepProgress({ step, title, of = 4 }: { step: number; title: ReactNode; of?: number }) {
+/** "Step n of 5" above the page heading and the 5-segment bar below it. The bar is decoration; the text is the accessible name. */
+export function StepProgress({ step, title, of = 5 }: { step: number; title: ReactNode; of?: number }) {
   return (
     <>
       <p className="step">

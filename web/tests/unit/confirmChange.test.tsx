@@ -152,7 +152,7 @@ describe("the pop-up before an on/off setting changes", () => {
     const t = placesText({ ...NONE, amazon: true }, { ...NONE, flipkart: true, meesho: true, own_invoices: true });
     const words = JSON.stringify(t);
     expect(t.title).toBe("Change where you sell?");
-    expect(words).toContain("a place for Flipkart, Meesho and Own sales invoices");
+    expect(words).toContain("a place for Flipkart, Meesho and Invoices made elsewhere");
     expect(words).toContain("the Flipkart and Meesho files"); // own invoices are never asked for
     expect(words).toContain("no longer has a place for Amazon");
     expect(t.warning).toContain("If you sold on Amazon");
