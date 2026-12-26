@@ -846,7 +846,7 @@ export function InvoicePage() {
                               </div>
                             ))}
                           </td>
-                          <td className="r">
+                          <td data-label="Qty" className="r">
                             <input maxLength={TEXT_MAX.amount}
                               className="qty"
                               inputMode="decimal"
@@ -857,10 +857,10 @@ export function InvoicePage() {
                               }
                             />
                           </td>
-                          <td className="r num mrp">
+                          <td data-label="MRP" className="r num mrp">
                             {p ? mrpText(p.mrp) : "—"}
                           </td>
-                          <td className="r">
+                          <td data-label="Rate" className="r">
                             <input maxLength={TEXT_MAX.amount}
                               className="qty rate"
                               inputMode="decimal"
@@ -879,7 +879,7 @@ export function InvoicePage() {
                               }
                             />
                           </td>
-                          <td className="r">
+                          <td data-label="Discount" className="r">
                             <span className="discbox">
                               <input maxLength={TEXT_MAX.amount}
                                 className="qty rate"
@@ -914,7 +914,7 @@ export function InvoicePage() {
                               </select>
                             </span>
                           </td>
-                          <td className="r num">
+                          <td data-label="Total" className="r num">
                             {computed && (fresh || estimate)
                               ? formatRupees(computed.base)
                               : "—"}

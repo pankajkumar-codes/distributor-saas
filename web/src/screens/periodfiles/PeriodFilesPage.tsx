@@ -59,10 +59,10 @@ function PastRow({ businessId, exp }: { businessId: string; exp: PeriodExport })
   return (
     <>
       <tr>
-        <td>
+        <td data-label="Period">
           {exp.kind === "month" ? "Month" : "Quarter"}, <span className="num">{periodText(exp)}</span>
         </td>
-        <td className="num">{formatDate(exp.created_at.slice(0, 10))}</td>
+        <td data-label="Made" className="num">{formatDate(exp.created_at.slice(0, 10))}</td>
         <td className="r">
           <Button type="button" variant="secondary" className="btn-sm" onClick={() => fresh.mutate(exp.id)} disabled={fresh.isPending} aria-label={`Get the files for ${periodText(exp)}`}>
             Get the files
@@ -184,7 +184,7 @@ export function PeriodFilesPage() {
           {past.length > 0 && (
             <>
               <div className="tablewrap">
-                <table className="lt dense">
+                <table className="rowcards lt dense">
                   <thead>
                     <tr>
                       <th scope="col">Period</th>

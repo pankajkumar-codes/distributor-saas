@@ -121,6 +121,17 @@ describe("purchase invoices", () => {
     expect((sent.lines as Record<string, unknown>[])[0]).toMatchObject({ product_id: null, new_item: null, product_name: "Laptop", hsn: null, quantity: null });
   });
 
+  it("a bill confirmed with no date is told to enter the date, not that it didn't work (#807)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ doc_date: "" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    server.reply(`POST ${B}/purchase-drafts/d-1/confirm`, { status: 422, body: { error: { code: "invalid", message: "Input should be a valid date or datetime, input is too short", field: "doc_date" } } });
+    open("/b/b-1/purchases/d-1");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm and add to my products" }));
+    expect(await screen.findByText("Enter the invoice date, then confirm.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Invoice date")).toHaveAccessibleDescription(/Enter the invoice date\./);
+    expect(screen.queryByText(/didn't work/)).toBeNull();
+  });
+
   it("a bill uploaded under goods can be moved to setup and business use before it is confirmed", async () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ purpose: "resale" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });

@@ -9,5 +9,7 @@ update refdata.values set value = 'true' where key = 'sales.finalize.live';
 -- Every spec signs up a fresh account from one address, so the per-address hourly caps on codes (20) would be spent
 -- by the suite itself as specs are added. Raised here only; the product values are unchanged.
 update refdata.values set value = '1000' where key in ('auth.code_requests_per_ip_per_hour', 'auth.code_checks_per_ip_per_hour');
+-- The same for a page load's session refresh: the specs that open every screen spend the hourly cap in a few runs.
+update refdata.values set value = '100000' where key = 'auth.refresh_per_ip_per_hour';
 insert into refdata.loads (id, git_sha, files, rows_inserted, rows_closed, rows_updated)
 values (gen_random_uuid(), 'e2e', '{}', 0, 0, 2);

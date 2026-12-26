@@ -253,3 +253,11 @@ main.ledger .head h1 { margin: 0; }
 @media (min-width: 701px) {
   .ledger .ret .dl .row .btn, .ledger .ret .panel > form.pad > .btn { min-height: 34px; }
 }
+
+/* #807: on a phone these tables are cards too (rowcards in styles.css); this takes back the laptop cells' sizes above. */
+@media (max-width: 600px) {
+  .ledger table.lt.rowcards :is(tbody, tfoot) :is(td, th) { width: auto; min-width: 0; max-width: none; padding: 4px 0; border: 0; background: none; white-space: normal; text-align: right; }
+  .ledger table.lt.rowcards :is(tbody, tfoot) tr > :is(:first-child, [colspan]) { text-align: left; }
+  .ledger table.lt.rowcards td input:not([type="checkbox"]), .ledger table.lt.rowcards td select { width: 46%; height: 44px; font-size: 16px; }
+  .ledger table.lt.rowcards tr > :first-child select { width: 100%; }
+}

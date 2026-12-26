@@ -191,7 +191,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
           {drafts.data?.length === 0 && notRead.length === 0 && <EmptyState title="Nothing waiting">Uploaded bills appear here once they are read.</EmptyState>}
           {(!!drafts.data?.length || notRead.length > 0) && (
             <div className="scrollpanel short" tabIndex={0} role="region" aria-label="Bills to check">
-              <table className="ltable">
+              <table className="rowcards ltable">
                 <thead>
                   <tr>
                     <th scope="col">Invoice</th>
@@ -201,7 +201,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 <tbody>
                   {drafts.data?.map((d) => (
                     <tr key={d.id}>
-                      <td>
+                      <td data-label="Invoice">
                         <Link className="pname" to={`/b/${businessId}/purchases/${d.id}`}>
                           {d.doc_number ? `Invoice ${d.doc_number}` : "Invoice to type in"}
                         </Link>
@@ -211,7 +211,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           {d.file_name}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Read">
                         {d.reader === "none" ? (
                           <span className="chip chip-warn">Couldn't read: type it in</span>
                         ) : readByAi(d.reader) ? (
@@ -224,11 +224,11 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                   ))}
                   {notRead.map((f) => (
                     <tr key={f.id}>
-                      <td>
+                      <td data-label="Invoice">
                         {f.file_name}
                         <div className="sub2">{formatDateTimeIst(f.created_at)}</div>
                       </td>
-                      <td>{f.status === "rejected" ? <span className="chip chip-bad">{f.reject_message ?? "We couldn't read this file."}</span> : <span className="chip">Being read…</span>}</td>
+                      <td data-label="Read">{f.status === "rejected" ? <span className="chip chip-bad">{f.reject_message ?? "We couldn't read this file."}</span> : <span className="chip">Being read…</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -252,7 +252,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
           {confirmed.data && bills.length === 0 && page > 0 && <p className="empty">No more bills.</p>}
           {bills.length > 0 && (
             <ListScroll at={`${page} ${per} ${sort}`}>
-              <table className="ltable">
+              <table className="rowcards ltable">
                 <thead>
                   <tr>
                     <SortTh column="number" state={sorting}>Invoice</SortTh>
@@ -263,7 +263,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 <tbody>
                   {bills.map((c) => (
                     <tr key={c.review_id}>
-                      <td>
+                      <td data-label="Invoice">
                         <Link className="pname num" to={`/b/${businessId}/purchase-invoices/${c.review_id}`}>
                           {c.doc_number}
                         </Link>
@@ -273,8 +273,8 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           {c.received_on ? ` · Received ${formatDate(c.received_on)}` : ""}
                         </div>
                       </td>
-                      <td className="num">{formatDate(c.doc_date)}</td>
-                      <td className="r num">{formatRupees(c.tax_total ?? "0")}</td>
+                      <td data-label="Date" className="num">{formatDate(c.doc_date)}</td>
+                      <td data-label="Tax" className="r num">{formatRupees(c.tax_total ?? "0")}</td>
                     </tr>
                   ))}
                 </tbody>

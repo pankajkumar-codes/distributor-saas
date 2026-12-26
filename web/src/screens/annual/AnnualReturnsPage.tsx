@@ -71,7 +71,7 @@ export function AnnualReturnsPage() {
         ) : (
           <section className="panel" aria-label="Financial years">
             <div className="tablewrap" tabIndex={0} role="region" aria-label="Financial years">
-              <table className="ltable">
+              <table className="rowcards ltable">
                 <thead>
                   <tr>
                     <th scope="col">Financial year</th>
@@ -89,15 +89,15 @@ export function AnnualReturnsPage() {
                     const o = outcomeText(y);
                     return (
                       <tr key={y.fy}>
-                        <th scope="row">{y.fy}</th>
-                        <td>
+                        <th scope="row" data-label="Financial year">{y.fy}</th>
+                        <td data-label="Due date">
                           <span className="num">{formatDate(y.due_date)}</span>
                           {!y.outcome && y.year_over && left >= 0 && <span className="chip chip-warn" style={{ marginLeft: 8 }}>{left === 0 ? "Due today" : `${left} day${left === 1 ? "" : "s"} left`}</span>}
                           {!y.outcome && y.year_over && left < 0 && <span className="chip chip-bad" style={{ marginLeft: 8 }}>Past due</span>}
                           <span className="sub2">Unless the government extends it</span>
                         </td>
-                        <td>{y.returns_filed === 0 ? "None" : `${y.returns_filed} of ${y.returns_expected}${y.year_over ? "" : " so far"}`}</td>
-                        <td>
+                        <td data-label="Monthly returns filed in Kartaa">{y.returns_filed === 0 ? "None" : `${y.returns_filed} of ${y.returns_expected}${y.year_over ? "" : " so far"}`}</td>
+                        <td data-label="Annual return">
                           <span className={`chip ${o.tone}`}>{o.label}</span>
                           {y.outcome?.kind === "filed" && y.outcome.filed_on && <span className="sub2">on {formatDate(y.outcome.filed_on)}</span>}
                         </td>
