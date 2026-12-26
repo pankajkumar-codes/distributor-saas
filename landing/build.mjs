@@ -140,6 +140,11 @@ if (process.argv.includes("--check")) {
     problems.push('a script other than <script src="site.js" defer></script> (only our own same-origin file may load)');
   if (/\beval\s*\(|new Function\b|innerHTML|document\.write|\bfetch\s*\(|XMLHttpRequest|sendBeacon|document\.cookie|localStorage|sessionStorage|setAttribute\(\s*["']style/.test(js))
     problems.push("site.js doing more than moving the page (no network calls, storage, cookies, eval or injected markup)");
+  // #805: the one exception is registering the app's own service worker, /sw.js, and nothing else.
+  const registrations = [...js.matchAll(/serviceWorker\.register\(\s*"([^"]*)"/g)].map((m) => m[1]);
+  if (/serviceWorker\.register/.test(js) && (registrations.length !== 1 || registrations[0] !== "/sw.js"))
+    problems.push('site.js registering a service worker other than "/sw.js"');
+  if (!/<link rel="manifest" href="\/manifest\.webmanifest">/.test(html)) problems.push("no web app manifest link (phones then offer no install, #805)");
   // Motion that plays for more than five seconds needs a way to pause it (WCAG 2.2.2), and it must stop for
   // people who ask their device for less motion.
   if (!/<input type="checkbox" data-pause>Pause motion/.test(html)) problems.push("no Pause motion control");

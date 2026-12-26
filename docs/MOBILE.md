@@ -114,3 +114,23 @@ A release to Google Play needs, in this order:
   `@capacitor/camera` plugin.
 - Icons and the splash screen are Capacitor's defaults until the logo is final.
 - iOS is not set up.
+
+## Install from the browser (#805)
+
+Separate from the Android app above: Chrome on a phone (and Edge, Samsung Internet) can install the website itself as
+an app, with its own home-screen icon and no address bar. What makes the browser offer it lives in the site's own
+files, not in the host:
+
+- `web/public/manifest.webmanifest`, linked from the app page (`web/index.html`) and the landing page
+  (`landing/index.template.html`): name, `start_url` and `scope` `/`, `standalone`, theme `#0F5F57`, icons 192, 512
+  and maskable 512 in `web/public/icons/`, plus `apple-touch-icon.png` for an iPhone's "Add to Home Screen".
+- `web/public/sw.js`, registered by `web/src/pwa.ts` and `landing/site.js` (not inside the Android app, not in
+  development). Chrome's automatic install banner needs a service worker with a fetch handler; its menu install does
+  not. The worker stores one static file, `offline.html`, and nothing else: no page, script, API answer, invoice or
+  GST data. It loads every page from the network first, so a deploy shows at once. Bump `CACHE` in it when it changes.
+- `deploy.yml` publishes these files with `no-cache` (not the year-long `immutable` of the hashed files) and
+  invalidates them.
+
+To check: Chrome DevTools > Application > Manifest shows no errors; on a phone, menu > "Install app" (or the banner
+after a short visit). The Playwright spec `web/tests/e2e/install.spec.ts` checks the manifest, the icons and that the
+worker caches only `offline.html`.
