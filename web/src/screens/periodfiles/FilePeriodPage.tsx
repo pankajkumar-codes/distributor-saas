@@ -91,7 +91,7 @@ function PlatformStep({ gate, businessId, kind, start }: { gate: Gate; businessI
   return (
     <Panel title="Marketplace files" aside={<span className="hint">A file for every month, or say there were no sales</span>}>
       <div className="tablewrap">
-        <table className="lt dense nowrap">
+        <table className="rowcards lt dense nowrap">
           <thead className="visually-hidden">
             <tr>
               <th scope="col">Marketplace</th>
@@ -106,9 +106,9 @@ function PlatformStep({ gate, businessId, kind, start }: { gate: Gate; businessI
             {gate.platform_files.flatMap((p) =>
               p.missing_months.map((m) => (
                 <tr key={`${p.platform}-${m}`}>
-                  <td>{PLATFORM_NAME[p.platform]}</td>
-                  <td className="num">{monthText(m)}</td>
-                  <td>
+                  <td data-label="Marketplace">{PLATFORM_NAME[p.platform]}</td>
+                  <td data-label="Month" className="num">{monthText(m)}</td>
+                  <td data-label="File">
                     <span className="chip">No file yet</span>
                   </td>
                   <td className="r">

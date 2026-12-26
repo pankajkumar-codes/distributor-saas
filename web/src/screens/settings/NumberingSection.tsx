@@ -111,7 +111,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
           </div>
         )}
         {n && shown && (
-          <table className="ltable numbering-tbl">
+          <table className="rowcards ltable numbering-tbl">
             <thead>
               <tr>
                 <th scope="col">Document</th>
@@ -136,13 +136,13 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                 const prefixError = `numbering-${s.kind}-error`;
                 return (
                   <tr key={s.kind}>
-                    <th scope="row">
+                    <th scope="row" data-label="Document">
                       {s.label}
                       {!s.issued_in_app && (
                         <span className="sub">Debit notes aren't made in Kartaa yet: issue them in your own series and add it to Table 13.</span>
                       )}
                     </th>
-                    <td>
+                    <td data-label="Prefix">
                       <input
                         className="prefix-in"
                         aria-label={`${s.label} prefix`}
@@ -160,7 +160,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                         </p>
                       )}
                     </td>
-                    <td>
+                    <td data-label="First invoice number this financial year">
                       {s.kind === "invoice" ? (
                         <div className="first-in">
                           <input
@@ -181,7 +181,7 @@ export function NumberingSection({ businessId, canEdit, isOwner = false }: { bus
                         <span className="hint">Starts at {s.first_number}</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Next number looks like">
                       <span className="num">{previewNumber(e.prefix, scoped ? 1 : first, s.width, n.scope, today)}</span>
                       {note && <span className="sub">{note}</span>}
                     </td>

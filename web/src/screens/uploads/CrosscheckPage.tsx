@@ -121,7 +121,7 @@ export function CrosscheckPage() {
               {lines.length > 0 ? (
                 <>
                   <div className="tablewrap">
-                    <table className="lt dense">
+                    <table className="rowcards lt dense">
                       <thead>
                         <tr>
                           <th scope="col">Invoice</th>
@@ -137,12 +137,12 @@ export function CrosscheckPage() {
                       <tbody>
                         {slice.map(({ m, x, first }, i) => (
                           <tr key={`${m.document.doc_number}-${m.document.doc_type}-${x.field}`}>
-                            <td className="num">{first || i === 0 ? docName(m.document) : ""}</td>
-                            <td>{FIELD[x.field] ?? x.field}</td>
-                            <td className="r num">
+                            <td data-label="Invoice" className="num">{first || i === 0 ? docName(m.document) : ""}</td>
+                            <td data-label="What differs">{FIELD[x.field] ?? x.field}</td>
+                            <td data-label="In PDF" className="r num">
                               <span className="diff">{show(x.field, x.pdf)}</span>
                             </td>
-                            <td className="r num">
+                            <td data-label="In Excel" className="r num">
                               <span className="diff">{show(x.field, x.excel)}</span>
                             </td>
                           </tr>

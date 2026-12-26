@@ -114,15 +114,25 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ba
 table.products { width: 100%; border-collapse: collapse; margin: 0 0 16px; background: var(--surface); }
 table.products th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.products td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* On a phone each row of a table is a card (or, inside a panel, a block): the first cell is its title, and every other
+   cell is named by its data-label, so nothing sits off the right edge (#807). rowcards = ledger tables inside panels. */
 @media (max-width: 600px) {
-  table.products thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  table.products, table.products tbody { display: block; }
-  table.products td { overflow-wrap: anywhere; } /* an id or a long value breaks inside its card instead of widening the page */
+  :is(table.products, table.rowcards) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  :is(table.products, table.rowcards), :is(table.products, table.rowcards) :is(tbody, tfoot) { display: block; }
   table.products tr { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
-  table.products td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; }
-  table.products td::before { content: attr(data-label); color: var(--muted); }
-  table.products td:first-child { display: block; }
-  table.products td:first-child::before { content: none; }
+  table.rowcards tr { display: block; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  table.rowcards > :last-child > tr:last-child { border-bottom: 0; }
+  :is(table.products, table.rowcards) :is(tbody, tfoot) :is(td, th) { display: flow-root; border: 0; padding: 4px 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  :is(table.products, table.rowcards) [data-label]::before { content: attr(data-label); float: left; max-width: 48%; margin-right: 12px; color: var(--muted); font-family: var(--body); text-align: left; overflow-wrap: normal; }
+  :is(table.products, table.rowcards) :is(tbody, tfoot) tr > :is(:first-child, [colspan]) { display: block; text-align: left; }
+  :is(table.products, table.rowcards) tr > :first-child::before { content: none; }
+  table.rowcards tbody tr > :first-child { font-weight: 500; }
+  :is(table.products, table.rowcards) td:empty { display: none; }
+  table.rowcards td input:not([type="checkbox"]), table.rowcards td select { width: 46%; min-height: 44px; font-size: 16px; }
+  table.rowcards tr > :first-child select { width: 100%; }
+  table.rowcards td .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
+  table.rowcards td .error { clear: both; }
+  table.rowcards tr.grp { background: var(--sunk); }
 }
 a.btn { text-decoration: none; }
 .actions h1 { margin: 0; }
@@ -161,6 +171,8 @@ fieldset.line { margin: 0.75rem 0; }
 .pic-option img { display: block; max-width: 100%; max-height: 120px; margin: auto; }
 .pic-option input { width: auto; min-height: 0; margin: 0 4px 0 0; }
 .check-line { display: block; }
+.checks .check { flex-wrap: nowrap; }
+.field textarea { display: block; width: 100%; margin: 4px 0 12px; padding: 8px 10px; border: 1px solid var(--control); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
 .totals { max-width: 24rem; }
 .totals .row { display: flex; justify-content: space-between; }
 .totals .total { font-weight: 600; border-top: 1px solid currentColor; }
@@ -346,7 +358,7 @@ main:focus { outline: none; } /* the skip link moves focus here; the page itself
 
 /* Phone: text links get at least a 24 px tall tap area (WCAG 2.2, 2.5.8) instead of the 20 to 22 px of a bare line of text. */
 @media (max-width: 600px) {
-  main a:not(.btn):not(.btn-link) { display: inline-block; min-height: 24px; padding: 3px 0; line-height: 1.35; }
+  main a:not(.btn):not(.btn-link):not(.fchip) { display: inline-block; min-height: 24px; padding: 3px 0; line-height: 1.35; }
   .list li > a, td a:not(.btn) { padding: 6px 0; }
 }
 
@@ -445,7 +457,7 @@ table.products td select { max-width: 100%; }
 .ph h1 .count { color: var(--faint); font-family: var(--mono); font-weight: 400; margin-left: 6px; }
 .ph .row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .ph-sub { color: var(--faint); font-size: 14px; margin: 2px 0 0; }
-.eyebrow { font-size: 13px; color: var(--muted); margin: 0 0 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+.eyebrow { font-size: 13px; color: var(--muted); margin: 0 0 4px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .eyebrow a { color: var(--muted); text-decoration: none; }
 .eyebrow a:hover { color: var(--ink); text-decoration: underline; }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
@@ -486,6 +498,7 @@ table.ltable a.pname:hover { text-decoration: underline; }
 .scrollpanel table { margin: 0; }
 .scrollpanel.short { max-height: 26vh; }
 .scrollpanel thead th { position: sticky; top: 0; background: var(--bg); }
+@media (max-width: 600px) { .scrollpanel { max-height: none; } .scrollpanel.short { max-height: 60vh; } } /* rows are taller there, and the page scrolls anyway */
 .upload-box { margin: 0; padding: 14px 16px; border: 1px dashed var(--line2); border-radius: var(--r-md); }
 .upload-box input[type="file"] { height: auto; padding: 8px 0; border: 0; }
 .upload-box .hint { margin: 4px 0 0; }
@@ -744,10 +757,29 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
   .invpage { height: auto; min-height: 0; }
   .inv { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .invtop { grid-template-columns: minmax(0, 1fr); }
-  .itemscroll { overflow-x: auto; }
-  .itemsfoot span:last-child { display: none; }
+  .itemsfoot { flex-wrap: wrap; }
   .invleft .bar { position: sticky; bottom: 64px; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 0; z-index: 4; }
   .f2 { grid-template-columns: minmax(0, 1fr); }
+}
+/* A draft invoice's items on a phone: the product and its remove button, then the boxes two by two, each under its name. */
+@media (max-width: 600px) {
+  .itemscroll { overflow: visible; }
+  table.items, table.items tbody { display: block; }
+  table.items thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.items tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  table.items tbody tr > td { display: block; padding: 0; border: 0; text-align: left !important; } /* .r is !important too */
+  table.items tr > td:first-child { grid-column: 1 / -1; }
+  table.items .pname { padding-right: 44px; }
+  table.items td.mrp { white-space: normal; line-height: 44px; }
+  table.items td.mrp::before { line-height: normal; }
+  table.items td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-family: var(--body); font-size: 12px; color: var(--muted); }
+  table.items td[data-label="Total"] { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+  table.items tr > td:last-child:not(:first-child) { position: absolute; top: 2px; right: 2px; }
+  table.items .xbtn { width: 44px; height: 44px; }
+  table.items .qty, table.items .rate { width: 100%; height: 44px; text-align: left; font-size: 16px; }
+  table.items .discbox { display: flex; }
+  table.items .discbox .qty { flex: 1; min-width: 0; }
+  table.items .dunit { height: 44px; font-size: 16px; }
 }
 .guide .alt { margin-left: 14px; font-size: 14px; }
 
@@ -757,7 +789,7 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .docgrid { grid-template-columns: 7fr 5fr; gap: 0 16px; align-items: start; }
 .docgrid .kv { padding: 7px 0; border-bottom: 1px solid var(--line); }
 .docgrid .kv:last-child, .docgrid .kv.total { border-bottom: 0; }
-.docgrid .kv > .r { text-align: right; max-width: 70%; }
+.docgrid .kv > .r { text-align: right; max-width: 70%; margin-left: auto; }
 .docgrid .kv.total { font-weight: 600; font-size: 15px; border-top: 1px solid var(--line); margin-top: 4px; }
 .docgrid .why { color: var(--ink); }
 .docgrid .words { margin: 6px 0 0; }
@@ -872,6 +904,11 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
 .g2b-table td, .g2b-table th { vertical-align: top; }
 .g2b-table .ims { max-width: 18rem; font-size: 13px; }
 .g2b-table .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+@media (max-width: 600px) {
+  .rowcards.g2b-table td.ims { max-width: none; text-align: left; }
+  .rowcards.g2b-table td.ims::before { float: none; display: block; max-width: none; margin: 0 0 2px; }
+  .rowcards.g2b-table .tags { justify-content: flex-end; }
+}
 .g2b-periods { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Payments received and money owed (#599, mocks payments-v1). Shown only while the server's payments switch is on. */
 .stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
@@ -1049,7 +1086,7 @@ h1 .muted { color: var(--accent); }
 .ledger form.drop .field .filepick { flex: 1; min-width: 12rem; margin: 0; }
 /* The camera button beside a file chooser is a button, not a field label (#737: it overlapped the chooser). */
 .field label.btn { display: inline-flex; width: auto; margin: 8px 0 0; font-weight: 500; }
-@media (max-width: 700px) { .filepick { min-height: 52px; } }
+@media (max-width: 700px) { .filepick { min-height: 52px; } .filepick-name { white-space: normal; overflow-wrap: anywhere; } }
 
 /* Invoice numbering (mocks R.numbering, #737): one table of series, then live numbering and the rules side by side. */
 .numbering { display: flex; flex-direction: column; gap: 12px; }
@@ -1060,6 +1097,7 @@ h1 .muted { color: var(--accent); }
 .numbering-tbl .prefix-in { width: 4.5em; height: 32px; padding: 0 8px; font-family: var(--mono); text-transform: uppercase; }
 .numbering-tbl .first-in { display: flex; align-items: center; gap: 10px; }
 .numbering-tbl .first-in input { width: 5.5em; height: 32px; padding: 0 8px; font-family: var(--mono); flex: none; }
+@media (max-width: 600px) { .numbering-tbl .sub { max-width: none; } .numbering-tbl .first-in { flex-wrap: wrap; justify-content: flex-end; } }
 .numbering-tbl .first-in span { font-size: 12px; line-height: 1.3; }
 .numbering-tbl td .num { font-family: var(--mono); font-size: 14px; }
 .numbering-tbl td .error { margin: 4px 0 0; font-size: 12px; }
@@ -1114,6 +1152,7 @@ ul.set-links .chev { color: var(--muted); font-size: 18px; line-height: 1; }
 .member .role-edit .field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .member .role-edit select { height: 32px; }
 .member details { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.member summary { min-height: 24px; padding: 3px 0; }
 .member details ul { margin: 4px 0 0; padding-left: 18px; }
 .member .act { justify-self: end; }
 .member .full { grid-column: 1 / -1; margin: 4px 0 0; }
@@ -1182,7 +1221,7 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   .sort-select { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .panel > .sort-select { padding: 9px 16px; }
   .listscroll table.products { padding: 0 12px; }
-  .listscroll table.products thead { display: none; } /* each card names its values, and the Sort by box sorts */
+  .listscroll :is(table.products, table.rowcards) thead { display: none; } /* each card names its values, and the Sort by box sorts */
 }
 /* The camera picker on Purchase invoices took the full width of a field while hidden, so the page scrolled sideways. */
 .top ~ .page .field input.visually-hidden { width: 1px; height: 1px; min-height: 0; padding: 0; }
@@ -1195,6 +1234,7 @@ th[aria-sort] .sort-btn { font-weight: 600; }
 .phonemenu { display: none; }
 @media (max-width: 760px) {
   .menu-open { overflow: hidden; }
+  .menu-open main, .menu-open header.top { visibility: hidden; } /* covered by the menu, so Tab and screen readers skip them too (#807) */
   .phonemenu { display: block; position: fixed; inset: 0 0 calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 25; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 24px; background: var(--bg); outline: none; }
   .phonemenu .search { height: 44px; max-width: none; }
   .phonemenu .search input { font-size: 16px; } /* iOS Safari zooms a focused field under 16px */
@@ -1209,7 +1249,7 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   /* Home's three tabs stay on one line: on two, Drafts sat right above the issued invoices and read as their heading. */
   .home .ltabs { flex-wrap: nowrap; overflow-x: auto; padding: 0 4px; }
   .home .ltabs .tab-long { display: none; } /* "Needs attention": with the counts, the full words push Drafts off the edge */
-  .home .ltabs button { flex: none; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
+  .home .ltabs button { flex: none; gap: 4px; padding: 8px 4px; font-size: 13px; white-space: nowrap; }
 }
 
 /* The sign-in page on a phone (#803): brand and one welcome line, then the form, then the drawing and the three facts. The

@@ -28,7 +28,7 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
       {rows.length === 0 && <p className="pad">We found no invoice series in this period. Add the series you issued, with its first and last number.</p>}
       {rows.length > 0 && (
         <div className="tablewrap">
-          <table className="lt dense t13">
+          <table className="rowcards lt dense t13">
             <thead>
               <tr>
                 <th scope="col">Kind of document</th>
