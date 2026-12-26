@@ -405,7 +405,7 @@ table.products td select { max-width: 100%; }
 .top { position: sticky; top: 0; z-index: 15; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 32px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .top-app { margin-left: var(--side-w); padding: 0 calc(32px + var(--app-gap)); }
 .top .sp { flex: 1; }
-.top .bizname { display: none; font-weight: 600; font-size: 15px; margin-right: auto; }
+.top .phone-brand { display: none; }
 .top-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; margin-right: auto; }
 .top > .btn-link { min-height: 36px; white-space: nowrap; }
 .practice { font-size: 12px; color: var(--warn); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -512,13 +512,15 @@ td.num .chip, td .chip { font-family: var(--body); }
   .side { display: none; }
   .top, .top-app { padding: 0 16px; height: 56px; }
   .top-app, .top-app ~ .page, .top-app ~ main { margin-left: 0; }
-  .top .bizname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .top .phone-brand { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; color: var(--ink); text-decoration: none; }
+  .top .phone-brand > span { min-width: 0; }
+  .top .bizname { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 12px; line-height: 1.25; color: var(--muted); }
   .top .search, .top .practice, .top .sp { display: none; }
   .top ~ .page, .top ~ main { padding: 18px 16px 96px; }
   .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
-  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--muted); padding: 6px 0; min-height: 48px; text-decoration: none; }
+  .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--muted); padding: 6px 0; min-height: 48px; text-decoration: none; border: 0; background: none; font-family: inherit; cursor: pointer; }
   .tabbar svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
-  .tabbar a[aria-current="page"] { color: var(--accent); }
+  .tabbar a[aria-current="page"], .tabbar button.on { color: var(--accent); }
   .sticky-actions { bottom: 64px; }
   .f2, .cols2, .f4, .f5, .f6 { grid-template-columns: minmax(0, 1fr); }
   .lines-add { position: static; padding: 8px 16px 0; }
@@ -1188,3 +1190,38 @@ th[aria-sort] .sort-btn { font-weight: 600; }
 /* #797/#800: the product page's stock section (production's CSP refuses inline styles). */
 .stock-now { font-size: 22px; margin: 4px 0 0; }
 .undo-ask { justify-content: flex-end; gap: 8px; }
+
+/* The phone menu behind More (#802): every screen of the sidebar, over the page and above the tab bar. */
+.phonemenu { display: none; }
+@media (max-width: 760px) {
+  .menu-open { overflow: hidden; }
+  .phonemenu { display: block; position: fixed; inset: 0 0 calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 25; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 24px; background: var(--bg); outline: none; }
+  .phonemenu .search { height: 44px; max-width: none; }
+  .phonemenu .search input { font-size: 16px; } /* iOS Safari zooms a focused field under 16px */
+  .phonemenu .practice { margin-bottom: 12px; min-height: 24px; }
+  .phonemenu .grp { margin: 18px 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-h); }
+  .phonemenu .search-pop .grp { margin: 0; }
+  .phonemenu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .phonemenu-grid a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--ink); text-decoration: none; }
+  .phonemenu-grid svg { width: 20px; height: 20px; flex: none; stroke: var(--accent); fill: none; stroke-width: 1.6; }
+  .phonemenu-grid a[aria-current="page"] { border-color: var(--accent); background: #e6f2f0; color: var(--accent-h); }
+  .top { background: var(--bg); } /* a see-through bar let the page's headings show through the brand */
+  /* Home's three tabs stay on one line: on two, Drafts sat right above the issued invoices and read as their heading. */
+  .home .ltabs { flex-wrap: nowrap; overflow-x: auto; padding: 0 4px; }
+  .home .ltabs .tab-long { display: none; } /* "Needs attention": with the counts, the full words push Drafts off the edge */
+  .home .ltabs button { flex: none; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
+}
+
+/* The sign-in page on a phone (#803): brand and one welcome line, then the form, then the drawing and the three facts. The
+   welcome line is short and small so that the whole form still shows without scrolling. */
+@media (max-width: 760px) {
+  .auth:has(> .auth-welcome) { display: flex; flex-direction: column; background: #f3f7f6; }
+  .auth-welcome, .auth-welcome > .auth-pitch { display: contents; }
+  .auth-welcome > .brand { align-self: stretch; padding: 14px 16px 10px; }
+  .auth-welcome .auth-headline { max-width: none; margin: 0; padding: 0 16px 16px; font-size: 21px; line-height: 1.25; }
+  .auth:has(> .auth-welcome) > .page-auth { order: 1; max-width: none; padding-bottom: 24px; background: var(--bg); border: solid #d5e5e2; border-width: 1px 0; }
+  .auth:has(> .auth-welcome) > .page-auth > * { max-width: 26rem; margin-left: auto; margin-right: auto; }
+  .auth-welcome .auth-flow { order: 2; flex: none; max-width: none; zoom: 0.76; margin: 36px auto 0; }
+  .auth-welcome > .auth-trust { order: 3; display: flex; padding: 24px 16px 32px; }
+}
+@media (max-width: 345px) { .auth-welcome .auth-flow { zoom: 0.68; } } /* the narrowest phones: the drawing is 420 px wide before zoom */

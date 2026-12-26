@@ -21,7 +21,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
 
   await page.goto("/signin");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText("Welcome back to your GST work.")).toBeVisible();
+  await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
   await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
   await expect(page.locator("h1")).toHaveCSS("font-family", /Fraunces/);
   await fitsOneScreen(page, "sign-in");
@@ -69,18 +69,35 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await fitsOneScreen(page, "reset step 2");
 });
 
-test("the side panel is a brand row on a phone, and its dots stay still when less motion is asked for", async ({ page }, info) => {
+test("on a phone the welcome line sits above the form and the drawing under it (#803), and its dots stay still when less motion is asked for", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" }); // the suite runs with reduced motion; this test starts with motion on
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Kartaa home" })).toBeVisible();
   if (info.project.name === "phone-360") {
-    await expect(page.getByText("Welcome back to your GST work.")).toBeHidden();
+    await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
+    await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
+    const top = (el: Element) => el.getBoundingClientRect().top;
+    const card = await page.locator(".auth-card").evaluate(top);
+    expect(await page.locator(".auth-headline").evaluate(top)).toBeLessThan(card);
+    expect(await page.locator(".auth-flow").evaluate(top)).toBeGreaterThan(card);
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeInViewport({ ratio: 1 }); // no scrolling to sign in
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways).toBe(0);
+    await page.setViewportSize({ width: 320, height: 568 }); // the narrowest phone: the drawing still fits
+    const flow = await page.locator(".auth-flow").boundingBox();
+    expect(flow!.x).toBeGreaterThanOrEqual(0);
+    expect(flow!.x + flow!.width).toBeLessThanOrEqual(320);
     return;
   }
   await expect(page.locator(".auth-dot").first()).toHaveCSS("display", "block");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".auth-dot").first()).toHaveCSS("display", "none");
   await expect(page.locator(".auth-card")).toHaveCSS("animation-name", "none");
+});
+
+test("the Kartaa logo on sign-in opens the front page, not sign-in again (#803)", async ({ page }) => {
+  await page.goto("/signin");
+  await page.getByRole("link", { name: "Kartaa home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /GST invoices/ })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
 });

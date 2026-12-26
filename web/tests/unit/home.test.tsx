@@ -212,7 +212,7 @@ describe("Home", () => {
 
   it("lists recent invoices and drafts in tabs, three rows each, with a link to the whole list", async () => {
     server.reply(HOME, home());
-    server.reply("/api/v1/b/b-1/documents", { status: 200, body: { documents: [{ id: "doc-1", doc_number: "PR-0042", doc_date: "2026-12-07", counterparty_name: "Arora Wholesale", doc_total: "8000.40", is_practice: true }], has_more: true } });
+    server.reply("/api/v1/b/b-1/documents", { status: 200, body: { documents: [{ id: "doc-1", doc_number: "PR-0042", doc_date: "2026-12-07", counterparty_name: "Arora Wholesale", doc_total: "8000.40", is_practice: true }, { id: "doc-2", doc_number: "PR-0041", doc_date: "2026-12-06", counterparty_name: "Arora Wholesale", doc_total: "17275.00", is_practice: true, cancel_reason: "duplicate" }], has_more: true } });
     server.reply("/api/v1/b/b-1/drafts", { status: 200, body: { items: [{ id: "d-1", cash_buyer: null, bill_to: { name: "Green Leaf Stores" }, doc_date: null, total: "11800.00", ready: true, updated_at: "2026-12-02T10:00:00Z" }], has_more: false, next_cursor: null } });
     open();
     const attention = await screen.findByRole("region", { name: "Needs your attention" });
@@ -221,12 +221,33 @@ describe("Home", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Recent invoices" }));
     expect(screen.getByRole("link", { name: "PR-0042" })).toHaveAttribute("href", "/b/b-1/documents/doc-1");
     expect(screen.getByText("₹8,000.40")).toBeInTheDocument();
+    // #802: a cancelled invoice says so here, as it does in the Issued invoices list.
+    expect(within(screen.getByRole("row", { name: /PR-0041/ })).getByText("Cancelled")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /PR-0042/ })).queryByText("Cancelled")).toBeNull();
     expect(screen.getByRole("link", { name: "All issued invoices" })).toHaveAttribute("href", "/b/b-1/documents");
     fireEvent.click(screen.getByRole("tab", { name: /Drafts/ }));
     expect(screen.getByRole("link", { name: "Green Leaf Stores" })).toHaveAttribute("href", "/b/b-1/invoices/d-1");
     expect(screen.getByRole("link", { name: "All drafts" })).toHaveAttribute("href", "/b/b-1/drafts");
     const asked = server.sent.filter((x) => x.path.endsWith("/documents") || x.path.endsWith("/drafts")).map((x) => new URL(x.url).searchParams.get("limit"));
     expect(asked).toEqual(["3", "3"]);
+  });
+
+  it("opens a phone menu with every sidebar screen but Home, and Help; Escape closes it (#802)", async () => {
+    server.reply(HOME, home());
+    open();
+    await screen.findByRole("heading", { level: 1, name: /Welcome, Asha/ });
+    const names = (nav: HTMLElement) => within(nav).getAllByRole("link").map((a) => a.textContent);
+    const more = within(screen.getByRole("navigation", { name: "Phone" })).getByRole("button", { name: "More" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    const menu = await screen.findByRole("navigation", { name: "All screens" });
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    const sidebar = names(screen.getByRole("navigation", { name: "Main" })).filter((n) => n !== "Home");
+    expect(names(menu).filter((n) => !n?.startsWith("Practice mode"))).toEqual([...sidebar, "Help"]);
+    expect(within(menu).getByRole("link", { name: "Customers" })).toHaveAttribute("href", "/b/b-1/customers");
+    fireEvent.keyDown(menu, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("navigation", { name: "All screens" })).toBeNull());
+    expect(more).toHaveFocus();
   });
 
   it("shows the v16 sidebar with the business tile and a Main nav that marks the current page", async () => {
