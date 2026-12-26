@@ -92,6 +92,9 @@ module "domain" {
   site_target = module.stack.cdn_target
   api_target  = module.stack.api_target
   mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
+  root_txt = [
+    "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho Mail (India) checks that we own the domain
+  ]
 }
 
 # Made by infra/bootstrap (#574): every function role carries it, and the deploy role can create no role without it.

@@ -62,6 +62,14 @@ run "site_and_api_are_on_kartaa_co_in_on_aws" {
   }
 }
 
+run "zoho_can_check_that_we_own_the_domain" {
+  command = plan
+  assert {
+    condition     = module.domain.root_txt == toset(["zoho-verification=zb90778782.zmverify.zoho.in"])
+    error_message = "The bare domain's TXT record holds Zoho's verification value."
+  }
+}
+
 run "another_domain_moves_every_name" {
   command = plan
   variables {
