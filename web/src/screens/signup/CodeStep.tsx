@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api, call } from "../../api/client";
 import type { components } from "../../api/schema";
 import { errorText, type ApiError } from "../../api/errors";
+import { cameFrom } from "../../auth/cameFrom";
 import { startSession } from "../../auth/session";
 import { withStart } from "../../auth/startIntent";
 import type { SignupChoices } from "../../consent";
@@ -55,9 +56,20 @@ export function CodeStep({ email, sentAt, password, choices, onResent, onBack, o
 
   const verify = useMutation<Verified, ApiError>({
     mutationFn: () =>
-      call(() => api.POST("/api/v1/auth/signup/verify", { body: { email, code, password, terms_version: choices.terms, tips: choices.tips } }), {
-        refresh: false,
-      }),
+      call(
+        () =>
+          api.POST("/api/v1/auth/signup/verify", {
+            body: {
+              email,
+              code,
+              password,
+              terms_version: choices.terms,
+              tips: choices.tips,
+              came_from: cameFrom(location.search, document.referrer, window.location.hostname),
+            },
+          }),
+        { refresh: false },
+      ),
     onSuccess: (done) => {
       startSession(done.access_token, done.expires_in);
       navigate(withStart("/onboarding/business", location.search), { replace: true }); // drops the entry holding the email

@@ -2457,6 +2457,73 @@
         "title": "CaFlagOut",
         "type": "object"
       },
+      "CameFromBody": {
+        "description": "Where the sign-up link came from (web/src/auth/cameFrom.ts). Every field is optional and is cut down to a short\ntag on the server; a value that doesn't fit is dropped, never refused (service/came_from.py).",
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          },
+          "referrer": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referrer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "title": "CameFromBody",
+        "type": "object"
+      },
       "CancelIn": {
         "additionalProperties": false,
         "properties": {
@@ -3405,45 +3472,6 @@
           "notes"
         ],
         "title": "ConfirmCheckOut",
-        "type": "object"
-      },
-      "Confirmation": {
-        "properties": {
-          "at": {
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "title": "By",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "state": {
-            "enum": [
-              "confirmed",
-              "unconfirmed"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state",
-          "by",
-          "at",
-          "note"
-        ],
-        "title": "Confirmation",
         "type": "object"
       },
       "ConfirmedOut": {
@@ -10080,25 +10108,6 @@
         "title": "NotComparedOut",
         "type": "object"
       },
-      "NoteIn": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 600,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "title": "NoteIn",
-        "type": "object"
-      },
       "NoteOut": {
         "properties": {
           "code": {
@@ -13076,16 +13085,11 @@
           "price_needed": {
             "title": "Price Needed",
             "type": "integer"
-          },
-          "rate_unconfirmed": {
-            "title": "Rate Unconfirmed",
-            "type": "integer"
           }
         },
         "required": [
           "all",
           "no_hsn",
-          "rate_unconfirmed",
           "price_needed"
         ],
         "title": "ProductCountsOut",
@@ -15376,10 +15380,6 @@
       },
       "RateOnOut": {
         "properties": {
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
-          },
           "rate": {
             "title": "Rate",
             "type": "string"
@@ -15397,23 +15397,17 @@
         "required": [
           "rate",
           "rate_id",
-          "valid_from",
-          "confirmed"
+          "valid_from"
         ],
         "title": "RateOnOut",
         "type": "object"
       },
       "RateOut": {
         "properties": {
-          "confirmation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Confirmation"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
           },
           "id": {
             "title": "Id",
@@ -15421,6 +15415,14 @@
           },
           "rate": {
             "title": "Rate",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "csv_import"
+            ],
+            "title": "Source",
             "type": "string"
           },
           "valid_from": {
@@ -15451,7 +15453,8 @@
           "valid_from",
           "valid_until",
           "voided",
-          "confirmation"
+          "source",
+          "added_at"
         ],
         "title": "RateOut",
         "type": "object"
@@ -18305,6 +18308,16 @@
       },
       "VerifyBody": {
         "properties": {
+          "came_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameFromBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "maxLength": 16,
             "title": "Code",
@@ -26102,7 +26115,6 @@
                 {
                   "enum": [
                     "no_hsn",
-                    "rate_unconfirmed",
                     "price_needed"
                   ],
                   "type": "string"
@@ -26722,146 +26734,6 @@
           }
         },
         "summary": "Add Rate",
-        "tags": [
-          "catalog"
-        ]
-      }
-    },
-    "/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/confirm": {
-      "post": {
-        "operationId": "confirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__confirm_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "product_id",
-            "required": true,
-            "schema": {
-              "title": "Product Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "rate_id",
-            "required": true,
-            "schema": {
-              "title": "Rate Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "business_id",
-            "required": true,
-            "schema": {
-              "title": "Business Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProductDetailOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Confirm Rate",
-        "tags": [
-          "catalog"
-        ]
-      }
-    },
-    "/api/v1/b/{business_id}/products/{product_id}/rates/{rate_id}/unconfirm": {
-      "post": {
-        "operationId": "unconfirm_rate_api_v1_b__business_id__products__product_id__rates__rate_id__unconfirm_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "product_id",
-            "required": true,
-            "schema": {
-              "title": "Product Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "rate_id",
-            "required": true,
-            "schema": {
-              "title": "Rate Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "business_id",
-            "required": true,
-            "schema": {
-              "title": "Business Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__modules__catalog__api_products__ReasonIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProductDetailOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Unconfirm Rate",
         "tags": [
           "catalog"
         ]

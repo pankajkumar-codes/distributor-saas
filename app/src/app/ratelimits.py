@@ -127,8 +127,6 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/products/{{product_id}}/archive"): "write",
     ("POST", f"{P}/products/{{product_id}}/unarchive"): "write",
     ("POST", f"{P}/products/{{product_id}}/rates"): "write",
-    ("POST", f"{P}/products/{{product_id}}/rates/{{rate_id}}/confirm"): "write",
-    ("POST", f"{P}/products/{{product_id}}/rates/{{rate_id}}/unconfirm"): "write",
     ("POST", f"{P}/products/{{product_id}}/rates/{{rate_id}}/void"): "write",
     ("POST", f"{P}/products/{{product_id}}/stock-adjustments"): "write",
     ("POST", f"{P}/products/{{product_id}}/opening-stock"): "write",
