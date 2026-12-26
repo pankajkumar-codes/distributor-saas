@@ -14,7 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.refdata import uqc_codes
 from platform_common.clock import Clock, get_clock
-from platform_common.errors import Invalid
 from platform_common.etag import if_match_version, set_etag
 from platform_common.idempotency import run_once
 from platform_common.paging import PageParams, page_params
@@ -157,8 +156,7 @@ def _mrp_required(value) -> None:
     """D-107: a product typed in by a person always has its MRP. Imports and purchase items may still arrive
     without one; the invoice then blocks the line (mrp_missing) until it is added."""
     if value is None or not str(value).strip():
-        raise Invalid("mrp_required", "Enter the MRP, the price per unit with GST included", field="mrp",
-                      fix="Enter the MRP, the price per unit with GST included")
+        raise products.MRP_REQUIRED()
 
 
 def _rate_str(value) -> str:
@@ -259,8 +257,7 @@ def create_product(
     today = clock.today()
 
     def create():
-        _mrp_required(body.mrp)
-        return _detail(uow, products.create(uow, body.model_dump(), today), today)
+        return _detail(uow, products.create(uow, body.model_dump(), today, mrp_required=True), today)
 
     return _once(request, uow, idempotency_key, body.model_dump(mode="json"), create)
 

@@ -54,6 +54,11 @@ function open(path: string) {
   render(<App />);
 }
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const named = () => {
+  type("Name", "Neem soap");
+  type("Product code", "SOAP-1");
+  type("Unit", "NOS");
+};
 const sent = (path: string, method: string) => server.sent.filter((s) => s.path === path && s.method === method);
 
 
@@ -124,6 +129,7 @@ describe("a new product", () => {
   it("never shows the server's pattern text under the GST rate", async () => {
     open("/b/b-1/products/new");
     await screen.findByRole("option", { name: "Numbers (NOS)" });
+    named();
     type("MRP per unit, incl. GST (₹)", "53.10");
     server.reply(RATES, { status: 200, body: { on: todayIst(), rates: ["5", "18"] } });
     fireEvent.click(screen.getByRole("radio", { name: "Taxable" }));
@@ -139,14 +145,53 @@ describe("a new product", () => {
     open("/b/b-1/products/new");
     await screen.findByRole("option", { name: "Numbers (NOS)" });
     server.reply(LIST, { status: 422, body: { error: { code: "code_taken", message: "Another product already uses this code", field: "code" } } });
+    named();
     type("MRP per unit, incl. GST (₹)", "53.10");
-    type("Product code", "SOAP-1");
     fireEvent.click(screen.getByRole("radio", { name: "Exempt" }));
     expect(screen.queryByLabelText("GST rate")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
     expect(await screen.findByText("Another product already uses this code")).toBeInTheDocument();
     expect(screen.getByLabelText("Product code")).toHaveAttribute("aria-invalid", "true");
     expect(sent(LIST, "POST")[0].body).toMatchObject({ tax_category: "exempt", rate: null });
+  });
+});
+
+describe("the new product form's required fields (#837)", () => {
+  it("marks each required field, and one press shows every missing one at once and goes to the first", async () => {
+    open("/b/b-1/products/new");
+    await screen.findByRole("option", { name: "Numbers (NOS)" });
+    for (const label of ["Name", "Product code", "Unit", "MRP per unit, incl. GST (₹)", "Sale rate per unit, excluding GST (₹)"]) {
+      expect(screen.getByLabelText(label)).toBeRequired();
+      expect(screen.getByText(label, { selector: "label" })).toHaveClass("required");
+    }
+    expect(screen.getByLabelText("HSN (optional)")).not.toBeRequired();
+    expect(screen.getByText("Fields marked * are required.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
+    for (const words of ["Enter the product's name.", "Enter a product code, like SOAP-1.", "Choose a unit.", "Enter the MRP, the price per unit with GST included.", "Enter the sale rate per unit, without GST.", "Choose how GST applies to this product."]) {
+      expect(screen.getByText(words)).toBeInTheDocument();
+    }
+    expect(sent(LIST, "POST")).toHaveLength(0); // nothing is sent while the form can tell what is missing
+    await vi.waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    type("Name", "Neem soap");
+    expect(screen.queryByText("Enter the product's name.")).toBeNull(); // each clears as it is filled
+    expect(screen.getByText("Choose a unit.")).toBeInTheDocument();
+  });
+
+  it("shows every problem the server names at once, each on its field", async () => {
+    open("/b/b-1/products/new");
+    await screen.findByRole("option", { name: "Numbers (NOS)" });
+    named();
+    type("MRP per unit, incl. GST (₹)", "53.10");
+    fireEvent.click(screen.getByRole("radio", { name: "Exempt" }));
+    server.reply(LIST, { status: 422, body: { error: { code: "code_taken", message: "Another product already uses this code", field: "code", errors: [
+      { code: "code_taken", message: "Another product already uses this code", field: "code" },
+      { code: "barcode_taken", message: "Another active product already uses this barcode", field: "barcode" },
+    ] } } });
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
+    expect(await screen.findByText("Another product already uses this code")).toBeInTheDocument();
+    expect(screen.getByText("Another active product already uses this barcode")).toBeInTheDocument();
+    expect(screen.getByLabelText("Barcode (optional)")).toHaveAttribute("aria-invalid", "true");
+    await vi.waitFor(() => expect(screen.getByLabelText("Product code")).toHaveFocus());
   });
 });
 
