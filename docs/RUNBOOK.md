@@ -76,13 +76,15 @@ Steps marked **Pankaj** need his accounts. Do them in order.
    to addresses verified in SES. The domain's DKIM, SPF and DMARC records are already in place from step 6.
 10. **Pankaj: support mailbox.** The landing page and the app's Help page show `support@kartaa.co.in` (#634), but
     nothing receives mail for `kartaa.co.in` yet: Route 53 has no MX record for it, so mail to that address bounces.
-    Create the mailbox with a mail provider, for example Zoho Mail's free plan (check its current limits; it
-    hosts one custom domain such as `kartaa.co.in`), and send the records it asks for (its verification TXT, MX and SPF lines) to the
-    team: they go into `infra/modules/domain` through a normal PR and the next deploy, not by hand in Route 53, so every
-    record of the domain stays in one reviewed place. The provider's SPF line is a separate record on `kartaa.co.in` and does not
-    change SES's on `mail.kartaa.co.in`.
-
-11. **Pankaj: first owner of the team area** (D-187), once the deploy that adds it is live and the owner's mailbox
+    Until it has one, the mailer sends nothing to our own domain (`own_mailboxes = false` in `infra/envs/prod`), so
+    support alerts are dropped with a log line instead of bouncing against our SES sending. In order:
+    1. Sign up with a mail provider, for example Zoho Mail's free plan (check its current limits; choose the India data
+       centre), for `kartaa.co.in`, and send the team the records it asks for: verification TXT, MX, SPF and DKIM.
+    2. They go into `infra/modules/domain` through a normal PR, not by hand in Route 53, so every record of the domain
+       stays in one reviewed place. The same PR sets `own_mailboxes = true`. The provider's SPF line is a separate record
+       on `kartaa.co.in` and does not change SES's on `mail.kartaa.co.in`. Merge and deploy.
+    3. Verify the domain with the provider and create `support@` and the owner's mailbox straight after that deploy.
+11. **Pankaj: first owner of the team area** (D-187), once step 10 is done and the owner's mailbox
     receives mail. The email is typed here, never kept in the repository. In AWS CloudShell (Mumbai), signed in as
     `pankaj-admin`:
     ```sh

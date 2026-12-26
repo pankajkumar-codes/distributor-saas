@@ -112,6 +112,11 @@ variable "mail_domain" {
   type        = string
   default     = ""
 }
+variable "own_mailboxes" {
+  description = "True once mail_domain can receive mail (its MX records are in infra/modules/domain and support@ exists). Until then the mailer sends nothing to that domain: such mail could only bounce."
+  type        = bool
+  default     = false
+}
 variable "monthly_budget_usd" {
   type = number
 }
@@ -436,7 +441,7 @@ module "mailer" {
   handler              = "app.mailer.handler"
   timeout_seconds      = 30
   reserved_concurrency = local.reserved.mailer
-  environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain, APP_ORIGIN = var.web_origins[0] }
+  environment          = { PLATFORM_ENV = var.env, MAIL_FROM_DOMAIN = var.mail_domain, OWN_MAILBOXES = var.own_mailboxes ? "1" : "0", APP_ORIGIN = var.web_origins[0] }
   sqs_trigger          = { arn = module.mail.arn, batch_size = 10 }
   # While SES is in the sandbox it also authorizes the call against the verified recipient identity, so the role needs
   # this account's other identities too (#665); that grant is limited to sending as no-reply@<mail domain>.
