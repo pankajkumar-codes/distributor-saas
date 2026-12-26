@@ -93,9 +93,13 @@ module "domain" {
   team_target = module.stack.team_target
   api_target  = module.stack.api_target
   mail        = { identity = module.stack.mail_identity, region = "ap-south-1" }
+  # Our own mailboxes (support@, admin@) are at Zoho Mail, India data centre. Values from its DNS Mapping page, 2026-12-26.
+  root_mx = ["10 mx.zoho.in", "20 mx2.zoho.in", "50 mx3.zoho.in"]
   root_txt = [
-    "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho Mail (India) checks that we own the domain
+    "zoho-verification=zb90778782.zmverify.zoho.in", # Zoho checks that we own the domain
+    "v=spf1 include:zohomail.in ~all",               # Zoho may send as @kartaa.co.in; SES's SPF is on mail.kartaa.co.in
   ]
+  mailbox_dkim = { zmail = "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCzLQ31VUUa0yPIGpjpaHf2gidEAxsskGJ+g4jn4nz3o+Rcm1jr7RzB9L+mp3N4BS8EMx9cg7vyOJpDULYlUj0/m+CDzBPPY7AHf/ge1RFd3Rf5WmJyLJ1IH4B0FlIPxToSh8TfuRvkr0u0MGzXqY2ERG+FGKbxhtNkyjTcg20kOQIDAQAB" } # a public key
 }
 
 # Made by infra/bootstrap (#574): every function role carries it, and the deploy role can create no role without it.
@@ -116,7 +120,7 @@ module "stack" {
   git_sha                  = var.git_sha
   # SES sends from no-reply@<domain>; it stays in the SES sandbox (verified addresses only) until production access.
   mail_domain              = var.domain
-  own_mailboxes            = false # true in the change that adds the mail provider's MX records (RUNBOOK, First deploy step 10)
+  own_mailboxes            = true # support@ and admin@ exist at Zoho Mail; root_mx above brings their mail
   db_instance_class        = "db.t4g.micro"
   db_multi_az              = false # switch on before live invoices
   db_backup_retention_days = var.db_backup_retention_days
