@@ -3961,6 +3961,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics */
+        get: operations["metrics_api_v1_staff_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/metrics/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metric List */
+        get: operations["metric_list_api_v1_staff_metrics_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/team": {
         parameters: {
             query?: never;
@@ -5686,6 +5720,16 @@ export interface components {
             /** Job Id */
             job_id: string;
         };
+        /** DayCount */
+        DayCount: {
+            /** Businesses */
+            businesses: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
         /** DebitLineIn */
         DebitLineIn: {
             /** Original Line Id */
@@ -5723,6 +5767,16 @@ export interface components {
         DeleteLoginBody: {
             /** Confirm Email */
             confirm_email: string;
+        };
+        /** DeviceCount */
+        DeviceCount: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "computer_browser" | "phone_browser" | "installed" | "android_app";
+            /** People */
+            people: number;
         };
         /** DocRefOut */
         DocRefOut: {
@@ -7234,6 +7288,17 @@ export interface components {
             /** People */
             people: number;
         };
+        /** Kpi */
+        Kpi: {
+            /** Before */
+            before: number | null;
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** LineIn */
         LineIn: {
             /** Discount Kind */
@@ -7263,6 +7328,27 @@ export interface components {
             quantity: string;
             /** Unit Price */
             unit_price: string;
+        };
+        /** ListRow */
+        ListRow: {
+            /** Business Name */
+            business_name: string | null;
+            /** Devices */
+            devices: ("computer_browser" | "phone_browser" | "installed" | "android_app")[];
+            /** Email */
+            email: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "invoices" | "gst" | "both" | "not_set_up" | "no_business";
+            /** Last Active */
+            last_active: string | null;
+            /**
+             * Signed Up
+             * Format: date
+             */
+            signed_up: string;
         };
         /** LogoImageOut */
         LogoImageOut: {
@@ -7404,6 +7490,35 @@ export interface components {
             gstin: string | null;
             /** Role */
             role: string;
+        };
+        /** MetricList */
+        MetricList: {
+            /** Emails Shown */
+            emails_shown: boolean;
+            /** Found */
+            found: number;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app";
+            /** Rows */
+            rows: components["schemas"]["ListRow"][];
+        };
+        /** Metrics */
+        Metrics: {
+            /** Can See Emails */
+            can_see_emails: boolean;
+            /** Daily */
+            daily: components["schemas"]["DayCount"][];
+            /** Devices */
+            devices: components["schemas"]["DeviceCount"][];
+            /** Funnel */
+            funnel: components["schemas"]["Step"][];
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            period: components["schemas"]["Period"];
+            previous: components["schemas"]["Period"] | null;
         };
         /** MismatchOut */
         MismatchOut: {
@@ -8361,6 +8476,19 @@ export interface components {
             status: "queued" | "rendering" | "ready" | "failed";
             /** Url */
             url?: string | null;
+        };
+        /** Period */
+        Period: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
         };
         /** PeriodExportOut */
         PeriodExportOut: {
@@ -10033,6 +10161,15 @@ export interface components {
             on: string;
             /** States */
             states: components["schemas"]["StateCode"][];
+        };
+        /** Step */
+        Step: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** People */
+            people: number;
         };
         /** StockItemOut */
         StockItemOut: {
@@ -18713,6 +18850,98 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    metrics_api_v1_staff_metrics_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                group?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
+                device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
+                market?: ("amazon" | "flipkart" | "meesho") | null;
+                cohort?: string | null;
+                compare?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Metrics"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    metric_list_api_v1_staff_metrics_list_get: {
+        parameters: {
+            query: {
+                metric: "active_businesses" | "new_signups" | "new_businesses" | "active_people" | "invoices" | "returns_prepared" | "funnel.signed_up" | "funnel.added_business" | "funnel.first_value" | "funnel.prepared" | "funnel.filed" | "device.computer_browser" | "device.phone_browser" | "device.installed" | "device.android_app";
+                start?: string | null;
+                end?: string | null;
+                group?: ("invoices" | "gst" | "both" | "not_set_up" | "no_business") | null;
+                device?: ("computer_browser" | "phone_browser" | "installed" | "android_app") | null;
+                market?: ("amazon" | "flipkart" | "meesho") | null;
+                cohort?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

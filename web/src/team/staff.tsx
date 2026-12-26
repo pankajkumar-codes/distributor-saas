@@ -19,7 +19,7 @@ export type Role = StaffMe["role"];
 export const ROLES: { value: Role; label: string; can: string }[] = [
   { value: "support", label: "Support", can: "Answers support requests and opens businesses that gave support access. No customer numbers or emails." },
   { value: "marketing", label: "Marketing", can: "Customer numbers and email lists. No access to any business." },
-  { value: "product", label: "Product", can: "Customer numbers only." },
+  { value: "product", label: "Product", can: "Customer numbers, and business names in the lists behind them. No emails." },
   { value: "owner", label: "Owner", can: "Everything, including adding and removing people." },
 ];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
@@ -27,6 +27,7 @@ export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.la
 const PAGES: { to: string; label: string; area: Area }[] = [
   { to: "/requests", label: "Requests", area: "support" },
   { to: "/support", label: "Support", area: "support" },
+  { to: "/metrics", label: "Metrics", area: "numbers" },
   { to: "/customers", label: "Customers", area: "numbers" },
   { to: "/people", label: "Team", area: "team" },
 ];

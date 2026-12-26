@@ -31,6 +31,7 @@ from app.modules.identity.api_auth import router as auth_router
 from app.modules.identity.api_me import router as me_router
 from app.modules.identity.api_grants import router as grants_router
 from app.modules.identity.api_staff import router as staff_router
+from app.modules.identity.api_staff_metrics import router as staff_metrics_router
 from app.modules.identity.api_support import router as support_router
 from app.modules.identity.api_support_requests import router as support_requests_router
 from app.modules.identity.api_team import router as team_router
@@ -175,6 +176,7 @@ app.include_router(identity_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(auth_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(me_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(staff_router, prefix=API_PREFIX, dependencies=THROTTLE)  # the company's own area (D-187)
+app.include_router(staff_metrics_router, prefix=API_PREFIX, dependencies=THROTTLE)  # team metrics dashboards (D-194)
 app.include_router(support_router, prefix=API_PREFIX, dependencies=THROTTLE)
 app.include_router(support_requests_router, prefix=API_PREFIX, dependencies=THROTTLE)  # issue #812
 app.include_router(grants_router, prefix=API_PREFIX, dependencies=THROTTLE)

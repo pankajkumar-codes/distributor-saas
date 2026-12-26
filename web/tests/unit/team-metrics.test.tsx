@@ -1,0 +1,150 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "../../src/App";
+import { resetSessionForTests } from "../../src/auth/session";
+import { change, queryFrom } from "../../src/team/MetricsPage";
+import { teamRoutes } from "../../src/team/routes";
+import { fakeApi } from "./fakeApi";
+
+vi.mock("../../src/site", () => ({ TEAM_SITE: true }));
+
+// The team metrics dashboards (D-194).
+const AREAS = { owner: ["support", "numbers", "emails", "team"], marketing: ["numbers", "emails"], product: ["numbers"] };
+const METRICS = "/api/v1/staff/metrics";
+const LIST = "/api/v1/staff/metrics/list";
+
+const metrics = (can_see_emails: boolean) => ({
+  status: 200,
+  body: {
+    period: { start: "2026-11-27", end: "2026-12-27" },
+    previous: { start: "2026-10-28", end: "2026-11-27" },
+    kpis: [
+      { key: "active_businesses", label: "Active businesses", count: 12, before: 10 },
+      { key: "new_signups", label: "New sign-ups", count: 5, before: 0 },
+      { key: "new_businesses", label: "New businesses", count: 3, before: 3 },
+      { key: "active_people", label: "People active", count: 14, before: 20 },
+      { key: "invoices", label: "Invoices issued", count: 1200, before: 1000 },
+      { key: "returns_prepared", label: "Returns prepared", count: 4, before: 2 },
+    ],
+    daily: [
+      { day: "2026-12-25", businesses: 2 },
+      { day: "2026-12-26", businesses: 4 },
+    ],
+    funnel: [
+      { key: "signed_up", label: "Signed up", people: 10 },
+      { key: "added_business", label: "Added a business", people: 8 },
+      { key: "first_value", label: "First invoice or upload", people: 4 },
+      { key: "prepared", label: "Prepared a return", people: 2 },
+      { key: "filed", label: "Marked a return filed", people: 1 },
+    ],
+    devices: [
+      { channel: "computer_browser", people: 3 },
+      { channel: "phone_browser", people: 6 },
+      { channel: "installed", people: 1 },
+      { channel: "android_app", people: 0 },
+    ],
+    can_see_emails,
+  },
+});
+const list = (email: string | null) => ({
+  status: 200,
+  body: {
+    metric: "new_businesses",
+    found: 1,
+    emails_shown: email !== null,
+    rows: [{ business_name: "Vaashi Essentials", signed_up: "2026-12-20", group: "both", devices: ["phone_browser"], last_active: "2026-12-26T10:00:00Z", email }],
+  },
+});
+
+let server: ReturnType<typeof fakeApi>;
+beforeEach(() => {
+  resetSessionForTests();
+  server = fakeApi();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function openAs(role: keyof typeof AREAS, path: string) {
+  server.reply("/api/v1/auth/refresh", { status: 200, body: { access_token: "t", expires_in: 3600 } });
+  const me = { status: 200, body: { email: "me@co.example", role, areas: AREAS[role], two_step_on: true } };
+  server.reply("/api/v1/staff/me", me, me);
+  window.history.replaceState(null, "", path);
+  render(<App routes={teamRoutes} />);
+}
+
+describe("metrics", () => {
+  it("shows each number against the period before", async () => {
+    server.reply(METRICS, metrics(false));
+    openAs("product", "/metrics");
+    const kpis = await screen.findAllByRole("button", { name: /Show the businesses/ });
+    expect(kpis).toHaveLength(6);
+    expect(kpis[0]).toHaveTextContent("Active businesses12Up 20% (was 10)");
+    expect(kpis[1]).toHaveTextContent("New this period");
+    expect(kpis[3]).toHaveTextContent("Down 30%");
+    expect(screen.getByRole("img", { name: "Active businesses each day, highest 4" })).toBeInTheDocument();
+  });
+
+  it("sends the filters from the address and keeps changes there", async () => {
+    server.reply(METRICS, metrics(false), metrics(false));
+    openAs("product", "/metrics?group=gst&market=meesho&cohort=2026-12&compare=0&device=bogus");
+    await screen.findAllByRole("button", { name: /Show the businesses/ });
+    const url = new URL(server.sent.find((s) => s.path === METRICS)!.url);
+    expect(url.searchParams.get("group")).toBe("gst");
+    expect(url.searchParams.get("market")).toBe("meesho");
+    expect(url.searchParams.get("cohort")).toBe("2026-12");
+    expect(url.searchParams.get("compare")).toBe("false");
+    expect(url.searchParams.get("device")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Opened Kartaa on"), { target: { value: "installed" } });
+    await waitFor(() => expect(window.location.search).toContain("device=installed"));
+  });
+
+  it("opens the business list behind a number; product sees names but no email column", async () => {
+    server.reply(METRICS, metrics(false));
+    server.reply(LIST, list(null));
+    openAs("product", "/metrics");
+    fireEvent.click((await screen.findAllByRole("button", { name: /Show the businesses/ }))[2]);
+    const dialog = await screen.findByRole("dialog", { name: "New businesses" });
+    expect(await within(dialog).findByText("Vaashi Essentials")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Owner email")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Copy emails for a service notice" })).toBeNull();
+    expect(new URL(server.sent.find((s) => s.path === LIST)!.url).searchParams.get("metric")).toBe("new_businesses");
+  });
+
+  it("marketing sees emails, labelled for service notices only", async () => {
+    server.reply(METRICS, metrics(true));
+    server.reply(LIST, list("asha@example.com"));
+    openAs("marketing", "/metrics");
+    fireEvent.click((await screen.findAllByRole("button", { name: /Show the businesses/ }))[2]);
+    const dialog = await screen.findByRole("dialog", { name: "New businesses" });
+    expect(await within(dialog).findByText("asha@example.com")).toBeInTheDocument();
+    expect(within(dialog).getByText(/service notices only/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy emails for a service notice" })).toBeInTheDocument();
+  });
+
+  it("shows the funnel and devices tabs from the same numbers", async () => {
+    server.reply(METRICS, metrics(false));
+    openAs("owner", "/metrics?tab=funnel");
+    expect(await screen.findByText("Marked a return filed")).toBeInTheDocument();
+    expect(screen.getByText("Prepared a return").closest("button")).toHaveTextContent("2 (20%, 50% of the step before)");
+    fireEvent.click(screen.getByRole("tab", { name: "Devices" }));
+    expect(await screen.findByRole("button", { name: /Phone browser/ })).toHaveTextContent("Phone browser6");
+    expect(window.location.search).toContain("tab=devices");
+  });
+});
+
+describe("helpers", () => {
+  it("describes a change", () => {
+    expect(change(12, 10)).toBe("Up 20%");
+    expect(change(0, 0)).toBe("No change");
+    expect(change(3, 0)).toBe("New this period");
+    expect(change(3, null)).toBeNull();
+  });
+
+  it("turns a preset range into 30 days ending tomorrow (India), and drops unknown filters", () => {
+    const q = queryFrom(new URLSearchParams("market=ebay&cohort=bad"));
+    expect((new Date(q.end as string).getTime() - new Date(q.start as string).getTime()) / 86400000).toBe(30);
+    expect(q.market).toBeUndefined();
+    expect(q.cohort).toBeUndefined();
+    expect(q.compare).toBe(true);
+  });
+});

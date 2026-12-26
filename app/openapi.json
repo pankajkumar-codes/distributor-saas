@@ -4486,6 +4486,25 @@
         "title": "DataExportRef",
         "type": "object"
       },
+      "DayCount": {
+        "properties": {
+          "businesses": {
+            "title": "Businesses",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "businesses"
+        ],
+        "title": "DayCount",
+        "type": "object"
+      },
       "DebitLineIn": {
         "additionalProperties": false,
         "properties": {
@@ -4616,6 +4635,30 @@
           "confirm_email"
         ],
         "title": "DeleteLoginBody",
+        "type": "object"
+      },
+      "DeviceCount": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "computer_browser",
+              "phone_browser",
+              "installed",
+              "android_app"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "people"
+        ],
+        "title": "DeviceCount",
         "type": "object"
       },
       "DocRefOut": {
@@ -8958,6 +9001,41 @@
         "title": "KindCount",
         "type": "object"
       },
+      "Kpi": {
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "before"
+        ],
+        "title": "Kpi",
+        "type": "object"
+      },
       "LineIn": {
         "additionalProperties": false,
         "properties": {
@@ -9073,6 +9151,83 @@
           "discount_value"
         ],
         "title": "LineOut",
+        "type": "object"
+      },
+      "ListRow": {
+        "properties": {
+          "business_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Name"
+          },
+          "devices": {
+            "items": {
+              "enum": [
+                "computer_browser",
+                "phone_browser",
+                "installed",
+                "android_app"
+              ],
+              "type": "string"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "group": {
+            "enum": [
+              "invoices",
+              "gst",
+              "both",
+              "not_set_up",
+              "no_business"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "last_active": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active"
+          },
+          "signed_up": {
+            "format": "date",
+            "title": "Signed Up",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_name",
+          "signed_up",
+          "group",
+          "devices",
+          "last_active",
+          "email"
+        ],
+        "title": "ListRow",
         "type": "object"
       },
       "LogoImageOut": {
@@ -9528,6 +9683,114 @@
           "role"
         ],
         "title": "MembershipOut",
+        "type": "object"
+      },
+      "MetricList": {
+        "properties": {
+          "emails_shown": {
+            "title": "Emails Shown",
+            "type": "boolean"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "metric": {
+            "enum": [
+              "active_businesses",
+              "new_signups",
+              "new_businesses",
+              "active_people",
+              "invoices",
+              "returns_prepared",
+              "funnel.signed_up",
+              "funnel.added_business",
+              "funnel.first_value",
+              "funnel.prepared",
+              "funnel.filed",
+              "device.computer_browser",
+              "device.phone_browser",
+              "device.installed",
+              "device.android_app"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "metric",
+          "found",
+          "rows",
+          "emails_shown"
+        ],
+        "title": "MetricList",
+        "type": "object"
+      },
+      "Metrics": {
+        "properties": {
+          "can_see_emails": {
+            "title": "Can See Emails",
+            "type": "boolean"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceCount"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Funnel",
+            "type": "array"
+          },
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "title": "Kpis",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "period",
+          "previous",
+          "kpis",
+          "daily",
+          "funnel",
+          "devices",
+          "can_see_emails"
+        ],
+        "title": "Metrics",
         "type": "object"
       },
       "MismatchOut": {
@@ -12584,6 +12847,26 @@
           "status"
         ],
         "title": "PdfStatusOut",
+        "type": "object"
+      },
+      "Period": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Period",
         "type": "object"
       },
       "PeriodExportOut": {
@@ -17294,6 +17577,29 @@
           "states"
         ],
         "title": "StateCodesOut",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "people"
+        ],
+        "title": "Step",
         "type": "object"
       },
       "StockItemOut": {
@@ -32968,6 +33274,362 @@
           }
         },
         "summary": "Staff Me",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/metrics": {
+      "get": {
+        "operationId": "metrics_api_v1_staff_metrics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "invoices",
+                    "gst",
+                    "both",
+                    "not_set_up",
+                    "no_business"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "computer_browser",
+                    "phone_browser",
+                    "installed",
+                    "android_app"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "amazon",
+                    "flipkart",
+                    "meesho"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cohort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 7,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cohort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "compare",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Compare",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Metrics",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/metrics/list": {
+      "get": {
+        "operationId": "metric_list_api_v1_staff_metrics_list_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "enum": [
+                "active_businesses",
+                "new_signups",
+                "new_businesses",
+                "active_people",
+                "invoices",
+                "returns_prepared",
+                "funnel.signed_up",
+                "funnel.added_business",
+                "funnel.first_value",
+                "funnel.prepared",
+                "funnel.filed",
+                "device.computer_browser",
+                "device.phone_browser",
+                "device.installed",
+                "device.android_app"
+              ],
+              "title": "Metric",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "invoices",
+                    "gst",
+                    "both",
+                    "not_set_up",
+                    "no_business"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "computer_browser",
+                    "phone_browser",
+                    "installed",
+                    "android_app"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "amazon",
+                    "flipkart",
+                    "meesho"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cohort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 7,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cohort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Metric List",
         "tags": [
           "staff"
         ]
