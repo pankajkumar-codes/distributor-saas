@@ -33,11 +33,11 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await fitsOneScreen(page, "reset step 1");
 
   await page.goto("/signup");
-  await expect(page.getByLabel("Work email")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.locator(".auth-steps li")).toHaveCount(5);
   await expect(page.locator(".auth-steps li.now")).toContainText("Create your account");
   await expect(page.locator(".rules li")).toHaveCount(5);
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("Seven-Lamps-42!");
   await agreeToTerms(page);
   await fitsOneScreen(page, "sign-up step 1");

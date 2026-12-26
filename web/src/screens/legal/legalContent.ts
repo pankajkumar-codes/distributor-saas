@@ -85,7 +85,7 @@ export const PRIVACY: LegalDoc = {
             ["Count how many people use Kartaa on computers, phones and installed apps, to decide which apps to build next", "how you opened Kartaa each month"],
           ],
         },
-        "We do not sell your data. We do not show advertisements, and we do not give your data to advertisers. We do not use your business data to train AI models.",
+        "We do not sell your data or give it to advertisers. We do not use your business data to train AI models.",
         "Kartaa does not email or message your customers. When you send an invoice or a payment reminder, it goes from your own email or WhatsApp app.",
       ],
     },

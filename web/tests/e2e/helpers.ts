@@ -63,7 +63,7 @@ export const agreeToTerms = (page: Page) => page.getByRole("checkbox", { name: /
 /** Signs a new user up and stops on the onboarding screen. */
 export async function signUp(page: Page, email: string, password = "Seven-Lamps-42!") {
   await page.goto("/signup");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await agreeToTerms(page);
   await page.getByRole("button", { name: "Email me a code" }).click();

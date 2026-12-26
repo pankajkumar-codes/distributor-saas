@@ -6,7 +6,7 @@ import { noSeriousAxeFindings } from "./helpers";
 test("a visitor can read the privacy policy and the terms, and reach them from sign-up and the landing page", async ({ page }) => {
   // The links open a new tab: the box isn't ticked by them, and what is typed on the form stays (#833).
   await page.goto("/signup");
-  await page.getByLabel("Work email").fill("asha@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("asha@example.com");
   for (const [name, at] of [["Terms of use", /\/terms$/], ["Privacy policy", /\/privacy$/]] as const) {
     const [tab] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name, exact: true }).click()]);
     await expect(tab).toHaveURL(at);
@@ -14,7 +14,7 @@ test("a visitor can read the privacy policy and the terms, and reach them from s
     await tab.close();
   }
   for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
-  await expect(page.getByLabel("Work email")).toHaveValue("asha@example.com");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("asha@example.com");
 
   await page.goto("/terms");
   await expect(page).toHaveURL(/\/terms$/);
