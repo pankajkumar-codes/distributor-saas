@@ -22,7 +22,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import refdata
+from . import refdata, staff
 
 # Ties between timestamped files from different modules break in this order.
 MODULE_ORDER = [
@@ -130,7 +130,15 @@ def _master_connection():
 
 def handler(event, context):  # noqa: ARG001
     """`skip_refdata` is set only by a rollback (#756): refdata rows are never deleted, so an earlier commit's files,
-    which lack the later rows, would be refused and the rollback with them. The loaded refdata stays as it is."""
+    which lack the later rows, would be refused and the rollback with them. The loaded refdata stays as it is.
+
+    `action` is never sent by a deploy: it asks for one other job in place of the migrations (staff.py)."""
+    action = (event or {}).get("action")
+    if action == "add_first_owner":
+        with _master_connection() as conn:
+            return staff.add_first_owner(conn, event.get("email"))
+    if action is not None:
+        raise ValueError("unknown action")
     refdata_dir = None if (event or {}).get("skip_refdata") is True else REFDATA_DIR
     with _master_connection() as conn:
         applied = migrate(conn, MIGRATIONS_DIR, refdata_dir)

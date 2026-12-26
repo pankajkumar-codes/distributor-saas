@@ -60,6 +60,13 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "support.view": frozenset({"method", "route_template", "object_id"}),
     "support.grant": frozenset({"expires_at", "replaced"}),  # replaced: the grant it ended, if any
     "support.revoke": frozenset(),
+    # The company's own team (D-187), on the acting person's log. No email: which list was opened and how long it was.
+    "staff.joined": frozenset({"role"}),
+    "staff.emails_viewed": frozenset({"kind", "count"}),
+    "staff.invited": frozenset({"role"}),
+    "staff.invite_cancelled": frozenset(),
+    "staff.role_changed": frozenset({"from", "to"}),
+    "staff.removed": frozenset(),
     # The audit log's CSV export logs itself with its filters (LLD-2 §7 [D, RM42-11]).
     "audit.export": frozenset({"kind", "actor", "from", "to"}),
     # "Download all your data" (issue #699): who asked and when is the row itself; no figures.

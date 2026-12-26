@@ -2,17 +2,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { api, call } from "../../api/client";
-import { errorText, type ApiError } from "../../api/errors";
-import type { components } from "../../api/schema";
-import { useMe } from "../../auth/useMe";
-import { Banner } from "../../kit/Banner";
-import { Button } from "../../kit/Button";
-import { Field } from "../../kit/Field";
-import { Loading } from "../../kit/Loading";
-import { NotFound } from "../../kit/NotFound";
-import { OtpInput } from "../../kit/OtpInput";
-import { TopBar } from "../../kit/TopBar";
+import { api, call } from "../api/client";
+import { errorText, type ApiError } from "../api/errors";
+import type { components } from "../api/schema";
+import { Banner } from "../kit/Banner";
+import { Button } from "../kit/Button";
+import { Field } from "../kit/Field";
+import { OtpInput } from "../kit/OtpInput";
+import { StaffPage } from "./staff";
 
 type CodeSent = components["schemas"]["CodeSent"];
 
@@ -21,11 +18,13 @@ type CodeSent = components["schemas"]["CodeSent"];
  * email; the server mails a code to that address only (and answers the same for any email,
  * so this page never says whether the account exists). The person reads the code out, and
  * support enters it: two-step sign-in is then off for that account and all of its sessions
- * end. The server allows only support staff with two-step sign-in on; anyone else gets 404,
- * and the page shows not found to them from the start [Staff 2, #112].
+ * end. The server allows only support staff with two-step sign-in on.
  */
 export function TotpRecoveryPage() {
-  const me = useMe();
+  return <StaffPage area="support">{() => <Recovery />}</StaffPage>;
+}
+
+function Recovery() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -50,16 +49,6 @@ export function TotpRecoveryPage() {
     onError: () => setCode(""),
   });
 
-  if (me.isPending) {
-    return (
-      <main className="page" aria-busy="true">
-        <Loading />
-      </main>
-    );
-  }
-  const allowed = Boolean(me.data?.user.is_support && me.data.user.totp_enabled);
-  if (!allowed || start.error?.status === 404 || confirm.error?.status === 404) return <NotFound />;
-
   const send = (e: FormEvent) => {
     e.preventDefault();
     const to = email.trim();
@@ -80,8 +69,6 @@ export function TotpRecoveryPage() {
 
   return (
     <>
-      <TopBar />
-      <main className="page">
         <p className="step">
           <Link to="/support">Businesses you can view</Link>
         </p>
@@ -137,7 +124,6 @@ export function TotpRecoveryPage() {
             </div>
           </form>
         )}
-      </main>
     </>
   );
 }

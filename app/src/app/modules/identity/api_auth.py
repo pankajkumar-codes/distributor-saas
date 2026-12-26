@@ -6,13 +6,11 @@ Bodies are never logged. The refresh token goes only into an HttpOnly cookie sco
 /api/v1/auth, and any route that sets or reads it first checks Origin (§5.6).
 """
 
-import os
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
-from platform_common.auth import debug_env
 from platform_common.authprovider import AuthProvider
 from platform_common.clock import Clock, get_clock
 from platform_common.errors import Deny, Invalid, deny_response, request_id
@@ -20,15 +18,14 @@ from platform_common.mailer import Mailer
 
 from . import demo_hint
 from .providers import auth_provider, mailer
+from .sites import APP, TEAM, Site, is_team, site_of
 from .service import passwords, replace, reset, sessions, signin, signup
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-REFRESH_COOKIE = "__Secure-rt"
+REFRESH_COOKIE = APP.cookie  # the team address has its own (sites.py)
 COOKIE_PATH = "/api/v1/auth"
 COOKIE_MAX_AGE = 30 * 24 * 3600  # matches auth.session_max_days (30, BRD); the row ends the session itself
-# Debug only: the dev server answers on both local names, and a browser sends whichever the address bar has.
-_LOCAL_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 
 class EmailBody(BaseModel):
@@ -70,13 +67,6 @@ def _client_ip(request: Request) -> str:
     # API Gateway's sourceIp, through Mangum. The API is not behind CloudFront (D-094); if a proxy is ever put
     # in front of it, this becomes the proxy's address and every per-IP bucket is shared by all users.
     return request.client.host if request.client else "-"
-
-
-def _check_origin(request: Request) -> None:
-    configured = os.environ.get("APP_ORIGIN")  # outside debug this is the one exact origin
-    allowed = (configured,) if configured else (_LOCAL_ORIGINS if debug_env() else ())
-    if request.headers.get("origin") not in allowed:
-        raise Deny("session_invalid")
 
 
 class CodeSent(BaseModel):
@@ -198,7 +188,8 @@ def signup_request(
     clock: Annotated[Clock, Depends(get_clock)],
 ):
     terms = signup.request_code(
-        _email(body.email), body.password, _client_ip(request), request_id(request), mail, clock.today()
+        _email(body.email), body.password, _client_ip(request), request_id(request), mail, clock.today(),
+        staff=is_team(request),
     )
     return CodeSent(code_ttl_minutes=terms.ttl_minutes, code_max_tries=terms.max_tries)
 
@@ -211,11 +202,12 @@ def signup_verify(
     idp: Annotated[AuthProvider, Depends(auth_provider)],
     clock: Annotated[Clock, Depends(get_clock)],
 ):
-    _check_origin(request)
+    site = site_of(request)
     done = signup.verify(
-        _email(body.email), body.code, body.password, _client_ip(request), request_id(request), idp, clock.today()
+        _email(body.email), body.code, body.password, _client_ip(request), request_id(request), idp, clock.today(),
+        staff=site.staff,
     )
-    _set_cookie(response, done.refresh_token)
+    _set_cookie(response, site, done.refresh_token)
     return {
         "access_token": done.access_token,
         "expires_in": done.expires_in,
@@ -266,14 +258,14 @@ def signin_password(
     mail: Annotated[Mailer, Depends(mailer)],
     clock: Annotated[Clock, Depends(get_clock)],
 ):
-    _check_origin(request)
+    site = site_of(request)
     done = signin.sign_in(
-        _email(body.email), body.password, _client_ip(request), request_id(request), idp, clock.today()
+        _email(body.email), body.password, _client_ip(request), request_id(request), idp, clock.today(), staff=site.staff
     )
     if isinstance(done, signin.TotpStep):
         demo_hint.print_two_step_code(idp, mail, email=_email(body.email))  # local demo only; a no-op anywhere else
         return TotpStepOut(challenge=done.challenge)
-    return _signed_in(response, done)
+    return _signed_in(response, site, done)
 
 
 @router.post("/signin/totp", response_model=SignedInOut | SessionActiveOut, responses=error_responses(401, 422, 429))
@@ -284,15 +276,16 @@ def signin_totp(
     idp: Annotated[AuthProvider, Depends(auth_provider)],
     clock: Annotated[Clock, Depends(get_clock)],
 ):
-    _check_origin(request)
+    site = site_of(request)
     done = signin.sign_in_totp(
-        _email(body.email), body.challenge, body.code, _client_ip(request), request_id(request), idp, clock.today()
+        _email(body.email), body.challenge, body.code, _client_ip(request), request_id(request), idp, clock.today(),
+        staff=site.staff,
     )
-    return _signed_in(response, done)
+    return _signed_in(response, site, done)
 
 
-def _signed_in(response: Response, done: signin.SignedIn | signin.SessionActive) -> SignedInOut | SessionActiveOut:
-    _set_cookie(response, done.refresh_token)
+def _signed_in(response: Response, site: Site, done: signin.SignedIn | signin.SessionActive) -> SignedInOut | SessionActiveOut:
+    _set_cookie(response, site, done.refresh_token)
     if isinstance(done, signin.SessionActive):
         return SessionActiveOut(access_token=done.access_token, expires_in=done.expires_in)
     return SignedInOut(
@@ -320,11 +313,11 @@ def session_replace(
     """Yes to "One session is already active. Sign out there and continue here?": ends the other session and opens
     this one. The Bearer is the access token /signin answered with (step "session_active")."""
     try:
-        _check_origin(request)
-        done = replace.replace(_bearer(request), _client_ip(request), request_id(request), idp, clock)
+        site = site_of(request)
+        done = replace.replace(_bearer(request), _client_ip(request), request_id(request), idp, clock, staff=site.staff)
     except Deny as e:
         failed = deny_response(request, e)
-        clear_refresh_cookie(failed)
+        clear_refresh_cookie(failed, cookie_site(request))
         return failed
     return SignedInOut(
         access_token=done.access_token,
@@ -345,19 +338,19 @@ def session_cancel(
 ):
     """No: the new sign-in does not complete and the other session keeps running. Always 204."""
     try:
-        _check_origin(request)
+        site = site_of(request)
     except Deny:
         pass  # nothing to protect: the answer is the same, and the cookie is cleared either way
     else:
-        replace.cancel(_bearer(request), request.cookies.get(REFRESH_COOKIE), request_id(request), idp, clock)
+        replace.cancel(_bearer(request), request.cookies.get(site.cookie), request_id(request), idp, clock)
     done = Response(status_code=204)
-    clear_refresh_cookie(done)
+    clear_refresh_cookie(done, cookie_site(request))
     return done
 
 
-def _set_cookie(response: Response, refresh_token: str) -> None:
+def _set_cookie(response: Response, site: Site, refresh_token: str) -> None:
     response.set_cookie(
-        REFRESH_COOKIE,
+        site.cookie,
         refresh_token,
         max_age=COOKIE_MAX_AGE,
         path=COOKIE_PATH,
@@ -367,8 +360,13 @@ def _set_cookie(response: Response, refresh_token: str) -> None:
     )
 
 
-def clear_refresh_cookie(response: Response) -> None:
-    response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH, secure=True, httponly=True, samesite="strict")
+def cookie_site(request: Request) -> Site:
+    """Whose cookie to read or clear where any origin is let through: the team's only for the team's own origin."""
+    return TEAM if is_team(request) else APP
+
+
+def clear_refresh_cookie(response: Response, site: Site = APP) -> None:
+    response.delete_cookie(site.cookie, path=COOKIE_PATH, secure=True, httponly=True, samesite="strict")
 
 
 @router.post("/refresh", response_model=AccessTokenOut, responses=error_responses(401, 429))
@@ -378,18 +376,19 @@ def refresh(
     clock: Annotated[Clock, Depends(get_clock)],
 ):
     try:
-        _check_origin(request)
+        site = site_of(request)
         tokens = sessions.refresh(
-            request.cookies.get(REFRESH_COOKIE),
+            request.cookies.get(site.cookie),
             _client_ip(request),
             request_id(request),
             idp,
             clock.today(),
             background=request.headers.get("x-background") == "1",
+            staff=site.staff,
         )
     except Deny as e:
         failed = deny_response(request, e)
-        clear_refresh_cookie(failed)
+        clear_refresh_cookie(failed, cookie_site(request))
         return failed
     # The refresh token isn't rotated (L1-5), so the cookie is left as it is.
     return AccessTokenOut(access_token=tokens.access_token, expires_in=tokens.expires_in)
@@ -399,7 +398,7 @@ def refresh(
 def signout(request: Request, idp: Annotated[AuthProvider, Depends(auth_provider)]):
     auth = request.headers.get("authorization", "")
     bearer = auth[7:] if auth.lower().startswith("bearer ") else None
-    sessions.sign_out(bearer, request.cookies.get(REFRESH_COOKIE), request_id(request), idp)
+    sessions.sign_out(bearer, request.cookies.get(cookie_site(request).cookie), request_id(request), idp)
     done = Response(status_code=204)
-    clear_refresh_cookie(done)
+    clear_refresh_cookie(done, cookie_site(request))
     return done

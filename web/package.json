@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p . && vite build && node scripts/check-no-sourcemaps.mjs && node scripts/check-no-placeholders.mjs",
+    "dev:team": "vite --config vite.team.config.ts",
+    "build": "tsc --noEmit -p . && vite build && vite build --config vite.team.config.ts && node scripts/check-no-sourcemaps.mjs && node scripts/check-no-sourcemaps.mjs dist-team && node scripts/check-no-placeholders.mjs && node scripts/check-no-placeholders.mjs dist-team && node scripts/check-team-separate.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",

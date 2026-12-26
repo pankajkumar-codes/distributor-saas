@@ -3907,6 +3907,40 @@
         "title": "CurrentFrequencyOut",
         "type": "object"
       },
+      "CustomerEmails": {
+        "properties": {
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "invoices",
+                  "both",
+                  "not_set_up",
+                  "no_business"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind",
+          "emails"
+        ],
+        "title": "CustomerEmails",
+        "type": "object"
+      },
       "CustomerIn": {
         "additionalProperties": false,
         "properties": {
@@ -4214,6 +4248,50 @@
           }
         },
         "title": "CustomerPatch",
+        "type": "object"
+      },
+      "Customers": {
+        "properties": {
+          "businesses": {
+            "title": "Businesses",
+            "type": "integer"
+          },
+          "can_see_emails": {
+            "title": "Can See Emails",
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindCount"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "new_businesses": {
+            "items": {
+              "$ref": "#/components/schemas/MonthCount"
+            },
+            "title": "New Businesses",
+            "type": "array"
+          },
+          "owners": {
+            "title": "Owners",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "owners",
+          "businesses",
+          "kinds",
+          "new_businesses",
+          "can_see_emails"
+        ],
+        "title": "Customers",
         "type": "object"
       },
       "DataExportOut": {
@@ -8782,6 +8860,35 @@
         "title": "JobsOut",
         "type": "object"
       },
+      "KindCount": {
+        "properties": {
+          "businesses": {
+            "title": "Businesses",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "invoices",
+              "both",
+              "not_set_up",
+              "no_business"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "businesses",
+          "people"
+        ],
+        "title": "KindCount",
+        "type": "object"
+      },
       "LineIn": {
         "additionalProperties": false,
         "properties": {
@@ -9388,6 +9495,24 @@
           "pdf_row_ids"
         ],
         "title": "MismatchOut",
+        "type": "object"
+      },
+      "MonthCount": {
+        "properties": {
+          "businesses": {
+            "title": "Businesses",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "businesses"
+        ],
+        "title": "MonthCount",
         "type": "object"
       },
       "MonthCoverageOut": {
@@ -15910,18 +16035,6 @@
         "title": "Role",
         "type": "string"
       },
-      "RoleIn": {
-        "properties": {
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        },
-        "required": [
-          "role"
-        ],
-        "title": "RoleIn",
-        "type": "object"
-      },
       "RowOut": {
         "properties": {
           "allowed_actions": {
@@ -16592,6 +16705,110 @@
         "title": "SnapshotRefOut",
         "type": "object"
       },
+      "StaffInviteIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support",
+              "marketing",
+              "product"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "StaffInviteIn",
+        "type": "object"
+      },
+      "StaffInviteOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support",
+              "marketing",
+              "product"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "expires_at"
+        ],
+        "title": "StaffInviteOut",
+        "type": "object"
+      },
+      "StaffMe": {
+        "properties": {
+          "areas": {
+            "items": {
+              "enum": [
+                "support",
+                "numbers",
+                "emails",
+                "team"
+              ],
+              "type": "string"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support",
+              "marketing",
+              "product"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "two_step_on": {
+            "title": "Two Step On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "role",
+          "two_step_on",
+          "areas"
+        ],
+        "title": "StaffMe",
+        "type": "object"
+      },
       "StateCode": {
         "properties": {
           "code": {
@@ -16770,16 +16987,46 @@
             "title": "Expires At",
             "type": "string"
           },
+          "given_at": {
+            "format": "date-time",
+            "title": "Given At",
+            "type": "string"
+          },
+          "given_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given By"
+          },
           "grant_id": {
             "format": "uuid",
             "title": "Grant Id",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "required": [
           "grant_id",
           "business_id",
           "business_name",
+          "given_at",
+          "given_by",
+          "reason",
           "expires_at"
         ],
         "title": "SupportGrant",
@@ -16948,6 +17195,91 @@
           "amount"
         ],
         "title": "TaxOut",
+        "type": "object"
+      },
+      "Team": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/TeamMember"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "title": "Team",
+        "type": "object"
+      },
+      "TeamMember": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_expired": {
+            "title": "Invite Expired",
+            "type": "boolean"
+          },
+          "invite_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Expires At"
+          },
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "me": {
+            "title": "Me",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support",
+              "marketing",
+              "product"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "two_step_on": {
+            "title": "Two Step On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "joined",
+          "email",
+          "role",
+          "two_step_on",
+          "since",
+          "invite_expires_at",
+          "invite_expired",
+          "me"
+        ],
+        "title": "TeamMember",
         "type": "object"
       },
       "TenantIn": {
@@ -17693,6 +18025,25 @@
         "title": "SectionOut",
         "type": "object"
       },
+      "app__modules__identity__api_staff__RoleIn": {
+        "properties": {
+          "role": {
+            "enum": [
+              "owner",
+              "support",
+              "marketing",
+              "product"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleIn",
+        "type": "object"
+      },
       "app__modules__identity__api_team__ReasonIn": {
         "properties": {
           "reason": {
@@ -17709,6 +18060,18 @@
           }
         },
         "title": "ReasonIn",
+        "type": "object"
+      },
+      "app__modules__identity__api_team__RoleIn": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleIn",
         "type": "object"
       },
       "app__modules__imports__api__ConfirmIn": {
@@ -22752,7 +23115,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RoleIn"
+                "$ref": "#/components/schemas/app__modules__identity__api_team__RoleIn"
               }
             }
           },
@@ -29614,7 +29977,7 @@
         ]
       },
       "post": {
-        "description": "Gives support read-only access for support.grant_hours from now, ending the active\ngrant if there is one.",
+        "description": "Gives support read-only access for support.grant_hours from now, ending the active\ngrant if there is one, and tells the support address, so the hours aren't lost unseen.",
         "operationId": "give_grant_api_v1_b__business_id__support_grants_post",
         "parameters": [
           {
@@ -31364,6 +31727,373 @@
         "summary": "Get State Codes",
         "tags": [
           "refdata"
+        ]
+      }
+    },
+    "/api/v1/staff/customers": {
+      "get": {
+        "operationId": "customers_api_v1_staff_customers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Customers",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/customers/emails": {
+      "get": {
+        "description": "The owners' addresses, all or one kind, each once. Opening a list is recorded on the caller's own audit log.",
+        "operationId": "customer_emails_api_v1_staff_customers_emails_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "invoices",
+                    "both",
+                    "not_set_up",
+                    "no_business"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Customer Emails",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/me": {
+      "get": {
+        "description": "The signed-in company account, also before two-step sign-in is on, so its pages can ask for that first.",
+        "operationId": "staff_me_api_v1_staff_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Staff Me",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/team": {
+      "get": {
+        "operationId": "team_api_v1_staff_team_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Team"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Team",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/team/invites": {
+      "post": {
+        "description": "Adds a hire. Only this email can then set up an account on the team address. Adding it again replaces the\nearlier invitation and sends the email again.",
+        "operationId": "invite_api_v1_staff_team_invites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInviteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInviteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Invite",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/team/invites/{invite_id}": {
+      "delete": {
+        "operationId": "cancel_invite_api_v1_staff_team_invites__invite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Invite",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/api/v1/staff/team/people/{user_id}": {
+      "delete": {
+        "description": "Ends the person's access now: their sessions end and their login is deleted. Not yourself.",
+        "operationId": "remove_api_v1_staff_team_people__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "staff"
+        ]
+      },
+      "patch": {
+        "description": "Takes effect on the person's next request. Not on yourself, so an owner always remains.",
+        "operationId": "change_role_api_v1_staff_team_people__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__modules__identity__api_staff__RoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Change Role",
+        "tags": [
+          "staff"
         ]
       }
     },

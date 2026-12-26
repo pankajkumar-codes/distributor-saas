@@ -71,7 +71,8 @@ def verified_claims(token: str, idp: AuthProvider, *, allow_expired: bool = Fals
 
 
 def refresh(
-    refresh_token: str | None, ip: str, request_id: str, idp: AuthProvider, today: date, *, background: bool
+    refresh_token: str | None, ip: str, request_id: str, idp: AuthProvider, today: date, *, background: bool,
+    staff: bool = False,
 ) -> AuthResult:
     """§5.5. Raises Deny("session_invalid") or RateLimited."""
     per_ip = limits.read(("auth.refresh_per_ip_per_hour",), today, request_id)["auth.refresh_per_ip_per_hour"]
@@ -90,10 +91,11 @@ def refresh(
         _refuse(refresh_token, idp, request_id)
     with unit_of_work(Principal(user_sub=None, request_id=request_id)) as uow:
         row = uow.tx.execute(
-            text("select deny from identity.auth_resolve(:kind, :value, :sub, null, :touch)"),
+            text("select deny, identity.auth_staff_account(:sub) as staff"
+                 " from identity.auth_resolve(:kind, :value, :sub, null, :touch)"),
             {"kind": key[0], "value": key[1], "sub": sub, "touch": not background},
         ).first()
-    if row is None or row.deny is not None:
+    if row is None or row.deny is not None or row.staff != staff:  # each site keeps its own kind of account (D-187)
         _refuse(refresh_token, idp, request_id)
     return tokens
 

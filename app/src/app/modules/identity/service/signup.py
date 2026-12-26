@@ -68,12 +68,21 @@ def _public(request_id: str) -> Principal:
     return Principal(user_sub=None, request_id=request_id)
 
 
+def _belongs(uow, email: str, staff: bool) -> bool:
+    """Whether this email may sign up here: on the team address only an invited one, on the site none of the company's."""
+    ask = "select identity.auth_staff_invited(:e)" if staff else "select not identity.auth_staff_email(:e)"
+    return bool(uow.tx.execute(text(ask), {"e": email}).scalar())
+
+
 def request_code(
-    email: str, password: str, ip: str, request_id: str, mail: Mailer, today: date
+    email: str, password: str, ip: str, request_id: str, mail: Mailer, today: date, *, staff: bool = False
 ) -> CodeTerms:
     """§5.1. Mails a code to a new email, or a sign-in hint to a registered one. The password the person typed is
     checked first, before anything is counted or sent: a weak one is refused here, with every unmet rule listed, and
-    no code goes out. It is not kept; the sign-up is finished by `verify`, which checks it again."""
+    no code goes out. It is not kept; the sign-up is finished by `verify`, which checks it again.
+
+    `staff`: the request came from the team address, where only an email the owner has invited gets a code (D-187). On
+    the site a company email gets none. Either way the reply is the same, so neither page says who is on the team."""
     email = normalise(email)
     check_password(password, cached_policy(today, request_id))
     lim = limits.read(
@@ -93,6 +102,9 @@ def request_code(
     code = codes.new_code()
     digest = codes.code_hmac("signup", email, code)
     with unit_of_work(_public(request_id)) as uow:
+        if not _belongs(uow, email, staff):
+            uow.tx.execute(text("select pg_advisory_xact_lock(hashtextextended('signup:' || :e, 0))"), {"e": email})
+            return terms
         if uow.tx.execute(text("select identity.auth_user_by_email(:e)"), {"e": email}).scalar() is not None:
             # The same advisory lock auth_issue_code takes, so both branches do
             # comparable work (Staff 2, #33).
@@ -113,7 +125,8 @@ def request_code(
     return terms
 
 
-def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date) -> SignedUp:
+def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: AuthProvider, today: date,
+           *, staff: bool = False) -> SignedUp:
     """§5.2. Raises Invalid("password_weak"), RateLimited or CodeNotAccepted."""
     email = normalise(email)
     check_password(password, cached_policy(today, request_id))  # before the code, so a weak password spends no try (RM3-6)
@@ -124,7 +137,9 @@ def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: 
         code_id = uow.tx.execute(
             text("select identity.auth_check_code('signup', :e, :h)"), {"e": email, "h": digest}
         ).scalar()
-    if code_id is None:
+        # Again, before the provider is touched: the invitation may be gone, or new, since the code was sent.
+        belongs = _belongs(uow, email, staff)
+    if code_id is None or not belongs:
         raise CodeNotAccepted()
 
     try:
@@ -154,4 +169,9 @@ def verify(email: str, code: str, password: str, ip: str, request_id: str, idp: 
         uow.become_user(user_id, sub)
         open_session(uow, user_id, key, claims["auth_time"], lim["auth.session_max_days"])
         audit.record(uow, "auth.signup", "user", user_id, user_level=True)
+        if staff:
+            role = uow.tx.execute(text("select identity.auth_staff_join(:i)"), {"i": user_id}).scalar()
+            if role is None:  # cancelled or expired this moment: nothing above is kept
+                raise CodeNotAccepted()
+            audit.record(uow, "staff.joined", "user", user_id, data={"role": role}, user_level=True)
     return SignedUp(user_id, email, tokens.access_token, tokens.refresh_token, tokens.expires_in)

@@ -1225,3 +1225,27 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   .auth-welcome > .auth-trust { order: 3; display: flex; padding: 24px 16px 32px; }
 }
 @media (max-width: 345px) { .auth-welcome .auth-flow { zoom: 0.68; } } /* the narrowest phones: the drawing is 420 px wide before zoom */
+
+/* The company's own area (D-187). */
+.staff-top nav { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+.staff-top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.staff-top nav a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.staff-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
+.staff-stats > div { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 16px; }
+.staff-stats dt { color: var(--muted); font-size: 13px; }
+.staff-stats dd { margin: auto 0 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.staff-rows li, .staff-person { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.staff-rows li > :first-child, .staff-person > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.staff-rows .hint, .staff-person .hint { display: block; }
+.staff-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.staff-actions select { min-height: 36px; padding: 0 8px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-md); }
+.support-view ~ .side { padding-top: 52px; } /* the banner covers the top of the side bar */
+#email-list { width: 100%; }
+@media (max-width: 640px) {
+  .staff-top { gap: 4px; padding: 0 12px; }
+  .staff-top > .btn-link { margin-left: auto; }
+  .staff-top nav a { padding: 0 8px; }
+  .staff-actions select { min-height: 44px; font-size: 16px; }
+  .staff-person { flex-direction: column; align-items: stretch; gap: 4px; }
+  .staff-actions { justify-content: space-between; }
+}

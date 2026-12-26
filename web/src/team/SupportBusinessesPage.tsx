@@ -1,61 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
-import { api, call } from "../../api/client";
-import { errorText, type ApiError } from "../../api/errors";
-import type { components } from "../../api/schema";
-import { formatDateTimeIst } from "../../format/dates";
-import { Banner } from "../../kit/Banner";
-import { Button } from "../../kit/Button";
-import { NotFound } from "../../kit/NotFound";
-import { TopBar } from "../../kit/TopBar";
-import { useMe } from "../../auth/useMe";
-import { msUntilFirst } from "../settings/SupportPage";
-import { Loading } from "../../kit/Loading";
+import { api, call } from "../api/client";
+import { errorText, type ApiError } from "../api/errors";
+import type { components } from "../api/schema";
+import { formatDateTimeIst } from "../format/dates";
+import { Banner } from "../kit/Banner";
+import { Button } from "../kit/Button";
+import { msUntilFirst } from "../screens/settings/SupportPage";
+import { Loading } from "../kit/Loading";
+import { StaffPage } from "./staff";
 
 type Grants = components["schemas"]["SupportGrants"];
 
 /**
- * Support staff's landing page (LLD-2 §6.2): the businesses whose owner has given support
- * access now, soonest to end first. The list is the whole support team's, by design. Anyone
- * who isn't support with TOTP on gets the server's 404, shown as not found, except support
- * staff who haven't turned TOTP on yet: they are sent to turn it on (L2-5).
+ * Support's page (LLD-2 §6.2): the businesses whose owner has given support access now, soonest to end first, with who
+ * gave it and why. The list is the whole support team's, by design.
  */
 export function SupportBusinessesPage() {
+  return <StaffPage area="support">{() => <Businesses />}</StaffPage>;
+}
+
+function Businesses() {
   const grants = useQuery<Grants, ApiError>({
     queryKey: ["support", "grants"],
     queryFn: () => call(() => api.GET("/api/v1/support/grants")),
     // Drop a business from the list when its access ends, without a reload.
     refetchInterval: (q) => msUntilFirst(q.state.data?.grants.map((g) => g.expires_at) ?? []),
   });
-  const refused = grants.error?.status === 404;
-  const me = useMe({ enabled: refused });
-  if (refused && me.data?.user.is_support && !me.data.user.totp_enabled) {
-    return (
-      <>
-        <TopBar />
-        <main className="page">
-          <h1>Turn on two-step sign-in first</h1>
-          <p>Support staff need two-step sign-in on before they can view any business.</p>
-          <Link to="/account/security">Turn on two-step sign-in</Link>
-        </main>
-      </>
-    );
-  }
-  if (refused && (me.data || me.error)) return <NotFound />;
-  if (refused) {
-    return (
-      <main className="page" aria-busy="true">
-        <Loading />
-      </main>
-    );
-  }
   const list = grants.data?.grants ?? [];
 
   return (
     <>
-      <TopBar />
-      <main className="page">
         <h1>Businesses you can view</h1>
         <p className="hint">
           Owners give support read-only access for a limited time. Every page you open goes into that business's audit log.
@@ -76,6 +52,11 @@ export function SupportBusinessesPage() {
               <li key={g.grant_id}>
                 <Link to={`/b/${g.business_id}/home`}>{g.business_name}</Link>
                 <span className="hint"> · access ends {formatDateTimeIst(g.expires_at)}</span>
+                <p className="hint">
+                  Given {formatDateTimeIst(g.given_at)}
+                  {g.given_by ? ` by ${g.given_by}` : ""}
+                  {g.reason ? `. Reason: ${g.reason}` : ""}
+                </p>
               </li>
             ))}
           </ul>
@@ -93,7 +74,6 @@ export function SupportBusinessesPage() {
             </ul>
           </nav>
         )}
-      </main>
     </>
   );
 }

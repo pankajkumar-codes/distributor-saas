@@ -7,8 +7,8 @@ import { resetSessionForTests } from "../../src/auth/session";
 import { grouped, otpauthUri } from "../../src/screens/settings/SecurityPage";
 import { fakeApi } from "./fakeApi";
 
-// Two-step sign-in (TD-4a): enrolment in Settings (LLD-1 §5.9), the Home prompt for owners
-// and CAs, and support's removal after an email-code check (LLD-2 §6.3).
+// Two-step sign-in (TD-4a): enrolment in Settings (LLD-1 §5.9) and the Home prompt for owners
+// and CAs. Support's removal of it is in team-area.test.tsx.
 const REFRESH = "/api/v1/auth/refresh";
 const BUSINESSES = "/api/v1/me/businesses";
 const ME = "/api/v1/me";
@@ -17,9 +17,6 @@ const CONFIRM = "/api/v1/me/totp/confirm";
 const TOTP = "/api/v1/me/totp";
 const SIGNOUT = "/api/v1/auth/signout";
 const HOME = "/api/v1/b/b-1/home";
-const GRANTS = "/api/v1/support/grants";
-const RECOVER = "/api/v1/support/totp-recovery";
-const RECOVER_CONFIRM = "/api/v1/support/totp-recovery/confirm";
 const SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 const mine = (role = "owner") => ({
   status: 200,
@@ -208,67 +205,5 @@ describe("the prompt on Home", () => {
     expect(await screen.findByRole("region", { name: "Needs your attention" })).toBeInTheDocument();
     expect(server.paths()).not.toContain(ME);
     expect(screen.queryByText(/Protect your account/)).toBeNull();
-  });
-});
-
-describe("support removes someone's two-step sign-in", () => {
-  it.each([
-    ["a member", me(false)],
-    ["support without two-step sign-in", me(false, true)],
-  ])("is not found for %s, before anything is sent", async (_, who) => {
-    server.reply(ME, who);
-    open("/support/totp-recovery");
-    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
-    expect(server.paths()).not.toContain(RECOVER);
-  });
-
-  it("emails the account a code, then takes the code the person reads out", async () => {
-    server.reply(ME, me(true, true));
-    server.reply(RECOVER, { status: 202, body: { code_ttl_minutes: 10, code_max_tries: 5 } });
-    server.reply(RECOVER_CONFIRM, refused(400, "code_not_accepted"), { status: 204 });
-    open("/support/totp-recovery");
-    fireEvent.click(await screen.findByRole("button", { name: "Email them a code" }));
-    expect(screen.getByText("Enter the account's email.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Their account email"), { target: { value: " lost@phone.example " } });
-    fireEvent.click(screen.getByRole("button", { name: "Email them a code" }));
-    // The same words whether or not the account exists (the server's reply is uniform too).
-    expect(await screen.findByText(/If lost@phone\.example has two-step sign-in on/)).toHaveTextContent("10 minutes and 5 tries");
-    enter("123456");
-    fireEvent.click(screen.getByRole("button", { name: "Remove two-step sign-in" }));
-    expect(await screen.findByText(/That code didn't work/)).toBeInTheDocument();
-    enter("654321");
-    fireEvent.click(screen.getByRole("button", { name: "Remove two-step sign-in" }));
-    expect(await screen.findByText(/Two-step sign-in is off for lost@phone\.example/)).toBeInTheDocument();
-    expect(posts(RECOVER).map((s) => s.body)).toEqual([{ email: "lost@phone.example" }]);
-    expect(posts(RECOVER_CONFIRM).map((s) => s.body)).toEqual([
-      { email: "lost@phone.example", code: "123456" },
-      { email: "lost@phone.example", code: "654321" },
-    ]);
-  });
-
-  it("is not found when the server refuses it after all", async () => {
-    server.reply(ME, me(true, true));
-    server.reply(RECOVER, refused(404, "not_found"));
-    open("/support/totp-recovery");
-    fireEvent.change(await screen.findByLabelText("Their account email"), { target: { value: "x@y.in" } });
-    fireEvent.click(screen.getByRole("button", { name: "Email them a code" }));
-    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
-  });
-
-  it("sends support staff without two-step sign-in to turn it on", async () => {
-    server.reply(GRANTS, refused(404, "not_found"));
-    server.reply(ME, me(false, true));
-    open("/support");
-    expect(await screen.findByRole("heading", { name: "Turn on two-step sign-in first" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Turn on two-step sign-in" })).toHaveAttribute("href", "/account/security");
-  });
-
-  it("lets support staff turn theirs on at /account/security", async () => {
-    server.reply(BUSINESSES, { status: 200, body: { businesses: [], is_support: true } });
-    server.reply(GRANTS, refused(404, "not_found"));
-    server.reply(ME, me(false, true));
-    open("/account/security");
-    expect(await screen.findByText(/Support staff must turn this on/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Turn on two-step sign-in" })).toBeInTheDocument();
   });
 });

@@ -22,7 +22,7 @@ from platform_common.mailer import Mailer
 from platform_common.uow import MeUoW
 
 from . import demo_hint
-from .api_auth import clear_refresh_cookie, error_responses
+from .api_auth import clear_refresh_cookie, cookie_site, error_responses
 from .interface import create_business, list_my_businesses
 from .providers import auth_provider, mailer
 from .service import account, delete_login, sessions, totp
@@ -220,7 +220,7 @@ def change_password(
         clock.today(),
     )
     done = Response(status_code=204)
-    clear_refresh_cookie(done)
+    clear_refresh_cookie(done, cookie_site(request))
     return done
 
 
@@ -330,9 +330,9 @@ def new_business(
 
 
 @router.post("/me/sessions/revoke-all", status_code=204)
-def revoke_all_sessions(uow: MeUoW, idp: Annotated[AuthProvider, Depends(auth_provider)]):
+def revoke_all_sessions(uow: MeUoW, request: Request, idp: Annotated[AuthProvider, Depends(auth_provider)]):
     """§5.7 Sign out everywhere, this device included: the SPA goes to sign-in."""
     sessions.revoke_all(uow, idp)
     done = Response(status_code=204)
-    clear_refresh_cookie(done)
+    clear_refresh_cookie(done, cookie_site(request))
     return done

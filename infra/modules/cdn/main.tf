@@ -43,6 +43,16 @@ variable "upload_origin" {
     error_message = "upload_origin must be an https:// origin with no path, port or wildcard."
   }
 }
+variable "viewer_request" {
+  description = "The CloudFront function file that picks what a path gets: the site's (viewer_request.js) or the company area's (team_viewer_request.js, D-187)."
+  type        = string
+  default     = "viewer_request.js"
+}
+variable "internal" {
+  description = "The company's own area (D-187): every answer tells search engines to stay away, and the bucket, which holds only built files, is emptied when a rollback to a version without it removes it."
+  type        = bool
+  default     = false
+}
 variable "price_class" {
   description = "PriceClass_200 includes edge locations in India."
   type        = string
@@ -54,7 +64,8 @@ data "aws_caller_identity" "current" {}
 data "aws_cloudfront_cache_policy" "optimized" { name = "Managed-CachingOptimized" }
 
 resource "aws_s3_bucket" "web" {
-  bucket = "${var.name}-web-${data.aws_caller_identity.current.account_id}"
+  bucket        = "${var.name}-web-${data.aws_caller_identity.current.account_id}"
+  force_destroy = var.internal
 }
 
 resource "aws_s3_bucket_public_access_block" "web" {
@@ -124,7 +135,7 @@ resource "aws_cloudfront_function" "spa" {
   name    = "${var.name}-spa"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = replace(file("${path.module}/viewer_request.js"), "var CANONICAL_HOST = '';", "var CANONICAL_HOST = '${var.canonical_host}';")
+  code    = replace(file("${path.module}/${var.viewer_request}"), "var CANONICAL_HOST = '';", "var CANONICAL_HOST = '${var.canonical_host}';")
 }
 
 locals {
@@ -157,6 +168,16 @@ resource "aws_cloudfront_response_headers_policy" "security" {
     frame_options {
       frame_option = "DENY"
       override     = true
+    }
+  }
+  dynamic "custom_headers_config" {
+    for_each = var.internal ? [1] : []
+    content {
+      items {
+        header   = "X-Robots-Tag"
+        value    = "noindex, nofollow, noarchive"
+        override = true
+      }
     }
   }
 }
@@ -204,6 +225,7 @@ resource "aws_cloudfront_distribution" "this" {
   }
 }
 
+output "robots_header" { value = one([for i in flatten(aws_cloudfront_response_headers_policy.security.custom_headers_config[*].items[*]) : i.value]) }
 output "domain_name" { value = aws_cloudfront_distribution.this.domain_name }
 output "hosted_zone_id" { value = aws_cloudfront_distribution.this.hosted_zone_id }
 output "distribution_id" { value = aws_cloudfront_distribution.this.id }

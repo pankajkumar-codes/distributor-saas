@@ -1,3 +1,5 @@
+import { TEAM_SITE } from "../site";
+
 export type Membership = {
   business_id: string;
   display_name: string;
@@ -9,10 +11,10 @@ export type Membership = {
   support_ends_at?: string;
 };
 
-/** LLD-1 §11.2: no business → onboarding; one → its Home; more → the picker. Support staff
- * hold no memberships (AC2-14) and land on their own list of businesses instead. */
-export function landingPath(memberships: Membership[], isSupport = false): string {
-  if (isSupport) return "/support";
+/** LLD-1 §11.2: no business → onboarding; one → its Home; more → the picker. Company
+ * accounts hold no memberships (AC2-14) and sign in only on their own site, whose "/" picks their page (D-187). */
+export function landingPath(memberships: Membership[]): string {
+  if (TEAM_SITE) return "/";
   if (memberships.length === 0) return "/onboarding/business";
   if (memberships.length === 1) return `/b/${memberships[0].business_id}/home`;
   return "/businesses";

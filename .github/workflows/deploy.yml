@@ -143,6 +143,8 @@ jobs:
           aws s3 cp build/renderer.zip "$PREFIX/renderer.zip"
           aws s3 sync web/dist "$PREFIX/web/"
           aws s3 sync landing/dist "$PREFIX/landing/"
+          # The company's own area (D-187); a rollback to a commit from before it has none.
+          if [ -d web/dist-team ]; then aws s3 sync web/dist-team "$PREFIX/web-team/"; fi
 
   apply:
     needs: plan
@@ -176,6 +178,7 @@ jobs:
           aws s3 cp "$PREFIX/renderer.zip" build/renderer.zip
           aws s3 sync "$PREFIX/web/" web/dist
           aws s3 sync "$PREFIX/landing/" landing/dist
+          aws s3 sync "$PREFIX/web-team/" web/dist-team
 
       # The plan's provider lock file comes with it, so init installs the same versions.
       # Terraform refuses a saved plan whose state has changed since it was made.
@@ -213,6 +216,18 @@ jobs:
             --paths /index.html /_landing/index.html /_landing/styles.css /_landing/site.js \
             /sw.js /manifest.webmanifest /offline.html "/icons/*"
 
+      # The company's own area (D-187): a separate site at team.<domain>, never linked from the customers' one.
+      - name: Publish the company area
+        run: |
+          if [ ! -f web/dist-team/index.html ]; then echo "this commit has no company area"; exit 0; fi
+          bucket=$(terraform -chdir="$TF_DIR" output -raw team_web_bucket)
+          dist=$(terraform -chdir="$TF_DIR" output -raw team_distribution_id)
+          aws s3 sync web/dist-team "s3://$bucket" --exclude index.html --exclude robots.txt \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp web/dist-team/robots.txt "s3://$bucket/robots.txt" --cache-control "no-cache"
+          aws s3 cp web/dist-team/index.html "s3://$bucket/index.html" --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$dist" --paths /index.html /robots.txt
+
       # The live names, as a customer reaches them. A failure here says the deploy is up but not reachable: check the
       # name servers at the registrar (docs/RUNBOOK.md, "Smoke check").
       - name: Smoke check
@@ -227,6 +242,11 @@ jobs:
           # The bare domain is only a redirect to the www name (#745).
           location=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$SITE_DOMAIN/signin")
           test "$location" = "301 $app/signin" || { echo "$SITE_DOMAIN answered '$location', not a 301 to $app/signin" >&2; exit 1; }
+          if [ -f web/dist-team/index.html ]; then
+            team="https://team.$SITE_DOMAIN"
+            headers=$(curl -sSf --retry 5 --retry-delay 10 --retry-all-errors -D - -o /dev/null "$team/signin")
+            grep -qi "^x-robots-tag: noindex" <<< "$headers" || { echo "$team does not tell search engines to stay away" >&2; exit 1; }
+          fi
           echo "site $app and API $api answer"
           echo "Deployed commit \`$COMMIT\` to ${{ inputs.target }}." >> "$GITHUB_STEP_SUMMARY"
 

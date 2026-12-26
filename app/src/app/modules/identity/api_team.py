@@ -182,6 +182,9 @@ def _create_invite(uow: UnitOfWork, mail: Mailer, body: InviteIn) -> dict:
     bid = _business(uow)
     email = body.email.strip().lower()
     _lock_invites(uow)
+    if uow.tx.execute(text("select identity.auth_staff_email(:e)"), {"e": email}).scalar():
+        # A company account is never a customer (D-187). The words say nothing about whose email it is.
+        raise Invalid("email_not_allowed", "This email can't be added", field="email", fix="This email can't be added. Use a different one.")
     status = _member_emails(uow).get(email)
     if status == "active":
         raise Invalid("already_member", "This person is already a member", field="email")
