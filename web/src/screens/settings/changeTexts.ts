@@ -90,7 +90,7 @@ export const remindersText = (on: boolean): ChangeText =>
           {
             heading: GET,
             points: [
-              "An email 3 days before a GST return is due, and once more if it becomes overdue, unless you have marked it filed.",
+              "An email 3 days before a GST return is due, and once more within 7 days after the due date if it is overdue, unless you have marked it filed.",
               "This is for every business you own.",
             ],
           },

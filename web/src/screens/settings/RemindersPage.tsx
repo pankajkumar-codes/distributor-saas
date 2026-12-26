@@ -69,8 +69,9 @@ export function RemindersPage() {
         <SettingsEyebrow businessId={businessId} here="Email reminders" />
         <h1>Email reminders</h1>
         <p className="lead">
-          We email you 3 days before a GST return is due, and once more if it becomes overdue, unless you have marked it
-          filed. This setting is just for you, for every business you own. Other owners keep their own setting.
+          We email you 3 days before a GST return is due, and once more within 7 days after the due date if it is overdue,
+          unless you have marked it filed. This setting is just for you, for every business you own. Other owners keep their
+          own setting.
         </p>
         {save.error && <Banner tone="error">{errorText(save.error)}</Banner>}
         {done === "on" && <Banner>Reminder emails are on.</Banner>}
