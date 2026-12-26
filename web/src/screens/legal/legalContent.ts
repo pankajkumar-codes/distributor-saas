@@ -107,6 +107,7 @@ export const PRIVACY: LegalDoc = {
           list: [
             "Amazon Web Services: hosting, database, file storage, sign-in and email sending, in Mumbai.",
             "AI bill reader: when you ask Kartaa to read a photo or scan of a bill, it is read by Anthropic's Claude model running inside Amazon Bedrock in India. Only that bill is read. It stays within AWS in India and is not used to train the model.",
+            "Zoho Mail (Zoho Corporation): our own mailboxes, such as support@kartaa.co.in, in its India data centre. Emails you send us, and copies of support requests you raise in Kartaa, are kept there.",
           ],
         },
         "We share data with government or law enforcement only when Indian law requires it. We never file returns or send data to the GST portal on your behalf. You download the files and upload them yourself.",

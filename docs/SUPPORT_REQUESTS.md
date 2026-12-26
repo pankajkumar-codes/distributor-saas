@@ -43,9 +43,9 @@ to it.
 
 Each new request and each customer message also emails support@kartaa.co.in (`support_request_new_support`,
 `support_request_reply_support`, with the business name, the requester's email, the subject and the message), so
-nothing waits on the team area. **support@kartaa.co.in cannot receive mail yet**: the domain has no MX record and SES is
-still in the sandbox (OQ-SR-1). Until then these emails are refused or bounce; the request itself is saved and shows
-in the app either way, because mail goes out after the commit and a failed send never undoes it.
+nothing waits on the team area. The mailbox is at Zoho Mail, in its India data centre (OQ-SR-1). The request is saved and
+shows in the app whatever happens to the email, because mail goes out after the commit and a failed send never undoes
+it.
 
 ## Data
 
