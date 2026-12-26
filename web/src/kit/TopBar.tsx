@@ -12,12 +12,14 @@ import { formatDateTimeIst } from "../format/dates";
 import { pageTitle, showClientView } from "../screens/clients/clients";
 import { Button } from "./Button";
 import { GlobalSearch } from "./GlobalSearch";
+import { InvoicingLink, useInvoicingOff } from "./Invoicing";
 import { KartaaMark } from "./KartaaMark";
 import { KartaaWordmark } from "./KartaaWordmark";
 import { NAV_GROUPS, NAV_HELP_ICON, PHONE_TABS, currentNav, type NavItem } from "./nav";
 import { NavIcon } from "./NavIcon";
 import { PhoneMenu, usePhoneMenu } from "./PhoneMenu";
 import { usePaymentsOn } from "../screens/payments/usePayments";
+import { useEmptyLists } from "./useEmptyLists";
 import { usePracticeMode } from "./useNumbering";
 import { useReturnLinks } from "./useReturnLinks";
 
@@ -55,10 +57,14 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   // #599: Money owed appears only once the server says payments are switched on for this business.
   const paymentsOn = usePaymentsOn(base && FEATURES.invoicing ? businessId : undefined, !!mine && canViewDocuments(mine.role));
 
+  const off = useInvoicingOff(base && FEATURES.invoicing ? businessId : undefined);
+  const empty = useEmptyLists(businessId, mine?.role, off);
+
   const show = (item: NavItem) => {
     if (!mine) return false;
     if (item.invoicing && !FEATURES.invoicing) return false;
     if (item.payments && !paymentsOn) return false;
+    if (empty.has(item.key)) return false;
     if (item.key === "uploads" && !canViewUploads(mine.role)) return false;
     if ((item.key === "invoice" || item.key === "drafts") && !canCreateDocuments(mine.role)) return false;
     if (item.key === "issued" && !canViewDocuments(mine.role)) return false; // documents.view: the CA reads them (#522)
@@ -85,13 +91,13 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
   const menuGroups = NAV_GROUPS.filter((g) => g.label !== "Home").map((g) => ({
     label: g.label,
     items: [
-      ...g.items.filter(show).map((item) => ({ key: item.key as string, label: item.label, icon: item.icon, to: href(item), current: current === item.key })),
+      ...g.items.filter(show).map((item) => ({ key: item.key as string, label: item.label, icon: item.icon, to: href(item), current: current === item.key, off: off && item.key === "invoice" })),
       ...(g.label === "Settings" ? [{ key: "help", label: "Help", icon: NAV_HELP_ICON, to: helpPath, current: onHelp }] : []),
     ],
   })).filter((g) => g.items.length > 0);
   const search = () => <GlobalSearch businessId={businessId!} invoices={FEATURES.invoicing && !!mine && canViewDocuments(mine.role)} />;
   const practice = () =>
-    FEATURES.invoicing && numbering.practice ? (
+    FEATURES.invoicing && !off && numbering.practice ? (
       numbering.liveAvailable ? (
         <Link className="practice" to={`${base}/settings/numbering`}>
           Practice mode · Turn on live numbering
@@ -139,7 +145,12 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
               return (
                 <div key={g.label} className="side-grp">
                   {g.label !== "Home" && <div className="grp">{g.label}</div>}
-                  {items.map((item) => (
+                  {items.map((item) => item.key === "invoice" ? (
+                    <InvoicingLink key={item.key} businessId={businessId!} to={href(item)} className="side-link" current={current === item.key}>
+                      <NavIcon d={item.icon} />
+                      {item.label}
+                    </InvoicingLink>
+                  ) : (
                     // A plain Link: the shell alone decides which item is current, so GSTR-1 and
                     // GSTR-3B (which fall back to /filing) never light up with Your GST filing.
                     <Link
@@ -184,12 +195,12 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
             <span className="sp" />
             {practice()}
             {FEATURES.invoicing && canCreateDocuments(mine.role) && (
-              <Link className="btn btn-secondary btn-sm top-new" to={`${base}/invoices/new`}>
+              <InvoicingLink businessId={businessId!} className="btn btn-secondary btn-sm top-new" to={`${base}/invoices/new`}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
                 New invoice
-              </Link>
+              </InvoicingLink>
             )}
           </>
         ) : title ? (
@@ -230,6 +241,11 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
                 <NavIcon d={item.icon} />
                 {item.short}
               </button>
+            ) : item.key === "invoice" ? (
+              <InvoicingLink key={item.key} businessId={businessId!} to={href(item)} current={here}>
+                <NavIcon d={item.icon} />
+                {item.short}
+              </InvoicingLink>
             ) : (
               <Link key={item.key} to={href(item)} aria-current={here ? "page" : undefined}>
                 <NavIcon d={item.icon} />
@@ -240,7 +256,7 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
         </nav>
       )}
       {base && mine && menu.open && (
-        <PhoneMenu id={menuId} groups={menuGroups} onClose={menu.toggle}>
+        <PhoneMenu id={menuId} businessId={businessId!} groups={menuGroups} onClose={menu.toggle}>
           {practice()}
           {search()}
         </PhoneMenu>

@@ -29,7 +29,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import finalize, payments
+from . import finalize, invoicing, payments
 
 REASONS = {
     "raised_in_error": "Raised by mistake",
@@ -67,6 +67,7 @@ def cancel(uow: UnitOfWork, document_id: uuid.UUID, body: dict, today: date) -> 
     doc = finalize.get_document(uow, document_id)  # a 404 before the lock, for another business's id
     if doc["kind"] != "invoice":
         raise Deny("not_found")
+    invoicing.require(uow)
     reason = body.get("reason")
     if reason not in REASONS:
         raise Invalid("reason_invalid", "Choose why you are cancelling this invoice", field="reason")

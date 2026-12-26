@@ -3,7 +3,8 @@
 Each part is computed on its own and is null until its slice fills it (filing S7, hub
 S4, insights S6), so the reply never changes shape. The setup checklist's items follow
 M3's order; first_product and first_customer are done once the business has an active
-product or customer (catalog's setup_counts, tenant-scoped by the unit of work).
+product or customer (catalog's setup_counts, tenant-scoped by the unit of work). Both are
+left out while the business's invoicing is off (#814).
 """
 
 from typing import Annotated, Any
@@ -66,7 +67,9 @@ def home(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]) -> HomeO
         "invite_ca_or_teammate": identity.team_started(uow.tx),
     }
     base = f"/b/{uow.principal.business_id}"
-    items = [ChecklistItem(key=k, done=done[k], href=base + href) for k, href in HREFS.items()]
+    # #814: a business that makes no invoices here needs no product or customer, so it is not asked for one.
+    skip = () if business.invoicing_enabled(uow.tx) else ("first_product", "first_customer")
+    items = [ChecklistItem(key=k, done=done[k], href=base + href) for k, href in HREFS.items() if k not in skip]
     return HomeOut(
         greeting_name=identity.greeting_name(uow.tx),
         checklist=Checklist(done=sum(i.done for i in items), total=len(items), items=items),

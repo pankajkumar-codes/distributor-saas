@@ -41,6 +41,7 @@ Status legend: **Proposed** = suggested but not approved; **Blocking** = must be
 - Failed finalization must not create a partially posted invoice or stock movement.
 - Finalized invoices must not be silently renumbered, overwritten, or deleted.
 - Corrections use approved cancellation/void/credit/debit-note processes appropriate to the case.
+- A business can turn its own invoicing off (#814, D-186). The server then refuses to start, save or issue an invoice, to make a credit or debit note, and to cancel. What was issued is not touched: it stays readable, downloads, takes payments and counts in returns. Numbering carries on from the last number when invoicing is turned on again.
 - Number reuse policy must be reviewed against applicable law and professional advice.
 
 ## 6. Money and tax calculations

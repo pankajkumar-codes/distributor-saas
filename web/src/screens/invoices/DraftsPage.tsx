@@ -10,6 +10,7 @@ import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { EmptyState } from "../../kit/EmptyState";
+import { InvoicingLink, InvoicingOffNotice, useInvoicingOff } from "../../kit/Invoicing";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { Pager } from "../../kit/Pager";
@@ -49,6 +50,7 @@ export function DraftsPage() {
         }),
       ),
   });
+  const off = useInvoicingOff(businessId);
   if (businesses.isPending) return <main className="page" aria-busy="true"><Loading /></main>;
   if (!allowed) return <NotFound />;
   const drafts = list.data?.items ?? [];
@@ -59,17 +61,18 @@ export function DraftsPage() {
         <p className="eyebrow">Sell / Draft invoices</p>
         <div className="between">
           <h1>Draft invoices</h1>
-          <Link className="btn btn-primary" to={`/b/${businessId}/invoices/new`}>
+          <InvoicingLink businessId={businessId} className="btn btn-primary" to={`/b/${businessId}/invoices/new`}>
             Start a new invoice
-          </Link>
+          </InvoicingLink>
         </div>
+        {off && <InvoicingOffNotice businessId={businessId} doing="finish a draft" />}
         <p className="hint">Drafts are not GST records. Open one to finish and create it.</p>
         {list.error && <Banner tone="error">{errorText(list.error)}</Banner>}
         {list.isPending && <Loading query={list} />}
         {list.isSuccess && (
           <section className="panel" aria-label="Drafts">
             {drafts.length === 0 && page === 0 ? (
-              <EmptyState title="No drafts" action={{ to: `/b/${businessId}/invoices/new`, label: "Start a new invoice" }}>
+              <EmptyState title="No drafts" action={off ? undefined : { to: `/b/${businessId}/invoices/new`, label: "Start a new invoice" }}>
                 An invoice you start and don't finish is kept here until you issue or delete it.
               </EmptyState>
             ) : (

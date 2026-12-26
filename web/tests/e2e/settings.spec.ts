@@ -28,6 +28,7 @@ test("Business setup and its sub-pages fit one laptop screen", async ({ page }, 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Business setup" })).toBeVisible();
   await expect(main.getByText("E2E Traders Private Limited")).toBeVisible();
+  for (const name of ["Invoice logo", "Invoice signature"]) await expect(main.getByRole("link", { name })).toBeVisible(); // these links come last: measure the full page
   await fitsOneScreen(page);
 
   // Change opens each part's form on the same page; each tab of it fits too (#404).

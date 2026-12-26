@@ -13,6 +13,7 @@ import { formatDate, todayIst } from "../../format/dates";
 import { addAmounts, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
+import { useInvoicingOff } from "../../kit/Invoicing";
 import { NotFound } from "../../kit/NotFound";
 import { Tabs, type Tab } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
@@ -223,6 +224,7 @@ export function HomePage() {
     retry: false,
   });
   const invoicing = FEATURES.invoicing && Boolean(business) && canCreateDocuments(role);
+  const invoicingOff = useInvoicingOff(invoicing ? businessId : undefined); // #814
   const drafts = useQuery<Drafts, ApiError>({
     queryKey: ["b", businessId, "drafts", "list", "home"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/drafts", { params: { path: { business_id: businessId }, query: { kind: "invoice", limit: RECENT } } })),
@@ -276,10 +278,10 @@ export function HomePage() {
         build: build.data,
         fileTaken: changes.data ? changes.data.reference !== null && changes.data.same : null,
         canUpload: canViewUploads(role),
-        canInvoice: invoicing,
+        canInvoice: invoicing && !invoicingOff,
       })
     : null;
-  const draftRows = drafts.data?.items ?? [];
+  const draftRows = invoicingOff ? [] : (drafts.data?.items ?? []); // a draft can't be finished while invoicing is off
   const docRows = docs.data?.documents ?? [];
   const totp = me.data && !me.data.user.totp_enabled && !notNowClicked && !totpSnoozed(me.data.user.totp_nudge_dismissed_at);
   const attentionCount = nudges.length + (draftRows.length > 0 ? 1 : 0) + (totp ? 1 : 0);
@@ -356,7 +358,7 @@ export function HomePage() {
   );
 
   const tabs: Tab[] = [{ label: <><span>Needs <span className="tab-long">your</span> attention</span> {count(attentionCount)}</>, panel: attention }];
-  if (invoicing) {
+  if (invoicing && !(invoicingOff && docRows.length === 0)) {
     tabs.push({
       label: "Recent invoices",
       panel: (
@@ -397,6 +399,8 @@ export function HomePage() {
         </>
       ),
     });
+  }
+  if (invoicing && !invoicingOff) {
     tabs.push({
       label: <>Drafts {count(draftRows.length, drafts.data?.has_more)}</>,
       panel: (

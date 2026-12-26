@@ -57,7 +57,7 @@ from platform_common.ids import uuid7
 from platform_common.money import AMOUNT_LIMIT, round_to_paise
 from platform_common.uow import UnitOfWork
 
-from . import finalize
+from . import finalize, invoicing
 from .drafts import MAX_LINES
 from .compute import words
 from .compute.core import to_rupee
@@ -383,6 +383,7 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
     reasons = DEBIT_REASONS if debit else REASONS
     tx, b = uow.tx, _business(uow)
     finalize.get_document(uow, invoice_id)  # a 404 before taking the lock, for another business's id
+    invoicing.require(uow)
     tx.execute(text("select pg_advisory_xact_lock(hashtextextended('cn:' || :d, 0))"), {"d": str(invoice_id)})
     if tx.execute(text("select 1 from sales.document_cancellations where document_id = :d and business_id = :b"),
                   {"d": invoice_id, "b": b}).first() is not None:
