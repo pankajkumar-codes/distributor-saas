@@ -29,6 +29,7 @@ from platform_common.uow import Principal, unit_of_work
 from .. import codes
 from ..interface import session_key_from_claims
 from . import consent, limits
+from .account_mail import send_account_mail
 from .passwords import cached_policy, check_password
 from .sessions import open_session
 
@@ -121,7 +122,7 @@ def request_code(
                 "m": terms.max_tries,
             },
         )
-        send_after_commit(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
+        send_account_mail(uow, mail, "signup_code", email, {"code": code, "minutes": str(terms.ttl_minutes)})
     return terms
 
 

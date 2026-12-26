@@ -22,12 +22,13 @@ from platform_common import audit, rate
 from platform_common.auth import Caller
 from platform_common.authprovider import AuthProvider, AuthRefused
 from platform_common.errors import AppError, Deny, Invalid, RateLimited
-from platform_common.mailer import Mailer, send_after_commit
+from platform_common.mailer import Mailer
 from platform_common.permissions import Permission, has_permission
 from platform_common.uow import Principal, UnitOfWork, unit_of_work
 
 from ..interface import list_my_businesses, resolve_principal
 from . import limits
+from .account_mail import send_account_mail
 from .passwords import check_password, read_policy
 
 log = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ def change_password(
             uow.tx.execute(text("select * from identity.auth_revoke_my_sessions('password_change')")).all()
             audit.record(uow, "auth.password_change", "user", me.user_id, user_level=True)
             uow.after_commit(lambda: idp.global_sign_out(sub))  # a failure is logged; the rows are revoked
-            send_after_commit(uow, mail, "password_changed", email, {})
+            send_account_mail(uow, mail, "password_changed", email, {})
     except Exception:
         # The provider already has the new password. The session rows stay until their
         # idle limit, so at least end every provider token now (Staff 2, #55).
