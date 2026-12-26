@@ -21,7 +21,7 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
 
   await page.goto("/signin");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText("Welcome back to your GST work.")).toBeVisible();
+  await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
   await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
   await expect(page.locator("h1")).toHaveCSS("font-family", /Fraunces/);
   await fitsOneScreen(page, "sign-in");
@@ -69,17 +69,24 @@ test("every signed-out screen fits one laptop screen in Look C", async ({ page }
   await fitsOneScreen(page, "reset step 2");
 });
 
-test("on a phone the side panel sits under the form (#803), and its dots stay still when less motion is asked for", async ({ page }, info) => {
+test("on a phone the welcome line sits above the form and the drawing under it (#803), and its dots stay still when less motion is asked for", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" }); // the suite runs with reduced motion; this test starts with motion on
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Kartaa home" })).toBeVisible();
   if (info.project.name === "phone-360") {
-    await expect(page.getByText("Welcome back to your GST work.")).toBeVisible();
+    await expect(page.getByText("Welcome back to your invoices and GST.")).toBeVisible();
     await expect(page.getByText("Kartaa never asks for your GST portal password.")).toBeVisible();
     const top = (el: Element) => el.getBoundingClientRect().top;
-    expect(await page.locator(".auth-card").evaluate(top)).toBeLessThan(await page.locator(".auth-pitch").evaluate(top));
+    const card = await page.locator(".auth-card").evaluate(top);
+    expect(await page.locator(".auth-headline").evaluate(top)).toBeLessThan(card);
+    expect(await page.locator(".auth-flow").evaluate(top)).toBeGreaterThan(card);
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeInViewport({ ratio: 1 }); // no scrolling to sign in
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways).toBe(0);
+    await page.setViewportSize({ width: 320, height: 568 }); // the narrowest phone: the drawing still fits
+    const flow = await page.locator(".auth-flow").boundingBox();
+    expect(flow!.x).toBeGreaterThanOrEqual(0);
+    expect(flow!.x + flow!.width).toBeLessThanOrEqual(320);
     return;
   }
   await expect(page.locator(".auth-dot").first()).toHaveCSS("display", "block");

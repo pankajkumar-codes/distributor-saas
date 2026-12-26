@@ -149,8 +149,8 @@ export function StepRail({ step }: { step?: number }) {
  * The frame of every signed-out page (Look C, #685): a grid-paper side panel and the page's own content beside
  * it, with the India-only line, a Help link (#615) and the Privacy and Terms links (#718) under it. The side panel says "welcome" with a small flow
  * drawing (sign-in, reset, invitations), lists the four sign-up steps (`side="steps"` with `step`), or shrinks to
- * a rail (`side="rail"`). On a phone the brand row sits above the form
- * and the rest of the welcome panel under it (#803); the sign-up panel keeps only its brand row there. Links to "/" load the page afresh
+ * a rail (`side="rail"`). On a phone the brand and the welcome line sit above
+ * the form, and the drawing and the facts under it (#803); the sign-up panel keeps only its brand row there. Links to "/" load the page afresh
  * (`reloadDocument`): the front page is a separate static site, and inside the app "/" only leads back to sign-in. `wide` is the 720px column.
  */
 export function AuthPage({
@@ -196,7 +196,7 @@ export function AuthPage({
               </>
             ) : (
               <>
-                <p className="auth-headline">Welcome back to your GST work.</p>
+                <p className="auth-headline">Welcome back to your invoices and GST.</p>
                 <FlowScene />
               </>
             )}

@@ -1212,15 +1212,16 @@ th[aria-sort] .sort-btn { font-weight: 600; }
   .home .ltabs button { flex: none; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
 }
 
-/* The sign-in page on a phone (#803): brand, form, then the drawing and the three facts the laptop panel shows. */
+/* The sign-in page on a phone (#803): brand and one welcome line, then the form, then the drawing and the three facts. The
+   welcome line is short and small so that the whole form still shows without scrolling. */
 @media (max-width: 760px) {
-  .auth:has(> .auth-welcome) { display: flex; flex-direction: column; }
-  .auth-welcome { display: contents; }
-  .auth-welcome > .brand { order: 0; align-self: stretch; padding: 14px 16px; border-bottom: 1px solid #d5e5e2; background: #f3f7f6; }
-  .auth:has(> .auth-welcome) > .page-auth { order: 1; }
-  .auth-welcome > .auth-pitch, .auth-welcome > .auth-trust { background: #f3f7f6; padding: 28px 16px 0; }
-  .auth-welcome > .auth-pitch { order: 2; display: block; border-top: 1px solid #d5e5e2; }
-  .auth-welcome > .auth-trust { order: 3; display: flex; flex: 1; padding-bottom: 32px; }
-  .auth-welcome .auth-headline { font-size: 26px; }
-  .auth-welcome .auth-flow { max-width: none; zoom: 0.76; margin: 0 auto; }
+  .auth:has(> .auth-welcome) { display: flex; flex-direction: column; background: #f3f7f6; }
+  .auth-welcome, .auth-welcome > .auth-pitch { display: contents; }
+  .auth-welcome > .brand { align-self: stretch; padding: 14px 16px 10px; }
+  .auth-welcome .auth-headline { max-width: none; margin: 0; padding: 0 16px 16px; font-size: 21px; line-height: 1.25; }
+  .auth:has(> .auth-welcome) > .page-auth { order: 1; max-width: none; padding-bottom: 24px; background: var(--bg); border: solid #d5e5e2; border-width: 1px 0; }
+  .auth:has(> .auth-welcome) > .page-auth > * { max-width: 26rem; margin-left: auto; margin-right: auto; }
+  .auth-welcome .auth-flow { order: 2; flex: none; max-width: none; zoom: 0.76; margin: 36px auto 0; }
+  .auth-welcome > .auth-trust { order: 3; display: flex; padding: 24px 16px 32px; }
 }
+@media (max-width: 345px) { .auth-welcome .auth-flow { zoom: 0.68; } } /* the narrowest phones: the drawing is 420 px wide before zoom */
