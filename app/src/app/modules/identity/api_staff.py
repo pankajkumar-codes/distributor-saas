@@ -105,6 +105,42 @@ def customers(uow: StaffNumbersUoW):
     )
 
 
+class UsageCount(BaseModel):
+    bucket: str
+    people: int
+
+
+class UsageMonth(BaseModel):
+    month: str  # 2026-12
+    people: int  # different people who opened Kartaa that month
+    channels: list[UsageCount]  # computer_browser, phone_browser, installed, android_app; one person can be in several
+    devices: list[UsageCount]  # android, ios, windows, mac, other; one person can be in several
+    ways: list[UsageCount]  # '1': used one way that month, '2+': more than one
+
+
+class Usage(BaseModel):
+    months: list[UsageMonth]  # the last 12 months that had any, newest first
+
+
+@router.get("/usage", response_model=Usage, responses=error_responses(404))
+def usage(uow: StaffNumbersUoW):
+    """How customers opened Kartaa (#825, D-184): counts per month by way and kind of device, never who."""
+    rows = uow.tx.execute(
+        text("select month, dimension, bucket, people from identity.auth_usage_counts(:n)"), {"n": MONTHS_SHOWN}
+    ).all()
+    months: dict[str, UsageMonth] = {}
+    for r in rows:
+        key = r.month.strftime("%Y-%m")
+        m = months.setdefault(key, UsageMonth(month=key, people=0, channels=[], devices=[], ways=[]))
+        if r.dimension == "all":
+            m.people = int(r.people)
+        else:
+            {"channel": m.channels, "os": m.devices, "ways": m.ways}[r.dimension].append(
+                UsageCount(bucket=r.bucket, people=int(r.people))
+            )
+    return Usage(months=[months[k] for k in sorted(months, reverse=True)])
+
+
 class CustomerEmails(BaseModel):
     kind: Kind | None
     emails: list[str]
