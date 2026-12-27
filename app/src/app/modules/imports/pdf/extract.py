@@ -475,14 +475,16 @@ def _rates_from_summary(lines: list[ExtractedLine], summary: dict) -> list[Extra
     return out
 
 
-def _item_quantities(rows: list[Row], hsn: re.Pattern) -> dict[str, Decimal] | None:
+def _item_quantities(rows: list[Row], hsn: re.Pattern) -> tuple[dict[str, Decimal], dict[str, Decimal] | None] | None:
     """The quantity per HSN from an item table that has HSN and quantity columns but no taxable value (its values are
-    in an HSN summary below it). None when there is no such table or one of its lines has no readable quantity."""
+    in an HSN summary below it). None when there is no such table or one of its lines has no readable quantity. With
+    it, each HSN's amount (the last cell of its item rows, #864), or None when any item row ends in no amount."""
     for j in range(len(rows)):
         cols, width = _heading(rows, j, hsn, ("hsn", "quantity"))
         if cols is None or "taxable_value" in cols:
             continue
         found: dict[str, Decimal] = {}
+        amounts: dict[str, Decimal] | None = {}
         for data in rows[j + width:]:
             if TABLE_END.search(data[0].text):
                 break
@@ -498,7 +500,12 @@ def _item_quantities(rows: list[Row], hsn: re.Pattern) -> dict[str, Decimal] | N
             if not q:
                 return None
             found[code] = found.get(code, Decimal(0)) + Decimal(q.group(1).replace(",", ""))
-        return found or None
+            amount = money(data[-1].text) if len(data) > 1 else None
+            if amounts is not None and amount is not None:
+                amounts[code] = amounts.get(code, Decimal(0)) + Decimal(amount)
+            else:
+                amounts = None
+        return (found, amounts) if found else None
     return None
 
 
@@ -506,11 +513,13 @@ def _with_item_quantities(lines: list[ExtractedLine], above: list[Row], hsn: re.
     """Lines read from an HSN summary (one per HSN and rate) take their quantity from the item table above it: the sum of
     that HSN's item quantities. Only when the two tables name the same HSN codes and each code has one summary line;
     otherwise the quantity stays unclear rather than being split by guess."""
-    quantities = _item_quantities(above, hsn)
+    items = _item_quantities(above, hsn)
     codes = [ln.hsn for ln in lines]
-    if quantities is None or None in codes or len(set(codes)) != len(codes) or set(codes) != set(quantities):
+    if items is None or None in codes or len(set(codes)) != len(codes) or set(codes) != set(items[0]):
         return lines
-    return [replace(ln, quantity=format(quantities[ln.hsn], "f"), unclear=ln.unclear - {"quantity"}) for ln in lines]
+    quantities, amounts = items
+    return [replace(ln, quantity=format(quantities[ln.hsn], "f"), unclear=ln.unclear - {"quantity"},
+                    item_amount=format(amounts[ln.hsn], "f") if amounts else None) for ln in lines]
 
 
 def _parent(cell: Cell, cols: dict[str, Cell]) -> str | None:

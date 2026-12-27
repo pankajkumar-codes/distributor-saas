@@ -49,6 +49,9 @@ class ExtractedLine:
     sgst: str | None = None
     cess: str | None = None
     unclear: frozenset[str] = frozenset()
+    # The item table's amount for this line's HSN, when the line was read from an HSN summary under it (#864). Only
+    # `derive` reads it, to choose between the two tables; never staged.
+    item_amount: str | None = None
 
 
 @dataclass(frozen=True)

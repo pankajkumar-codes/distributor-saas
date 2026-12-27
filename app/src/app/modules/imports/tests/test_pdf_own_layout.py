@@ -22,7 +22,7 @@ HSN = re.compile("^[0-9]{4,8}$")
 LIMITS = Limits(max_pages=5, max_chars_per_page=5000, max_documents=10, max_seconds=30)
 
 
-def own_page(rate="9%", qty="2", igst=False, seller=SELLER):
+def own_page(rate="9%", qty="2", igst=False, seller=SELLER, item="1000.00", payable="1180.00"):
     tax = ([(455, 300, "IGST"), (450, 288, "Amount"), (461, 276, "180.00")] if igst else
            [(455, 300, "CGST"), (502, 300, "SGST"), (450, 288, "Amount"), (496, 288, "Amount"),
             (461, 276, "90.00"), (506, 276, "90.00")])
@@ -34,11 +34,11 @@ def own_page(rate="9%", qty="2", igst=False, seller=SELLER):
         (29, 660, "SL"), (125, 660, "Product Description"), (313, 660, "HSN"), (363, 660, "QTY"),
         (409, 660, "MRP"), (456, 660, "Rate"), (502, 660, "Disc."), (550, 660, "Total"),
         (31, 646, "1"), (47, 646, "Demo Hair Serum 100 ML"), (308, 646, "330590"), (366, 646, qty),
-        (403, 646, "1180.00"), (451, 646, "1000.00"), (505, 646, "0%"), (550, 646, "1000.00"),
-        (437, 620, "Total Amount"), (550, 620, "1000.00"),
+        (403, 646, "1180.00"), (451, 646, "1000.00"), (505, 646, "0%"), (550, 646, item),
+        (437, 620, "Total Amount"), (550, 620, item),
         (423, 606, "ADD SGST"), (507, 606, "9%"), (560, 606, "90.00"),
         (423, 592, "ADD CGST"), (507, 592, "9%"), (560, 592, "90.00"),
-        (429, 578, "Total Payable (In Figures)"), (550, 578, "1180.00"),
+        (429, 578, "Total Payable (In Figures)"), (550, 578, payable),
         (355, 300, "Taxable"), (402, 300, "Taxable"), (543, 300, "Total Tax"),
         (302, 294, "HSN / SAC"),
         (361, 288, "Value"), (410, 288, "Rate"), (552, 288, "Amt."),
@@ -93,3 +93,14 @@ def test_a_whole_line_with_no_unit_printed_is_used_and_not_held_for_its_unit():
             if r.status.value == "valid"]
     assert len(rows) == 1 and reader.classify(rows[0]) is None
     assert Decimal(rows[0].normalized["taxable_value"]) == Decimal("1000.00")
+
+
+def test_the_item_tables_amount_is_the_value_when_the_invoice_total_proves_it():
+    """#864: an item table printing the discounted amount over an HSN summary printing another value."""
+    (inv,) = read(own_page(item="995.00", payable="1175.00")).invoices  # 995 + 180 tax = the printed total
+    line = derive(inv).lines[0]
+    assert (line.taxable_value, line.cgst, line.sgst, line.gst_rate) == ("995.00", "90.00", "90.00", "18")
+    (inv,) = read(own_page(item="995.00", payable="1180.00")).invoices  # the summary's 1000 + 180 is the total
+    assert derive(inv).lines[0].taxable_value == "1000.00"
+    (inv,) = read(own_page()).invoices  # both agree: nothing changes
+    assert derive(inv).lines[0].taxable_value == "1000.00"
