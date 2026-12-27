@@ -35,7 +35,7 @@ def test_a_tax_group_over_rate_and_amt_reads_the_amount_and_not_the_rate():
     (line,) = inv.lines
     assert (line.hsn, line.quantity, line.taxable_value, line.gst_rate) == ("6109", "2", "200.00", "18")
     assert (line.cgst, line.sgst, line.igst) == ("18.00", "18.00", None)  # not "9 18.00", not 9
-    assert line.unclear == frozenset({"unit"}) and inv.unclear == frozenset()
+    assert line.unclear == frozenset() and inv.unclear == frozenset()  # no unit column: the unit is left to the build (#852)
 
 
 def test_without_a_gst_percent_column_a_split_cgst_rate_is_not_turned_into_a_rate():

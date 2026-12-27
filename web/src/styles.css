@@ -305,6 +305,10 @@ h1 .muted { color: var(--faint); }
 .tl-m.today .d { background: var(--ink); }
 .tl-m .lab { position: absolute; top: 0; font-weight: 500; }
 .tl-m .sub { position: absolute; top: 40px; color: var(--muted); }
+/* #855: a marker close to the one before it puts its label above and its date below, so neither overlaps. */
+.tl-track.lifted { height: 72px; margin-top: 24px; }
+.tl-m.up .lab { top: -18px; }
+.tl-m.up .sub { top: 56px; }
 .tl-list { display: none; margin: 8px 0 0; }
 .tl-list div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .tl-list div:last-child { border: 0; }

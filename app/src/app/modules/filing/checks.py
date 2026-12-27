@@ -119,7 +119,8 @@ def c18_unit_not_listed(tx: Session, b: ReturnBuild) -> list[Finding]:
                      lambda ln: f"{_unit(ln)} ({ln.source_ref}): " + (
                          ("there is no unit, and the portal's list needs one. Choose a default unit for the marketplace in"
                           " Settings, Marketplaces you sell on." if ln.marketplace else
-                          "there is no unit, and the portal's list needs one.") if ln.uqc == "NA"
+                          "there is no unit, and the portal's list needs one. Choose a unit for your own invoices in"
+                          " Settings, Marketplaces you sell on.") if ln.uqc == "NA"
                          else "the unit is not on the portal's list."))  # fmt: skip
 
 

@@ -34,8 +34,8 @@ DATE_TOKENS = (
 )
 BUYER = re.compile(r"bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|customer|recipient", re.I)
 SELLER = re.compile(r"seller|supplier|sold\s*by", re.I)
-TOTAL = re.compile(r"grand\s*total|total\s*amount|invoice\s*total|total\s*invoice\s*value|amount\s*payable|net\s*payable",
-                   re.I)
+TOTAL = re.compile(r"grand\s*total|total\s*amount|invoice\s*total|total\s*invoice\s*value|amount\s*payable|net\s*payable"
+                   r"|total\s*payable", re.I)
 TABLE_END = re.compile(r"^(grand\s*)?total\b|amount\s*in\s*words|bank|terms|declaration|authori[sz]ed", re.I)
 MONEY = re.compile(r"^[₹]?\s*(?:rs\.?\s*)?(-?\d[\d,]*(?:\.\d+)?)$", re.I)
 QTY_UNIT = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]{1,10})?$")
@@ -196,7 +196,7 @@ HEADER_KEYS = (
     ("description", _is_description),
     ("quantity", lambda s: s.startswith("qty") or s.startswith("quantity")),
     ("unit", lambda s: s in ("unit", "uom") or s.startswith("unit of")),
-    ("taxable_value", lambda s: "taxable" in s),
+    ("taxable_value", lambda s: "taxable" in s and "rate" not in s and "%" not in s),  # "Taxable Rate" is a rate
     ("gst_rate", lambda s: ("gst" in s or s.startswith("tax")) and ("%" in s or "rate" in s) and "amt" not in s
      and not any(t in s for t in ("igst", "cgst", "sgst", "utgst"))),
     ("igst", lambda s: s.startswith("igst") and "%" not in s and "rate" not in s),
@@ -206,7 +206,7 @@ HEADER_KEYS = (
 )
 
 
-def _columns(row: Row) -> dict[str, Cell] | None:
+def _columns(row: Row, need: tuple[str, ...] = ("hsn", "taxable_value")) -> dict[str, Cell] | None:
     cols: dict[str, Cell] = {}
     for cell in row:
         s = " ".join(cell.text.casefold().split())
@@ -218,16 +218,57 @@ def _columns(row: Row) -> dict[str, Cell] | None:
                     return None  # the same heading twice: not a table we can read
                 cols[name] = cell
                 break
-    return cols if "hsn" in cols and "taxable_value" in cols else None
+    return cols if all(n in cols for n in need) else None
+
+
+STACK_MAX = 3  # heading rows printed one under another ("Taxable" over "Value") that are read as one heading row
+
+
+def _heading_only(row: Row, hsn: re.Pattern) -> bool:
+    """Every cell is a short word heading: no amount, no HSN code."""
+    return all(money(c.text) is None and not hsn.fullmatch(c.text.strip()) and re.search(r"[A-Za-z]", c.text)
+               and len(c.text) <= 30 for c in row)
+
+
+def _stacked(rows: list[Row]) -> Row:
+    """Heading rows printed one under another, joined column by column: cells that overlap across the rows become one
+    heading, read top to bottom ("Taxable" over "Value" is "Taxable Value")."""
+    groups: list[list[Cell]] = []
+    for row in rows:
+        for cell in row:
+            for group in groups:
+                if any(_overlap(cell, other) > 0 for other in group):
+                    group.append(cell)
+                    break
+            else:
+                groups.append([cell])
+    return sorted((Cell(" ".join(c.text for c in g), min(c.x0 for c in g), max(c.x1 for c in g)) for g in groups),
+                  key=lambda c: c.x0)
+
+
+def _heading(rows: list[Row], i: int, hsn: re.Pattern, need: tuple[str, ...]) -> tuple[dict[str, Cell] | None, int]:
+    """(columns, how many rows the heading takes) for a heading starting at row i: one row, or up to STACK_MAX heading
+    rows read together when no single row is a heading."""
+    cols = _columns(rows[i], need)
+    if cols is not None or not _heading_only(rows[i], hsn):
+        return cols, 1
+    for k in range(2, STACK_MAX + 1):
+        block = rows[i:i + k]
+        if len(block) < k or not _heading_only(block[-1], hsn) or _columns(block[-1], need) is not None:
+            break  # a row that is a heading on its own starts its own table; it is never joined to the text above
+        cols = _columns(_stacked(block), need)
+        if cols is not None:
+            return cols, k
+    return None, 1
 
 
 def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedLine], bool]:
-    for i, row in enumerate(rows):
-        cols = _columns(row)
+    for i in range(len(rows)):
+        cols, width = _heading(rows, i, hsn, ("hsn", "taxable_value"))
         if cols is None:
             continue
         lines = []
-        start = i + 1
+        start = i + width
         if start < len(rows) and _split_tax_headings(cols, rows[start]):
             start += 1
         for data in rows[start:]:
@@ -240,8 +281,48 @@ def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedL
                 more = _wrapped_description(data, cols)
                 if more:
                     lines[-1] = replace(lines[-1], description=_description(f"{lines[-1].description} {more}"))
+        if lines and "quantity" not in cols:
+            lines = _with_item_quantities(lines, rows[:i], hsn)
         return lines, True
     return [], False
+
+
+def _item_quantities(rows: list[Row], hsn: re.Pattern) -> dict[str, Decimal] | None:
+    """The quantity per HSN from an item table that has HSN and quantity columns but no taxable value (its values are
+    in an HSN summary below it). None when there is no such table or one of its lines has no readable quantity."""
+    for j in range(len(rows)):
+        cols, width = _heading(rows, j, hsn, ("hsn", "quantity"))
+        if cols is None or "taxable_value" in cols:
+            continue
+        found: dict[str, Decimal] = {}
+        for data in rows[j + width:]:
+            if TABLE_END.search(data[0].text):
+                break
+            got: dict[str, list[str]] = {}
+            for cell in data:
+                name = _column_for(cell, cols)
+                if name:
+                    got.setdefault(name, []).append(cell.text)
+            code = " ".join(got.get("hsn", []))
+            if not hsn.fullmatch(code):
+                continue  # a wrapped description
+            q = QTY_UNIT.match(" ".join(got.get("quantity", [])).strip())
+            if not q:
+                return None
+            found[code] = found.get(code, Decimal(0)) + Decimal(q.group(1).replace(",", ""))
+        return found or None
+    return None
+
+
+def _with_item_quantities(lines: list[ExtractedLine], above: list[Row], hsn: re.Pattern) -> list[ExtractedLine]:
+    """Lines read from an HSN summary (one per HSN and rate) take their quantity from the item table above it: the sum of
+    that HSN's item quantities. Only when the two tables name the same HSN codes and each code has one summary line;
+    otherwise the quantity stays unclear rather than being split by guess."""
+    quantities = _item_quantities(above, hsn)
+    codes = [ln.hsn for ln in lines]
+    if quantities is None or None in codes or len(set(codes)) != len(codes) or set(codes) != set(quantities):
+        return lines
+    return [replace(ln, quantity=format(quantities[ln.hsn], "f"), unclear=ln.unclear - {"quantity"}) for ln in lines]
 
 
 def _parent(cell: Cell, cols: dict[str, Cell]) -> str | None:
@@ -333,9 +414,11 @@ def _line(page: int, data: Row, cols: dict[str, Cell], hsn: re.Pattern) -> Extra
     for name in ("igst", "cgst", "sgst", "cess"):
         text = " ".join(got.get(name, [])).strip()
         values[name] = money(text) if text and text != "-" else None  # a blank or dash column is "not charged"
-    for name in ("hsn", "quantity", "unit", "taxable_value", "gst_rate"):
+    for name in ("hsn", "quantity", "taxable_value", "gst_rate"):
         if values[name] is None:
             unclear.add(name)
+    if unit is None and "unit" in cols:
+        unclear.add("unit")  # a unit column we could not read; a layout with no unit column prints none (not unclear)
     return ExtractedLine(page=page, unclear=frozenset(unclear), **values)
 
 

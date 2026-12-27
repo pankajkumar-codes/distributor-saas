@@ -5,7 +5,8 @@ could not be read is `pdf_unclear`, never guessed. It is registered for its own 
 the same document in the Excel and in a PDF are two runs that the cross-check (slice 3) compares, not one document
 that "changed".
 
-Verified false until the owner has run the local checker on his own PDFs (refdata `imports.profile.own_invoices_pdf_v1`).
+Verified from 28-Dec-2026 after the owner's real November 2026 invoice PDFs were read (#852; refdata
+`imports.profile.own_invoices_pdf_v1`).
 """
 
 import dataclasses
@@ -31,10 +32,16 @@ class OwnPdfReader(OwnExcelReader):
             base, report_type=self.report_type, version="1",
             fields=tuple(c.spec for c in COLUMNS) + (FieldSpec("pdf_unclear", (UNCLEAR_HEADER,), required=False),),
             dedup_key=DEDUP,
-            verified=False,  # not inherited from the Excel template: no real PDFs have been checked yet (#533)
+            verified=True,  # checked on the owner's 14 real November 2026 invoice PDFs (#852); false until then (#533)
             notes="Own sales invoices read from PDF (R1-M6); one row per invoice line.")
 
     def classify(self, row, context=None):
-        if (row.normalized or {}).get("pdf_unclear"):
+        n = row.normalized or {}
+        if n.get("pdf_unclear"):
             return StagedRowStatus.held, "pdf_unclear"
+        if not n.get("unit"):
+            # The invoice prints no unit (a unit column it could not read is unclear, above). The line is used, and the
+            # unit the business chose for its own invoices fills it when the return is built; until one is chosen, check
+            # C-18 asks for it there (#852), as for the marketplaces' reports, which have no unit either (D-127 F2).
+            row = dataclasses.replace(row, normalized={**n, "unit": "NA"})
         return super().classify(row, context)
