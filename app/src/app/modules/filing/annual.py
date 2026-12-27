@@ -22,7 +22,8 @@ called optional: the base wording of the optional-table notes is not on file (OQ
 
 The table mapping is PROVISIONAL (CLAUDE.md rule 12). The GST CA expert agreed it
 (team/program-lead/ca-gstr9-mapping-answer-v1.md, issue #706) but the GSTR-9 form text is not on file, so `MAPPING_STATUS` stays
-"provisional" until the form text or a human CA confirms it. Money is Decimal, added without re-rounding.
+"provisional" until the form text is on file (the Form GSTR-9 instructions); the screen and the Excel say to check each
+figure against the portal's auto-filled value (GSTR-9 FAQ Q18-Q21, #858). Money is Decimal, added without re-rounding.
 """
 
 import uuid

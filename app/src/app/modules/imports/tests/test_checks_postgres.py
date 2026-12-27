@@ -39,20 +39,19 @@ def codes(fs):
     return sorted({f.code for f in fs})
 
 
-def test_a_clean_invoice_has_only_the_standing_unconfirmed_values_finding_and_the_documents_issued_gate(shop):  # noqa: F811
+def test_a_clean_invoice_has_only_the_documents_issued_gate(shop):  # noqa: F811
     fs = findings(shop, [line("INV-1")])
-    assert codes(fs) == ["C-08", "C-16"]  # C-08: Table 13 is not confirmed yet (it is confirmed by the person, not read from the file)
-    c16 = next(f for f in fs if f.code == "C-16")
-    assert c16.level == "warn" and c16.needs_ca_check
-    assert "the format of an HSN code" in c16.message and "invoice.number" not in c16.message
-    assert "the rules for invoice numbers" not in c16.message  # confirmed by the GST CA expert (CA-7, #457)
+    # C-08: Table 13 is not confirmed yet (it is confirmed by the person, not read from the file). No C-16: every rule
+    # value the build rests on is confirmed, hsn.pattern last (#858).
+    assert codes(fs) == ["C-08"]
+    assert not any(f.needs_ca_check for f in fs)
 
 
 def test_a_tax_that_is_not_taxable_times_rate_is_shown_with_the_difference_never_blocked(shop):  # noqa: F811
     fs = findings(shop, [line("INV-1", cgst="10", sgst="10", total="220")])
     arithmetic = [f for f in fs if f.code == "A-01"]
     assert len(arithmetic) == 1 and "difference -16" in arithmetic[0].message
-    assert arithmetic[0].level == "warn" and arithmetic[0].needs_ca_check
+    assert arithmetic[0].level == "warn" and not arithmetic[0].needs_ca_check
     assert arithmetic[0].source_refs and arithmetic[0].source_refs[0].startswith("a.xlsx row ")
 
 
@@ -80,7 +79,7 @@ def test_a_b2cs_row_that_nets_negative_is_reported_unless_refdata_allows_it(shop
                  sgst="13.5", total="177")]
     fs = findings(shop, rows)
     c12 = [f for f in fs if f.code == "C-12"]
-    assert len(c12) == 1 and c12[0].level == "block" and c12[0].needs_ca_check
+    assert len(c12) == 1 and c12[0].level == "block" and not c12[0].needs_ca_check
 
 
 def test_checks_change_nothing_and_give_the_same_findings_twice(shop):  # noqa: F811

@@ -556,3 +556,8 @@ For each answer, update `docs/DECISIONS.md` with the decision, rationale, trade-
 
 ## Prices after the free launch (2026-12-26, #818, D-191)
 - **OQ-PRICE-1 (Pankaj, before paid plans, #818):** when the free launch ends, and the price of GST returns, invoices, and both. The figures in `filing/plans.py` are from before this decision. Before the switch `FREE_FOR_NOW` is turned off: set the new prices, and email every customer at least 30 days ahead, as the front page and the terms promise.
+
+## Points the GST rules on file do not settle (2026-12-27, #858, D-200)
+- **OQ-RULES-1 (Pankaj, a download): IGST Act 2017.** Place of supply for a Bill To / Ship To row (s.10(1)(a) delivered address, s.10(1)(b) third person on the buyer's instruction) and for goods the buyer collects. The Act is not in GST Docs.zip, so the screens cite no section and choose no state for the seller; a suggested answer (Ship To) waits for the Act and Pankaj's approval (D-201 card).
+- **OQ-RULES-2 (Pankaj, a download): GSTR-1 Offline Tool guide or JSON schema.** Whether a negative B2CS row is accepted; until then C-12 keeps it held and points to Table 10.
+- **OQ-RULES-3: wording left as it is.** The 6% rate warning (OQ-NT-4), Table 13 marketplace series, filing-frequency and e-invoice hints in Settings and onboarding, the GSTR-2B page, and the published terms line that mentions "Needs a CA check" (a terms change needs a new terms version) are not settled by the file and are left for a later change.

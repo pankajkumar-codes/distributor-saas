@@ -199,7 +199,7 @@
   source_title: "14/2025-Central Tax (Rate), in force 22-09-2025: CGST 6% (12%) on the same bricks and tiles, with no no-ITC option; no rescission of 02/2022 on file (GST CA expert, JUDGEMENT)"
   last_checked: 2026-12-14
   status: provisional
-  note: "A warning only, on lines at gst.rate_warn.rate; 6 stays on gst.allowed_rates until a human CA answers OQ-NT-4."
+  note: "A warning only, on lines at gst.rate_warn.rate; 6 stays on gst.allowed_rates while no notification on file rescinds 02/2022-CT(Rate) (OQ-NT-4)."
 
 - key: gst.rate_warn.rate
   value: "6"

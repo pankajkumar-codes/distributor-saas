@@ -11,7 +11,7 @@
   source_title: "Tax computation §5 (rate changed between order, invoice and payment dates; CGST s.14): warn when the rate changed in the 30 days before the invoice date"
   last_checked: 2026-10-27
   status: provisional
-  note: "Marked [CA] in the GST expert's document: the CA confirms the window."
+  note: "A product warning only (#858): the law on a rate change is CGST s.14 (time of supply); the 30-day window is Kartaa's choice of when to remind, not a statutory period."
 
 - key: catalog.rate_valid_from_max_days_ahead
   value: "366"

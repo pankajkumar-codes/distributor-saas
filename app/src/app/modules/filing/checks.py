@@ -4,7 +4,8 @@ is what the export (R1-M8) will act on. Messages name the row (its file and row 
 carry a GSTIN or an amount beyond the figures the person is asked to compare.
 
 What is not decided here: no tolerance is chosen for a tax difference (any difference is shown), and no rule about
-where a note goes. Anything a CA has not answered carries `needs_ca_check`.
+where a note goes. `needs_ca_check` is kept on the API for old screens and is always false since #858: every finding here
+rests on a rule or a data fact (team/program-lead/ca-filing-points-settled-v1.md).
 """
 
 import hashlib
@@ -15,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy.orm import Session
 
-from app.modules.business.interface import check_gstin, fy_of, gstin_state, hsn_band_missing, hsn_min_digits
+from app.modules.business.interface import check_gstin, fy_of, gstin_state, hsn_min_digits
 from platform_common.money import PAISE
 
 from app.modules.refdata import RefdataMissing, provenance_on, state_name, uqc_codes, value_on
@@ -24,7 +25,7 @@ from . import table13
 from .build import ReturnBuild
 from .gstr1 import SupplyLine
 
-# Refdata values a build rests on; C-16 names the ones no CA has confirmed.
+# Refdata values a build rests on; C-16 names any still marked provisional.
 RELIED_ON = (
     "gstr1.b2cl_threshold",
     "hsn.pattern",
@@ -59,8 +60,8 @@ def _line_fp(code: str, ln: SupplyLine) -> str:
     )  # fmt: skip
 
 
-def _per_line(code, level, lines, message, *, ca=False) -> list[Finding]:
-    return [Finding(code, level, message(ln), (ln.source_ref,), _line_fp(code, ln), ca) for ln in lines]
+def _per_line(code, level, lines, message) -> list[Finding]:
+    return [Finding(code, level, message(ln), (ln.source_ref,), _line_fp(code, ln)) for ln in lines]
 
 
 def _unit(ln: SupplyLine) -> str:
@@ -88,7 +89,7 @@ def c03_document_number(tx: Session, b: ReturnBuild) -> list[Finding]:
            and not (ln.source_kind == "marketplace_row" and ln.supply_class == "B2CS")}
     return _per_line("C-03", "block", bad.values(),
                      lambda ln: f"{_unit(ln)} ({ln.source_ref}): the number is longer than {longest} characters or "
-                                "uses characters the invoice rule does not allow.", ca=True)
+                                "uses characters the invoice rule does not allow.")
 
 
 def c04_duplicate_number(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -127,11 +128,10 @@ def c18_unit_not_listed(tx: Session, b: ReturnBuild) -> list[Finding]:
 def c10_hsn_digits(tx: Session, b: ReturnBuild) -> list[Finding]:
     months = {(ln.doc_date.year, ln.doc_date.month): ln.doc_date for ln in b.lines}
     digits = {m: hsn_min_digits(tx, d) for m, d in months.items()}
-    band = any(hsn_band_missing(tx, d) is not None for d in months.values())  # one answer for the whole build
     short = [ln for ln in b.lines if (ln.hsn or "").strip() and len(ln.hsn) < digits[(ln.doc_date.year, ln.doc_date.month)]]
     return _per_line("C-10", "block", short,
                      lambda ln: f"{_unit(ln)} ({ln.source_ref}): the HSN has fewer than "
-                                f"{digits[(ln.doc_date.year, ln.doc_date.month)]} digits.", ca=band)
+                                f"{digits[(ln.doc_date.year, ln.doc_date.month)]} digits.")
 
 
 _C21_FIX = ("The marketplace's report does not give it. Enter Amazon's or Flipkart's GSTIN for your state in Settings,"
@@ -145,13 +145,13 @@ def c21_marketplace_operator(tx: Session, b: ReturnBuild) -> list[Finding]:
     small = [
         Finding("C-21", "block", f"The marketplace sales for place of supply {r.pos_state_code} at {r.rate}% have no "
                 f"e-commerce operator GSTIN, which the portal needs for Table 7 type E. {_C21_FIX}", r.source_refs,
-                _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs), True)
+                _fp("C-21", r.pos_state_code, str(r.rate), *r.source_refs))
         for r in b.sections.b2cs if r.marketplace and not r.operator_gstin
     ]
     invoices = [
         Finding("C-21", "block", f"The marketplace invoice {r.invoice_number} has no e-commerce operator GSTIN, which the"
                 f" portal needs for a sale made through a marketplace. {_C21_FIX}", r.source_refs,
-                _fp("C-21", r.invoice_number, str(r.rate), *r.source_refs), True)
+                _fp("C-21", r.invoice_number, str(r.rate), *r.source_refs))
         for r in (*b.sections.b2b, *b.sections.b2cl) if r.marketplace and not r.operator_gstin
     ]
     return small + invoices
@@ -163,8 +163,10 @@ def c12_negative_b2cs(tx: Session, b: ReturnBuild) -> list[Finding]:
     heads = ("taxable_value", "igst", "cgst", "sgst", "cess")
     return [
         Finding("C-12", "block", f"The B2CS row for place of supply {r.pos_state_code} at {r.rate}% is negative after "
-                "credit notes. The offline tool may not accept it; check with your CA.", r.source_refs,
-                _fp("C-12", r.pos_state_code, str(r.rate), *r.source_refs), True)
+                "credit notes. It stays held: GSTR-1 reports sales to consumers net of notes, and a negative row may not be "
+                "accepted. Reduce the original month's B2CS row with Table 10 (amendment of B2C Others) instead, or "
+                "try the row on the portal.", r.source_refs,
+                _fp("C-12", r.pos_state_code, str(r.rate), *r.source_refs))
         for r in b.sections.b2cs if any(getattr(r.amounts, h) < 0 for h in heads)
     ]
 
@@ -192,8 +194,8 @@ def c16_provisional_values(tx: Session, b: ReturnBuild) -> list[Finding]:
     if not unconfirmed:
         return []
     plain = list(dict.fromkeys(_RELIED_ON_PLAIN[k] for k in unconfirmed))
-    return [Finding("C-16", "warn", "A CA has not confirmed these rules yet: " + ", ".join(plain) + ".", (),
-                    _fp("C-16", *unconfirmed), True)]
+    return [Finding("C-16", "warn", "These rules are still marked provisional in Kartaa: " + ", ".join(plain) + ".", (),
+                    _fp("C-16", *unconfirmed))]
 
 
 # -- Checks added with the offline tool in mind (LLD-5 §6: C-13, C-17) ----------------------------------------
@@ -201,13 +203,13 @@ def c16_provisional_values(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 def c13_line_items(tx: Session, b: ReturnBuild) -> list[Finding]:
     """More data rows than one file may hold: the export is split into several files (§7), and the person is told to
-    watch the tool's own size message. The limit is a provisional refdata value, so the finding is marked for the CA."""
+    watch the tool's own size message."""
     limit = int(value_on(tx, "gstr1.offline_tool.max_lines", b.instance.period_end))
     if b.line_items <= limit:
         return []
     return [Finding("C-13", "warn", f"This return has {b.line_items} rows and one file holds at most {limit}, so the "
                     "export will be made as several files. Upload them one after the other, and check the tool's message "
-                    "about the 5 MB file size limit.", (), _fp("C-13", str(b.line_items), str(limit)), True)]
+                    "about the 5 MB file size limit.", (), _fp("C-13", str(b.line_items), str(limit)))]
 
 
 def _tool_tax(taxable: Decimal, rate: Decimal, parts: int) -> Decimal:
@@ -252,7 +254,7 @@ def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
                           "invoice. The difference is more than a paisa, so check the invoice too.")
             out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
-                                   *r.source_refs), True))
+                                   *r.source_refs)))
     return out
 
 
@@ -317,8 +319,8 @@ def c11_iff_cap(tx: Session, b: ReturnBuild) -> list[Finding]:
     refs = tuple(sorted({ref for r in (*b.sections.b2b, *debit) for ref in r.source_refs}))
     what = "business-to-business invoices" + (f" and debit notes ({notes} of it)" if notes else "")
     return [Finding("C-11", "warn", f"The {what} in this IFF come to {taxable} and the limit for one IFF month is {cap}. "
-                    "The GST portal will refuse this IFF. Move some invoices to the quarterly return, and check with your"
-                    " CA.", refs, _fp("C-11", str(taxable), str(cap), *refs), True)]
+                    "The GST portal will refuse this IFF. Move some invoices to the quarterly return.", refs,
+                    _fp("C-11", str(taxable), str(cap), *refs))]
 
 
 def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -343,7 +345,7 @@ def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tax on a line against taxable value x rate. Every difference is reported and nothing blocks. A difference
     of `tolerance` (a paisa) or less per line is an info finding, because a product-issued invoice that rounds each
     tax head to the paisa (CGST and SGST each half of the rate, 499.00 at 5% gives 12.48 and 12.48 against 12.475)
-    lands there, and it needs no acceptance to export; a larger one stays a warning for the CA (D-124, #529)."""
+    lands there, and it needs no acceptance to export; a larger one stays a warning to check the invoice (D-124, #529)."""
     out = []
     for ln in b.lines:
         expected, tax = ln.taxable_value * ln.rate / Decimal(100), ln.igst + ln.cgst + ln.sgst
@@ -353,7 +355,7 @@ def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
                     else " Check the invoice.")
             out += _per_line("A-01", "info" if soft else "warn", [ln],
                              lambda ln: f"{_unit(ln)} ({ln.source_ref}): tax is {tax} but taxable value x rate gives "
-                                        f"{expected} (difference {tax - expected})." + tail, ca=not soft)
+                                        f"{expected} (difference {tax - expected})." + tail)
     return out
 
 
@@ -364,15 +366,14 @@ def a2_heads_vs_place_of_supply(tx: Session, b: ReturnBuild) -> list[Finding]:
         if (intra and ln.igst) or (not intra and (ln.cgst or ln.sgst)):
             out += _per_line("A-02", "warn", [ln],
                              lambda ln: f"{_unit(ln)} ({ln.source_ref}): the tax heads do not fit the place of "
-                                        "supply (IGST for a supply within the seller's state, or CGST/SGST outside it).",
-                             ca=True)
+                                        "supply (IGST for a supply within the seller's state, or CGST/SGST outside it).")
     return out
 
 
 def a3_cgst_sgst_differ(tx: Session, b: ReturnBuild) -> list[Finding]:
     bad = [ln for ln in b.lines if ln.cgst != ln.sgst]
     return _per_line("A-03", "warn", bad,
-                     lambda ln: f"{_unit(ln)} ({ln.source_ref}): CGST is {ln.cgst} but SGST is {ln.sgst}.", ca=True)
+                     lambda ln: f"{_unit(ln)} ({ln.source_ref}): CGST is {ln.cgst} but SGST is {ln.sgst}.")
 
 
 def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -385,7 +386,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
             refs = tuple(sorted(ln.source_ref for ln in by_fy.values()))
             out.append(Finding("A-04", "info", f"The {kind.replace('_', ' ')} number {number} is used in more than "
                                f"one financial year ({', '.join(sorted(by_fy))}). Numbers restart each year, so this "
-                               "is fine if the years differ.", refs, _fp("A-04", kind, number, *sorted(by_fy)), True))
+                               "is fine if the years differ.", refs, _fp("A-04", kind, number, *sorted(by_fy))))
     return out
 
 

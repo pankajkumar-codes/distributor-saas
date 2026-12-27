@@ -321,7 +321,7 @@ def test_the_worksheet_downloads_as_an_excel_file_of_the_same_figures(year, tmp_
         ws = load_workbook(BytesIO(files[0].read_bytes())).active
         cells = {c.value: c for row in ws.iter_rows() for c in row if isinstance(c.value, str)}
         assert any(v.startswith("Annual return (GSTR-9) worksheet") for v in cells)
-        assert any("not been confirmed by a CA" in v for v in cells)
+        assert any("Check each figure against the portal's auto-filled value" in v for v in cells)
         assert "Not counted: Apr 2026 is not in Kartaa." in cells
         b2b = next(c for v, c in cells.items() if v.startswith("4B "))
         assert [ws.cell(row=b2b.row, column=n).value for n in (2, 4, 5)] == [2000, 180, 180]
