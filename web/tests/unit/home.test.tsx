@@ -379,6 +379,23 @@ describe("next step and timeline (pure)", () => {
   });
 });
 
+describe("Home timeline labels that would overlap (#855)", () => {
+  it("lifts the label of a return due today clear of Today, and leaves markers far apart alone", () => {
+    const t = timeline("2026-12-20", [
+      { form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true },
+      { form: "GSTR3B", due_date: "2026-12-20", due_date_confirmed: true },
+    ]);
+    expect(t.onTrack.map((m) => [m.key, m.lifted])).toEqual([["today", false], ["GSTR1", false], ["GSTR3B", true]]);
+  });
+
+  it("lifts the second of two markers a day apart and nothing when none are close", () => {
+    expect(timeline("2026-12-10", [{ form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true }]).onTrack.map((m) => m.lifted))
+      .toEqual([false, true]);
+    expect(timeline("2026-12-02", [{ form: "GSTR1", due_date: "2026-12-11", due_date_confirmed: true }]).onTrack.map((m) => m.lifted))
+      .toEqual([false, false]);
+  });
+});
+
 describe("Home timeline and figures (#737)", () => {
   it("runs the track on to next month when no due date falls in this one", () => {
     const t = timeline("2026-12-15", [

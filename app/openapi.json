@@ -24385,7 +24385,7 @@
     },
     "/api/v1/b/{business_id}/marketplace-settings/default-unit/{marketplace}": {
       "put": {
-        "description": "The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on\nthe portal's list; no unit is preselected or guessed. Saved as a new version only when it changes.",
+        "description": "The unit (UQC) to use for a marketplace's lines when no product gives one, or for the seller's own invoices read\nfrom a PDF that prints no unit (`own_invoices`, #852) (owner and admin). The code must be on\nthe portal's list; no unit is preselected or guessed. Saved as a new version only when it changes.",
         "operationId": "put_default_unit_api_v1_b__business_id__marketplace_settings_default_unit__marketplace__put",
         "parameters": [
           {
@@ -24396,7 +24396,8 @@
               "enum": [
                 "amazon",
                 "flipkart",
-                "meesho"
+                "meesho",
+                "own_invoices"
               ],
               "title": "Marketplace",
               "type": "string"

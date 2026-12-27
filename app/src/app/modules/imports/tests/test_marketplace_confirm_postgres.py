@@ -130,6 +130,27 @@ def test_cash_back_is_set_aside_and_i_paid_for_this_cash_back_still_brings_a_row
     assert after["included"] == 1 and after["left_out"]["set_aside"] == 1  # the seller's row is in, the other is out
 
 
+def test_a_cash_back_sheet_is_confirmed_with_no_documents_even_when_empty_and_never_waits_on_a_ca(shop):  # noqa: F811
+    """#854: the real flags only (no switch_on). An empty Cash Back sheet, and one whose rows are set aside, confirm and
+    write no document; the treatment is not 'waiting on your CA'."""
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 28))
+    monthly(shop)
+    for notes in ([], [fxf.note("CN-1", gstin=GSTIN)]):
+        upload(shop, "flipkart", f"fk{len(notes)}.xlsx", fxf.workbook([fxf.sale(f"S{len(notes)}", gstin=GSTIN, hsn=FULL)], notes),
+               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        run_jobs(shop)
+    runs = q(pg, "select id from imports.import_runs where profile_id = 'flipkart/cashback@1' order by id")
+    assert len(runs) == 2
+    for (run_id,) in runs:
+        out = check(shop, str(run_id))
+        assert "treatment_unconfirmed" not in [b["code"] for b in out["blockers"]], out
+        assert out["can_confirm"] and out["included"] == 0, out
+        assert confirm(shop, str(run_id)).status_code == 200
+    assert q(pg, "select count(*) from imports.documents d join imports.import_runs r on r.id = d.first_run_id"
+                 " where r.profile_id = 'flipkart/cashback@1'")[0][0] == 0
+
+
 def test_the_documents_column_for_the_operator_is_additive_and_empty_for_own_invoices(shop):  # noqa: F811
     pg, _, _ = shop
     (col,) = q(pg, "select is_nullable, data_type from information_schema.columns"

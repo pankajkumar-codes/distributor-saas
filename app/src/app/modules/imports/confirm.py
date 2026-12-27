@@ -125,9 +125,16 @@ def _auto_set_aside(uow: UnitOfWork, rows: list[_Row], today: date) -> list[_Row
             for r in rows]
 
 
+def _in_force(uow: UnitOfWork, key: str, today: date) -> bool:
+    """A profile's refdata row exists and its first row has started by `today`. A key whose first row starts later (the
+    own-invoice PDF's rows of #852) is not yet set, rather than an error on an earlier day."""
+    first = first_valid_from(uow.tx, key)
+    return first is not None and first <= today
+
+
 def _period_fields(uow: UnitOfWork, reader, today: date) -> tuple[str, ...] | None:
     key = f"imports.profile.{reader.id}.period_field"
-    if first_valid_from(uow.tx, key) is None:
+    if not _in_force(uow, key, today):
         return None
     return tuple(f.strip() for f in str(value_on(uow.tx, key, today)).split(",") if f.strip())
 
@@ -216,14 +223,14 @@ def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
     if reader is None or not getattr(reader, "maps_documents", False):
         return False
     key = f"imports.profile.{reader.id}.treatment_confirmed"
-    return first_valid_from(uow.tx, key) is not None and bool(value_on(uow.tx, key, today))
+    return _in_force(uow, key, today) and bool(value_on(uow.tx, key, today))
 
 
 def _open_ca_items(uow: UnitOfWork, reader, today: date) -> tuple[str, ...]:
     if reader is None:
         return ()
     key = f"imports.profile.{reader.id}.open_ca_items"
-    if first_valid_from(uow.tx, key) is None:
+    if not _in_force(uow, key, today):
         return ()
     # A refdata row cannot be empty, so "none" is how a profile with no open items says so.
     return tuple(i.strip() for i in str(value_on(uow.tx, key, today)).split(",") if i.strip() and i.strip() != "none")
@@ -245,6 +252,8 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
               r.fix_value if r.resolution == "fixed" and r.fix_field == "hsn" else None,
               r.fix_value if r.resolution == "fixed" and r.fix_field == "state" else None)
              for r in rows if _included(r)]
+    if reader.id == "flipkart_cashback_v1":
+        return [], []  # never a document (#854): see FlipkartCashbackReader.maps_documents
     states = _states(uow, today)
     if reader.section == "meesho":
         return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)

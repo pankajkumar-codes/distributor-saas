@@ -140,11 +140,11 @@ function Timeline({ today, rows, period, frequency, figures, figuresPeriod }: { 
           </span>
         )}
       </div>
-      <div className="tl-track" aria-hidden="true">
+      <div className={`tl-track${t.onTrack.some((k) => k.lifted) ? " lifted" : ""}`} aria-hidden="true">
         <div className="tl-line" />
         <div className="tl-fill" style={{ width: pct(t.todayAt) }} />
         {t.onTrack.map((k) => (
-          <div key={k.key} className={`tl-m ${k.due ? "due" : "today"}`} style={{ left: pct(k.at) }}>
+          <div key={k.key} className={`tl-m ${k.due ? "due" : "today"}${k.lifted ? " up" : ""}`} style={{ left: pct(k.at) }}>
             {/* The track shows the form only; the list under it (phone) keeps the period of an older return (#530, #737). */}
             <span className="lab">{k.label.replace(/ \(.*\)$/, "")}</span>
             <span className="d" />

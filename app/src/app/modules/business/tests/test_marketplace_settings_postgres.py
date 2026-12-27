@@ -87,7 +87,7 @@ def put_unit(pg, bid, marketplace, value, sub="alice"):
 
 def test_a_default_unit_is_chosen_from_the_portal_list_once_per_marketplace(biz):  # noqa: F811
     pg, bid = biz
-    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": None}
+    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": None, "own_invoices": None}
     assert put_unit(pg, bid, "meesho", "ZZZ").status_code == 422
     assert put_unit(pg, bid, "meesho", "").status_code == 422
     assert put_unit(pg, bid, "nobody", "PCS").status_code in (404, 422)
@@ -95,10 +95,17 @@ def test_a_default_unit_is_chosen_from_the_portal_list_once_per_marketplace(biz)
     assert put_unit(pg, bid, "meesho", "PCS").status_code == 200
     assert scalar(pg.owner, "select count(*) from business.marketplace_settings where setting = 'default_unit'") == 1
     assert put_unit(pg, bid, "meesho", "NOS").status_code == 200  # a change is a new version
-    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": "NOS"}
+    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": "NOS", "own_invoices": None}
     assert "business.marketplace_default_unit_set" in actions(pg, bid)
     add_member(pg, bid, "bill", "billing")
     assert put_unit(pg, bid, "meesho", "PCS", sub="bill").status_code in (403, 404)
+
+
+def test_own_invoices_have_their_own_default_unit_for_pdfs_that_print_none(biz):  # noqa: F811  # #852
+    pg, bid = biz
+    assert put_unit(pg, bid, "own_invoices", "ZZZ").status_code == 422
+    assert put_unit(pg, bid, "own_invoices", "nos").json() == {"marketplace": "own_invoices", "value": "NOS"}
+    assert get(pg, bid).json()["default_units"] == {"amazon": None, "flipkart": None, "meesho": None, "own_invoices": "NOS"}
 
 
 def put_amazon(pg, bid, value, sub="alice"):

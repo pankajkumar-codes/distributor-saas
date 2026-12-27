@@ -9,11 +9,14 @@ import { SelectField } from "../../kit/SelectField";
 
 type SettingsOut = components["schemas"]["MarketplaceSettingsOut"];
 type UnitOut = components["schemas"]["UnitOut"];
-const MARKETPLACES = [
-  { value: "amazon", label: "Amazon" },
-  { value: "flipkart", label: "Flipkart" },
-  { value: "meesho", label: "Meesho" },
+const SOURCES = [
+  { value: "amazon", label: "Unit for Amazon sales" },
+  { value: "flipkart", label: "Unit for Flipkart sales" },
+  { value: "meesho", label: "Unit for Meesho sales" },
+  // Your own invoices uploaded as PDFs often print no unit (#852); this fills those lines only.
+  { value: "own_invoices", label: "Unit for your own invoices (when the PDF shows none)" },
 ] as const;
+type Source = (typeof SOURCES)[number]["value"];
 
 /**
  * The unit for each marketplace's sales (D-127, F2). The marketplaces' reports have no unit and the GST return needs
@@ -32,7 +35,7 @@ export function MarketplaceUnitsSection({ businessId, canEdit }: { businessId: s
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/units", { params: { path: { business_id: businessId } } })),
   });
   const [savedFor, setSavedFor] = useState<string | null>(null);
-  const save = useMutation<unknown, ApiError, { marketplace: "amazon" | "flipkart" | "meesho"; value: string }>({
+  const save = useMutation<unknown, ApiError, { marketplace: Source; value: string }>({
     mutationFn: ({ marketplace, value }) =>
       call(() =>
         api.PUT("/api/v1/b/{business_id}/marketplace-settings/default-unit/{marketplace}", {
@@ -50,19 +53,20 @@ export function MarketplaceUnitsSection({ businessId, canEdit }: { businessId: s
   return (
     <section className="panel" aria-labelledby="marketplace-units">
       <div className="panel-h">
-        <h2 id="marketplace-units">Unit for marketplace sales</h2>
+        <h2 id="marketplace-units">Unit for sales without one</h2>
       </div>
       <div className="pad">
         <p className="lead">
-          The marketplaces' reports don't say the unit, and your GST return needs one from the GST portal's list. Until it is chosen, the
-          return cannot be prepared. A product you have set up with the same SKU or name uses its own unit instead.
+          The marketplaces' reports, and some of your own invoice PDFs, don't say the unit, and your GST return needs one from the GST
+          portal's list. Until it is chosen, the return cannot be prepared. A product you have set up with the same SKU or name uses its
+          own unit instead.
         </p>
         {(saved.isError || units.isError) && <Banner tone="error">We couldn't load this. {errorText((saved.error ?? units.error) as ApiError)}</Banner>}
         {saved.data &&
-          MARKETPLACES.map((m) => (
+          SOURCES.map((m) => (
             <SelectField
               key={m.value}
-              label={`Unit for ${m.label} sales`}
+              label={m.label}
               value={saved.data.default_units[m.value] ?? ""}
               placeholder={units.isPending ? "Loading units…" : "Choose a unit…"}
               options={(units.data ?? []).map((u) => ({ value: u.code, label: `${u.name} (${u.code})` }))}

@@ -19,6 +19,7 @@ from platform_common.uow import UnitOfWork
 
 from . import staging
 from .pdf import Limits, PdfRefused, to_table
+from .pdf.derive import derive
 from .pdf.sandbox import read_sandboxed
 from .models import ImportRun, StagedRowStatus
 from .parsing import FileRejected, open_zip, parse, read_table, sheet_names
@@ -73,7 +74,8 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
         raise Refused(PDF_REJECTS.get(refused.code, "read_failed")) from None
     if result.unreadable_pages or not result.invoices:
         raise Refused("no_text_layer")
-    table = to_table(result.invoices, filename=file_name, pdf=content)
+    invoices = tuple(derive(inv) for inv in result.invoices)  # a per-half rate and an unprinted intra-state place (#852)
+    table = to_table(invoices, filename=file_name, pdf=content)
     return stage_tables(uow, upload_id=upload_id, readers=readers_for("own_invoices_pdf"), tables=[table],
                         today=today)
 
