@@ -411,7 +411,7 @@ def _data_column(cell: Cell, cols: dict[str, Cell]) -> str | None:
 def cells_x0(data: Row, got: dict[str, list[str]]) -> float:  # float-ok: page geometry
     """Where the first description cell of a line starts."""
     first = got["description"][0]
-    return next((c.x0 for c in data if c.text == first), 0.0)
+    return next((c.x0 for c in data if c.text == first), 0.0)  # float-ok: page geometry in points
 
 
 def _without_serial(text: str, x0: float, serial: Cell) -> str:  # float-ok: x0 is page geometry
