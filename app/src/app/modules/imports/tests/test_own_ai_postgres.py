@@ -199,8 +199,11 @@ def test_a_long_scan_is_not_sent(ai):
     shop_, fake = ai
     switch(shop_[0], "imports.purchase.ai_max_pages", "1")
     two = pdf([invoice_page("A-1", seller=OWN), invoice_page("A-2", seller=OWN)])
-    _, (d,) = read(shop_, "two.pdf", two, "application/pdf")
-    assert fake.calls == [] and d["skip_reason"] == "too_many_pages"
+    _, drafts = read(shop_, "two.pdf", two, "application/pdf")
+    assert fake.calls == []
+    # #867: the AI is not asked, but a PDF with a text layer is still filled from its text, one draft per invoice.
+    assert [(d["reader"], d["doc_number"], d["skip_reason"]) for d in drafts] == [
+        ("pdf_text_v1", "A-1", None), ("pdf_text_v1", "A-2", None)]
 
 
 def test_another_sellers_gstin_on_the_invoice_is_refused(ai):
@@ -410,3 +413,15 @@ def test_the_same_file_twice_is_rejected(ai):
     read(shop_)
     f, _ = read(shop_)
     assert (f["status"], f["reject_reason"]) == ("rejected", "already_uploaded") and len(fake.calls) == 1
+
+
+def test_a_pdf_ai_did_not_read_is_filled_from_its_text_and_only_the_blank_needs_typing(ai):
+    # #867: a text PDF with one value it does not print (here the quantity) is typed in on this card, not retyped.
+    shop_, _ = ai
+    bill_reader.set_bill_reader(FakeReader(error="pdf_paid_reader_failed"))
+    page = invoice_page("OWN-3", seller=OWN, lines=(("6109", "", "PCS", "200.00", "18", "18.00", "18.00", ""),))
+    f, (d,) = read(shop_, "own.pdf", pdf([page]), "application/pdf")
+    assert (f["status"], d["reader"], d["skip_reason"], d["doc_number"]) == ("read", "pdf_text_v1", None, "OWN-3")
+    (line,) = d["lines"]
+    assert (line["hsn"], line["taxable_value"], line["quantity"]) == ("6109", "200.00", None)
+    assert "quantity" in line["unclear"]
