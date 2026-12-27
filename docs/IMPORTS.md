@@ -499,7 +499,11 @@ made-up sales invoice.
   issued it, the buyer its customer). The reply is checked field by field by `pdf/bedrock_reader._validate`; a field that
   does not fit is blank and named in `unclear`. One insert-only draft per invoice found (`imports.own_ai_drafts`, values
   as read, lines as a JSON array of text). Not read (switch off, HEIC, too many pages, a cap reached, a failure, nothing
-  found): one blank draft with `skip_reason` and a plain `skip_message`, to type in from the file.
+  found): a PDF with a text layer gets one draft per invoice filled from the sandbox's text read, after `pdf/derive`, with
+  reader `pdf_text_v1` and the business's own-invoice default unit on lines that print none (#867), so a value the PDF
+  does not print (a quantity) is typed in and nothing else is retyped. Any other file gets one blank draft with
+  `skip_reason` and a plain `skip_message`, to type in from the file. A `pdf_unclear` row held on the upload card points
+  here (refdata `imports.held.pdf_unclear.effect_note` from 2026-12-28).
 - **Spend caps** (Pankaj, 2026-12-14, decision card option A), reserved before the call and never given back, as #728:
   per business per month `imports.own_invoices.ai_reads_per_month` (300, separate from purchase bills, counted on
   `own_ai_files.ai_read_at`); per person per day and for the whole of Kartaa per day the purchase reader's own counters
