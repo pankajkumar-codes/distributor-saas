@@ -216,6 +216,8 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           <span className="chip chip-warn">Couldn't read: type it in</span>
                         ) : readByAi(d.reader) ? (
                           <span className="chip chip-warn">Read by AI: check it</span>
+                        ) : d.unclear.length > 0 || d.lines.length === 0 || d.lines.some((l) => l.unclear.length > 0) ? (
+                          <span className="chip chip-warn">Partly read: check it</span>
                         ) : (
                           <span className="chip chip-ok">Read</span>
                         )}

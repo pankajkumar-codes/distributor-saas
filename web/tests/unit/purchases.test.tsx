@@ -51,7 +51,8 @@ describe("purchase invoices", () => {
 
   it("lists what waits for a check and the files, once a type is chosen", async () => {
     server.reply(`${B}/purchase-files`, { status: 200, body: { files: [{ id: "f-9", file_name: "photo.jpg", size_bytes: 9, kind: "image", status: "rejected", reject_reason: "not_an_image", reject_message: "This file isn't a photo we can keep.", created_at: "2026-11-18T10:00:00Z", purpose: "resale" }], has_more: false } });
-    const two = { status: 200, body: { drafts: [draft(), draft({ id: "d-2", reader: "none", doc_number: null })], has_more: false } };
+    const partly = draft({ id: "d-3", doc_number: "SUP-3", unclear: ["doc_date"] });
+    const two = { status: 200, body: { drafts: [draft(), draft({ id: "d-2", reader: "none", doc_number: null }), partly], has_more: false } };
     server.reply(`${B}/purchase-drafts`, two, noDrafts);
     server.reply(`${B}/purchase-invoices`, {
       status: 200,
@@ -60,11 +61,14 @@ describe("purchase invoices", () => {
     open("/b/b-1/purchases");
     expect(await screen.findByRole("link", { name: "Invoice SUP-1" })).toHaveAttribute("href", "/b/b-1/purchases/d-1");
     expect(screen.getByRole("link", { name: /Invoice to type in/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: "Invoice SUP-1" }).closest("tr")!).getByText("Read")).toBeInTheDocument();
+    // #851: a reading with fields to check is not shown as simply "Read".
+    expect(within(screen.getByRole("link", { name: "Invoice SUP-3" }).closest("tr")!).getByText("Partly read: check it")).toBeInTheDocument();
     const file = screen.getByText("photo.jpg").closest("tr")!;
     expect(within(file).getByText("This file isn't a photo we can keep.")).toBeInTheDocument();
     const bill = (await screen.findByText("HB/2210")).closest("tr")!;
     expect(within(bill).getByText("₹4,482.00")).toBeInTheDocument();
-    expect(within(screen.getByRole("tab", { name: /Goods I'll sell/ })).getByText("2")).toBeInTheDocument();
+    expect(within(screen.getByRole("tab", { name: /Goods I'll sell/ })).getByText("3")).toBeInTheDocument();
     expect(query(`${B}/purchase-files`)).toEqual(["resale"]);
   });
 

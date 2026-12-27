@@ -11,12 +11,14 @@ calendar date that way is left blank. Two further layouts are read (slice 4c): a
 sub-headings (the amount column is used; a rate under IGST is the rate only when there is no GST % column, and a
 CGST or SGST rate is never doubled into one), and a row of labels over a row of values (joined into "label: value"
 only when every label has a value under it and the row holds nothing else).
+One exception to "no arithmetic" (#851): under an item table with no tax columns, a Tally bill's HSN summary gives each
+line its HSN's printed rate, and its tax only when the lines add up exactly to the printed summary (`_rates_from_summary`).
 """
 
 import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from .interface import ExtractedInvoice, ExtractedLine, PdfRefused
 from .layout import Cell, Row
@@ -338,8 +340,66 @@ def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedL
                 more = _wrapped_description(data, cols)
                 if more:
                     lines[-1] = replace(lines[-1], description=_description(f"{lines[-1].description} {more}"))
+        if "_amount_is_value" in cols:
+            lines = _rates_from_summary(lines, _hsn_summary(rows[start:], hsn))
         return lines, True
     return [], False
+
+
+PERCENT = re.compile(r"^(\d{1,2}(?:\.\d{1,2})?)\s*%$")
+PAISE = Decimal("0.01")
+
+
+def _hsn_summary(rows: list[Row], hsn: re.Pattern) -> dict[str, tuple[str, Decimal, list[Decimal], list[Decimal]]]:
+    """The HSN summary printed under a Tally item table (#851): per HSN, "igst" or "cgst_sgst", the taxable value, the
+    rates and the tax amounts, exactly as printed. Rows that do not have that shape are skipped; nothing is guessed."""
+    out: dict[str, tuple[str, Decimal, list[Decimal], list[Decimal]]] = {}
+    kind = None
+    for row in rows:
+        low = text_of(row).casefold()
+        if kind is None:
+            if ("hsn" in low or "sac" in low) and "taxable" in low:
+                kind = "igst" if "igst" in low else "cgst_sgst" if "cgst" in low else None
+            continue
+        code = row[0].text.strip()
+        if not hsn.fullmatch(code):
+            continue
+        rates = [Decimal(m.group(1)) for c in row[1:] if (m := PERCENT.match(c.text.strip()))]
+        amounts = [Decimal(v) for c in row[1:] if not PERCENT.match(c.text.strip()) and (v := money(c.text)) is not None]
+        need = 1 if kind == "igst" else 2
+        if len(rates) == need and len(amounts) >= need + 1 and code not in out:
+            out[code] = (kind, amounts[0], rates, amounts[1:need + 1])
+    return out
+
+
+def _rates_from_summary(lines: list[ExtractedLine], summary: dict) -> list[ExtractedLine]:
+    """A Tally bill prints tax per HSN under the items, not per line (#851). Each line takes its HSN's rate from that
+    summary: the IGST rate, or CGST plus SGST when the two printed rates are equal (the State and Central halves). The
+    line's tax is its taxable value times the half-rate (or the IGST rate), to the paise, and is kept only when the
+    lines of that HSN add up exactly to the printed taxable value and tax amounts; otherwise the amounts stay blank and
+    marked to check. Every number used is one printed on the bill."""
+    out = list(lines)
+    for code, (kind, taxable, rates, amounts) in summary.items():
+        if kind == "cgst_sgst" and rates[0] != rates[1]:
+            continue
+        rate = rates[0] if kind == "igst" else rates[0] + rates[1]
+        idx = [i for i, ln in enumerate(out) if ln.hsn == code]
+        valued = [i for i in idx if out[i].taxable_value is not None]
+        each = {i: (Decimal(out[i].taxable_value) * rates[0] / 100).quantize(PAISE, rounding=ROUND_HALF_UP)
+                for i in valued}
+        agrees = bool(valued) and sum(Decimal(out[i].taxable_value) for i in valued) == taxable \
+            and all(sum(each.values()) == a for a in amounts)
+        for i in idx:
+            ln = out[i]
+            fields: dict[str, str | None] = {"gst_rate": format(rate.normalize(), "f")}
+            unclear = set(ln.unclear) - {"gst_rate"}
+            if agrees and i in each:
+                tax = format(each[i], "f")
+                fields.update({"igst": tax} if kind == "igst" else {"cgst": tax, "sgst": tax})
+            elif ln.taxable_value is not None:
+                unclear |= {"igst"} if kind == "igst" else {"cgst", "sgst"}
+            out[i] = replace(ln, **fields, unclear=frozenset(unclear))
+    return out
 
 
 def _parent(cell: Cell, cols: dict[str, Cell]) -> str | None:

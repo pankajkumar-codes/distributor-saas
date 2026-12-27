@@ -47,13 +47,16 @@ def tally_page():
         (425, 552, "50.00"), (464, 552, "PCS"), (536, 552, "1,200.00"),
         (34, 540, "300ML @ 650"),
         (531, 528, "2,200.00"),
-        (250, 516, "CGST"), (536, 516, "128.00"),
-        (251, 504, "SGST"), (536, 504, "128.00"),
+        (250, 516, "CGST"), (536, 516, "120.00"),
+        (251, 504, "SGST"), (536, 504, "120.00"),
         (209, 492, "Round Off (+/-)"), (556, 492, "0.00"),
-        (258, 480, "Total"), (340, 480, "26 PCS"), (386, 480, "26 PCS"), (515, 480, "Rs. 2,456.00"),
+        (258, 480, "Total"), (340, 480, "26 PCS"), (386, 480, "26 PCS"), (515, 480, "Rs. 2,440.00"),
         (98, 450, "HSN/SAC"), (353, 450, "Taxable"), (411, 450, "CGST"), (466, 450, "SGST/UTGST"),
-        (97, 438, "330590"), (351, 438, "1,000.00"), (404, 438, "9%"), (421, 438, "90.00"),
-        (97, 426, "330510"), (351, 426, "1,200.00"), (392, 426, "2.50%"), (434, 426, "30.00"),
+        (357, 440, "Value"), (394, 440, "Rate"), (423, 440, "Amount"), (464, 440, "Rate"), (494, 440, "Amount"),
+        (97, 428, "330590"), (340, 428, "1,000.00"), (394, 428, "9%"), (425, 428, "90.00"), (464, 428, "9%"),
+        (495, 428, "90.00"), (537, 428, "180.00"),
+        (97, 416, "330510"), (340, 416, "1,200.00"), (390, 416, "2.50%"), (425, 416, "30.00"), (460, 416, "2.50%"),
+        (495, 416, "30.00"), (540, 416, "60.00"),
         (468, 400, "for DEMO HAIR SUPPLIES"),
         (20, 388, "Declaration"),
         (507, 376, "Authorised Signatory"),
@@ -63,14 +66,32 @@ def tally_page():
 def test_a_tally_bill_gives_the_supplier_the_number_the_date_and_the_items():
     (inv,) = read([tally_page()]).invoices
     assert (inv.seller_gstin, inv.seller_name, inv.buyer_gstin) == (SUPPLIER, "DEMO HAIR SUPPLIES", OWN)
-    assert (inv.doc_number, inv.doc_date, inv.invoice_total) == ("DH/GST-101/26-27", "05-11-2026", "2456.00")
+    assert (inv.doc_number, inv.doc_date, inv.invoice_total) == ("DH/GST-101/26-27", "05-11-2026", "2440.00")
     got = [(ln.description, ln.hsn, ln.quantity, ln.unit, ln.taxable_value) for ln in inv.lines]
     assert got == [
         ("DEMO KERATIN TREATMENT 1000ML", "330590", "1", "PCS", "1000.00"),
         ("DEMO KERATIN TREATMENT 1000ML", "330590", "1", "PCS", None),  # as printed: no amount, left to check
         ("DEMO HAIR MASK 300ML @ 650", "330510", "24", "PCS", "1200.00"),
     ]  # no line from the sub-total, the tax rows, the round-off or the HSN summary table
-    assert "taxable_value" in inv.lines[1].unclear and all("gst_rate" in ln.unclear for ln in inv.lines)
+    assert "taxable_value" in inv.lines[1].unclear
+    # The rate and tax come from the HSN summary, and only because the lines add up to it exactly.
+    taxes = [(ln.gst_rate, ln.cgst, ln.sgst, ln.igst) for ln in inv.lines]
+    assert taxes == [("18", "90.00", "90.00", None), ("18", None, None, None), ("5", "30.00", "30.00", None)]
+    assert all("gst_rate" not in ln.unclear for ln in inv.lines)
+
+
+def test_a_summary_the_lines_do_not_add_up_to_gives_the_rate_but_no_tax():
+    page = [(x, y, "1,100.00" if t == "1,000.00" and y == 428 else t) for x, y, t in tally_page()]
+    (inv,) = read([page]).invoices
+    first = inv.lines[0]
+    assert (first.gst_rate, first.cgst, first.sgst) == ("18", None, None) and {"cgst", "sgst"} <= first.unclear
+    assert (inv.lines[2].cgst, inv.lines[2].sgst) == ("30.00", "30.00")  # another HSN that does add up
+
+
+def test_unequal_central_and_state_rates_are_never_added_up():
+    page = [(x, y, "6%" if (x, y) == (464, 428) else t) for x, y, t in tally_page()]
+    (inv,) = read([page]).invoices
+    assert inv.lines[0].gst_rate is None and "gst_rate" in inv.lines[0].unclear
 
 
 def test_a_letterhead_beside_the_buyer_column_stays_the_suppliers():

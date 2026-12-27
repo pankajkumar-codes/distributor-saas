@@ -226,7 +226,7 @@ def test_an_incomplete_pdf_reading_is_given_to_ai_and_its_blanks_are_filled_from
     assert fake.calls == ["pdf"] and d["reader"] == "ai_bedrock_v1" and d["ai_outcome"] is None
     assert d["supplier_gstin"] == SUPPLIER  # the AI's own reading wins where it has one
     assert (d["doc_number"], d["supplier_name"], d["invoice_total"]) == ("DH/GST-101/26-27", "DEMO HAIR SUPPLIES",
-                                                                         "2456.00")  # from the text reading
+                                                                         "2440.00")  # from the text reading
     assert d["unclear"] == [] and [ln["description"] for ln in d["lines"]] == ["Cotton tee"]  # the AI's lines
 
 
