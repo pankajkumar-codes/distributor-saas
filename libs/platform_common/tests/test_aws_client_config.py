@@ -104,3 +104,12 @@ def test_the_module_loads_without_botocore(monkeypatch):
     import platform_common.aws  # noqa: F401
 
     monkeypatch.delitem(sys.modules, "platform_common.aws")
+
+
+def test_the_bill_reader_waits_long_enough_for_a_reply_and_retries_once(aws):
+    """#851: Converse returns only after the whole reply is written, far past the shared 5 s read timeout."""
+    module, built = aws
+    module.bedrock_client()
+    ((service, kwargs),) = built
+    assert service == "bedrock-runtime"
+    assert kwargs["config"].kwargs == {**EXPECTED, "read_timeout": 120, "retries": {"mode": "standard", "total_max_attempts": 2}}

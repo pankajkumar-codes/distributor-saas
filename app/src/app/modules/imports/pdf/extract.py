@@ -341,9 +341,26 @@ def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedL
                 if more:
                     lines[-1] = replace(lines[-1], description=_description(f"{lines[-1].description} {more}"))
         if "_amount_is_value" in cols:
-            lines = _rates_from_summary(lines, _hsn_summary(rows[start:], hsn))
+            lines = _rates_from_summary(_join_batch_rows(lines), _hsn_summary(rows[start:], hsn))
         return lines, True
     return [], False
+
+
+def _join_batch_rows(lines: list[ExtractedLine]) -> list[ExtractedLine]:
+    """Tally prints one item over several rows when it comes in more than one batch or with free pieces: the first row
+    carries the value, the next rows only a quantity (#851: "1 PCS 18,686.44" then "1 PCS" of the same item). Such a row
+    of the same item, HSN and unit, with no value of its own, adds its quantity to the row above; the value stays the
+    printed one. Anything else is left as two lines."""
+    out: list[ExtractedLine] = []
+    for ln in lines:
+        prev = out[-1] if out else None
+        if (prev is not None and ln.taxable_value is None and prev.taxable_value is not None and ln.description
+                and ln.description == prev.description and ln.hsn == prev.hsn and ln.unit == prev.unit
+                and ln.quantity is not None and prev.quantity is not None):
+            out[-1] = replace(prev, quantity=format(Decimal(prev.quantity) + Decimal(ln.quantity), "f"))
+            continue
+        out.append(ln)
+    return out
 
 
 PERCENT = re.compile(r"^(\d{1,2}(?:\.\d{1,2})?)\s*%$")

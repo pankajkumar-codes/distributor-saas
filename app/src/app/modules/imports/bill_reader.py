@@ -109,10 +109,10 @@ class BedrockBillReader:
             raise PdfRefused(failure_code(e)) from None
 
 
-# What went wrong with a call, as a fixed code (#851): AWS's own error code names the cause (no model access, no IAM
+# What went wrong with a call, as a fixed code (#851): AWS's own error code names the cause (model not yet enabled for the account, no IAM
 # permission, throttled), never a value from the bill, so it can be kept and shown. Anything unknown stays "failed".
 _AWS_CODES = {
-    "AccessDeniedException": "pdf_paid_reader_denied",  # Bedrock model access not granted, or IAM
+    "AccessDeniedException": "pdf_paid_reader_denied",  # Anthropic use case details or first Marketplace use pending, or IAM
     "UnrecognizedClientException": "pdf_paid_reader_denied",
     "ResourceNotFoundException": "pdf_paid_reader_model_refused",  # the profile id is wrong or not offered here
     "ValidationException": "pdf_paid_reader_model_refused",

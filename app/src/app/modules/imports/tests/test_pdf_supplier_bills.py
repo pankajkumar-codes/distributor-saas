@@ -69,14 +69,13 @@ def test_a_tally_bill_gives_the_supplier_the_number_the_date_and_the_items():
     assert (inv.doc_number, inv.doc_date, inv.invoice_total) == ("DH/GST-101/26-27", "05-11-2026", "2440.00")
     got = [(ln.description, ln.hsn, ln.quantity, ln.unit, ln.taxable_value) for ln in inv.lines]
     assert got == [
-        ("DEMO KERATIN TREATMENT 1000ML", "330590", "1", "PCS", "1000.00"),
-        ("DEMO KERATIN TREATMENT 1000ML", "330590", "1", "PCS", None),  # as printed: no amount, left to check
+        ("DEMO KERATIN TREATMENT 1000ML", "330590", "2", "PCS", "1000.00"),  # a second batch row adds its quantity
         ("DEMO HAIR MASK 300ML @ 650", "330510", "24", "PCS", "1200.00"),
     ]  # no line from the sub-total, the tax rows, the round-off or the HSN summary table
-    assert "taxable_value" in inv.lines[1].unclear
     # The rate and tax come from the HSN summary, and only because the lines add up to it exactly.
     taxes = [(ln.gst_rate, ln.cgst, ln.sgst, ln.igst) for ln in inv.lines]
-    assert taxes == [("18", "90.00", "90.00", None), ("18", None, None, None), ("5", "30.00", "30.00", None)]
+    assert taxes == [("18", "90.00", "90.00", None), ("5", "30.00", "30.00", None)]
+    assert all(not ln.unclear for ln in inv.lines)
     assert all("gst_rate" not in ln.unclear for ln in inv.lines)
 
 
@@ -85,7 +84,7 @@ def test_a_summary_the_lines_do_not_add_up_to_gives_the_rate_but_no_tax():
     (inv,) = read([page]).invoices
     first = inv.lines[0]
     assert (first.gst_rate, first.cgst, first.sgst) == ("18", None, None) and {"cgst", "sgst"} <= first.unclear
-    assert (inv.lines[2].cgst, inv.lines[2].sgst) == ("30.00", "30.00")  # another HSN that does add up
+    assert (inv.lines[1].cgst, inv.lines[1].sgst) == ("30.00", "30.00")  # another HSN that does add up
 
 
 def test_unequal_central_and_state_rates_are_never_added_up():
@@ -177,3 +176,13 @@ def test_a_for_line_without_a_signatory_under_it_is_not_a_name():
             (40, 700, "for any queries call us")]
     (inv,) = read([page]).invoices
     assert inv.seller_name is None and OTHER not in (inv.seller_gstin or "")
+
+
+def partly_read_page():
+    """The Tally page with its second row a different item that prints no amount: the text reading is incomplete."""
+    return [(x, y, "2DEMO OTHER ITEM" if t == "2DEMO KERATIN TREATMENT 1000ML" else t) for x, y, t in tally_page()]
+
+
+def test_a_row_of_a_different_item_with_no_value_is_not_joined():
+    (inv,) = read([partly_read_page()]).invoices
+    assert [ln.quantity for ln in inv.lines] == ["1", "1", "24"] and inv.lines[1].taxable_value is None

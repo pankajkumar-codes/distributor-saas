@@ -214,7 +214,7 @@ from .test_pdf_supplier_bills import SUPPLIER as BILL_SUPPLIER  # noqa: E402
 
 # #851: a PDF whose text gives only part of the bill goes to the AI reader; what the AI leaves blank comes from the text.
 def test_an_incomplete_pdf_reading_is_given_to_ai_and_its_blanks_are_filled_from_the_text(ai):
-    from .test_pdf_supplier_bills import tally_page
+    from .test_pdf_supplier_bills import partly_read_page
 
     shop_, _ = ai
     ai_read = ExtractedInvoice(pages=(1,), doc_type="Invoice", seller_name=None, seller_gstin=SUPPLIER, doc_number=None,
@@ -222,7 +222,7 @@ def test_an_incomplete_pdf_reading_is_given_to_ai_and_its_blanks_are_filled_from
                                lines=READING.invoices[0].lines)
     fake = FakeReader(ReadResult((ai_read,)))
     bill_reader.set_bill_reader(fake)
-    f, (d,) = read(shop_, "tally.pdf", pdf([tally_page()]))
+    f, (d,) = read(shop_, "tally.pdf", pdf([partly_read_page()]))
     assert fake.calls == ["pdf"] and d["reader"] == "ai_bedrock_v1" and d["ai_outcome"] is None
     assert d["supplier_gstin"] == SUPPLIER  # the AI's own reading wins where it has one
     assert (d["doc_number"], d["supplier_name"], d["invoice_total"]) == ("DH/GST-101/26-27", "DEMO HAIR SUPPLIES",
@@ -231,11 +231,11 @@ def test_an_incomplete_pdf_reading_is_given_to_ai_and_its_blanks_are_filled_from
 
 
 def test_when_ai_cannot_read_it_the_text_reading_stays_and_the_reason_is_shown(ai):
-    from .test_pdf_supplier_bills import tally_page
+    from .test_pdf_supplier_bills import partly_read_page
 
     shop_, _ = ai
     bill_reader.set_bill_reader(FakeReader(error="pdf_paid_reader_denied"))
-    _, (d,) = read(shop_, "tally.pdf", pdf([tally_page()]))
+    _, (d,) = read(shop_, "tally.pdf", pdf([partly_read_page()]))
     assert (d["reader"], d["ai_outcome"], d["supplier_gstin"]) == ("pdf_text_v1", "pdf_paid_reader_denied", BILL_SUPPLIER)
     assert len(d["lines"]) == 3 and d["lines"][0]["quantity"] == "1"
 
