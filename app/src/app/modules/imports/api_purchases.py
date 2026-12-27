@@ -157,7 +157,7 @@ class PurchaseDraftOut(BaseModel):
     pages: list[int]
     doc_type: str | None
     supplier_gstin: str | None
-    supplier_name: str | None = None  # as the AI bill reader read it, to check; None from the other readers
+    supplier_name: str | None = None  # as read off the bill (AI, or the "for <supplier>" line #851), to check
     doc_number: str | None
     doc_date: str | None  # as read, DD-MM-YYYY
     invoice_total: str | None
@@ -165,6 +165,11 @@ class PurchaseDraftOut(BaseModel):
     lines: list[PurchaseDraftLineOut]
     decision: Literal["confirmed", "discarded"] | None
     purpose: Purpose  # the section the file was uploaded under
+    # Why the AI reader did not fill this in (#851), a fixed code: "switched_off", "not_configured", "file_kind_not_read"
+    # (HEIC), "too_many_pages", a cap ("monthly_reads_used", "daily_reads_used", "platform_reads_used"), "nothing_read",
+    # or a "pdf_paid_reader_*" code (denied, model_refused, throttled, unavailable, reply_unusable, failed). None when
+    # the AI read it or was not needed.
+    ai_outcome: str | None = None
 
 
 class PurchaseDraftsOut(BaseModel):
@@ -178,6 +183,7 @@ def _draft_out(d: purchases.Draft) -> PurchaseDraftOut:
         pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, supplier_name=d.supplier_name,
         doc_number=d.doc_number,
         doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision, purpose=d.purpose,
+        ai_outcome=d.ai_outcome,
         lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id), "match": None if ln.match is None else
                                        PurchaseProductMatchOut(product_id=str(ln.match.product_id), code=ln.match.code,
                                                                name=ln.match.name)}) for ln in d.lines])

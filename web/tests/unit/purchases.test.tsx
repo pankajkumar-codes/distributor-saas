@@ -220,6 +220,28 @@ describe("purchase invoices", () => {
     expect(screen.queryByLabelText("Quantity, line 2")).toBeNull();
   });
 
+  it("a bill AI could not read says why, with the reason for support (#851)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "none", lines: [], ai_outcome: "pdf_paid_reader_denied" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByText("AI reading isn't working right now, so AI didn't read this bill. (Reason: denied.)")).toBeInTheDocument();
+  });
+
+  it("a HEIC photo says to use JPG next time (#851)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "none", lines: [], ai_outcome: "file_kind_not_read" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    expect(await screen.findByText(/AI can't read HEIC photos\. Next time, take or save the photo as JPG\./)).toBeInTheDocument();
+  });
+
+  it("a bill read in full says nothing about AI", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ ai_outcome: null }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    await screen.findByLabelText("Supplier GSTIN");
+    expect(screen.queryByText(/AI didn't read/)).toBeNull();
+  });
+
   it("a bill read by AI says to check every field and fills in the supplier's name (#595)", async () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "ai_bedrock_v1", supplier_name: "Made-up Supplies" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });

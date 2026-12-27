@@ -9214,6 +9214,8 @@ export interface components {
         };
         /** PurchaseDraftOut */
         PurchaseDraftOut: {
+            /** Ai Outcome */
+            ai_outcome?: string | null;
             /** Decision */
             decision: ("confirmed" | "discarded") | null;
             /** Doc Date */

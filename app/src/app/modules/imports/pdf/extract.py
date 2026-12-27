@@ -31,8 +31,14 @@ DATE_TOKENS = (
     (re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b"), "{0}-{1}-{2}", "%d-%m-%Y"),
     (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "{0}-{1}-{2}", "%Y-%m-%d"),
     (re.compile(r"\b(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ ,-]+(\d{4})\b"), "{0} {1} {2}", "%d %b %Y"),
+    # Tally prints "5-Nov-26" (#851): a month name with a two-digit year is not ambiguous, so it is read as 20YY.
+    (re.compile(r"\b(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{2})\b"), "{0} {1} {2}", "%d %b %y"),
 )
-BUYER = re.compile(r"bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|customer|recipient", re.I)
+# A date that is not the document's own: the order, the e-invoice acknowledgement, the delivery note, a due date (#851).
+OTHER_DATE = re.compile(r"(?:order|ack(?:nowledge?ment)?|delivery\s*note|dispatch|due|challan|po|lr|e-?way\s*bill)\.?\s*$",
+                        re.I)
+# "Buyer's Order No." is a field of the seller's block, not the buyer's heading (#851).
+BUYER = re.compile(r"bill(?:ed|ing)?\s*(?:to|address)|buyer(?![\u2019']?s?\s*(?:order|ref))|receiver|consignee|ship(?:ped|ping)?\s*(?:to|address)|customer(?!\s*(?:care|support|service))|recipient", re.I)
 SELLER = re.compile(r"seller|supplier|sold\s*by", re.I)
 TOTAL = re.compile(r"grand\s*total|total\s*amount|invoice\s*total|total\s*invoice\s*value|amount\s*payable|net\s*payable",
                    re.I)
@@ -44,7 +50,13 @@ DOC_TYPES = (("credit note", "Credit note"), ("debit note", "Debit note"), ("tax
 TITLE_ROWS = 6
 LABEL_ONLY = re.compile(
     r"^(?:original\s+)?(?:(?:tax\s+)?invoice|credit\s*note|debit\s*note)\s*(?:no|number|date)\.?$"
-    r"|^date$|^place\s+of\s+supply$|^gstin$", re.I)
+    r"|^dated?$|^place\s+of\s+supply$|^gstin$", re.I)
+LABEL_WORDS = {"date", "dated"}  # never an invoice number: the label of the cell next to it (#851)
+# The supplier's name as Indian bills print it over the signature: "for ACME TRADERS" above "Authorised Signatory".
+SIGNED_FOR = re.compile(r"^for\s+([A-Za-z0-9][A-Za-z0-9&.,'()/\- ]{1,98}?)\s*:?$", re.I)
+SIGNATORY = re.compile(r"authori[sz]ed\s+signat", re.I)
+SIGNATORY_REACH = 4  # rows: the signatory line sits just under the name
+COLUMN_SLACK = 30  # float-ok: points; a party heading this far right of a cell still heads its column
 SUB_RATE = re.compile(r"^(?:rate(?:\s*%)?|%)$", re.I)
 SUB_AMOUNT = re.compile(r"^(?:amt|amount)\.?$", re.I)
 SUB_REACH = 40  # float-ok: points; a Rate or Amt cell farther than this from every tax heading is not under one
@@ -91,6 +103,7 @@ class PageFacts:
     lines: list[ExtractedLine] = field(default_factory=list)
     table_found: bool = False
     has_title: bool = False
+    seller_names: set[str] = field(default_factory=set)
 
 
 def _overlap(a: Cell, b: Cell) -> float:  # float-ok: page geometry in points, never money
@@ -125,9 +138,63 @@ def join_stacked_labels(rows: list[Row]) -> list[Row]:
         if all(LABEL_ONLY.match(c.text.strip()) for c in row):
             i += 1  # labels with no value under them carry no fact, and read as text they would invent one
             continue
+        if nxt is not None:
+            row, rest = _join_some_labels(row, nxt)
+            if rest is not nxt:
+                out.append(row)
+                rows = rows[:i + 1] + [rest] + rows[i + 2:]
+                i += 1
+                continue
         out.append(row)
         i += 1
     return out
+
+
+def _join_some_labels(row: Row, nxt: Row) -> tuple[Row, Row]:
+    """A row that mixes labels with other text, such as a letterhead beside "Invoice No." and "Dated" (Tally, #851):
+    each label whose own value sits right under it, holding a digit, becomes "label: value", and that value leaves the
+    next row. A label with nothing clearly under it is left as it is. Returns the next row itself when nothing joined."""
+    joined: Row = []
+    taken: set[int] = set()
+    for cell in row:
+        if LABEL_ONLY.match(cell.text.strip()):
+            width = min(cell.x1 - cell.x0, max((v.x1 - v.x0 for v in nxt), default=0))
+            under = [(j, _overlap(cell, v)) for j, v in enumerate(nxt) if j not in taken
+                     and not LABEL_ONLY.match(v.text.strip()) and any(ch.isdigit() for ch in v.text)]
+            best = max(under, key=lambda t: t[1], default=(None, 0))
+            if best[0] is not None and width > 0 and best[1] >= width / 2:
+                value = nxt[best[0]]
+                taken.add(best[0])
+                joined.append(Cell(f"{cell.text.strip().rstrip(':')}: {value.text}", min(cell.x0, value.x0),
+                                   max(cell.x1, value.x1)))
+                continue
+        joined.append(cell)
+    if not taken:
+        return row, nxt
+    return joined, [v for j, v in enumerate(nxt) if j not in taken]
+
+
+def _side(labels: list[tuple[Cell, str]], cell: Cell) -> str:
+    """Whose block a cell is in: the party heading over its column. A heading that overlaps the cell wins (the latest
+    one); else the nearest heading to its left; with none, the cell is in the letterhead, the seller's (#851). Per
+    cell, not per row, so a letterhead beside a "Buyer (Bill to)" column stays the seller's."""
+    over = [side for head, side in labels if _overlap(head, cell) > 0]
+    if over:
+        return over[-1]
+    left = [(head.x0, n, side) for n, (head, side) in enumerate(labels) if head.x0 <= cell.x0 + COLUMN_SLACK]
+    return max(left)[2] if left else "seller"
+
+
+def _invoice_date(text: str) -> str | None:
+    """The first date in a row that follows the word "date" and is not another document's (order, acknowledgement)."""
+    low = text.casefold()
+    for m in re.finditer("date", low):
+        if OTHER_DATE.search(low[:m.start()]) or "original" in low[:m.start()]:
+            continue
+        d = parse_date(text[m.start():])
+        if d:
+            return d
+    return None
 
 
 def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
@@ -144,25 +211,29 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
                 break
         if "invoice" in low or "credit note" in low or "debit note" in low:
             f.has_title = True
-    side = None  # None until a label says whose block we are in; the letterhead is the seller's
-    for row, t in zip(rows, texts, strict=True):
-        if BUYER.search(t):
-            side = "buyer"
-        elif SELLER.search(t):
-            side = "seller"
-        for g in GSTIN.findall(t):
-            (f.buyer if side == "buyer" else f.seller).add(g)
+    labels: list[tuple[Cell, str]] = []  # the party headings seen so far, in page order
+    for n, (row, t) in enumerate(zip(rows, texts, strict=True)):
+        for cell in row:
+            if BUYER.search(cell.text):
+                labels.append((cell, "buyer"))
+            elif SELLER.search(cell.text):
+                labels.append((cell, "seller"))
+            for g in GSTIN.findall(cell.text):
+                (f.buyer if _side(labels, cell) == "buyer" else f.seller).add(g)
+            signed = SIGNED_FOR.match(cell.text.strip())
+            if signed and any(SIGNATORY.search(x) for x in texts[n:n + SIGNATORY_REACH + 1]):
+                f.seller_names.add(" ".join(signed.group(1).split()))
         original = ORIGINAL.search(t)
         rest = t
         if original:
             f.original_numbers.add(original.group(1))
             rest = t[:original.start()] + " " + t[original.end():]
         number = NUMBER.search(rest)
-        if number:
+        if number and number.group(1).casefold() not in LABEL_WORDS:
             f.numbers.add(number.group(1))
         low = rest.casefold()
-        if "date" in low and "due" not in low and "original" not in low and not original:
-            d = parse_date(rest[low.index("date"):])
+        if "date" in low and "due" not in low and not original:
+            d = _invoice_date(rest)
             if d:
                 f.dates.add(d)
         pos = re.search(r"place\s+of\s+supply\s*[:\-]?\s*(.+)$", t, re.I)
@@ -170,7 +241,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
             value = pos.group(1).strip()
             code = re.search(r"\b(\d{2})\b", value)
             f.places.add(code.group(1) if code else re.sub(r"[^A-Za-z &]", "", value).strip()[:40])
-        if TOTAL.search(t):
+        rupee_total = re.match(r"^total\s*:?$", row[0].text.strip(), re.I) and row[-1].text.strip().casefold().startswith(("₹", "rs"))
+        if TOTAL.search(t) or rupee_total:  # "Total ... ₹ 28,530.00": the bill's total in rupees (Tally, #851)
             nums = [money(c.text) for c in row]
             nums = [n for n in nums if n is not None]
             if nums:
@@ -206,10 +278,25 @@ HEADER_KEYS = (
 )
 
 
+AMOUNT_HEAD = re.compile(r"^(?:amount|amt)\.?(?:\s*\((?:rs\.?|inr|₹)\))?$", re.I)
+
+
 def _columns(row: Row) -> dict[str, Cell] | None:
+    """The line table's headings, or None. A table needs an HSN column and a taxable value column; when the line table
+    has no tax columns at all (the tax is added under it, as Tally prints it), its "Amount" column is the value before
+    tax (#851). With any tax column in the lines, "Amount" may include the tax, so it is never used then."""
     cols: dict[str, Cell] = {}
+    amount: Cell | None = None
+    others: list[Cell] = []
     for cell in row:
         s = " ".join(cell.text.casefold().split())
+        if AMOUNT_HEAD.match(s):
+            amount = amount or cell
+            others.append(cell)
+            continue
+        if not any(test(s) for _, test in HEADER_KEYS):
+            others.append(cell)
+            continue
         for name, test in HEADER_KEYS:
             if test(s):
                 if name in ("description", "serial") and name in cols:
@@ -218,7 +305,18 @@ def _columns(row: Row) -> dict[str, Cell] | None:
                     return None  # the same heading twice: not a table we can read
                 cols[name] = cell
                 break
-    return cols if "hsn" in cols and "taxable_value" in cols else None
+    if "taxable_value" not in cols and amount is not None and "description" in cols \
+            and not any(t in cols for t in (*TAX_COLUMNS, "gst_rate")):
+        cols["taxable_value"] = amount
+        cols["_amount_is_value"] = amount  # a marker, never a column of its own (see _line)
+    if "hsn" not in cols or "taxable_value" not in cols:
+        return None
+    # The other headings (Rate, MRP, Discount, ...) are kept as columns read into nothing, so a value under one of them
+    # is never taken for the next column's (#851: a "Total Discount" read as the taxable value).
+    for n, cell in enumerate(others):
+        if cell is not cols["taxable_value"]:
+            cols[f"_other{n}"] = cell
+    return cols
 
 
 def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedLine], bool]:
@@ -279,16 +377,17 @@ def _split_tax_headings(cols: dict[str, Cell], sub: Row) -> bool:
 
 
 def _column_for(cell: Cell, cols: dict[str, Cell]) -> str | None:
+    cols = {k: v for k, v in cols.items() if k != "_amount_is_value"}
     best, best_overlap = None, 0.0  # float-ok: page geometry in points, never money
     for name, head in cols.items():
         overlap = min(cell.x1, head.x1) - max(cell.x0, head.x0)
         if overlap > best_overlap:
             best, best_overlap = name, overlap
-    if best is not None:
-        return best
-    centre = (cell.x0 + cell.x1) / 2
-    name, head = min(cols.items(), key=lambda kv: abs((kv[1].x0 + kv[1].x1) / 2 - centre))
-    return name if abs((head.x0 + head.x1) / 2 - centre) < 40 else None
+    if best is None:
+        centre = (cell.x0 + cell.x1) / 2
+        name, head = min(cols.items(), key=lambda kv: abs((kv[1].x0 + kv[1].x1) / 2 - centre))
+        best = name if abs((head.x0 + head.x1) / 2 - centre) < 40 else None
+    return None if best is None or best.startswith("_other") else best
 
 
 def _description(text: str) -> str | None:
@@ -300,9 +399,34 @@ def _description(text: str) -> str | None:
     return text or None
 
 
+def _data_column(cell: Cell, cols: dict[str, Cell]) -> str | None:
+    """`_column_for`, except that text starting in the serial column is the item's (#851): a line number printed against
+    the item ("1MP BIOPLASTICA"), or a wrapped item line indented under it. A serial number has no letters."""
+    name = _column_for(cell, cols)
+    if name == "serial" and "description" in cols and re.search(r"[A-Za-z]{2}", cell.text):
+        return "description"
+    return name
+
+
+def cells_x0(data: Row, got: dict[str, list[str]]) -> float:  # float-ok: page geometry
+    """Where the first description cell of a line starts."""
+    first = got["description"][0]
+    return next((c.x0 for c in data if c.text == first), 0.0)
+
+
+def _without_serial(text: str, x0: float, serial: Cell) -> str:  # float-ok: x0 is page geometry
+    """A line number printed against the item ("1MP BIOPLASTICA", #851): the cell starts in the serial column, so its
+    leading digits are the line's number, not the item's name."""
+    if serial.x0 - COLUMN_SLACK / 3 <= x0 <= serial.x1:
+        m = re.match(r"^\d{1,3}\.?\s*(?=\S)", text)
+        if m and re.search(r"[A-Za-z]", text[m.end():]):
+            return text[m.end():]
+    return text
+
+
 def _wrapped_description(data: Row, cols: dict[str, Cell]) -> str | None:
     """A row whose every cell sits under the description heading is the line above's description, wrapped."""
-    if "description" not in cols or any(_column_for(c, cols) != "description" for c in data):
+    if "description" not in cols or any(_data_column(c, cols) != "description" for c in data):
         return None
     return " ".join(c.text for c in data)
 
@@ -310,17 +434,24 @@ def _wrapped_description(data: Row, cols: dict[str, Cell]) -> str | None:
 def _line(page: int, data: Row, cols: dict[str, Cell], hsn: re.Pattern) -> ExtractedLine | None:
     got: dict[str, list[str]] = {}
     for cell in data:
-        name = _column_for(cell, cols)
+        name = _data_column(cell, cols)
         if name:
             got.setdefault(name, []).append(cell.text)
     hsn_text = " ".join(got.get("hsn", []))
     taxable = money(" ".join(got.get("taxable_value", []))) if "taxable_value" in got else None
     if not hsn.fullmatch(hsn_text) and taxable is None:
         return None  # a wrapped description or a sub-heading, not a line
+    if not hsn.fullmatch(hsn_text) and not got.get("description") and not got.get("quantity"):
+        return None  # a value alone: a sub-total, a tax or a round-off row under the table, not an item (#851)
+    if "serial" in cols and got.get("description"):
+        got["description"][0] = _without_serial(got["description"][0], cells_x0(data, got), cols["serial"])
     unclear: set[str] = set()
     values: dict[str, str | None] = {"hsn": hsn_text if hsn.fullmatch(hsn_text) else None, "taxable_value": taxable}
     quantity = unit = None
-    q = QTY_UNIT.match(" ".join(got.get("quantity", [])).strip())
+    quantities = got.get("quantity", [])
+    if len(quantities) > 1 and all(QTY_UNIT.match(x.strip()) for x in quantities):
+        quantities = quantities[-1:]  # "Shipped" and "Billed" (Tally): the billed quantity is the last (#851)
+    q = QTY_UNIT.match(" ".join(quantities).strip())
     if q:
         quantity = q.group(1).replace(",", "")
         unit = q.group(2)
@@ -343,10 +474,13 @@ def one(values: set[str]) -> str | None:
     return next(iter(values)) if len(values) == 1 else None
 
 
-def assemble(pages: list[PageFacts], max_documents: int) -> list[ExtractedInvoice]:
+def assemble(pages: list[PageFacts], max_documents: int, repeated_title_ok: bool = False) -> list[ExtractedInvoice]:
     """Pages to documents. A page naming a different document number starts a new document; a page with no
     number continues the document before it only when it carries no title or date of its own. Anything else is
-    an ambiguous boundary and the whole PDF is refused: a boundary is never guessed."""
+    an ambiguous boundary and the whole PDF is refused: a boundary is never guessed.
+
+    `repeated_title_ok` (a supplier's bill, #851): a page with no number that only repeats the title ("Tax Invoice",
+    page 2 of an Amazon bill) continues the bill, as long as any date on it is one the bill already has."""
     docs: list[list[PageFacts]] = []
     for f in pages:
         if len(f.numbers) > 1:
@@ -356,6 +490,10 @@ def assemble(pages: list[PageFacts], max_documents: int) -> list[ExtractedInvoic
         if current is None:
             docs.append([f])
         elif number is None:
+            known = set().union(*(g.dates for g in current))
+            if repeated_title_ok and f.dates <= known:
+                current.append(f)
+                continue
             if f.has_title or f.dates:
                 raise PdfRefused("ambiguous_split")
             current.append(f)
@@ -396,6 +534,7 @@ def _invoice(group: list[PageFacts]) -> ExtractedInvoice:
     return ExtractedInvoice(
         pages=tuple(f.page for f in group),
         seller_gstin=pick("seller_gstin", [f.seller for f in group]),
+        seller_name=_agree([f.seller_names for f in group]),  # a purchase bill's supplier (#851); never staged
         doc_type=kind,
         doc_number=pick("doc_number", [f.numbers for f in group]),
         doc_date=pick("doc_date", [f.dates for f in group]),

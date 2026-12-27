@@ -5,7 +5,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import { canUpload, canViewPurchases } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
-import { PRACTICE_READER, readByAi } from "./usePurchases";
+import { PRACTICE_READER, aiOutcomeText, readByAi } from "./usePurchases";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
@@ -194,6 +194,9 @@ export function ReviewPage() {
               ? "Practice reading (demo only): these values are made up and do not come from your photo. In the live app, AI reads your bill here."
               : "Read by AI from your photo or scan. AI can misread, so check every field against the paper before you confirm."}
           </Banner>
+        )}
+        {draft.data && !draft.data.decision && aiOutcomeText(draft.data.ai_outcome) && (
+          <Banner tone="warn">{aiOutcomeText(draft.data.ai_outcome)}</Banner>
         )}
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}

@@ -14932,6 +14932,17 @@
       },
       "PurchaseDraftOut": {
         "properties": {
+          "ai_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Outcome"
+          },
           "decision": {
             "anyOf": [
               {

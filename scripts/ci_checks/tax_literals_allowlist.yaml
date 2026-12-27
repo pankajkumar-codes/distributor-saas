@@ -180,6 +180,15 @@
 - path: app/src/app/modules/imports/pdf/extract.py
   value: "40"
   reason: "most characters kept of a place-of-supply text, and the points a table cell may sit from its heading"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "4"
+  reason: "how many rows under a 'for <supplier>' line the Authorised Signatory may sit (#851); layout, not a tax rule"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "30"
+  reason: "page geometry in points: how far right of a cell a party heading may sit and still head its column (#851)"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "3"
+  reason: "a line number printed against an item has at most 3 digits, and a third of the column slack (#851); layout"
 - path: app/src/app/modules/imports/pdf/layout.py
   value: "0.6"
   reason: "page geometry: a gap of this many font sizes starts a new cell; not a tax rule"
