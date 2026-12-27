@@ -564,3 +564,18 @@
 - path: app/src/app/modules/imports/api_purchases.py
   value: "1000"
   reason: "outer guard on a request list or note length (#739); input hygiene, the real cap is checked in code"
+- path: app/src/app/modules/imports/pdf/derive.py
+  value: "100"
+  reason: "a rate printed as a percent is divided by 100 to check the printed CGST and SGST amounts (#852); arithmetic, not a tax rule"
+- path: app/src/app/modules/imports/pdf/derive.py
+  value: "2"
+  reason: "CGST and SGST are the two halves of the line's rate: a per-half rate is doubled only when both printed amounts prove it (#852)"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "0"
+  reason: "the starting sum of quantities per HSN from an invoice's item table (#852)"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "3"
+  reason: "at most three heading rows printed one under another are joined into one heading row (#852); page layout, not a tax rule"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "30"
+  reason: "a table heading cell is at most 30 characters (#852); page layout, not a tax rule"

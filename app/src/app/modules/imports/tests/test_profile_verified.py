@@ -37,9 +37,10 @@ def every_reader():
 
 
 def current_refdata(key: str) -> str:
+    # The row in force last: a later-dated row supersedes an earlier one without editing it (#852).
     rows = [e for e in yaml.safe_load(VALUES.read_text()) if e["key"] == key and not e.get("valid_to")]
-    assert len(rows) == 1, f"{key}: expected one open refdata row, found {len(rows)}"
-    return rows[0]["value"]
+    assert rows, f"{key}: no open refdata row"
+    return max(rows, key=lambda e: str(e["valid_from"]))["value"]
 
 
 def test_exactly_the_checked_layouts_are_verified():
