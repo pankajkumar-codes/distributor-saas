@@ -275,7 +275,7 @@ class DefaultUnitIn(BaseModel):
 class MarketplaceSettingsOut(BaseModel):
     flipkart_gstin: OperatorGstinOut
     amazon_gstin: OperatorGstinOut
-    default_units: dict[str, str | None]  # amazon, flipkart, meesho -> the portal unit (UQC) chosen, null until chosen
+    default_units: dict[str, str | None]  # amazon, flipkart, meesho, own_invoices -> the portal unit (UQC) chosen, null until chosen
 
 
 def _operator_out(marketplace: str, got: mkt.OperatorGstin) -> OperatorGstinOut:
@@ -288,7 +288,7 @@ def get_marketplace_settings(uow: BusinessUoW) -> MarketplaceSettingsOut:
     return MarketplaceSettingsOut(
         flipkart_gstin=_operator_out("flipkart", mkt.current(uow.tx, "flipkart")),
         amazon_gstin=_operator_out("amazon", mkt.current(uow.tx, "amazon")),
-        default_units={m: mkt.default_unit(uow.tx, m) for m in ("amazon", "flipkart", "meesho")})
+        default_units={m: mkt.default_unit(uow.tx, m) for m in mkt.UNIT_SOURCES})
 
 
 @router.put("/marketplace-settings/flipkart-gstin", dependencies=EDIT)
@@ -308,8 +308,9 @@ def put_amazon_gstin(body: OperatorGstinIn, uow: BusinessUoW, clock: Today) -> O
 
 
 @router.put("/marketplace-settings/default-unit/{marketplace}", dependencies=EDIT)
-def put_default_unit(marketplace: mkt.Marketplace, body: DefaultUnitIn, uow: BusinessUoW, clock: Today) -> dict[str, str]:
-    """The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on
+def put_default_unit(marketplace: mkt.UnitSource, body: DefaultUnitIn, uow: BusinessUoW, clock: Today) -> dict[str, str]:
+    """The unit (UQC) to use for a marketplace's lines when no product gives one, or for the seller's own invoices read
+    from a PDF that prints no unit (`own_invoices`, #852) (owner and admin). The code must be on
     the portal's list; no unit is preselected or guessed. Saved as a new version only when it changes."""
     return {"marketplace": marketplace, "value": mkt.set_default_unit(uow, marketplace, body.value, clock.today())}
 

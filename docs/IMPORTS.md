@@ -28,7 +28,7 @@ so they can later be stored per business.
 A profile is set `verified=True` only after it has been checked against a real report
 (OPEN_QUESTIONS.md question 2), and confirm refuses a run from an unverified layout. Verified
 today (D-125, D-126, D-128): the own-invoices Excel template, Amazon MTR B2C and B2B, Meesho tcs_sales
-and tcs_sales_return, and Flipkart Sales and Cash Back. Still unverified: own-invoice PDFs. Every result carries `profile_verified` so the UI can warn on an unverified layout.
+and tcs_sales_return, and Flipkart Sales and Cash Back. Own-invoice PDFs are verified from 28-Dec-2026 (#852, the owner's real November 2026 invoices). Every result carries `profile_verified` so the UI can warn on an unverified layout.
 
 ## Rules the parser enforces
 
@@ -418,6 +418,23 @@ the EM's separate change; the Lambda size margin is about 7 MB zipped before an 
 Two more layouts are read since slice 4c (D-079). **Tax over "Rate" and "Amt":** when the row under the headings holds only Rate and Amt cells, each under a tax heading, the Amt cell becomes that tax's column and the Rate cell is kept out of the way; an IGST rate is the line's GST % only when there is no GST % column, and a CGST or SGST rate is never doubled into one (that stays blank and unclear). **Labels above values:** a row made only of known labels (invoice no, invoice date, date, place of supply, GSTIN, credit or debit note no) over a row with exactly one value cell under each is read as "label: value". If any label has no value under it, that label row is dropped and its fields stay blank and unclear. Scans and photos are the OCR reader's job (slice 4b, D-078, not used in production). Tested only on synthetic PDFs made in `tests/fixtures/pdf.py`; accuracy on real invoices is not known.
 
 ### Own-invoice PDFs in uploads (R1-M6 slice 2b, `readers/own_pdf.py`, `reading.read_pdf`)
+
+**#852 (December 2026), the owner's own invoice layout.** Read on 14 real November 2026 invoices (never committed; masked
+layout in `tests/test_pdf_own_layout.py`):
+
+- Headings stacked over two or three rows ("Taxable" over "Value") are joined into one heading row (`extract._stacked`).
+- When the line table with a taxable value is an HSN summary, the item table above it (HSN and quantity, no taxable value)
+  gives each HSN its quantity, only when the HSN codes in both tables match one to one; otherwise quantity stays unclear.
+- "Total Payable" is a total label; "Taxable Rate" is the rate, not the taxable value.
+- No unit column is not unclear: the line's unit is blank ("NA") and the build fills it from the seller's default unit for
+  own invoices (Settings, Marketplaces you sell on, "Unit for your own invoices"), stored as `own_invoices` in
+  `business.marketplace_settings`; until chosen, check C-18 blocks and says where to choose it.
+- `pdf/derive.py`, after reading and before the table: a rate printed per half is doubled only when the CGST and SGST
+  amounts prove it (each within a paisa of value x printed rate, and their sum not); an invoice that prints no place of
+  supply and charges only CGST and SGST takes the seller's state (CGST and SGST are only charged within the state). An
+  invoice with IGST keeps the place unclear and held.
+- Refdata `period_field` doc_date, `treatment_confirmed` true and `verified` true from 2026-12-28; confirm treats a
+  profile row that has not started yet as not set (`confirm._in_force`).
 
 A PDF in the `own_invoices_pdf` section is no longer stored: the parse job reads it in the sandbox (limits from refdata
 `imports.pdf.max_pages`, `max_chars_per_page`, `max_documents`, `max_seconds`, `max_memory_mb`; the HSN shape from

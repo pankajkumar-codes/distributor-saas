@@ -1349,7 +1349,8 @@ export interface paths {
         get?: never;
         /**
          * Put Default Unit
-         * @description The unit (UQC) to use for a marketplace's lines when no product gives one (owner and admin). The code must be on
+         * @description The unit (UQC) to use for a marketplace's lines when no product gives one, or for the seller's own invoices read
+         *     from a PDF that prints no unit (`own_invoices`, #852) (owner and admin). The code must be on
          *     the portal's list; no unit is preselected or guessed. Saved as a new version only when it changes.
          */
         put: operations["put_default_unit_api_v1_b__business_id__marketplace_settings_default_unit__marketplace__put"];
@@ -13740,7 +13741,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                marketplace: "amazon" | "flipkart" | "meesho";
+                marketplace: "amazon" | "flipkart" | "meesho" | "own_invoices";
                 business_id: string;
             };
             cookie?: never;

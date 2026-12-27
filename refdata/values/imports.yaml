@@ -904,6 +904,38 @@
   source_title: "R1-M6: stays false until the owner has run the local checker on his own PDFs"
   last_checked: 2026-11-14
   status: provisional
+
+# #852: run on the owner's 14 real November 2026 sales invoice PDFs (never committed): 13 read whole, one held because its
+# item table prints no quantity (held, not guessed). The "false" row above stays as the history.
+- key: imports.profile.own_invoices_pdf_v1.verified
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/852
+  source_title: "#852: the own-invoice PDF reader checked on the owner's real November 2026 invoices"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.own_invoices_pdf_v1.period_field
+  value: "doc_date"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/852
+  source_title: "#852: the same date as the Excel template of the same invoices (R1-M7 decision 3), the invoice date as printed"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.own_invoices_pdf_v1.treatment_confirmed
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/852
+  source_title: "#852: mapped exactly as the Excel template of the same invoices (R1-M7 decision 2); tax arithmetic and rates are never decided here"
+  last_checked: 2026-12-27
+  status: provisional
 - key: imports.confirm.profile_not_verified.label
   value: "We haven't checked this report's layout against a real file yet, so it can't be confirmed."
   type: text

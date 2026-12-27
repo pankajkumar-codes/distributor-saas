@@ -224,6 +224,12 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
             return units.get((str(ln.source_id), ln.source_ref)) or chosen[ln.marketplace] or ln.uqc
 
         lines = [replace(ln, uqc=_unit(ln)) for ln in lines]
+    # The seller's own invoices read from a PDF that prints no unit come in as 'NA' too (#852); invoices made in Kartaa and
+    # the Excel template always have one. The unit the seller chose for their own invoices fills it, the same way.
+    if any(not ln.marketplace and ln.uqc == "NA" for ln in lines):
+        own = marketplace_default_unit(tx, "own_invoices")
+        if own:
+            lines = [replace(ln, uqc=own) if not ln.marketplace and ln.uqc == "NA" else ln for ln in lines]
     return lines
 
 
