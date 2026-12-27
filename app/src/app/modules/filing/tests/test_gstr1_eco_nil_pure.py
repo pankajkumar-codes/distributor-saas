@@ -47,10 +47,13 @@ def test_table_14_leaves_out_a_row_with_no_operator_and_one_that_nets_to_zero():
     assert build_sections(lines).eco == ()
 
 
-def test_an_iff_has_no_table_14():
+def test_an_iff_has_its_own_table_14_for_its_marketplace_b2b_invoices():
+    """#872: a QRMP seller's IFF month reports its marketplace B2B sales in its own Table 14 (GSTR-1/IFF advisory), so the
+    quarter's GSTR-1, built from its own lines, neither loses nor repeats them."""
     lines = [mp(line("A-1", 2, INV, "B2B", WB, SOAP, "1", "100.00", cgst="9.00", sgst="9.00", value="118.00", buyer=A),
                 AMAZON)]  # fmt: skip
-    assert build_sections(lines, kind="IFF").eco == ()
+    assert [(r.operator_gstin, r.amounts.taxable_value) for r in build_sections(lines, kind="IFF").eco] == [
+        (AMAZON, D("100.00"))]
 
 
 def test_zero_rate_lines_go_to_table_8_by_kind_of_supply_and_not_to_the_taxable_tables():

@@ -45,7 +45,8 @@ ROUTE = {
 }
 # Table 12's tab follows the class; a note's class already follows its original (A6, HSN3).
 HSN_TAB = {"B2B": "b2b", "CDNR": "b2b", "B2CL": "b2c", "B2CS": "b2c", "CDNUR": "b2c"}
-# An IFF carries B2B invoices and registered notes only, and no Table 12 or 13 (IFFQ FAQ 10).
+# An IFF carries B2B invoices and registered notes only, and no Table 12 or 13 (IFFQ FAQ 10); since January 2024 it also
+# has Table 14 for the marketplace B2B invoices it carries (#872).
 IFF_SECTIONS = frozenset({"b2b", "cdnr"})
 
 # Open points these rows rely on; the build carries the list so the return page and the period files show it. Empty since
@@ -112,7 +113,9 @@ def build_sections(
         hsn_b2b=hsn_b2b,
         hsn_b2c=hsn_b2c,
         pending=PENDING,
-        eco=() if kind == "IFF" else _eco(lines),
+        # An IFF has its own Table 14 for the marketplace B2B invoices it carries (GSTN advisory on Tables 14 and 15 in
+        # GSTR-1/IFF, from January 2024), so a quarter's Table 14 does not repeat or lose its IFF months (#872).
+        eco=_eco(lines),
         nil=_nil(nil),
     )
 
