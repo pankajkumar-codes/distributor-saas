@@ -54,7 +54,7 @@ def test_a_pdf_is_read_staged_and_held_where_a_detail_is_unclear(shop):  # noqa:
         ("new", None), ("new", None), ("new", None), ("held", "pdf_unclear")]
     run = pg.owner.connect().execute(
         text("select marketplace, report_type, profile_id, profile_verified from imports.import_runs")).one()
-    assert tuple(run) == ("own_invoices", "invoices_pdf", "own_invoices/invoices_pdf@1", False)
+    assert tuple(run) == ("own_invoices", "invoices_pdf", "own_invoices/invoices_pdf@1", True)  # verified since #852
 
 
 def test_the_hold_wording_comes_from_refdata_and_the_row_cannot_be_accepted(shop):  # noqa: F811

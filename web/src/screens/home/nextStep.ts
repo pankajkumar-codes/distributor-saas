@@ -147,6 +147,8 @@ export function nextStep(input: {
 }
 
 export type Marker = { key: string; label: string; day: string; due: boolean };
+/** How close, as a share of the track, two markers may be before the second one's label is lifted clear (#855). */
+const NEAR = 0.12;
 
 /**
  * The month timeline: today and the GSTR-1 and GSTR-3B due dates from the server (refdata, by the
@@ -182,10 +184,19 @@ export function timeline(today: string, rows: { form: string; due_date?: string 
   const first = dayNo(`${month}-01`);
   const last = dayNo(`${reach}-${String(new Date(Date.UTC(ey, em, 0)).getUTCDate()).padStart(2, "0")}`);
   const at = (day: string) => (dayNo(day) - first) / Math.max(last - first, 1);
+  const placed = markers.filter((k) => k.day.slice(0, 7) >= month && k.day.slice(0, 7) <= reach).map((k) => ({ ...k, at: at(k.day) }));
+  // Two markers close together (a return due today, or due a day or two from another) would print their labels and dates on
+  // top of each other (#855): the later one's label goes above and its date below, clear of the first.
+  const lifted = new Set<string>();
+  let prev: number | null = null;
+  for (const k of [...placed].sort((a, b) => a.at - b.at || (a.due === b.due ? 0 : a.due ? 1 : -1))) {
+    if (prev !== null && k.at - prev < NEAR) lifted.add(k.key);
+    else prev = k.at;
+  }
   return {
     month: reach === month ? monthName(y, m) : `${monthName(y, m)} to ${monthName(ey, em)}`,
     markers,
-    onTrack: markers.filter((k) => k.day.slice(0, 7) >= month && k.day.slice(0, 7) <= reach).map((k) => ({ ...k, at: at(k.day) })),
+    onTrack: placed.map((k) => ({ ...k, lifted: lifted.has(k.key) })),
     todayAt: at(today),
   };
 }

@@ -24,6 +24,9 @@ from .gstin import check_gstin, message
 from .profile import get_profile
 
 Marketplace = Literal["amazon", "flipkart", "meesho"]
+# Whose lines a default unit fills: each marketplace's, and the seller's own invoices read from a PDF that prints no unit (#852).
+UnitSource = Literal["amazon", "flipkart", "meesho", "own_invoices"]
+UNIT_SOURCES = ("amazon", "flipkart", "meesho", "own_invoices")
 # Neither Flipkart's sales report nor Amazon's MTR has an operator GSTIN column (78 MTR headers checked, #626 A7); only
 # Meesho's file carries it.
 OPERATOR_GSTIN_MARKETPLACES = ("flipkart", "amazon")
@@ -100,7 +103,8 @@ def set_operator_gstin(uow, marketplace: str, raw: str, today: date) -> Operator
 
 
 def default_unit(tx: Session, marketplace: str) -> str | None:
-    """The portal unit (UQC) the bound business chose for `marketplace`'s lines, or None. Neither marketplace's file has a unit."""
+    """The portal unit (UQC) the bound business chose for `marketplace`'s lines, or None. The marketplaces' files have no unit;
+    `own_invoices` is the unit for the seller's own invoices read from a PDF that prints none (#852)."""
     return _latest(tx, marketplace, "default_unit")
 
 

@@ -67,8 +67,15 @@ def test_a_clean_file_of_own_invoices_can_be_confirmed_without_the_demo_gate(sho
     assert out.json()["blockers"] == []
 
 
-def unverified_run(shop):  # noqa: F811
-    """A run from a layout no real file has confirmed yet (own-invoice PDFs, #547)."""
+def unverified_run(shop, monkeypatch):  # noqa: F811
+    """A run from a layout no real file has confirmed yet. Every layout is verified now (own-invoice PDFs since #852), so
+    the own-invoice PDF layout stands in for one that is not."""
+    import dataclasses
+
+    from app.modules.imports.readers.own_pdf import OwnPdfReader
+
+    real = OwnPdfReader.profile
+    monkeypatch.setattr(OwnPdfReader, "profile", lambda self: dataclasses.replace(real(self), verified=False))
     upload_id, _ = upload(shop, "own_invoices_pdf", "inv.pdf", pdf([invoice_page("INV-1", seller=GSTIN)]),
                           "application/pdf")
     run_jobs(shop)
@@ -77,7 +84,7 @@ def unverified_run(shop):  # noqa: F811
 
 def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, monkeypatch):  # noqa: F811
     monkeypatch.delenv("DEMO_READERS", raising=False)
-    run_id = unverified_run(shop)
+    run_id = unverified_run(shop, monkeypatch)
     out = check(shop, run_id)
     assert out.status_code == 200 and "profile_not_verified" in codes(out) and not out.json()["can_confirm"]
     monkeypatch.setenv("DEMO_READERS", "1")
@@ -87,7 +94,7 @@ def test_an_unverified_layout_is_blocked_until_the_demo_opens_that_gate(shop, mo
 def test_the_demo_flag_does_nothing_outside_a_debug_environment(shop, monkeypatch):  # noqa: F811
     monkeypatch.setenv("DEMO_READERS", "1")
     monkeypatch.setattr("app.modules.imports.confirm.debug_env", lambda: False)
-    run_id = unverified_run(shop)
+    run_id = unverified_run(shop, monkeypatch)
     assert "profile_not_verified" in codes(check(shop, run_id))
 
 
