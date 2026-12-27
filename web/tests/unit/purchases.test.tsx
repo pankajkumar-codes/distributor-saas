@@ -228,7 +228,15 @@ describe("purchase invoices", () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "none", lines: [], ai_outcome: "pdf_paid_reader_denied" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/purchases/d-1");
+    expect(await screen.findByText(/^AI reading isn't working right now, so AI didn't read this bill\. \(Reason: denied\.\) Please type it in from the paper\./)).toBeInTheDocument();
+  });
+
+  it("a PDF read only in part says why AI didn't finish it, above the form (#851)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ reader: "pdf_text_v1", ai_outcome: "pdf_paid_reader_denied" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
     expect(await screen.findByText("AI reading isn't working right now, so AI didn't read this bill. (Reason: denied.)")).toBeInTheDocument();
+    expect(screen.getByText(/^Compare with the paper\./)).toBeInTheDocument();
   });
 
   it("a HEIC photo says to use JPG next time (#851)", async () => {
