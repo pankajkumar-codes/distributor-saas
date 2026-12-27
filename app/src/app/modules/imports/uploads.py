@@ -55,12 +55,26 @@ REJECT_MESSAGES = {
     "upload_changed": "The file in storage isn't the one you chose. Upload it again.",
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
     "unreadable_file": "We couldn't open this file. Save it as .xlsx or CSV (UTF-8) and upload it again.",
-    "bad_zip": "This zip can't be read. It should hold only the platform's own report files.",
+    "bad_zip": "This zip holds files this card doesn't read. It should hold only the platform's own report files. To add"
+               " several reports at once, use A zip of your reports.",
     "unknown_layout": "We can't read this file's columns. Check it is the right report.",
     "needs_choice": "This file fits more than one kind of report. We'll ask you to choose soon; for now it can't be read.",
     "gstin_missing": "We couldn't find the seller's GSTIN in this file.",
     "wrong_gstin": "This file is for a different GSTIN than your business.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
+    # #853: files a marketplace gives you that are not your sales report, said in plain words.
+    "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
+                   " sales. Add purchase bills under Purchases. A marketplace's fee invoice shows in your GSTR-2B.",
+    "marketplace_order_invoice": "This is an invoice the marketplace made for one of your orders. That sale is already in the"
+                                 " marketplace's sales report, so it isn't added here: adding it would count it twice.",
+    "gstr1_summary": "This is a GSTR-1 summary the marketplace made. You don't need it: Kartaa makes your GSTR-1 from the"
+                     " marketplace's sales report itself (for Amazon, the MTR report).",
+    "fee_report": "This file lists the marketplace's fees and commission. Fees are a purchase from the marketplace, not your"
+                  " sales, so they don't go into GSTR-1. Their GST shows in your GSTR-2B.",
+    "order_invoices_list": "This lists the invoices the marketplace made for each order. Those sales are already in its sales"
+                           " report, so you don't need this file.",
+    "invoice_pdfs_zip": "This zip holds invoice PDFs, not a sales report. The marketplace's invoices for your orders are"
+                        " already in its sales report, and its fee invoices show in your GSTR-2B. Upload the sales report.",
 }
 PDF_MAGIC = b"%PDF-"
 

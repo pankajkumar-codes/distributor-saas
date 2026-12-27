@@ -419,6 +419,15 @@ Two more layouts are read since slice 4c (D-079). **Tax over "Rate" and "Amt":**
 
 ### Own-invoice PDFs in uploads (R1-M6 slice 2b, `readers/own_pdf.py`, `reading.read_pdf`)
 
+**#853, files that are not sales.** `reading.not_a_sale`, before staging a PDF: a bill made out to the business (its GSTIN
+in a buyer block, or printed after another business's letterhead GSTIN) is refused `bill_to_you`; an invoice that prints an
+order number and "Sold by" (the per-order invoices Amazon, Flipkart and Meesho make) is refused
+`marketplace_order_invoice`, since the sale is in the marketplace's report. "Original for recipient" is no longer read as a
+buyer label. On a marketplace card, a file no reader takes is named by `side_files.recognise` (sheet and file names only):
+`gstr1_summary`, `fee_report`, `order_invoices_list`, `invoice_pdfs_zip`. Each has a plain message in
+`uploads.REJECT_MESSAGES`; `bad_zip` points to A zip of your reports. A PDF in a bundle goes through the same read, so none
+of these is counted as a sale.
+
 **#852 (December 2026), the owner's own invoice layout.** Read on 14 real November 2026 invoices (never committed; masked
 layout in `tests/test_pdf_own_layout.py`):
 

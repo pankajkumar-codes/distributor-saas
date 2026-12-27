@@ -65,6 +65,14 @@ class ExtractedInvoice:
     invoice_total: str | None = None
     lines: tuple[ExtractedLine, ...] = ()
     unclear: frozenset[str] = frozenset()  # document fields not found or contradicting themselves
+    # "marketplace_order": the invoice names an order number and who it was "Sold by", as the invoices Amazon, Flipkart and
+    # Meesho make for each order do (#853). Those sales are in the marketplace's own report, so they are never read as the
+    # seller's own sales here. None for any other invoice.
+    kind_hint: str | None = None
+    # Every GSTIN printed on the document, in print order, comma-separated (#853): the first is normally the issuer's
+    # letterhead. Used only to tell a bill made out to the business from its own sales; never staged.
+    gstins: str | None = None
+    buyer_gstins: str | None = None  # every GSTIN printed in a buyer's block ("Bill to"), comma-separated (#853); never staged
 
 
 @dataclass(frozen=True)

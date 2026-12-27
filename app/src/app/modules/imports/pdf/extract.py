@@ -32,7 +32,8 @@ DATE_TOKENS = (
     (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "{0}-{1}-{2}", "%Y-%m-%d"),
     (re.compile(r"\b(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ ,-]+(\d{4})\b"), "{0} {1} {2}", "%d %b %Y"),
 )
-BUYER = re.compile(r"bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|customer|recipient", re.I)
+# "Original for recipient" is the copy marker at the top of an invoice, not the buyer's block (#853).
+BUYER = re.compile(r"bill(?:ed)?\s*to|buyer|receiver|consignee|ship(?:ped)?\s*to|customer|(?<!for\s)(?<!for)recipient", re.I)
 SELLER = re.compile(r"seller|supplier|sold\s*by", re.I)
 TOTAL = re.compile(r"grand\s*total|total\s*amount|invoice\s*total|total\s*invoice\s*value|amount\s*payable|net\s*payable"
                    r"|total\s*payable", re.I)
@@ -91,6 +92,9 @@ class PageFacts:
     lines: list[ExtractedLine] = field(default_factory=list)
     table_found: bool = False
     has_title: bool = False
+    gstins: list[str] = field(default_factory=list)  # in print order (#853)
+    order_label: bool = False  # "Order Number", "Order No." or "Order ID" is printed (#853)
+    sold_by: bool = False  # "Sold by" is printed (#853)
 
 
 def _overlap(a: Cell, b: Cell) -> float:  # float-ok: page geometry in points, never money
@@ -130,6 +134,10 @@ def join_stacked_labels(rows: list[Row]) -> list[Row]:
     return out
 
 
+ORDER_LABEL = re.compile(r"\border\s*(number|no\b\.?|id\b)", re.I)
+SOLD_BY = re.compile(r"\bsold\s+by\b", re.I)
+
+
 def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
     f = PageFacts(page)
     rows = join_stacked_labels(rows)
@@ -152,6 +160,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
             side = "seller"
         for g in GSTIN.findall(t):
             (f.buyer if side == "buyer" else f.seller).add(g)
+            if g not in f.gstins:
+                f.gstins.append(g)
         original = ORIGINAL.search(t)
         rest = t
         if original:
@@ -170,6 +180,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
             value = pos.group(1).strip()
             code = re.search(r"\b(\d{2})\b", value)
             f.places.add(code.group(1) if code else re.sub(r"[^A-Za-z &]", "", value).strip()[:40])
+        f.order_label = f.order_label or bool(ORDER_LABEL.search(t))
+        f.sold_by = f.sold_by or bool(SOLD_BY.search(t))
         if TOTAL.search(t):
             nums = [money(c.text) for c in row]
             nums = [n for n in nums if n is not None]
@@ -488,4 +500,7 @@ def _invoice(group: list[PageFacts]) -> ExtractedInvoice:
         invoice_total=totals[-1] if totals else None,
         lines=lines,
         unclear=frozenset(unclear),
+        gstins=",".join(dict.fromkeys(g for f in group for g in f.gstins)) or None,
+        buyer_gstins=",".join(sorted(set().union(*(f.buyer for f in group)))) or None,
+        kind_hint="marketplace_order" if any(f.order_label for f in group) and any(f.sold_by for f in group) else None,
     )
