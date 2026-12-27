@@ -268,7 +268,7 @@ describe("Home", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     await waitFor(() => expect(within(nav).getAllByRole("link", { current: "page" })).toHaveLength(1));
     expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("Your GST filing");
-    expect(within(nav).getByRole("link", { name: "GSTR-1" })).toHaveAttribute("href", "/b/b-1/filing");
+    expect(within(nav).getByRole("link", { name: "GSTR-1" })).toHaveAttribute("href", "/b/b-1/filing?open=gstr1"); // opens the return (#863)
   });
 
   it("shows the attention list, linking only to this business's own screens", async () => {

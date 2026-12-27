@@ -109,8 +109,8 @@ export function TopBar({ title, gstin }: { title?: string; gstin?: string | null
     return true;
   };
   const href = (item: NavItem) => {
-    if (item.key === "gstr1") return returns.gstr1 ?? `${base}/filing`;
-    if (item.key === "w3b") return returns.w3b ?? `${base}/filing`;
+    if (item.key === "gstr1") return returns.gstr1 ?? `${base}/filing?open=gstr1`; // Your GST filing then opens the return (#863)
+    if (item.key === "w3b") return returns.w3b ?? `${base}/filing?open=w3b`;
     return `${base}${item.path}`;
   };
   const current = base ? currentNav(pathname.slice(base.length), returns) : null;
