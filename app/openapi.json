@@ -16485,6 +16485,11 @@
             "title": "Form",
             "type": "string"
           },
+          "has_work": {
+            "default": false,
+            "title": "Has Work",
+            "type": "boolean"
+          },
           "instance_id": {
             "title": "Instance Id",
             "type": "string"
