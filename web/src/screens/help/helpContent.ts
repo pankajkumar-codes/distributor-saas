@@ -88,10 +88,10 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         id: "ca-check",
-        q: "What does \"Needs a CA check\" or \"Rules waiting for a CA to confirm\" mean?",
+        q: "What does \"Not in this return yet\" mean?",
         a: [
-          "A few rules Kartaa uses have not yet been confirmed by a chartered accountant. The return shows which ones it used.",
-          "Your choices and notes are kept so an accountant can review them. If you are unsure, ask your accountant before you file.",
+          "Kartaa builds your return from the GST rules: the CGST Act and Rules and the GST portal's GSTR-1 and GSTR-3B guides. Each check names the rule it uses.",
+          "A few kinds of supply are not built yet, such as exports, SEZ supplies and reverse-charge sales. The return lists them under \"Not in this return yet\" with the table they go in. Enter those on the GST portal yourself.",
         ],
       },
       {

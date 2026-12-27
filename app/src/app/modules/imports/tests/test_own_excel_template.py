@@ -54,8 +54,8 @@ def test_the_how_to_sheet_names_every_column_and_every_unsupported_case_in_plain
         assert column.header in text
     for case in ("Exports", "Special Economic Zone", "reverse charge", "Advances", "Nil-rated", "e-commerce operator"):
         assert case in text
-    assert "Do not enter any of these as ordinary rows" in text
-    assert "not supported" in text.lower()
+    assert "Not built yet: report these on the portal yourself" in text and "CA" not in text
+    assert "not built yet" in text.lower()
 
 
 def test_the_how_to_sheet_guides_sellers_from_shopify_and_other_platforms_without_claiming_tcs_sales():

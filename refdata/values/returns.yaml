@@ -31,7 +31,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "GST portal FAQ on GSTR-1, Q10: 11th of the succeeding month, or such other date as may be extended (CA check v1, #424)"
+  source_title: "GST portal FAQ on GSTR-1, Q10: 11th of the succeeding month, or such other date as may be extended (#424)"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -44,7 +44,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "GST portal FAQ on GSTR-1, Q10, and Circular 143/13/2020-GST: QRMP GSTR-1 by the 13th of the month after the quarter (CA check v1, #424)"
+  source_title: "GST portal FAQ on GSTR-1, Q10, and Circular 143/13/2020-GST: QRMP GSTR-1 by the 13th of the month after the quarter (#424)"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -68,7 +68,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter8/rule61_v1.00.html
-  source_title: "CGST Rule 61(3): deposit in FORM GST PMT-06 by the 25th of the month succeeding such month; Circular 143/13/2020-GST para 6 (CA check v1, #424)"
+  source_title: "CGST Rule 61(3): deposit in FORM GST PMT-06 by the 25th of the month succeeding such month; Circular 143/13/2020-GST para 6 (#424)"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -81,7 +81,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "CGST Rules, rule 61(1)(i): monthly GSTR-3B by the 20th of the month after the tax period (CA check v1, #424)"
+  source_title: "CGST Rules, rule 61(1)(i): monthly GSTR-3B by the 20th of the month after the tax period (#424)"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -138,7 +138,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (CA check v1, #424; first supplied by Pankaj 2026-11-26): quarterly (QRMP) GSTR-3B, Category 1 states and UTs, 22nd of the month after the quarter"
+  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (#424; first supplied by Pankaj 2026-11-26): quarterly (QRMP) GSTR-3B, Category 1 states and UTs, 22nd of the month after the quarter"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -151,12 +151,12 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (CA check v1, #424; first supplied by Pankaj 2026-11-26): Category 1 = Andhra Pradesh, Chhattisgarh, Goa, Gujarat, Karnataka, Kerala, Madhya Pradesh, Maharashtra, Tamil Nadu, Telangana; UTs Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, Lakshadweep, Puducherry"
+  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (#424; first supplied by Pankaj 2026-11-26): Category 1 = Andhra Pradesh, Chhattisgarh, Goa, Gujarat, Karnataka, Kerala, Madhya Pradesh, Maharashtra, Tamil Nadu, Telangana; UTs Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, Lakshadweep, Puducherry"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
   confirmed_on: 2026-11-26
-  note: "GST state codes, comma-separated, in the order named, plus legacy 25 (old Daman and Diu, before the 2020 merger into 26) so old GSTINs map (CA check v1). 15 codes. Replaces the partial group_a list. State codes themselves are from state_codes.yaml, not the Rules (which name states only)."
+  note: "GST state codes, comma-separated, in the order named, plus legacy 25 (old Daman and Diu, before the 2020 merger into 26) so old GSTINs map. 15 codes. Replaces the partial group_a list. State codes themselves are from state_codes.yaml, not the Rules (which name states only)."
 
 - key: due.gstr3b.quarterly.category_2.day
   value: "24"
@@ -164,7 +164,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (CA check v1, #424; first supplied by Pankaj 2026-11-26): quarterly (QRMP) GSTR-3B, Category 2 states and UTs, 24th of the month after the quarter"
+  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (#424; first supplied by Pankaj 2026-11-26): quarterly (QRMP) GSTR-3B, Category 2 states and UTs, 24th of the month after the quarter"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"
@@ -177,7 +177,7 @@
   kind: tax
   valid_from: 2021-01-01
   source_url: team/program-lead/ca-due-dates-answer-v1.md
-  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (CA check v1, #424; first supplied by Pankaj 2026-11-26): Category 2 = Arunachal Pradesh, Assam, Bihar, Haryana, Himachal Pradesh, Jharkhand, Manipur, Meghalaya, Mizoram, Nagaland, Odisha, Punjab, Rajasthan, Sikkim, Tripura, Uttar Pradesh, Uttarakhand, West Bengal; UTs Chandigarh, Delhi, Jammu and Kashmir, Ladakh"
+  source_title: "CGST Rules, rule 61(1)(ii) Table, as substituted by Notification 82/2020-CT w.e.f. 01-01-2021, and GST portal GSTR-3B FAQ Q4 (#424; first supplied by Pankaj 2026-11-26): Category 2 = Arunachal Pradesh, Assam, Bihar, Haryana, Himachal Pradesh, Jharkhand, Manipur, Meghalaya, Mizoram, Nagaland, Odisha, Punjab, Rajasthan, Sikkim, Tripura, Uttar Pradesh, Uttarakhand, West Bengal; UTs Chandigarh, Delhi, Jammu and Kashmir, Ladakh"
   last_checked: 2026-11-26
   status: expert_confirmed
   confirmed_by: "GST CA expert, due-date check v1 (issue #424)"

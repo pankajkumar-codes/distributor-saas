@@ -442,7 +442,9 @@ def target_return_instance(
         now = _covering(tx, gstin, kind, today, supply_class, taxable_value, today)
         if now.status == "open" and now.id != inst.id:
             return ReturnInstance(**{**now.__dict__, "rolled_forward_from": inst.id})
-    raise PeriodLocked("period_locked", f"Your {_label(inst)} return is already filed. Ask your CA what to do.")
+    # GSTR-1A FAQ Q1-Q4 (#858): GSTR-1A until that month's GSTR-3B is filed, then an amendment in a later GSTR-1.
+    raise PeriodLocked("period_locked", f"Your {_label(inst)} return is already filed. Before you file GSTR-3B for"
+                       " that month, correct it in GSTR-1A. After that, correct it as an amendment in a later GSTR-1.")
 
 
 def assert_period_open(tx: Session, instance_id: uuid.UUID) -> None:

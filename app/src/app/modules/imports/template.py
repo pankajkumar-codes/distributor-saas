@@ -31,8 +31,7 @@ HOW_TO = (
     "Nothing is filed from this sheet: it only fills your preview.",
 )
 NOT_SUPPORTED = (
-    "Not supported yet. Do not enter any of these as ordinary rows; we need your CA's answer first. Ask your CA how to "
-    "report them for now:",
+    "Not built yet: report these on the portal yourself. Do not enter any of them as ordinary rows:",
     "Exports, with or without payment of tax",
     "Supplies to a Special Economic Zone (SEZ)",
     "Supplies on which the buyer pays tax (reverse charge)",

@@ -179,7 +179,7 @@ def render(m: SheetModel) -> bytes:
     _text(ws, r, 1, OFFSET_NOTE, bold=True)
     r += 2
     if m.flags:
-        _text(ws, r, 1, "To be confirmed with your CA", bold=True)
+        _text(ws, r, 1, "Notes on these figures", bold=True)
         r += 1
         for code in m.flags:
             _text(ws, r, 1, FLAG_TEXT[code])

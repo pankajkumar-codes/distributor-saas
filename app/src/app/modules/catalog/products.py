@@ -97,7 +97,7 @@ def warnings(p: Product) -> list[dict]:
     if p.hsn is None:
         out.append({"code": "hsn_missing", "field": "hsn", "message": "Missing HSN: add it before invoicing a buyer with a GSTIN; GSTR-1 needs it too"})
     if p.uqc == "OTH":
-        out.append({"code": "uqc_other", "field": "uqc", "message": "Others: your CA may prefer a specific unit"})
+        out.append({"code": "uqc_other", "field": "uqc", "message": "Others (OTH): pick a specific unit from the GST list if one fits"})
     if p.has_cess:
         out.append({"code": "cess_not_supported", "field": "has_cess",
                     "message": "Products with cess can't go on an invoice yet"})
