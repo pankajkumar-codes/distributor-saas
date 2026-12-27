@@ -35,7 +35,7 @@ const STATUS: Record<YearDetail["months"][number]["gstr1"], { label: string; ton
   upcoming: { label: "Not yet", tone: "" },
 };
 const MAPPING: Record<YearDetail["worksheet"]["mapping_status"], string | null> = {
-  provisional: "Check each figure against the portal's auto-filled value",
+  provisional: "Check against the portal's figures",
   expert_confirmed: null,
   ca_confirmed: null,
 };

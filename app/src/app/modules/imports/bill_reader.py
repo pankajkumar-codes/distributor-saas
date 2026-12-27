@@ -105,8 +105,36 @@ class BedrockBillReader:
             return _validate(payload, limits, names=True)
         except PdfRefused:
             raise
-        except Exception:  # noqa: BLE001 - nothing from the call or the reply may reach a log or a reject reason
-            raise PdfRefused("pdf_paid_reader_failed") from None
+        except Exception as e:  # noqa: BLE001 - nothing from the call or the reply may reach a log or a reject reason
+            raise PdfRefused(failure_code(e)) from None
+
+
+# What went wrong with a call, as a fixed code (#851): AWS's own error code names the cause (model not yet enabled for the account, no IAM
+# permission, throttled), never a value from the bill, so it can be kept and shown. Anything unknown stays "failed".
+_AWS_CODES = {
+    "AccessDeniedException": "pdf_paid_reader_denied",  # Anthropic use case details or first Marketplace use pending, or IAM
+    "UnrecognizedClientException": "pdf_paid_reader_denied",
+    "ResourceNotFoundException": "pdf_paid_reader_model_refused",  # the profile id is wrong or not offered here
+    "ValidationException": "pdf_paid_reader_model_refused",
+    "ThrottlingException": "pdf_paid_reader_throttled",
+    "ServiceQuotaExceededException": "pdf_paid_reader_throttled",
+    "ModelTimeoutException": "pdf_paid_reader_unavailable",
+    "ModelNotReadyException": "pdf_paid_reader_unavailable",
+    "ServiceUnavailableException": "pdf_paid_reader_unavailable",
+    "InternalServerException": "pdf_paid_reader_unavailable",
+}
+
+
+def failure_code(e: Exception) -> str:
+    if isinstance(e, (ValueError, KeyError, IndexError, TypeError)):  # json.JSONDecodeError is a ValueError
+        return "pdf_paid_reader_reply_unusable"
+    response = getattr(e, "response", None)
+    if isinstance(response, dict):
+        code = response.get("Error", {}).get("Code")
+        return _AWS_CODES.get(code, "pdf_paid_reader_failed") if isinstance(code, str) else "pdf_paid_reader_failed"
+    if type(e).__module__.startswith(("botocore", "urllib3")):  # no answer at all: endpoint, network, timeout
+        return "pdf_paid_reader_unavailable"
+    return "pdf_paid_reader_failed"
 
 
 class PracticeBillReader:

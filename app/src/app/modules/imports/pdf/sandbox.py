@@ -28,9 +28,12 @@ class SandboxUnavailable(RuntimeError):
     """The child could not be started. Not a PdfRefused: the upload must stay received and be retried, never rejected."""
 
 
-def read_sandboxed(pdf: bytes, limits: Limits, hsn_pattern: str, *, max_memory_bytes: int) -> ReadResult:
-    """The text-layer reader, run in a child. `hsn_pattern` is refdata `hsn.pattern` as text."""
-    header = json.dumps({"limits": asdict(limits), "hsn": hsn_pattern, "memory": max_memory_bytes}).encode()
+def read_sandboxed(pdf: bytes, limits: Limits, hsn_pattern: str, *, max_memory_bytes: int,
+                   supplier_bill: bool = False) -> ReadResult:
+    """The text-layer reader, run in a child. `hsn_pattern` is refdata `hsn.pattern` as text; `supplier_bill` as in
+    `TextLayerReader` (#851)."""
+    header = json.dumps({"limits": asdict(limits), "hsn": hsn_pattern, "memory": max_memory_bytes,
+                         "supplier_bill": bool(supplier_bill)}).encode()
     with tempfile.TemporaryDirectory() as scratch:
         try:
             done = subprocess.run(

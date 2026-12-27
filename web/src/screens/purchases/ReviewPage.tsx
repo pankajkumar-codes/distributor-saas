@@ -5,7 +5,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import { canUpload, canViewPurchases } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
-import { PRACTICE_READER, readByAi } from "./usePurchases";
+import { PRACTICE_READER, aiOutcomeText, readByAi } from "./usePurchases";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
@@ -180,7 +180,9 @@ export function ReviewPage() {
           ]}
           title="Check this invoice"
           sub={`${
-            draft.data?.reader === "none"
+            draft.data?.reader === "none" && aiOutcomeText(draft.data.ai_outcome)
+              ? `${aiOutcomeText(draft.data.ai_outcome)} Please type it in from the paper. Nothing counts until you confirm.`
+              : draft.data?.reader === "none"
               ? "We couldn't read this one, so please type it in from the paper. The file is kept to check against. Nothing counts until you confirm."
               : draft.data && anyUnclear(draft.data)
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
@@ -194,6 +196,11 @@ export function ReviewPage() {
               ? "Practice reading (demo only): these values are made up and do not come from your photo. In the live app, AI reads your bill here."
               : "Read by AI from your photo or scan. AI can misread, so check every field against the paper before you confirm."}
           </Banner>
+        )}
+        {/* A bill nothing read says why in the line under the title, so the page still fits one screen; a partly
+            read bill says it here. */}
+        {draft.data && draft.data.reader !== "none" && !draft.data.decision && aiOutcomeText(draft.data.ai_outcome) && (
+          <Banner tone="warn">{aiOutcomeText(draft.data.ai_outcome)}</Banner>
         )}
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}

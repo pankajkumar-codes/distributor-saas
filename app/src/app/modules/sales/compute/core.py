@@ -158,8 +158,8 @@ def _place_of_supply(inp: ComputeInput, checks: _Checks) -> tuple[str | None, st
             computed = b.gstin_state_code
             checks.warn(
                 "pos_customer_collects",
-                "Place of supply for goods the buyer collects is set to the buyer's GSTIN state: the place where the"
-                " movement ends for delivery to the buyer (IGST Act section 10(1)(a)).",
+                "Place of supply for goods the buyer collects is set to the buyer's GSTIN state. If the goods went"
+                " somewhere else, untick \"The customer collects the goods\" and enter the ship-to state.",
                 field="customer_collects",
             )
         else:  # case A: where the goods are delivered; never the GSTIN state as a fallback

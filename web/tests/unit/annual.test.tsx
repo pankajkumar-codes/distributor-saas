@@ -114,7 +114,7 @@ describe("Annual return (GSTR-9)", () => {
     open("/b/b-1/annual-returns/2026-27");
     expect(await screen.findByText("Annual return for 2026-27", { selector: "h1" })).toBeInTheDocument();
     expect(screen.getByText("We have not checked this against the notification")).toBeInTheDocument();
-    expect(screen.getByText("Check each figure against the portal's auto-filled value")).toBeInTheDocument();
+    expect(screen.getByText("Check against the portal's figures")).toBeInTheDocument();
     expect(screen.getByLabelText("My total turnover was up to Rs 2 crore.")).not.toBeChecked();
     expect(screen.getByText("₹2,200.00")).toBeInTheDocument();
     const months = screen.getByRole("region", { name: "The year's months" });

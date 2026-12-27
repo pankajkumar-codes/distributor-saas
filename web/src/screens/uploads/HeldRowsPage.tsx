@@ -247,8 +247,9 @@ const squash = (v: string) => v.split(/\s+/).filter(Boolean).join(" ").toLowerCa
 
 /**
  * A row held because Bill To and Ship To are in different states (#858). Which one is the place of supply is a fact only
- * the seller knows: Ship To when the goods went to the buyer's own address (IGST Act s.10(1)(a)), Bill To when they went to
- * someone else on the buyer's instruction (s.10(1)(b)). Ship To is suggested. Either answer still goes through "pick a state".
+ * the seller knows: Ship To when the goods went to the buyer's own address, Bill To when they went to someone else on the
+ * buyer's instruction (IGST Act s.10(1)(a) and (b); the Act is not on file yet, OQ-RULES-1). Nothing is chosen for the
+ * seller: the place of supply decides IGST or CGST and SGST, so they answer before "Use this state" (Staff review, #862).
  */
 function billShipStates(row: HeldRow, states: StateOption[]): { ship?: StateOption; bill?: StateOption } | null {
   if (row.hold_reason !== "bill_ship_diff") return null;
@@ -313,10 +314,6 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
 
   const pick = (a: Action) => {
     setAction(a);
-    if (a === "pick_state" && both?.ship && both.bill && !value) {
-      setWent("ship");
-      setValue(both.ship.code);
-    }
     setProblem(undefined);
     setSure(false);
     decide.reset();
@@ -357,8 +354,8 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
                 setValue(w === "ship" ? both.ship!.code : both.bill!.code);
               }}
               options={[
-                { value: "ship", label: `To the buyer's own address (Ship To): ${both.ship.name}`, sub: "The place of supply is where the goods were delivered (IGST Act section 10(1)(a))." },
-                { value: "bill", label: `To someone else on the buyer's instruction (Bill To): ${both.bill.name}`, sub: "The place of supply is the buyer's own state, from their GSTIN (section 10(1)(b))." },
+                { value: "ship", label: `To the buyer's own address (Ship To): ${both.ship.name}`, sub: "The place of supply is where the goods were delivered." },
+                { value: "bill", label: `To someone else on the buyer's instruction (Bill To): ${both.bill.name}`, sub: "The place of supply is the buyer's own state, from their GSTIN." },
               ]}
             />
           )}
