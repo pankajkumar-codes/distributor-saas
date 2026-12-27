@@ -198,3 +198,23 @@ export function useAddPurchaseNote(businessId: string, reviewId: string) {
 /** #595: a draft read by the AI bill reader, or by the local demo's practice stand-in for it. */
 export const readByAi = (reader: string) => reader.startsWith("ai_");
 export const PRACTICE_READER = "ai_practice_v1";
+
+/**
+ * Why AI did not fill in a bill (#851), in the business's words. The server sends a fixed code; an unknown one gets the
+ * general line. The code itself is shown too, so support can tell from a screenshot what went wrong.
+ */
+export function aiOutcomeText(code: string | null | undefined): string | null {
+  if (!code) return null;
+  const known: Record<string, string> = {
+    switched_off: "Reading bills with AI is switched off, so AI didn't read this one.",
+    not_configured: "Reading photos and scans with AI isn't set up yet, so AI didn't read this one.",
+    file_kind_not_read: "AI can't read HEIC photos. Next time, take or save the photo as JPG.",
+    too_many_pages: "This file has more pages than AI reads, so AI didn't read it.",
+    monthly_reads_used: "This business has used this month's AI readings, so AI didn't read it.",
+    daily_reads_used: "You've used today's AI readings, so AI didn't read it. Try again tomorrow.",
+    platform_reads_used: "AI reading has reached today's limit, so AI didn't read it. Try again tomorrow.",
+    nothing_read: "AI found no bill it could read in this file.",
+  };
+  const text = known[code] ?? "AI reading isn't working right now, so AI didn't read this bill.";
+  return `${text} (Reason: ${code.replace(/^pdf_paid_reader_/, "")}.)`;
+}

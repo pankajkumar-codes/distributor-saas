@@ -141,7 +141,7 @@ class SesSender:
         return r["MessageId"]
 
 
-def client_config(**extra):
+def client_config(*, read_timeout: int = 5, attempts: int = 3, **extra):
     """The one botocore Config for every client this module builds (Cognito, SQS, S3,
     SES and Parameter Store). API requests wait on these calls, so a slow one fails fast
     instead of holding the request until API Gateway's 29 s limit: 2 s to connect, 5 s
@@ -160,8 +160,8 @@ def client_config(**extra):
     return Config(
         region_name=configured_region(),
         connect_timeout=2,
-        read_timeout=5,
-        retries={"mode": "standard", "total_max_attempts": 3},
+        read_timeout=read_timeout,
+        retries={"mode": "standard", "total_max_attempts": attempts},
         **extra,
     )
 
@@ -172,10 +172,19 @@ def cognito_client():
     return boto3.client("cognito-idp", config=client_config())
 
 
+# The AI bill reader's call (#595, #851). Converse answers only once the model has written its whole reply, which for a
+# bill takes well over the 5 s every other client waits, so with the shared config every read timed out and was retried
+# twice, each try a paid call. It runs in the worker (15-minute limit), never in an API request, so it may wait longer;
+# one retry only, because every attempt is paid for.
+BEDROCK_READ_TIMEOUT = 120
+BEDROCK_ATTEMPTS = 2
+
+
 def bedrock_client():
-    """The bedrock-runtime client for the paid invoice reader (D-077, off today and not wired). Pinned to India like
-    every other client here; the reader itself refuses any model or profile that would run elsewhere."""
-    return boto3.client("bedrock-runtime", config=client_config())
+    """The bedrock-runtime client for the AI bill reader. Pinned to India like every other client here; the reader itself
+    refuses any model or profile that would run elsewhere."""
+    return boto3.client("bedrock-runtime", config=client_config(read_timeout=BEDROCK_READ_TIMEOUT,
+                                                                 attempts=BEDROCK_ATTEMPTS))
 
 
 def get_parameter(name: str) -> str:

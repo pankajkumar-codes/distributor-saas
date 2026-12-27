@@ -74,20 +74,36 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
     slice."""
     tx = uow.tx
     limits = pdf_limits(tx, today)
+    hsn = value_on(tx, "hsn.pattern", today).pattern
+    memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
+    card = business_card(tx, [uow.principal.business_id])
+    own_gstin = card[0].gstin if card else None
     try:
-        result = read_sandboxed(content, limits, value_on(tx, "hsn.pattern", today).pattern,
-                                max_memory_bytes=int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB)
+        result = read_sandboxed(content, limits, hsn, max_memory_bytes=memory)
     except PdfRefused as refused:
+        if refused.code == "ambiguous_split":  # a fee bill's page 2 repeats the title (#853): say what the file is
+            if code := _bill_kind(content, limits, hsn, memory, own_gstin):
+                raise Refused(code) from None
         raise Refused(PDF_REJECTS.get(refused.code, "read_failed")) from None
     if result.unreadable_pages or not result.invoices:
         raise Refused("no_text_layer")
-    card = business_card(tx, [uow.principal.business_id])
-    if code := not_a_sale(result.invoices, card[0].gstin if card else None):
+    if code := not_a_sale(result.invoices, own_gstin):
         raise Refused(code)
     invoices = tuple(derive(inv) for inv in result.invoices)  # a per-half rate and an unprinted intra-state place (#852)
     table = to_table(invoices, filename=file_name, pdf=content)
     return stage_tables(uow, upload_id=upload_id, readers=readers_for("own_invoices_pdf"), tables=[table],
                         today=today)
+
+
+def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin: str | None) -> str | None:
+    """Why a PDF the own-invoice reader could not split is not a sale, if it is a bill: read again as a supplier's bill
+    (a page that only repeats the title continues it, #851). Only the refusal's code comes from this read; nothing from
+    it is staged, and own sales keep the strict split."""
+    try:
+        bill = read_sandboxed(content, limits, hsn, max_memory_bytes=memory, supplier_bill=True)
+    except PdfRefused:
+        return None
+    return not_a_sale(bill.invoices, own_gstin) if bill.invoices and not bill.unreadable_pages else None
 
 
 def not_a_sale(invoices, own_gstin: str | None) -> str | None:

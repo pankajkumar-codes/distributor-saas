@@ -14,7 +14,7 @@ values typed never reach a log or an audit row from here; only ids, counts and f
 
 import hashlib
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 import re
@@ -127,9 +127,10 @@ class Draft:
     invoice_total: str | None
     unclear: list[str]
     lines: list[DraftLine]
-    supplier_name: str | None  # as read by the AI bill reader (#595), for the business to check; None from the others
+    supplier_name: str | None  # as read (the AI bill reader #595, or the "for <supplier>" line #851), to check
     decision: str | None  # None until the business has confirmed or discarded it
     purpose: str = "resale"  # the section the file was uploaded under
+    ai_outcome: str | None = None  # why the AI reader did not fill this in (#851): a fixed code, or None
 
 
 @dataclass(frozen=True)
@@ -299,11 +300,18 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> PurchaseFile:
     invoices = ()
     reader_id = "none"
     pages = 0
+    outcome = None
     if f.kind == "pdf":
         invoices, reader_id, pages = _read_pdf(uow, file_id, content, today)
-    if not invoices:  # a photo, a scan, or a PDF the text reader found no invoice in
-        invoices, reader_id = _read_picture(uow, file_id, content, today, pages)
-    _set(uow, file_id, status="read", checksum_sha256=sha)
+    if not _complete(invoices):
+        # A photo, a scan, or a PDF whose text did not give the whole bill (#851): the AI reader, when it is on. What
+        # it cannot read is filled in from the text reading, which stays the answer when the AI gives nothing.
+        read, ai_id, outcome = _read_picture(uow, file_id, content, today, pages)
+        if read:
+            invoices, reader_id = _merge(read, invoices), ai_id
+    if outcome is not None and not re.fullmatch(r"[a-z_]{1,40}", outcome):
+        outcome = "failed"
+    _set(uow, file_id, status="read", checksum_sha256=sha, ai_outcome=outcome)
     if not invoices:
         _insert_draft(uow, file_id, 1, "none", pages=[1], doc_type=None, values={}, unclear=list(DOC_FIELDS), lines=())
     for n, inv in enumerate(invoices, 1):
@@ -321,7 +329,8 @@ def _read_pdf(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today):
     tx = uow.tx
     try:
         result = read_sandboxed(content, pdf_limits(tx, today), value_on(tx, "hsn.pattern", today).pattern,
-                                max_memory_bytes=int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB)
+                                max_memory_bytes=int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB,
+                                supplier_bill=True)
     except PdfRefused as refused:
         reject(uow, file_id, PDF_REJECTS.get(refused.code, "read_failed"))
         raise _Settled from None
@@ -388,18 +397,48 @@ def _ai_reserve(uow: UnitOfWork, file_id: uuid.UUID, today) -> str | None:
     return reached
 
 
+_LINE_NEEDS = ("description", "quantity", "taxable_value", "gst_rate")
+
+
+def _complete(invoices) -> bool:
+    """The text reading gave the whole bill: supplier, number, date, and every line's item, quantity, value and rate.
+    Anything less is worth one AI read (#851), counted against the caps like any other."""
+    return bool(invoices) and all(
+        inv.seller_gstin and inv.doc_number and inv.doc_date and inv.lines
+        and all(getattr(ln, name) for ln in inv.lines for name in _LINE_NEEDS) for inv in invoices)
+
+
+_MERGED_FIELDS = ("seller_gstin", "seller_name", "doc_type", "doc_number", "doc_date", "buyer_gstin", "place_of_supply",
+                  "invoice_total")
+
+
+def _merge(ai: tuple, text_read: tuple) -> tuple:
+    """The AI's reading of one bill, with any document field it left blank taken from the text reading of the same
+    bill, where that has it (#851). Only when both found exactly one bill; lines are the AI's, or the text's when the
+    AI read none. Nothing is worked out or guessed: every value is one a reader printed off the bill."""
+    if len(ai) != 1 or len(text_read) != 1:
+        return ai
+    a, t = ai[0], text_read[0]
+    fill = {name: getattr(t, name) for name in _MERGED_FIELDS if not getattr(a, name) and getattr(t, name)}
+    lines = a.lines or t.lines
+    unclear = (a.unclear - set(fill)) - ({"lines"} if lines else set())
+    return (replace(a, **fill, lines=lines, unclear=frozenset(unclear)),)
+
+
 def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pages: int = 0):
     """The AI bill reader (#595, D-134), only when refdata switches it on and this environment configured one. It never
     rejects the file: a refusal, a file it cannot take (HEIC), a cap reached (#728) or a PDF too long for it gives the
-    blank draft, as before. What it read only fills in the review screen; the business checks and confirms (D-084)."""
+    blank draft, as before. What it read only fills in the review screen; the business checks and confirms (D-084).
+    Returns (invoices, reader id, outcome): the outcome is a fixed code saying why nothing was read, kept on the file
+    and shown on the check screen (#851); None when the reader read the bill."""
     reader = get_bill_reader()
     if reader is None:
-        return (), "none"
+        return (), "none", "not_configured"
     # The refdata switch governs the paid reader. The demo's practice reader is free and registered only in a local
     # debug run, so it needs no switch and no cap.
     practice = getattr(reader, "practice", False)
     if not (practice or value_on(uow.tx, "imports.purchase.ai_reader_enabled", today)):
-        return (), "none"
+        return (), "none", "switched_off"
     media = media_of(content)
     outcome = None
     if media is None:
@@ -412,13 +451,13 @@ def _read_picture(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today, pa
         try:
             result = reader.read(content, media, pdf_limits(uow.tx, today))
             if result.invoices:
-                return result.invoices, reader.id
+                return result.invoices, reader.id, None
             outcome = "nothing_read"
         except PdfRefused as refused:
             outcome = refused.code  # a fixed code, never a value read
     audit.record(uow, "imports.purchase_ai_read_skipped", "purchase_file", file_id,
                  data={"file_id": str(file_id), "reader": reader.id, "outcome": outcome})
-    return (), "none"
+    return (), "none", outcome
 
 
 class _Settled(Exception):
@@ -457,7 +496,7 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
 _DRAFT_COLUMNS = ("d.id, d.file_id, f.file_name, d.ordinal, d.reader_id, d.pages, d.doc_type, d.supplier_gstin,"
                   " d.doc_number, d.doc_date, d.invoice_total, d.unclear,"
                   " (select r.decision from imports.purchase_reviews r where r.draft_id = d.id and r.business_id = d.business_id)"
-                  " as decision, f.purpose, d.supplier_name")
+                  " as decision, f.purpose, d.supplier_name, f.ai_outcome")
 
 
 def _draft(uow: UnitOfWork, row) -> Draft:

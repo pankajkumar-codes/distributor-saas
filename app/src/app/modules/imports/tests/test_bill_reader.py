@@ -91,11 +91,35 @@ def test_no_profile_or_one_that_leaves_india_makes_no_call(profile):
     assert e.value.code in ("pdf_paid_reader_not_configured", "pdf_paid_reader_region_refused") and fake.calls == []
 
 
-@pytest.mark.parametrize("reply", ["not json", "[]", json.dumps({"invoices": [{"pages": [], "lines": []}]})])
-def test_a_reply_it_cannot_use_is_the_plain_refusal(reply):
+@pytest.mark.parametrize(("reply", "code"), [("not json", "pdf_paid_reader_reply_unusable"),
+                                            ("[]", "pdf_paid_reader_failed"),
+                                            (json.dumps({"invoices": [{"pages": [], "lines": []}]}),
+                                             "pdf_paid_reader_failed")])
+def test_a_reply_it_cannot_use_is_a_refusal(reply, code):
     with pytest.raises(PdfRefused) as e:
         reader(Fake(reply)).read(JPEG, "jpeg", LIMITS)
-    assert e.value.code == "pdf_paid_reader_failed"
+    assert e.value.code == code
+
+
+class _AwsError(Exception):
+    """Shaped like botocore's ClientError: AWS's own error code in `response`, and a message we must never keep."""
+
+    def __init__(self, code):
+        super().__init__("message with 19AAAAA0000A1Z5")
+        self.response = {"Error": {"Code": code, "Message": "secret"}}
+
+
+@pytest.mark.parametrize(("aws", "code"), [("AccessDeniedException", "pdf_paid_reader_denied"),
+                                           ("ResourceNotFoundException", "pdf_paid_reader_model_refused"),
+                                           ("ThrottlingException", "pdf_paid_reader_throttled"),
+                                           ("ServiceUnavailableException", "pdf_paid_reader_unavailable"),
+                                           ("SomethingNew", "pdf_paid_reader_failed")])
+def test_an_aws_error_says_why_by_a_fixed_code_only(aws, code, caplog):
+    """#851: a missing Bedrock model access must be told apart from a bad reply, without keeping AWS's message."""
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(PdfRefused) as e:
+        reader(Fake(error=_AwsError(aws))).read(JPEG, "jpeg", LIMITS)
+    assert e.value.code == code and e.value.__cause__ is None and "19AAAAA" not in caplog.text
 
 
 def test_a_client_error_logs_nothing_read_and_has_no_cause(caplog):
