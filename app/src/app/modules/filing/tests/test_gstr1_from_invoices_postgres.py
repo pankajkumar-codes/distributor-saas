@@ -251,12 +251,9 @@ def test_a_live_month_is_exported_and_locked_without_staging_anything(real):
         doc(pg, biz, inst, "PRACTICE-1", date(2026, 10, 4), practice=True)
     finally:
         GSTIN = keep
-    ok = pg.client.post(
-        f"/api/v1/b/{biz}/returns/{inst_id}/check-acceptances",
-        headers=as_user("alice"),
-        json={"check_code": "C-16", "note": "CA rules still open; test"},
-    )
-    assert ok.status_code == 200, ok.text
+    # No warning to accept: every rule the build rests on is confirmed (#858), so C-16 is not raised.
+    assert not [f for f in pg.client.get(f"/api/v1/b/{biz}/returns/{inst_id}", headers=as_user("alice")).json()["findings"]
+                if f["level"] == "warn"]
     for item in ("purchases_uploaded", "invoices_in_portal"):  # a business with own invoices files through the gate (D-095)
         gate = pg.client.put(
             f"/api/v1/b/{biz}/period-gate",

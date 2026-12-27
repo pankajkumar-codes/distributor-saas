@@ -35,7 +35,7 @@ const STATUS: Record<YearDetail["months"][number]["gstr1"], { label: string; ton
   upcoming: { label: "Not yet", tone: "" },
 };
 const MAPPING: Record<YearDetail["worksheet"]["mapping_status"], string | null> = {
-  provisional: "Table mapping not yet confirmed by a CA",
+  provisional: "Check against the portal's figures",
   expert_confirmed: null,
   ca_confirmed: null,
 };
@@ -120,13 +120,12 @@ function NeedToFile({ businessId, y, canRecord }: { businessId: string; y: YearD
       </div>
       <div className="pad">
         {limit === null ? (
-          <p>We have no turnover exemption on file for {y.fy}. Ask your CA whether you need to file GSTR-9 for this year.</p>
+          <p>Kartaa has no turnover exemption on file for {y.fy}. From FY 2024-25, a business whose total turnover in the year was up to Rs 2 crore need not file GSTR-9 (Notification 15/2025-CT); for earlier years, check the notification for that year.</p>
         ) : (
           <>
             <p>
               The government has said that a business whose total turnover in the year was up to {limit} need not file GSTR-9.{" "}
-              {!y.exempt_limit_confirmed && <span className="chip chip-warn">We have not checked this against the notification</span>} Check the current
-              notification or ask your CA.
+              {!y.exempt_limit_confirmed && <span className="chip chip-warn">We have not checked this against the notification</span>}
             </p>
             <p className="hint">Total turnover means all sales of every GSTIN on your PAN, across India, including exempt sales and exports, without the GST.</p>
           </>
@@ -157,7 +156,7 @@ function NeedToFile({ businessId, y, canRecord }: { businessId: string; y: YearD
               options={[
                 { value: "up_to_limit", label: `My total turnover was up to ${limit}.`, sub: "You may not need to file. You can record “Not required” below, and still use the worksheet if you choose to file." },
                 { value: "above_limit", label: `My total turnover was above ${limit}.`, sub: "You need to file GSTR-9. Use the worksheet below." },
-                { value: "unsure", label: "I am not sure.", sub: "Ask your CA. Nothing is recorded." },
+                { value: "unsure", label: "I am not sure.", sub: "Add up the sales of every GSTIN on your PAN for the year, then answer. Nothing is recorded." },
               ]}
             />
             {declare.error && <Banner tone="error">{errorText(declare.error)}</Banner>}

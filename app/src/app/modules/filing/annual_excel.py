@@ -20,9 +20,14 @@ HEADS = ("taxable_value", "igst", "cgst", "sgst", "cess")
 WIDE, NARROW = 60, 18  # column widths
 LABEL = "Annual return (GSTR-9) worksheet. A check to compare with the GST portal, not a filing."
 MAPPING_NOTE = {
-    "provisional": "The table mapping has not been confirmed by a CA yet. Check each figure against the portal's.",
-    "expert_confirmed": "The table mapping was confirmed by our GST expert.",
-    "ca_confirmed": "The table mapping was confirmed by a CA.",
+    # GSTR-9 FAQ Q18-Q21: the portal fills Tables 4, 5, 6A, 8A and 9 from filed returns, so this sheet is a check
+    # beside the portal's figures (#858). No status claims that a CA confirmed anything.
+    "provisional": "Check each figure against the portal's auto-filled value. Fill only the tables relevant to your"
+                   " business.",
+    "expert_confirmed": "Check each figure against the portal's auto-filled value. Fill only the tables relevant to"
+                        " your business.",
+    "ca_confirmed": "Check each figure against the portal's auto-filled value. Fill only the tables relevant to your"
+                    " business.",
 }
 
 

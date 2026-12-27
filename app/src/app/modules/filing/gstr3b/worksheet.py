@@ -3,9 +3,9 @@
 The figures come from exactly the rows the period's GSTR-1 build holds, so the worksheet and the GSTR-1 agree to the paisa:
 3.1(a) is Tables 4A + 5 + 7 minus 9B (the same sum as `gstr1.liability`). Money is Decimal throughout and never re-rounded.
 
-What is not decided here, and is carried as a flag in the result (CLAUDE.md rule 12, BRD "to be confirmed"):
-- credit notes are taken off 3.1(a) (netting is a CA question);
-- rows at a 0 rate stay in 3.1(a): the build has no nil-rated or exempt split, so they may belong in 3.1(c);
+What the seller should know, carried as a flag in the result (team/program-lead/ca-filing-points-settled-v1.md, Part 4):
+- credit notes are taken off 3.1(a), as the portal does when it fills 3.1(a) from GSTR-1 (GSTR-3B FAQ, auto-population);
+- rows at a 0 rate stay in 3.1(a): they are nil-rated and belong in 3.1(c) and GSTR-1 Table 8, which is not built yet;
 - 3.1(b), (c) and (e) are zero because exports, SEZ, nil-rated, exempt and non-GST supplies are not built from uploads yet;
 - 3.2 covers buyers who are unregistered. Composition and UIN buyers are not known to the build, so they are zero.
 """
@@ -16,15 +16,18 @@ from decimal import Decimal
 
 from app.modules.filing.gstr1 import Amounts, Gstr1Sections
 
-# Stable code -> what a business owner reads. Provisional product copy, to be reviewed with the CA.
+# Stable code -> what a business owner reads. Saved worksheets keep their codes, so a code is never removed.
 FLAG_TEXT = {
-    "note_netting": "Credit notes are taken off the outward supplies here. Your CA should confirm this.",
-    "zero_rate_rows": "Some rows are at a 0% rate. They are counted as taxable supplies here; your CA should say whether they"
-                      " belong under nil-rated or exempt supplies.",
+    "note_netting": "Credit notes are taken off the outward supplies here, as the portal does when it fills 3.1(a) from"
+                    " your GSTR-1. If the total comes out negative, the portal shows it as zero.",
+    "zero_rate_rows": "Some rows are at a 0% rate. Supplies at 0% are nil-rated: they belong in 3.1(c) here and in"
+                      " Table 8 of GSTR-1, not in 3.1(a). That split is not built yet, so move them on the portal"
+                      " yourself.",
     "nil_exempt_non_gst_not_built": "Nil-rated, exempt and non-GST supplies, exports and SEZ supplies are not built from"
                                     " your uploads yet, so those lines show zero. Check them on the GST portal.",
     "buyer_types_unknown": "We do not know whether a buyer is a composition dealer or a UIN holder, so only supplies to"
-                           " unregistered buyers are shown by state. Your CA should confirm this.",
+                           " unregistered buyers are shown by state. If you sold to another state's composition dealer"
+                           " or UIN holder, add those to Table 3.2 on the portal yourself.",
     "inter_state_exceeds_taxable": "The inter-state supplies are more than the taxable outward supplies. The GST offline"
                                    " utility checks this too; look at your rows before you enter them.",
 }  # fmt: skip

@@ -5,7 +5,7 @@ cancel or a cash-back note enters the return, which date places it) waits for th
 section 5), so those readers have no mapper and confirm is refused for them (`treatment_unconfirmed`).
 
 A document is the seller GSTIN, kind, number (case and spaces folded) and the financial year of its date
-(document-fields.md, Rule 46(b); needs CA check), so one number reused in another year is another document.
+(document-fields.md, Rule 46(b): unique per financial year), so one number reused in another year is another document.
 Values are kept exactly as typed.
 """
 

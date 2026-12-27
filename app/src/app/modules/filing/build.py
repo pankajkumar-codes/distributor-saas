@@ -2,8 +2,8 @@
 
 Reads `filing.v_supply_lines` (view contract v1) for the instance's member sets and hands them to the pure
 section builder. Nothing here edits anything. The result carries a fingerprint (SHA-256 over the member lines
-and the instance) and the list of things this build rests on that a CA has not
-answered yet, so every screen, check and export shows the same list.
+and the instance) and the list of what is not built into it yet and must be
+entered on the portal by hand, so every screen, check and export shows the same list.
 
 Member sets (LLD-5 §5):
 - a monthly GSTR-1 or an IFF: the lines assigned to it;
@@ -37,16 +37,19 @@ _LINE_COLUMNS = (
     " operator_gstin, marketplace"
 )
 
-# What every build of uploaded invoices rests on and the CA has not answered (OPEN_QUESTIONS). Shown with
-# the return, never hidden. Codes are stable; the wording is for people.
+# What every build of uploaded invoices leaves to the seller (#858; team/program-lead/ca-filing-points-settled-v1.md,
+# Part 3). Shown with the return, never hidden. Codes are stable; the wording is for people. It names what is not built
+# and where it goes on the portal; it never says a CA confirmed anything.
 M7_OMISSIONS = (
-    ("marketplace_reports", "Amazon, Flipkart and Meesho sales are in this return on an AI reading of the GST law, not"
-                            " a human CA's. Flipkart cash back and Meesho price adjustments are left out at full sale"
-                            " value until a CA decides, and Table 14 (tax collected at source) is not built; confirm"
-                            " all of this with your CA."),
-    ("exports_sez_rcm", "Exports, SEZ supplies, reverse charge, advances, nil-rated and exempt supplies are"
-                        " not built from uploads yet; confirm with your CA."),
-    ("uqc_mapping", "Units come from your file as typed; the match to the portal's unit list needs a CA check."),
+    ("marketplace_reports", "Table 14 (supplies made through an e-commerce operator, tab \"Liable to collect tax u/s 52"
+                            " (TCS)\") is not built yet: enter one row per operator GSTIN on the portal yourself, with"
+                            " the net value and tax of your Amazon, Flipkart and Meesho sales. Flipkart cash back and"
+                            " Meesho price adjustments are left out at the full sale value."),
+    ("exports_sez_rcm", "Not built yet: enter these on the portal yourself. Exports go in Table 6A, SEZ supplies in"
+                        " 6B, reverse-charge supplies in 4B, nil-rated, exempt and non-GST supplies in Table 8, and"
+                        " advances in Table 11."),
+    ("uqc_mapping", "Units come from your file as typed. Table 12 takes units only from the GST list (OTH for"
+                    " others): pick a unit from the GST list for any that is not on it."),
 )
 
 
@@ -259,11 +262,13 @@ def _flags(
     tx: Session, instance: ReturnInstance, lines: list[SupplyLine], sections: Gstr1Sections, debit_notes: int
 ) -> tuple[CaFlag, ...]:
     if not lines and not debit_notes:
-        return ()  # #673: a return with nothing in it rests on no rule yet, so there is nothing for a CA to confirm
+        return ()  # #673: a return with nothing in it leaves nothing out
     flags = [CaFlag(*PENDING_PLAIN[t]) for t in sections.pending]  # plain words; the team text stays in sections.py
     if debit_notes:
         flags.append(CaFlag("debit_notes_unsummed", f"{debit_notes} debit note(s) uploaded before debit notes were"
-                                                    " supported are not in this return yet: needs CA check."))
+                                                    " supported are not in this return yet. A debit note goes in the"
+                                                    " return for the month it was issued: add it on the portal (Table 9B, or"
+                                                    " netted into Table 7 for a small sale to a consumer)."))
     flags += [CaFlag(code, t) for code, t in M7_OMISSIONS]
     known = uqc_codes(tx, instance.period_end)
     unlisted = sorted({ln.uqc for ln in lines if ln.uqc not in known})

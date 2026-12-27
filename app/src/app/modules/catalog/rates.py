@@ -89,6 +89,6 @@ def check_rate(tx: Session, rate: Decimal, valid_from: date, today: date) -> Non
     if rate not in allowed_rates(tx, valid_from):
         raise Invalid(
             "rate_not_allowed",
-            f"{rate.normalize():f}% isn't a GST rate on {valid_from:%d-%m-%Y}. Check the rate with your CA",
+            f"{rate.normalize():f}% isn't a GST rate on {valid_from:%d-%m-%Y}. Check the rate notification for this HSN.",
             field="rate",
         )

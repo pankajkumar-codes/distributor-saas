@@ -14,6 +14,7 @@ import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
+import { RadioGroup } from "../../kit/RadioGroup";
 import { SelectField } from "../../kit/SelectField";
 import { Pager } from "../../kit/Pager";
 import { Tabs } from "../../kit/Tabs";
@@ -51,7 +52,7 @@ function useKey() {
 }
 
 /**
- * Held rows of one uploaded file (#369, D-102). The server lists each row with its reason, effect note, CA flag and
+ * Held rows of one uploaded file (#369, D-102). The server lists each row with its reason, effect note and
  * the actions it offers; this page offers exactly those and shows the server's words for anything it refuses.
  * Nothing about states, HSNs or tax is decided here. A decision is kept with its note and cannot be changed.
  */
@@ -83,7 +84,6 @@ export function HeldRowsPage() {
   const open = mayDecide && !closed;
   const list: HeldRow[] = rows.data?.flatMap((p) => p.rows) ?? [];
   const undecided = list.filter((r) => !r.resolution);
-  const caRows = list.filter((r) => r.needs_ca_check);
   const groups = [...new Set(list.map((r) => r.reason_label ?? "Other"))].map((label) => ({ label, rows: list.filter((r) => (r.reason_label ?? "Other") === label) }));
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -173,11 +173,6 @@ export function HeldRowsPage() {
             </Button>
           </Banner>
         )}
-        {caRows.length > 0 && (
-          <Banner tone="warn">
-            <b>Needs a CA check.</b> How these rows are treated is not yet confirmed by a chartered accountant. Your choice and note are kept for your CA to review.
-          </Banner>
-        )}
         {closed && <Banner>This file's preview is closed, so its rows can't be changed.</Banner>}
         {!closed && !mayDecide && rows.data && list.length > 0 && <Banner>Only an owner or admin can decide these rows.</Banner>}
         {rows.data && list.length === 0 && (
@@ -248,6 +243,22 @@ function GroupRows({ label, rows, page, onPage, render }: { label: string; rows:
 
 type StateOption = { code: string; name: string };
 const stateOptions = (states: StateOption[]) => states.map((s) => ({ value: s.code, label: `${s.name} (${s.code})` }));
+const squash = (v: string) => v.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+
+/**
+ * A row held because Bill To and Ship To are in different states (#858). Which one is the place of supply is a fact only
+ * the seller knows: Ship To when the goods went to the buyer's own address, Bill To when they went to someone else on the
+ * buyer's instruction (IGST Act s.10(1)(a) and (b); the Act is not on file yet, OQ-RULES-1). Nothing is chosen for the
+ * seller: the place of supply decides IGST or CGST and SGST, so they answer before "Use this state" (Staff review, #862).
+ */
+function billShipStates(row: HeldRow, states: StateOption[]): { ship?: StateOption; bill?: StateOption } | null {
+  if (row.hold_reason !== "bill_ship_diff") return null;
+  const facts: Record<string, string> = row.shown ?? {};
+  const typed = squash(facts.ship_to_state ?? "");
+  const ship = states.find((s) => squash(s.name) === typed || s.code === typed);
+  const bill = states.find((s) => s.code === (facts.buyer_gstin ?? "").trim().slice(0, 2));
+  return { ship, bill };
+}
 
 function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTick }: { businessId: string; runId: string; row: HeldRow; open: boolean; bulk: boolean; states: StateOption[]; ticked: boolean; onTick: () => void }) {
   const decided = row.resolution;
@@ -261,7 +272,7 @@ function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTic
         <h3>
           {open && bulk && !decided && <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Select ${label}`} />} {label}
         </h3>
-        {decided ? <span className="chip chip-ok">Decided</span> : row.needs_ca_check && <span className="chip chip-warn">Needs a CA check</span>}
+        {decided && <span className="chip chip-ok">Decided</span>}
       </div>
       {cells.length > 0 && (
         <dl className="facts">
@@ -273,7 +284,6 @@ function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTic
           ))}
         </dl>
       )}
-      {row.ca_check_note && !bulk && <p className="hint">{row.ca_check_note}</p>}
       {decided ? (
         <p role="status">
           <b>{ACTION_NAME[decided.action] ?? decided.action}</b>
@@ -291,8 +301,10 @@ function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTic
 }
 
 function Decide({ businessId, runId, row, states }: { businessId: string; runId: string; row: HeldRow; states: StateOption[] }) {
+  const both = billShipStates(row, states);
   const [action, setAction] = useState<Action | null>(null);
   const [value, setValue] = useState("");
+  const [went, setWent] = useState<"ship" | "bill" | "">("");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<{ field: string; message: string }>();
   const [sure, setSure] = useState(false);
@@ -332,8 +344,23 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
       </div>
       {action && offered && (
         <form onSubmit={submit} noValidate aria-label={offered.label} className="f-line">
+          {action === "pick_state" && both?.ship && both.bill && (
+            <RadioGroup<"ship" | "bill">
+              legend="Did the goods go to the buyer's own address, or to someone else on the buyer's instruction?"
+              name={`went-${row.row_id}`}
+              value={went}
+              onChange={(w) => {
+                setWent(w);
+                setValue(w === "ship" ? both.ship!.code : both.bill!.code);
+              }}
+              options={[
+                { value: "ship", label: `To the buyer's own address (Ship To): ${both.ship.name}`, sub: "The place of supply is where the goods were delivered." },
+                { value: "bill", label: `To someone else on the buyer's instruction (Bill To): ${both.bill.name}`, sub: "The place of supply is the buyer's own state, from their GSTIN." },
+              ]}
+            />
+          )}
           {action === "pick_state" && (
-            <SelectField label="Place of supply" placeholder="Choose a state…" options={stateOptions(states)} value={value} onChange={(e) => setValue(e.target.value)} error={fieldErr("value")} />
+            <SelectField label="Place of supply" placeholder="Choose a state…" options={stateOptions(states)} value={value} onChange={(e) => { setValue(e.target.value); setWent(e.target.value === both?.ship?.code ? "ship" : e.target.value === both?.bill?.code ? "bill" : ""); }} error={fieldErr("value")} />
           )}
           {action === "enter_hsn" && <Field maxLength={TEXT_MAX.hsn} label="HSN" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} hint="4, 6 or 8 digits." error={fieldErr("value")} />}
           <Field label="Note (why)" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} error={fieldErr("note")} />

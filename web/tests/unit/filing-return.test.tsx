@@ -68,7 +68,7 @@ describe("A return (read-only)", () => {
     expect(screen.getByText("HSN code missing")).toBeInTheDocument();
     const tax = screen.getByText("Tax does not equal taxable value times rate").closest("details")!;
     expect(within(tax).getByText("2 items")).toBeInTheDocument();
-    expect(within(tax).getByText("Needs a CA check")).toBeInTheDocument();
+    expect(within(tax).queryByText(/CA check/)).not.toBeInTheDocument(); // no CA chips (#858)
     expect(within(tax).getByText(/A-01 message 2/)).toBeInTheDocument();
     // 1 blocking item and 2 warnings not yet accepted: 3 to fix, on the tab and the step.
     expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveTextContent("3 to fix");

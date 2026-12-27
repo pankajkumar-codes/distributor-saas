@@ -158,7 +158,8 @@ def _place_of_supply(inp: ComputeInput, checks: _Checks) -> tuple[str | None, st
             computed = b.gstin_state_code
             checks.warn(
                 "pos_customer_collects",
-                "Place of supply for goods the buyer collects is set to the buyer's GSTIN state. Ask your CA if unsure.",
+                "Place of supply for goods the buyer collects is set to the buyer's GSTIN state. If the goods went"
+                " somewhere else, untick \"The customer collects the goods\" and enter the ship-to state.",
                 field="customer_collects",
             )
         else:  # case A: where the goods are delivered; never the GSTIN state as a fallback
@@ -306,8 +307,8 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
             checks.warn(
                 "hsn_missing_b2c",
                 "This product has no HSN code. This invoice is for a buyer without a GSTIN and your turnover last year"
-                " was within the small-business limit, so we allow it. Ask your CA to confirm, and add the HSN before"
-                " you file GSTR-1; the return needs it.",
+                " was within the small-business limit, so we allow it on the invoice. GSTR-1 Table 12 needs at least 4"
+                " HSN digits for every sale, so add the HSN to the product before you file GSTR-1.",
                 f"{at}.product_id",
                 n,
             )
@@ -334,8 +335,8 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
         checks.warn(
             "hsn_short_b2c",
             f"This HSN has fewer than {inp.seller.hsn_min_digits} digits. This invoice is for a buyer without a GSTIN"
-            " and your turnover last year was within the small-business limit, so we allow it. Ask your CA to confirm,"
-            " and check the code before you file GSTR-1.",
+            " and your turnover last year was within the small-business limit, so we allow it on the invoice. GSTR-1"
+            " Table 12 needs at least 4 HSN digits for every sale, so check the code before you file GSTR-1.",
             f"{at}.product_id",
             n,
         )
@@ -364,11 +365,11 @@ def _line_checks(i: int, line: LineIn, inp: ComputeInput, checks: _Checks) -> De
         )
     if inp.rules.warn_rate is not None and p.rate == inp.rules.warn_rate:
         # #727: 14/2025-CT(Rate) puts the 6% bricks and tiles at 12% from 22 Sep 2025; 02/2022 is not rescinded on
-        # file, so 6 stays allowed with this warning until a human CA answers (OQ-NT-4).
+        # file, so 6 stays allowed with this warning (OQ-NT-4: the notification that would end it is not on file).
         checks.warn(
             "rate_six_check",
-            "6% GST for bricks and tiles may have ended on 22 Sep 2025, when these goods moved to 12%. Check this rate"
-            " with your CA before you finalize.",
+            "6% GST for bricks and tiles may have ended on 22 Sep 2025, when these goods moved to 12%. Check the rate"
+            " notification for this HSN before you finalize.",
             f"{at}.product_id",
             n,
         )

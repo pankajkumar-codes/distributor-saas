@@ -1,6 +1,7 @@
 """Accepting findings and the export gate (R1-M8 S1)."""
 
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime
 from types import SimpleNamespace
 
@@ -17,6 +18,30 @@ pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 
 @pytest.fixture()
 def ret(pg):
+    with provisional_hsn_pattern(pg):
+        yield from _ret(pg)
+
+
+@contextmanager
+def provisional_hsn_pattern(pg):
+    """A standing C-16 warning to accept: hsn.pattern marked provisional again as test setup (it is confirmed since #858).
+    A new refdata.loads row rebuilds the app's snapshot."""
+    def flip(status, by, on):
+        with pg.owner.begin() as c:
+            c.execute(text("update refdata.values set status = :s, confirmed_by = :b, confirmed_on = :o"
+                           " where key = 'hsn.pattern'"), {"s": status, "b": by, "o": on})
+            c.execute(text("insert into refdata.loads (id, git_sha, files, rows_inserted, rows_closed, rows_updated)"
+                           " values (:i, 'test', '{}', 0, 0, 1)"), {"i": uuid.uuid4()})
+    with pg.owner.connect() as c:
+        keep = c.execute(text("select status, confirmed_by, confirmed_on from refdata.values where key = 'hsn.pattern'")).one()
+    flip("provisional", None, None)
+    try:
+        yield
+    finally:
+        flip(*keep)
+
+
+def _ret(pg):
     from app import api as app_api
     from platform_common.clock import IST, FrozenClock, get_clock
 
@@ -27,7 +52,7 @@ def ret(pg):
     inst = next(x["instance_id"] for x in rows if x["form"] == "GSTR1" and x["period"] == "2026-11")
     # One invoice in it: an empty return applies none of the rules C-16 is about, so it has no C-16 (#673).
     doc(pg, b, SimpleNamespace(id=uuid.UUID(inst)), "INV/26-11/000001", date(2026, 11, 5))
-    return pg, b, inst
+    yield pg, b, inst
 
 
 def detail(pg, b, inst, sub="alice"):

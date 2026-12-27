@@ -1043,8 +1043,10 @@
   valid_from: 2026-11-13
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 decision 3: the date that puts a row in a return, the document date as written on the seller's own invoice. Flipkart and Meesho have no row until CA item 1 is answered"
-  last_checked: 2026-11-14
-  status: provisional
+  last_checked: 2026-12-27
+  status: po_confirmed
+  confirmed_by: "Pankaj 2026-12-27: remove CA checks where the GST rules settle the point (#858). Rule: the document's own date, CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
 
 - key: imports.profile.amazon_mtr_b2c_v1.period_field
   value: "credit_note_date,invoice_date"
@@ -1053,8 +1055,10 @@
   valid_from: 2026-11-13
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 decision 3: the date that puts a row in a return, provisional: the credit note date on a refund row, else the invoice date; needs CA check. Flipkart and Meesho have no row until CA item 1 is answered"
-  last_checked: 2026-11-14
-  status: provisional
+  last_checked: 2026-12-27
+  status: po_confirmed
+  confirmed_by: "Pankaj 2026-12-27: remove CA checks where the GST rules settle the point (#858). Rule: the document's own date, CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
 
 - key: imports.profile.amazon_mtr_b2b_v1.period_field
   value: "credit_note_date,invoice_date"
@@ -1063,8 +1067,10 @@
   valid_from: 2026-11-13
   source_url: team/engineering/r1-m7-gstr1-build.md
   source_title: "R1-M7 decision 3: the date that puts a row in a return, provisional: the credit note date on a refund row, else the invoice date; needs CA check. Flipkart and Meesho have no row until CA item 1 is answered"
-  last_checked: 2026-11-14
-  status: provisional
+  last_checked: 2026-12-27
+  status: po_confirmed
+  confirmed_by: "Pankaj 2026-12-27: remove CA checks where the GST rules settle the point (#858). Rule: the document's own date, CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
 
 - key: imports.profile.flipkart_sales_v1.period_field
   value: "buyer_invoice_date"
@@ -1099,8 +1105,10 @@
   valid_from: 2026-11-13
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
-  last_checked: 2026-11-28
-  status: provisional
+  last_checked: 2026-12-27
+  status: expert_confirmed
+  confirmed_by: "Rules check v1 (team/program-lead/ca-filing-points-settled-v1.md, Part 1 row 1), #858: CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
   note: "manifest_date is the invoice date (104 of 106 real invoices); order_date is only the fallback for quantity-0 price-adjustment rows, which have no manifest date and stay held. Never order_date for a normal row."
 
 - key: imports.profile.meesho_returns_v1.period_field
@@ -1110,8 +1118,10 @@
   valid_from: 2026-11-13
   source_url: team/program-lead/ca-marketplace-period-field-answer-v1.md
   source_title: "Which date puts a row in a return (D-057 period-field gate, question-sheet M-4), the GST CA expert's reading of CGST Act s.31, s.34(2), s.37(1) and rule 59(4), checked on real files that are never committed (issue #543)"
-  last_checked: 2026-11-28
-  status: provisional
+  last_checked: 2026-12-27
+  status: expert_confirmed
+  confirmed_by: "Rules check v1 (team/program-lead/ca-filing-points-settled-v1.md, Part 1 row 1), #858: CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
   note: "The credit note date equals cancel_return_date, or is one day later, on 34 of 34 real notes."
 
 - key: imports.confirm.treatment_unconfirmed.label
@@ -1821,8 +1831,10 @@
   valid_from: 2017-07-01
   source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/732
   source_title: "#732: as for the Excel template (R1-M7 decision 3): the document date as confirmed by the seller puts the invoice in a return"
-  last_checked: 2026-12-14
-  status: provisional
+  last_checked: 2026-12-27
+  status: po_confirmed
+  confirmed_by: "Pankaj 2026-12-27: remove CA checks where the GST rules settle the point (#858). Rule: the document's own date, CGST Act s.31, s.34(2), s.37(1), rule 59(4)(a)"
+  confirmed_on: 2026-12-27
 
 - key: imports.profile.own_invoices_ai_v1.treatment_confirmed
   value: "true"
@@ -1846,3 +1858,165 @@
   last_checked: 2026-12-15
   status: provisional
   note: "The Photos and scans of your invoices card is shown on Upload your reports; each invoice the AI reads is checked and confirmed by the seller before it reaches GSTR-1."
+
+# #858 (Pankaj 2026-12-27): no "Needs a CA check" where the GST rules settle the point. Each reason below is settled in
+# team/program-lead/ca-filing-points-settled-v1.md (Parts 1 and 2); the rows above stay as the history.
+- key: imports.held.bill_ship_diff.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: a fact only the seller knows, asked on the row (IGST Act s.10(1)(a) Ship To when the goods go to the buyer, s.10(1)(b) Bill To when they go to a third person on the buyer's direction)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.held.sanity.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: amounts that don't add up are a data error; GSTR-1 carries the invoice as issued (rule 59(4)(a)), so the seller corrects the row from the invoice"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.held.cashback_adjustment.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: whether the value drops turns on who funded the cash back (CGST Act s.2(31), s.15(3)(b), s.34); the seller is asked, never a CA"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.held.price_adjustment.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: as for cash back (CGST Act s.2(31), s.15(3)(b), s.34); the seller is asked, never a CA"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.held.missing_original.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: GSTR-1 FAQ (credit/debit notes Q1): notes can be reported without linking an original invoice; rule 53(1A)(g) is the issuer's paperwork"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.held.number_format.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: rule 46(b) and rule 53(1A)(c): at most 16 characters, letters, digits, - and / only, unique in the financial year"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.confirm.period_date_unconfirmed.label
+  value: "Kartaa does not know yet which date on this kind of file puts a row in a return, so it can't be confirmed yet. A sale goes in the return for the month of its invoice date, a note in the month of the note's date (CGST rule 59(4))."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: wording without a CA; CGST Act s.31, s.34, s.37(1), rule 59(4)(a)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.confirm.hsn_band_missing.label
+  value: "Your turnover band for last year is not set, so the longer HSN code rule is applied: 6 digits above Rs 5 crore, 4 up to it (Notification 78/2020-CT). Set last year's turnover band in your business settings to use 4 digits."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: wording without a CA; hsn.min_digits_* rows (Notification 78/2020-CT)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.confirm.treatment_unconfirmed.label
+  value: "Kartaa can't add this kind of report to your return yet. Nothing is wrong with your file; it is kept and can be confirmed once this report is supported."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: wording without a CA; the gate is the profile's treatment_confirmed row and a mapper in code"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.confirm.change_needs_correction_note.label
+  value: "A change to a confirmed document's date, place of supply, buyer or original invoice needs an amendment (GSTR-1A, or Table 9A/9C in a later GSTR-1), or a credit note plus a new invoice. Skip this row and make that correction."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: GSTR-1A FAQ Q1-Q4; GSTR-1 manual Tables 9A and 9C"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.confirm.amazon_promo.label
+  value: "Some invoices carry a promotional discount, and the return uses the value after the discount, as the invoice shows. Did Amazon pay you for this discount? If it did, that payment is part of the price (CGST Act sections 2(31) and 15(1)), so the full price counts: correct those rows before you file."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: a fact only the seller knows (A-4); s.2(31), s.15(1), s.15(3)(a)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.flipkart_cashback_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: M-3 and H-8 settled from the rules; whether the cash back was taken from the payout is the seller's fact (team/program-lead/ca-filing-points-settled-v1.md, Part 1 row 4)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.meesho_sales_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: M-5 settled from the rules; whether the price adjustment was taken from the payout is the seller's fact (Part 1 row 5)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.meesho_returns_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: M-5 settled from the rules (Part 1 row 5)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2c_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: A-4 is a fact only the seller knows, asked in the promo warning (Part 1 row 6)"
+  last_checked: 2026-12-27
+  status: provisional
+
+- key: imports.profile.amazon_mtr_b2b_v1.open_ca_items
+  value: "none"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/858
+  source_title: "#858: A-4 is a fact only the seller knows, asked in the promo warning (Part 1 row 6)"
+  last_checked: 2026-12-27
+  status: provisional
