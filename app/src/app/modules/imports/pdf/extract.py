@@ -441,7 +441,8 @@ def one(values: set[str]) -> str | None:
 def assemble(pages: list[PageFacts], max_documents: int) -> list[ExtractedInvoice]:
     """Pages to documents. A page naming a different document number starts a new document; a page with no
     number continues the document before it only when it carries no title or date of its own. Anything else is
-    an ambiguous boundary and the whole PDF is refused: a boundary is never guessed."""
+    an ambiguous boundary and the whole PDF is refused: a boundary is never guessed. A page that only repeats the
+    title continues the document before it (`_title_only`)."""
     docs: list[list[PageFacts]] = []
     for f in pages:
         if len(f.numbers) > 1:
@@ -451,7 +452,7 @@ def assemble(pages: list[PageFacts], max_documents: int) -> list[ExtractedInvoic
         if current is None:
             docs.append([f])
         elif number is None:
-            if f.has_title or f.dates:
+            if f.dates or (f.has_title and not _title_only(f)):
                 raise PdfRefused("ambiguous_split")
             current.append(f)
         elif number == one(current[0].numbers):
@@ -461,6 +462,12 @@ def assemble(pages: list[PageFacts], max_documents: int) -> list[ExtractedInvoic
         if len(docs) > max_documents:
             raise PdfRefused("too_many_documents")
     return [_invoice(d) for d in docs]
+
+
+def _title_only(f: PageFacts) -> bool:
+    """A page that repeats the title and carries nothing else of an invoice: no number, date, GSTIN, party, item or
+    total. It cannot be an invoice of its own, so it continues the one before it (a terms or signature page, #853)."""
+    return not (f.numbers or f.dates or f.gstins or f.seller or f.buyer or f.lines or f.totals or f.table_found)
 
 
 def _agree(sets: list[set[str]]) -> str | None:

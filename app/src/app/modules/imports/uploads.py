@@ -65,8 +65,9 @@ REJECT_MESSAGES = {
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
                    " sales. Add purchase bills under Purchases. A marketplace's fee invoice shows in your GSTR-2B.",
-    "marketplace_order_invoice": "This is an invoice the marketplace made for one of your orders. That sale is already in the"
-                                 " marketplace's sales report, so it isn't added here: adding it would count it twice.",
+    "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"
+                                 " the marketplace's sales report, so it isn't added here: adding it would count it twice."
+                                 " If you bought this, add it under Purchases.",
     "gstr1_summary": "This is a GSTR-1 summary the marketplace made. You don't need it: Kartaa makes your GSTR-1 from the"
                      " marketplace's sales report itself (for Amazon, the MTR report).",
     "fee_report": "This file lists the marketplace's fees and commission. Fees are a purchase from the marketplace, not your"

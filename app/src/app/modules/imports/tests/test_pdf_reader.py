@@ -115,6 +115,17 @@ def test_an_ambiguous_boundary_refuses_the_whole_pdf():
     assert e.value.code == "ambiguous_split"
 
 
+def test_a_page_that_only_repeats_the_title_continues_the_invoice():
+    """A fee invoice's second page carries the title and terms text, nothing else (#853): it is not a new document."""
+    terms = [(40, 760, "TAX INVOICE"), (40, 700, "Terms and conditions apply."), (40, 680, "Authorised signatory")]
+    (inv,) = read(pdf([invoice_page("INV-1"), terms])).invoices
+    assert inv.doc_number == "INV-1" and len(inv.pages) == 2
+    with_party = terms + [(40, 660, f"GSTIN: {BUYER}")]
+    with pytest.raises(PdfRefused) as e:
+        read(pdf([invoice_page("INV-1"), with_party]))
+    assert e.value.code == "ambiguous_split"
+
+
 def test_the_document_cap():
     with pytest.raises(PdfRefused) as e:
         read(pdf([invoice_page(f"INV-{i}") for i in range(4)]), Limits(20, 5000, 3, 30))
