@@ -207,3 +207,64 @@ def test_two_jobs_at_the_last_free_read_reserve_exactly_one(ai):
         {"w": day}).all())
     assert counts["ai_bill_read:platform"] == 1
     assert sorted(v for k, v in counts.items() if k.startswith("ai_bill_read:user:")) == [1]  # the loser's is rolled back
+
+
+from .test_pdf_supplier_bills import SUPPLIER as BILL_SUPPLIER  # noqa: E402
+
+
+# #851: a PDF whose text gives only part of the bill goes to the AI reader; what the AI leaves blank comes from the text.
+def test_an_incomplete_pdf_reading_is_given_to_ai_and_its_blanks_are_filled_from_the_text(ai):
+    from .test_pdf_supplier_bills import partly_read_page
+
+    shop_, _ = ai
+    ai_read = ExtractedInvoice(pages=(1,), doc_type="Invoice", seller_name=None, seller_gstin=SUPPLIER, doc_number=None,
+                               doc_date="05-11-2026", unclear=frozenset({"doc_number", "invoice_total"}),
+                               lines=READING.invoices[0].lines)
+    fake = FakeReader(ReadResult((ai_read,)))
+    bill_reader.set_bill_reader(fake)
+    f, (d,) = read(shop_, "tally.pdf", pdf([partly_read_page()]))
+    assert fake.calls == ["pdf"] and d["reader"] == "ai_bedrock_v1" and d["ai_outcome"] is None
+    assert d["supplier_gstin"] == SUPPLIER  # the AI's own reading wins where it has one
+    assert (d["doc_number"], d["supplier_name"], d["invoice_total"]) == ("DH/GST-101/26-27", "DEMO HAIR SUPPLIES",
+                                                                         "2440.00")  # from the text reading
+    assert d["unclear"] == [] and [ln["description"] for ln in d["lines"]] == ["Cotton tee"]  # the AI's lines
+
+
+def test_when_ai_cannot_read_it_the_text_reading_stays_and_the_reason_is_shown(ai):
+    from .test_pdf_supplier_bills import partly_read_page
+
+    shop_, _ = ai
+    bill_reader.set_bill_reader(FakeReader(error="pdf_paid_reader_denied"))
+    _, (d,) = read(shop_, "tally.pdf", pdf([partly_read_page()]))
+    assert (d["reader"], d["ai_outcome"], d["supplier_gstin"]) == ("pdf_text_v1", "pdf_paid_reader_denied", BILL_SUPPLIER)
+    assert len(d["lines"]) == 3 and d["lines"][0]["quantity"] == "1"
+
+
+def test_a_photo_not_read_says_why(ai):
+    shop_, _ = ai
+    switch(shop_[0], "imports.purchase.ai_reader_enabled", "false")
+    _, (d,) = read(shop_, "bill.jpg", JPEG, "image/jpeg")
+    assert (d["reader"], d["ai_outcome"]) == ("none", "switched_off")
+    bill_reader.set_bill_reader(None)
+    _, (d,) = read(shop_, "bill2.jpg", JPEG + b"2", "image/jpeg")
+    assert (d["reader"], d["ai_outcome"]) == ("none", "not_configured")
+
+
+def test_a_complete_pdf_reading_never_asks_the_ai(ai):
+    from .test_purchases_postgres import invoice
+
+    shop_, fake = ai
+    _, (d,) = read(shop_, "full.pdf", invoice())
+    assert fake.calls == [] and d["reader"] == "pdf_text_v1" and d["ai_outcome"] is None
+
+
+def test_a_bill_whose_pages_cannot_be_split_is_a_draft_not_a_rejection(ai):
+    from .test_pdf_supplier_bills import amazon_pages
+
+    shop_, fake = ai
+    bill_reader.set_bill_reader(FakeReader(error="pdf_paid_reader_unavailable"))
+    pages = amazon_pages()
+    pages[1] = [*pages[1], (330, 690, "Invoice Date : 12.11.2026")]
+    f, (d,) = read(shop_, "two-dates.pdf", pdf(pages))
+    assert (f["status"], f["reject_reason"], d["reader"], d["ai_outcome"]) == (
+        "read", None, "none", "pdf_paid_reader_unavailable")

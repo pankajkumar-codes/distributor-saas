@@ -36,7 +36,8 @@ def main() -> int:
         from .sandbox import to_json
         from .text_reader import TextLayerReader
 
-        out = to_json(TextLayerReader(re.compile(spec["hsn"])).read(pdf, limits))
+        reader = TextLayerReader(re.compile(spec["hsn"]), supplier_bill=spec.get("supplier_bill") is True)
+        out = to_json(reader.read(pdf, limits))
     except PdfRefused as refused:
         out = json.dumps({"refused": refused.code})
     except MemoryError:
