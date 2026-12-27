@@ -202,7 +202,8 @@ SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c")
 PAGE = 100
 BANNER = "Draft: not filed. Check every figure against your own records before you use it."
 DEBIT_NOTE_NOTICE = ("{n} debit note(s) uploaded before debit notes were supported are not in this return yet."
-                     " They need a CA check.")
+                     " A debit note goes in the return for the month it was issued: add it on the portal (Table 9B, or"
+                     " netted into Table 7 for a small sale to a consumer).")
 
 
 class Heads(BaseModel):

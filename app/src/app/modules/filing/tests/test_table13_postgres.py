@@ -57,10 +57,7 @@ def findings(pg, biz, inst_id):
 
 
 def make_ready(pg, biz, inst_id):
-    """Everything an export needs except Table 13: the CA warning accepted and the period gate confirmed."""
-    ok = pg.client.post(url(biz, inst_id, "check-acceptances"), headers=as_user("alice"),
-                        json={"check_code": "C-16", "note": "CA rules still open; test"})
-    assert ok.status_code == 200, ok.text
+    """Everything an export needs except Table 13: the period gate confirmed (no standing warning since #858)."""
     for item in ("purchases_uploaded", "invoices_in_portal"):
         g = pg.client.put(f"/api/v1/b/{biz}/period-gate", headers=as_user("alice"),
                           json={"kind": "month", "start": "2026-10-01", "item": item, "confirmed": True})

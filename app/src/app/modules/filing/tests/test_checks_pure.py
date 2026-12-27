@@ -26,7 +26,7 @@ def build(*lines):
 
 def test_unequal_cgst_and_sgst_are_reported_with_both_figures():
     (f,) = checks.a3_cgst_sgst_differ(None, build(ln(cgst=Decimal("10"), sgst=Decimal("8"))))
-    assert f.code == "A-03" and "CGST is 10" in f.message and "SGST is 8" in f.message and f.needs_ca_check
+    assert f.code == "A-03" and "CGST is 10" in f.message and "SGST is 8" in f.message and not f.needs_ca_check
     assert checks.a3_cgst_sgst_differ(None, build(ln())) == []
 
 
@@ -99,7 +99,7 @@ def c17(b, tolerance=TOLERANCE):
 def test_three_lines_at_one_rate_that_round_apart_are_shown_with_both_figures():
     """Golden AC5-32: lines of 1,339.39 at 18% are 120.55 per head in the tool; our sum of line-rounded tax is 120.54."""
     (f,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
-    assert f.code == "C-17" and f.level == "warn" and f.needs_ca_check and f.source_refs == ("f.xlsx row 1",)
+    assert f.code == "C-17" and f.level == "warn" and not f.needs_ca_check and f.source_refs == ("f.xlsx row 1",)
     assert "CGST: your invoice has 120.54, the tool will work out 120.55" in f.message
     assert "SGST: your invoice has 120.54, the tool will work out 120.55" in f.message
     assert "GSTIN" not in f.message and "29AAAAA" not in f.message
@@ -180,8 +180,8 @@ def test_a_paisa_difference_has_the_softer_wording_and_a_bigger_one_says_to_chec
     (big,) = c17(sections(b2b=(b2b("1339.39", "120.50", "120.54"),)))  # CGST is four paise off, SGST one
     assert "check the invoice too" in big.message and "a paisa from rounding" not in big.message
     assert "CGST: your invoice has 120.50, the tool will work out 120.55" in big.message
-    # Both are warnings the CA is told about; neither blocks, and the figure the return carries is the invoice's.
-    assert soft.level == big.level == "warn" and soft.needs_ca_check and big.needs_ca_check
+    # Both are warnings; neither blocks, and the figure the return carries is the invoice's.
+    assert soft.level == big.level == "warn" and not soft.needs_ca_check and not big.needs_ca_check
     # The tolerance is the refdata value: at zero every difference reads as a larger one.
     (strict,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)), Decimal("0"))
     assert "check the invoice too" in strict.message
@@ -204,7 +204,7 @@ def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_ga
     assert "Check the invoice" not in soft.message
     off = replace(rounded, cgst=Decimal("12.50"), sgst=Decimal("12.50"))  # 0.05 off
     (big,) = checks.a1_findings(build(off), TOLERANCE)
-    assert big.level == "warn" and big.needs_ca_check
+    assert big.level == "warn" and not big.needs_ca_check
     assert "Check the invoice." in big.message and "a paisa from rounding" not in big.message
     (strict,) = checks.a1_findings(build(rounded), Decimal("0"))
     assert strict.level == "warn" and "Check the invoice." in strict.message  # the tolerance is the refdata value

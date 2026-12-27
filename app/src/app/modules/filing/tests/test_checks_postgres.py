@@ -32,7 +32,7 @@ def test_a_number_over_the_rule_or_with_other_characters_is_a_block_level_findin
         ctx(c, user_id(pg.owner, "alice"), biz)
         found = checks.c03_document_number(Session(bind=c), fake)
     assert [f.source_refs for f in found] == [("f.xlsx row 1",), ("f.xlsx row 2",)]
-    assert all(f.code == "C-03" and f.level == "block" and f.needs_ca_check for f in found)
+    assert all(f.code == "C-03" and f.level == "block" and not f.needs_ca_check for f in found)
 
 
 def test_an_unknown_place_of_supply_is_a_block_level_finding(pg):
@@ -67,7 +67,7 @@ def test_a_return_with_more_rows_than_one_file_holds_is_a_warning_that_names_the
         over = checks.c13_line_items(tx, SimpleNamespace(instance=on, line_items=limit + 1))
     assert at == []
     (f,) = over
-    assert f.code == "C-13" and f.level == "warn" and f.needs_ca_check
+    assert f.code == "C-13" and f.level == "warn" and not f.needs_ca_check
     assert str(limit + 1) in f.message and "several files" in f.message and "5 MB" in f.message
 
 
@@ -95,7 +95,7 @@ def test_an_iff_over_the_b2b_limit_is_a_warning_and_at_the_limit_or_a_monthly_re
         monthly = checks.c11_iff_cap(tx, _iff([str(cap + 1)], form="GSTR1"))
     assert at == [] and monthly == []
     (f,) = over
-    assert f.code == "C-11" and f.level == "warn" and f.needs_ca_check
+    assert f.code == "C-11" and f.level == "warn" and not f.needs_ca_check
     assert f.source_refs == ("f.xlsx row 1", "f.xlsx row 2") and str(cap) in f.message
 
 

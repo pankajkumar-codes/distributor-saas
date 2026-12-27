@@ -421,7 +421,7 @@ export function ProductPage() {
             </div>
             {/* A warning about the HSN takes this full-width line, so the form still fits one screen. */}
             <p id="hsn-note" className="hint row-note">
-              {warningFor("hsn") ?? "HSN: digits only. Needed before invoicing a buyer with a GSTIN; ask your CA if unsure."}
+              {warningFor("hsn") ?? "HSN: 4, 6 or 8 digits. Needed before invoicing a buyer with a GSTIN, and GSTR-1 needs it for every sale."}
             </p>
             <div className="f2">
               <Field maxLength={TEXT_MAX.amount}

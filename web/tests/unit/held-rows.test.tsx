@@ -27,8 +27,8 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   // The screen reads the server's whitelisted facts, not the raw file columns (#523).
   shown: { invoice_number: `AMZ-${n}`, ship_to_state: "West Bengal", buyer_gstin: "27ABCDE1234F1Z5", taxable_value: "1000.00" },
   errors: [],
-  needs_ca_check: true,
-  ca_check_note: "Which state applies needs a CA check.",
+  needs_ca_check: false,
+  ca_check_note: null,
   allowed_actions: [ASIDE, PICK],
   resolution: null,
   ...over,
@@ -53,14 +53,31 @@ const sent = (path: string) => server.sent.filter((s) => s.path === path && s.me
 const decided = (n: number, kind: string, value: string | null, note: string) => ({ status: 200, body: row(n, { resolution: { action: kind, note, at: "2026-11-19T10:00:00Z", value } }) });
 
 describe("held rows screen", () => {
-  it("lists rows by reason with the CA note and the server's cells", async () => {
+  it("lists rows by reason with the server's cells, and no CA wording (#858)", async () => {
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Held rows" })).toBeInTheDocument();
     const group = await screen.findByRole("region", { name: "Bill-to and ship-to states differ" });
     expect(within(group).getByText("Row 1 of b2b-oct.csv")).toBeInTheDocument();
     expect(within(group).getByText("AMZ-2")).toBeInTheDocument();
-    expect(within(group).getAllByText("Which state applies needs a CA check.")).toHaveLength(2);
-    expect(screen.getByText(/Needs a CA check\./)).toBeInTheDocument();
+    expect(screen.queryByText(/\bCA\b/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chartered accountant/i)).not.toBeInTheDocument();
+  });
+
+  it("asks where the goods went for a Bill To / Ship To row, suggests Ship To, and sends the Bill To state when chosen (#858)", async () => {
+    open("owner", [row(1)]);
+    server.reply(resolve("row-1"), decided(1, "pick_state", "27", "Sent on the buyer's instruction"));
+    await screen.findByText("Row 1 of b2b-oct.csv");
+    fireEvent.click(screen.getByRole("button", { name: "Pick the state" }));
+    const form = await screen.findByRole("form", { name: "Pick the state" });
+    const question = within(form).getByRole("group", { name: /Did the goods go to the buyer's own address/ });
+    expect(within(question).getByRole("radio", { name: "To the buyer's own address (Ship To): West Bengal" })).toBeChecked();
+    expect(within(form).getByLabelText("Place of supply")).toHaveValue("19");
+    fireEvent.click(within(question).getByRole("radio", { name: "To someone else on the buyer's instruction (Bill To): Maharashtra" }));
+    expect(within(form).getByLabelText("Place of supply")).toHaveValue("27");
+    fireEvent.change(within(form).getByLabelText("Note (why)"), { target: { value: "Sent on the buyer's instruction" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Use this state" }));
+    await waitFor(() => expect(sent(resolve("row-1"))).toHaveLength(1));
+    expect(sent(resolve("row-1"))[0].body).toEqual({ action: "pick_state", note: "Sent on the buyer's instruction", value: "27" });
   });
 
   it("picks a state with a note, sending the state code and an Idempotency-Key", async () => {
@@ -78,7 +95,7 @@ describe("held rows screen", () => {
   });
 
   it("needs a state and a note before sending anything", async () => {
-    open("owner", [row(1)]);
+    open("owner", [row(1, { hold_reason: "unknown_state", reason_label: "Place of supply not recognised" })]);
     await screen.findByText("Row 1 of b2b-oct.csv");
     fireEvent.click(screen.getByRole("button", { name: "Pick the state" }));
     const form = await screen.findByRole("form", { name: "Pick the state" });

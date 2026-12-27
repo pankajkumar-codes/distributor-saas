@@ -279,7 +279,8 @@ def build_workbook(gstin: str, period: Period, sales, purchases, practice, due_d
     rows += [("Purchases: confirmed invoices", f"{len({r[REVIEW_AT] for r in purchases})} invoice(s), {len(purchases)} line(s)"),
              ("Taxable value", pt["taxable_value"]), ("IGST", pt["igst"]), ("CGST", pt["cgst"]),
              ("SGST/UTGST", pt["sgst"]), ("Cess", pt["cess"]),
-             ("Input tax credit is not decided here: purchases are listed as you confirmed them. Ask your CA.",), ()]
+             ("Input tax credit is not decided here: purchases are listed as you confirmed them. What you can claim is"
+              " set by sections 16 and 17 of the CGST Act; claim it in Table 4 of GSTR-3B.",), ()]
     for title, kind in (("Purchases: supplier credit notes", "credit"), ("Purchases: supplier debit notes", "debit")):
         picked = [n for n in notes if n[0] == kind]  # a sheet of their own, only when the period has some (#551)
         if picked:

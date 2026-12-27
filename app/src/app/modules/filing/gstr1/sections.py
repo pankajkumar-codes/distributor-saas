@@ -44,29 +44,20 @@ HSN_TAB = {"B2B": "b2b", "CDNR": "b2b", "B2CL": "b2c", "B2CS": "b2c", "CDNUR": "
 # An IFF carries B2B invoices and registered notes only, and no Table 12 or 13 (IFFQ FAQ 10).
 IFF_SECTIONS = frozenset({"b2b", "cdnr"})
 
-# What these rows rely on that the CA (or QA) has not confirmed yet; the build carries
-# the list so checks (C-16) and the CA pack can show it.
-# Credit notes netted in Table 12 (A6) and the quarter's Table 12 covering its IFF months (Part B) are no longer
-# listed: GSTR-1 FAQ Table-12 Q4 settles the netting and the CA go-live answers keep the quarter as built (D-124).
-PENDING = (
-    "CA-2: row tax is the sum of the invoice lines' tax, not the offline tool's recompute",
-    "CA-3: Table 12 quantity keeps 3 decimals here; the export rounds",
-    "LLD-5 C-12 / QA open item 3: a B2CS row that nets negative is kept, and blocked at export",
-    "b2cs Type E and the e-commerce GSTIN (R1b, template open issue 4): own sales are Type OE",
-)
+# Open points these rows rely on; the build carries the list so the return page and the period files show it. Empty since
+# #858: every item that was here is settled by the rules (team/program-lead/ca-filing-points-settled-v1.md, Part 3):
+# - row tax is the invoice's tax, invoice by invoice, to 2 decimals (rule 59(4)(a), GSTR-1 FAQ Q40; rounding to the
+#   rupee is for payment only, s.170);
+# - Table 12 quantities are rounded to 2 decimals in the export, as the offline tool's own samples have them;
+# - own sales are b2cs Type OE without an e-commerce GSTIN, marketplace sales Type E with the operator's (b2cs.csv
+#   template, GSTR-1 FAQ Q26);
+# - a B2CS row that nets negative stays held by check C-12, which says how to amend it (Table 10).
+# Credit notes netted in Table 12 (A6) and the quarter's Table 12 covering its IFF months (Part B) were settled earlier
+# (GSTR-1 FAQ Table-12 Q4; D-124).
+PENDING: tuple[str, ...] = ()
 
-# What a business owner reads for each item above: (stable code, plain sentence). Provisional product copy,
-# to be reviewed with the CA; the team's wording above stays as the record of what is being asked.
-_PLAIN = (
-    ("row_tax_rounding", "The tax on each row is the sum of the tax on your invoice lines. Your CA should confirm"
-                         " how it should be rounded."),
-    ("hsn_quantity_decimals", "Quantities in the HSN summary keep three decimal places here, and the file you upload"
-                              " later may round them. Your CA should confirm this."),
-    ("negative_consumer_sales", "A consumer sale that adds up to a negative amount for one state is kept here."
-                                " The GST offline tool may not accept it. Ask your CA what to do with it."),
-    ("own_sales_not_via_operator", "Your own sales are shown as ordinary sales, not as sales made through an"
-                                   " e-commerce operator. Your CA should confirm this."),
-)  # fmt: skip
+# What a business owner reads for each item above: (stable code, plain sentence).
+_PLAIN: tuple[tuple[str, str], ...] = ()
 PENDING_PLAIN = dict(zip(PENDING, _PLAIN, strict=True))
 
 

@@ -11,8 +11,10 @@
   valid_from: 2017-07-01
   source_url: https://tutorial.gst.gov.in/userguide/returns/GSTR_1.htm
   source_title: "GSTN FAQs on Form GSTR-1, Table-12 Q3 (minimum 4 or 6 digits by AATO, under Notification 78/2020-CT dated 15-10-2020); GSTN advisory on HSN in Table 12, https://tutorial.gst.gov.in/downloads/news/updated_advisory_hsn_table12_25042025.pdf"
-  last_checked: 2026-10-27
-  status: provisional
+  last_checked: 2026-12-27
+  status: expert_confirmed
+  confirmed_by: "Rules check v1 (team/program-lead/ca-filing-points-settled-v1.md, Part 3 C-16), #858: GSTR-1 FAQ Table-12 (minimum 4 digits up to Rs 5 crore, 6 above) and the GSTR-1 manual notes e and f; 8 digits is the tariff item, the longest code"
+  confirmed_on: 2026-12-27
   note: "4, 6 or 8 digits. Lower bound 4 is cited. The 8-digit cap and the even-length shape follow the HSN structure (heading 4, sub-heading 6, tariff item 8): UNVERIFIED, refdata-rates-uqc.md open item 6 and docs/OPEN_QUESTIONS.md (HSN 8-digit cap)."
 
 # Minimum HSN digits by turnover (business.hsn_min_digits; LLD-1 §8.3, LLD-4 §3.4 block),

@@ -46,7 +46,7 @@ const CHECKS: Record<string, string> = {
   "C-11": "Business sales in this IFF are over its limit",
   "C-12": "Net sales to consumers in one state came out negative",
   "C-13": "More rows than one portal file holds",
-  "C-16": "Rules not yet confirmed by a CA",
+  "C-16": "Rules still marked provisional",
   "C-17": "The offline tool may work the tax out differently",
   "C-18": "Unit code (UQC) the portal does not know",
   "C-19": "IFF not marked filed: its invoices are in this quarter",
@@ -151,7 +151,6 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
           </b>
           <span className="chips">
             <span className={level.chip}>{level.label}</span> <span className="chip">{group.count === 1 ? "1 item" : `${group.count} items`}</span>
-            {group.needs_ca_check && <span className="chip chip-warn">Needs a CA check</span>}
             {done && <span className="chip chip-ok">Accepted</span>}
           </span>
         </span>
@@ -486,7 +485,7 @@ export function ReturnPage() {
                 <Banner tone="warn">
                   <details className="caflags">
                     <summary>
-                      <b>Rules waiting for a CA to confirm.</b> {d.ca_flags.length === 1 ? "1 rule" : `${d.ca_flags.length} rules`} used here {d.ca_flags.length === 1 ? "is" : "are"} not yet confirmed by a CA. Your choices and notes are kept for the CA to review. <span className="more">Show the rules</span>
+                      <b>Not in this return yet.</b> {d.ca_flags.length === 1 ? "1 thing" : `${d.ca_flags.length} things`} Kartaa does not build yet: enter {d.ca_flags.length === 1 ? "it" : "them"} on the GST portal yourself. <span className="more">Show what</span>
                     </summary>
                     <ul>
                       {d.ca_flags.map((f) => (

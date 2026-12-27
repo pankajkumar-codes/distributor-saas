@@ -400,7 +400,9 @@ def create(uow: UnitOfWork, invoice_id: uuid.UUID, body: dict, today: date, kind
         raise Invalid("reason_invalid", f"Choose why you are making this {label}", field="reason")
     if not debit and reason == DISCOUNT and not state.discount_allowed:
         raise Invalid("discount_not_in_force", "A credit note for a discount given after the sale is allowed only on"
-                      " invoices dated from 1 November 2026 (Finance Act 2026). For an older invoice, ask your CA.",
+                      " invoices dated from 1 November 2026 (Finance Act 2026). For invoices before 1 Nov 2026, a"
+                      " discount credit note lowers tax only if the discount was agreed at or before the sale and linked"
+                      " to the invoice (section 15(3)(b) as it stood then); use the reason that fits, or none.",
                       field="reason")
     stock = body.get("stock_treatment")
     if reason == "goods_returned":

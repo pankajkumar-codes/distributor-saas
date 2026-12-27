@@ -350,7 +350,7 @@ function posBasisText(basis: DocumentDetail["pos_basis"], reason: string | null)
     case "third_party":
       return "The buyer's GSTIN state: the goods went to another person on the buyer's direction (\"Goods go to a third party, not the buyer\" was ticked).";
     case "customer_collects":
-      return "The buyer's GSTIN state: the buyer collects the goods (\"The customer collects the goods\" was ticked). Ask your CA if unsure.";
+      return "The buyer's GSTIN state: the buyer collects the goods (\"The customer collects the goods\" was ticked), where the movement of the goods ends (IGST Act section 10(1)(a)).";
     case "buyer_address":
       return "The buyer has no GSTIN: their delivery address, or billing address if none.";
     default:
