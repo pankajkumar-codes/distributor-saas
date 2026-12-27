@@ -8,8 +8,10 @@ from .model import (
     B2CSRow,
     CDNRRow,
     CDNURRow,
+    EcoRow,
     Gstr1Sections,
     HSNRow,
+    NilRow,
     SupplyLine,
 )
 from .sections import (
@@ -37,8 +39,10 @@ __all__ = [
     "BadSupplyLine",
     "CDNRRow",
     "CDNURRow",
+    "EcoRow",
     "Gstr1Sections",
     "HSNRow",
+    "NilRow",
     "SupplyLine",
     "build_sections",
     "hsn_total",

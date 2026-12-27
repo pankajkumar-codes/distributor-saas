@@ -67,7 +67,8 @@ def test_an_uploaded_debit_note_is_in_the_return_and_an_older_one_is_still_count
     b = built(shop)
     assert b.debit_notes == 0 and "debit_notes_unsummed" not in {f.code for f in b.ca_flags}
     assert any(m.startswith("DN-1|own_debit_note|") for m in b.members) and b.gap.is_zero()
-    assert {"marketplace_reports", "uqc_mapping", "exports_sez_rcm"} <= {f.code for f in b.ca_flags}
+    assert {"uqc_mapping", "exports_sez_rcm"} <= {f.code for f in b.ca_flags}
+    assert "marketplace_reports" not in {f.code for f in b.ca_flags}  # only when the month has marketplace rows (#860)
     with pg.owner.connect() as c:  # what a debit note confirmed before #462 looks like (the owner engine autocommits)
         c.execute(text("set session_replication_role = replica"))  # skip the insert-only guard, test setup only
         c.execute(text("update imports.documents set supply_class = null, return_instance_id = null, return_period = null"

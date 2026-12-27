@@ -6238,6 +6238,104 @@
         "title": "DueRemindersBody",
         "type": "object"
       },
+      "EcoPage": {
+        "properties": {
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/EcoRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "section": {
+            "const": "eco",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "has_more",
+          "next_cursor",
+          "fingerprint",
+          "section",
+          "rows"
+        ],
+        "title": "EcoPage",
+        "type": "object"
+      },
+      "EcoRowOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "operator_gstin": {
+            "title": "Operator Gstin",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "taxable_value": {
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess",
+          "source_refs",
+          "operator_gstin"
+        ],
+        "title": "EcoRowOut",
+        "type": "object"
+      },
       "EmailBody": {
         "properties": {
           "email": {
@@ -10510,6 +10608,110 @@
         "title": "NewSupportRequestIn",
         "type": "object"
       },
+      "NilPage": {
+        "properties": {
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "provisional": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProvisionalOut"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NilRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "section": {
+            "const": "nil",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "has_more",
+          "next_cursor",
+          "fingerprint",
+          "section",
+          "rows"
+        ],
+        "title": "NilPage",
+        "type": "object"
+      },
+      "NilRowOut": {
+        "properties": {
+          "cess": {
+            "title": "Cess",
+            "type": "string"
+          },
+          "cgst": {
+            "title": "Cgst",
+            "type": "string"
+          },
+          "igst": {
+            "title": "Igst",
+            "type": "string"
+          },
+          "sgst": {
+            "title": "Sgst",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "supply_type": {
+            "enum": [
+              "INTRB2B",
+              "INTRAB2B",
+              "INTRB2C",
+              "INTRAB2C"
+            ],
+            "title": "Supply Type",
+            "type": "string"
+          },
+          "taxable_value": {
+            "title": "Taxable Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taxable_value",
+          "igst",
+          "cgst",
+          "sgst",
+          "cess",
+          "source_refs",
+          "supply_type"
+        ],
+        "title": "NilRowOut",
+        "type": "object"
+      },
       "NoneIn": {
         "additionalProperties": false,
         "properties": {
@@ -10939,6 +11141,19 @@
           "inter_state_taxable": {
             "title": "Inter State Taxable",
             "type": "string"
+          },
+          "nil_exempt": {
+            "default": "0",
+            "title": "Nil Exempt",
+            "type": "string"
+          },
+          "nil_refs": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Nil Refs",
+            "type": "array"
           },
           "taxable": {
             "$ref": "#/components/schemas/AmountsOut"
@@ -19425,7 +19640,9 @@
               "cdnr",
               "cdnur",
               "hsn_b2b",
-              "hsn_b2c"
+              "hsn_b2c",
+              "eco",
+              "nil"
             ],
             "title": "Name",
             "type": "string"
@@ -29702,8 +29919,10 @@
                       "b2cs": "#/components/schemas/B2CSPage",
                       "cdnr": "#/components/schemas/CDNRPage",
                       "cdnur": "#/components/schemas/CDNURPage",
+                      "eco": "#/components/schemas/EcoPage",
                       "hsn_b2b": "#/components/schemas/HsnB2bPage",
-                      "hsn_b2c": "#/components/schemas/HsnB2cPage"
+                      "hsn_b2c": "#/components/schemas/HsnB2cPage",
+                      "nil": "#/components/schemas/NilPage"
                     },
                     "propertyName": "section"
                   },
@@ -29728,6 +29947,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/HsnB2cPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EcoPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NilPage"
                     }
                   ],
                   "title": "Response Get Section Api V1 B  Business Id  Returns  Instance Id  Sections  Section  Get"

@@ -5,8 +5,9 @@ The figures come from exactly the rows the period's GSTR-1 build holds, so the w
 
 What the seller should know, carried as a flag in the result (team/program-lead/ca-filing-points-settled-v1.md, Part 4):
 - credit notes are taken off 3.1(a), as the portal does when it fills 3.1(a) from GSTR-1 (GSTR-3B FAQ, auto-population);
-- rows at a 0 rate stay in 3.1(a): they are nil-rated and belong in 3.1(c) and GSTR-1 Table 8, which is not built yet;
-- 3.1(b), (c) and (e) are zero because exports, SEZ, nil-rated, exempt and non-GST supplies are not built from uploads yet;
+- rows at a 0 rate are nil-rated: they are GSTR-1 Table 8 and go to 3.1(c), not 3.1(a) (#860; GSTR-3B FAQ: 3.1(c) is filled
+  from GSTR-1 Table 8);
+- 3.1(b) and (e), and the exempt part of (c), are zero because exports, SEZ, exempt and non-GST supplies are not built yet;
 - 3.2 covers buyers who are unregistered. Composition and UIN buyers are not known to the build, so they are zero.
 """
 
@@ -25,6 +26,12 @@ FLAG_TEXT = {
                       " yourself.",
     "nil_exempt_non_gst_not_built": "Nil-rated, exempt and non-GST supplies, exports and SEZ supplies are not built from"
                                     " your uploads yet, so those lines show zero. Check them on the GST portal.",
+    # #860: codes for worksheets built from then on; the two above stay for older saved builds.
+    "nil_rated_rows": "Rows at a 0% rate are nil-rated: they are in 3.1(c) here, as the portal fills it from Table 8 of your"
+                      " GSTR-1, and not in 3.1(a).",
+    "exempt_non_gst_not_built": "Exempt and non-GST supplies, exports and SEZ supplies are not built from your uploads"
+                                " yet, so 3.1(b) and 3.1(e), and the exempt part of 3.1(c), show zero. Check them on the GST"
+                                " portal.",
     "buyer_types_unknown": "We do not know whether a buyer is a composition dealer or a UIN holder, so only supplies to"
                            " unregistered buyers are shown by state. If you sold to another state's composition dealer"
                            " or UIN holder, add those to Table 3.2 on the portal yourself.",
@@ -47,8 +54,10 @@ class InterStateRow:
 class Outward:
     taxable: Amounts  # 3.1(a)
     taxable_refs: tuple[str, ...]  # the documents behind it, for drill-down
+    nil_exempt: Decimal  # 3.1(c): GSTR-1 Table 8's nil-rated value (exempt is not built), net of notes (#860)
+    nil_refs: tuple[str, ...]
     inter_state: tuple[InterStateRow, ...]  # 3.2, sorted by place of supply
-    zero_rate_rows: int  # rows at a 0 rate counted in 3.1(a)
+    zero_rate_rows: int  # Table 8 rows (0% lines), counted in 3.1(c) since #860
     flags: tuple[str, ...]  # codes in FLAG_TEXT; the ones that touch a figure here
     inter_state_taxable: Decimal  # sum of 3.2, to compare with 3.1(a)
     inter_state_igst: Decimal
@@ -59,6 +68,8 @@ def build_outward(builds: Iterable[Gstr1Sections], supplier_state: str) -> Outwa
     plus its IFF months for a quarterly filer, each document once. `supplier_state` is the business's own state code."""
     taxable = Amounts()
     refs: set[str] = set()
+    nil = Decimal()
+    nil_refs: set[str] = set()
     zero_rate = 0
     notes = False
     tax_by_state: dict[str, Amounts] = {}
@@ -80,6 +91,10 @@ def build_outward(builds: Iterable[Gstr1Sections], supplier_state: str) -> Outwa
             refs.update(row.source_refs)
             zero_rate += row.rate == 0
             notes = True
+        for row in build.nil:  # 0% lines are not in the rows above (#860)
+            nil += row.amounts.taxable_value
+            nil_refs.update(row.source_refs)
+            zero_rate += 1
         for row in (*build.b2cl, *build.b2cs):  # unregistered buyers, already net of consumer credit notes
             to_state(row.pos_state_code, row.amounts, row.source_refs)
         for row in build.cdnur:  # notes against large inter-state consumer invoices
@@ -95,9 +110,10 @@ def build_outward(builds: Iterable[Gstr1Sections], supplier_state: str) -> Outwa
     if notes:
         flags.append("note_netting")
     if zero_rate:
-        flags.append("zero_rate_rows")
-    flags.append("nil_exempt_non_gst_not_built")
+        flags.append("nil_rated_rows")
+    flags.append("exempt_non_gst_not_built")
     flags.append("buyer_types_unknown")
     if inter_taxable > taxable.taxable_value:
         flags.append("inter_state_exceeds_taxable")
-    return Outward(taxable, tuple(sorted(refs)), rows, zero_rate, tuple(flags), inter_taxable, inter_igst)
+    return Outward(taxable, tuple(sorted(refs)), max(nil, Decimal()), tuple(sorted(nil_refs)), rows, zero_rate,
+                   tuple(flags), inter_taxable, inter_igst)

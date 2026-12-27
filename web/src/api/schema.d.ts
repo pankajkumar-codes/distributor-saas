@@ -6332,6 +6332,44 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** EcoPage */
+        EcoPage: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Has More */
+            has_more: boolean;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
+            /** Rows */
+            rows: components["schemas"]["EcoRowOut"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "eco";
+        };
+        /** EcoRowOut */
+        EcoRowOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Igst */
+            igst: string;
+            /** Operator Gstin */
+            operator_gstin: string;
+            /** Sgst */
+            sgst: string;
+            /** Source Refs */
+            source_refs: string[];
+            /** Taxable Value */
+            taxable_value: string;
+        };
         /** EmailBody */
         EmailBody: {
             /** Email */
@@ -7814,6 +7852,47 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /** NilPage */
+        NilPage: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Has More */
+            has_more: boolean;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Provisional
+             * @default []
+             */
+            provisional: components["schemas"]["ProvisionalOut"][];
+            /** Rows */
+            rows: components["schemas"]["NilRowOut"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "nil";
+        };
+        /** NilRowOut */
+        NilRowOut: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Igst */
+            igst: string;
+            /** Sgst */
+            sgst: string;
+            /** Source Refs */
+            source_refs: string[];
+            /**
+             * Supply Type
+             * @enum {string}
+             */
+            supply_type: "INTRB2B" | "INTRAB2B" | "INTRB2C" | "INTRAB2C";
+            /** Taxable Value */
+            taxable_value: string;
+        };
         /** NoneIn */
         NoneIn: {
             /** Month */
@@ -7966,6 +8045,16 @@ export interface components {
             inter_state_igst: string;
             /** Inter State Taxable */
             inter_state_taxable: string;
+            /**
+             * Nil Exempt
+             * @default 0
+             */
+            nil_exempt: string;
+            /**
+             * Nil Refs
+             * @default []
+             */
+            nil_refs: string[];
             taxable: components["schemas"]["AmountsOut"];
             /** Taxable Refs */
             taxable_refs: string[];
@@ -10894,7 +10983,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "b2b" | "b2cl" | "b2cs" | "cdnr" | "cdnur" | "hsn_b2b" | "hsn_b2c";
+            name: "b2b" | "b2cl" | "b2cs" | "cdnr" | "cdnur" | "hsn_b2b" | "hsn_b2c" | "eco" | "nil";
             /** Rows Count */
             rows_count: number;
             totals: components["schemas"]["Heads"];
@@ -16581,7 +16670,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["B2BPage"] | components["schemas"]["B2CLPage"] | components["schemas"]["B2CSPage"] | components["schemas"]["CDNRPage"] | components["schemas"]["CDNURPage"] | components["schemas"]["HsnB2bPage"] | components["schemas"]["HsnB2cPage"];
+                    "application/json": components["schemas"]["B2BPage"] | components["schemas"]["B2CLPage"] | components["schemas"]["B2CSPage"] | components["schemas"]["CDNRPage"] | components["schemas"]["CDNURPage"] | components["schemas"]["HsnB2bPage"] | components["schemas"]["HsnB2cPage"] | components["schemas"]["EcoPage"] | components["schemas"]["NilPage"];
                 };
             };
             /** @description Validation Error */

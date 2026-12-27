@@ -54,16 +54,19 @@ def test_credit_notes_netted_and_flagged():
 
 def test_always_flags_what_is_not_built():
     out = build_outward([SECTIONS], WB)
-    assert {"nil_exempt_non_gst_not_built", "buyer_types_unknown"} <= set(out.flags)
+    assert {"exempt_non_gst_not_built", "buyer_types_unknown"} <= set(out.flags)
     assert set(out.flags) <= set(FLAG_TEXT)
 
 
-def test_zero_rate_rows_stay_in_3_1_a_with_a_flag():
+def test_zero_rate_rows_go_to_3_1_c_not_3_1_a():
+    """#860: a 0% sale is nil rated: GSTR-1 Table 8 and GSTR-3B 3.1(c), never the taxable row 3.1(a)."""
     zero = ("0713", "KGS", D("0"))
-    lines = [line("INV/26-27/0101", 2, INV, "B2CS", WB, zero, "10", "1000.00", value="1000.00")]
+    lines = [line("INV/26-27/0101", 2, INV, "B2CS", WB, zero, "10", "1000.00", value="1000.00"),
+             line("INV/26-27/0102", 2, INV, "B2CS", WB, TEA, "1", "100.00", cgst="2.50", sgst="2.50", value="105.00")]
     out = build_outward([build_sections(lines)], WB)
-    assert out.taxable.taxable_value == D("1000.00")
-    assert out.zero_rate_rows == 1 and "zero_rate_rows" in out.flags
+    assert out.taxable.taxable_value == D("100.00")
+    assert out.nil_exempt == D("1000.00") and out.nil_refs
+    assert out.zero_rate_rows == 1 and "nil_rated_rows" in out.flags and "zero_rate_rows" not in out.flags
 
 
 def test_inter_state_exceeding_taxable_is_a_warning_flag():

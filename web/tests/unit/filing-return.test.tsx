@@ -104,6 +104,20 @@ describe("A return (read-only)", () => {
     expect(await screen.findByRole("region", { name: "What is in the return" })).toBeInTheDocument();
   });
 
+  it("lists nil-rated sales (Table 8) and sales through e-commerce operators (Table 14), with their rows in plain words", async () => {
+    const NIL = DETAIL + "/sections/nil";
+    server.reply(DETAIL, detail({ sections: [{ name: "nil", rows_count: 1, totals: heads("500.00") }, { name: "eco", rows_count: 1, totals: heads("1000.00") }] }));
+    server.reply(NIL, { status: 200, body: { section: "nil", has_more: false, next_cursor: null, fingerprint: "fp-1", rows: [{ supply_type: "INTRAB2C", ...heads("500.00"), source_refs: ["a.xlsx row 9"] }] } });
+    open("owner", "contents");
+    await screen.findByText(/Draft: not filed/);
+    expect(screen.getByText("Sales through e-commerce operators")).toBeInTheDocument();
+    expect(screen.getByText("Table 14")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See the rows of Nil-rated sales (0%) (NIL)" }));
+    const section = await screen.findByRole("region", { name: /Nil-rated sales/ });
+    expect(await within(section).findByText("Intra-state, to unregistered buyers")).toBeInTheDocument();
+    expect(within(section).getByText("₹500.00")).toBeInTheDocument();
+  });
+
   it("stops and asks for a reload when a page comes from a different build", async () => {
     server.reply(DETAIL, detail());
     server.reply(B2B, page("fp-2"));

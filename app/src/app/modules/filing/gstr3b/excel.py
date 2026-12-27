@@ -110,6 +110,11 @@ def render(m: SheetModel) -> bytes:
         if row.key == "a":
             for i, h in enumerate(HEADS, 2):
                 _num(ws, r, i, taxable[h])
+        elif row.key == "c":  # nil-rated value from GSTR-1 Table 8 (#860); exempt is not built; no tax on this row
+            _num(ws, r, 2, m.outward.get("nil_exempt", "0"))
+            for i in range(3, 2 + len(HEADS)):
+                _num(ws, r, i, 0)
+            _text(ws, r, 7, "Nil-rated from Table 8 of your GSTR-1; exempt supplies are not built")
         elif row.key == "d":
             for i, h in enumerate(HEADS, 2):
                 v = m.entries.get(f"t3_1.d.{h}")
