@@ -53,7 +53,7 @@ For each (nature, series key) among candidates:
 - `cancel` = 0 for uploaded series (A4), audit-trail count for own live series;
 - `net_issue` = `totnum - cancel`.
 
-If `to - from + 1` is greater than the count found, the row carries a warning "N numbers in the range are not in your files": the person either enters them as cancelled or confirms a smaller count. The app does not decide.
+A series is cut into one row per run of consecutive numbers (#891), so a number missing from the files (a non-GST bill, a number cancelled outside the app, a number never used) is never hidden inside a range. The seller's filed November 2026 return did the same around a non-GST bill. A number cancelled outside the app is entered as its own row with Cancelled 1. (Before #891 a row spanned the gap and warned "N numbers in the range are not in your files"; the warning field stays and is now always 0 for suggested rows.)
 
 Rows with a zero amount or a cancelled status that still carry a document number (Amazon `Cancel` and `FreeReplacement` in E-6 and E-7) belong in the series if the series is counted; the build thread must check whether the import keeps those numbers and, if not, raise it as an open question rather than dropping them silently.
 
@@ -75,7 +75,7 @@ When live numbering is on (D-010 confirmed, `sales.finalize.live` true), own ser
 
 ## 5. Screen
 
-5.1 A "Documents issued (Table 13)" step on the return page, before the export button, listing rows: nature, from, to, total, cancelled, net issued, source, a "Count this series" toggle (marketplace rows start off and say "Needs CA check"), and the gap warning.
+5.1 A "Documents issued (Table 13)" step on the return page, before the export button, listing rows: nature, from, to, total, cancelled, net issued, source, a "Count this series" toggle (Amazon and Flipkart series start counted, D-207; Meesho's report has no invoice numbers, so its series are added by hand), and the gap warning.
 5.2 Editing cancelled and total is allowed on suggested rows; from and to are editable only on manual rows. Net issued is read-only.
 5.3 "Add a series" creates a manual row; validation as in section 6.
 5.4 Export button stays disabled with the C-08 reason until confirmed. Words stay plain, no GST jargon beyond "documents issued".
@@ -105,7 +105,7 @@ AC12. Money and counts use integers and Decimal only; no float anywhere in the b
 
 ## 8. Test cases
 
-Pure (no database): series key and range derivation for `INV/26-27/0001..0008` with one number missing (count 7, warning); two prefixes make two rows; mixed digit widths make two series; credit notes go to nature 5; 16-character limit and bad characters rejected; `cancel > totnum` rejected; overlapping ranges rejected; renderer golden test against a masked synthetic fixture (the project-file copy `team/gst/fixtures/gstr1-offline-synthetic.json` is outside the repo, so the build commits its own masked copy with fake GSTINs and placeholder values) (12 slots, key order, `net_issue`); rendering with empty natures.
+Pure (no database): series key and range derivation for `INV/26-27/0001..0008` with one number missing (two rows, #891); two prefixes make two rows; mixed digit widths make two series; credit notes go to nature 5; 16-character limit and bad characters rejected; `cancel > totnum` rejected; overlapping ranges rejected; renderer golden test against a masked synthetic fixture (the project-file copy `team/gst/fixtures/gstr1-offline-synthetic.json` is outside the repo, so the build commits its own masked copy with fake GSTINs and placeholder values) (12 slots, key order, `net_issue`); rendering with empty natures.
 
 Database-backed: practice documents excluded (AC4); marketplace row off by default and on after ticking (AC5); stale confirmation after a new document in the period (AC6); insert-only guard on the store (AC7); idempotent confirm (AC9); tenant isolation and role checks (AC8); snapshot `docs` equals the export (AC3, AC10); C-08 absent for a nil return (AC2).
 
@@ -115,7 +115,7 @@ Release gate (Pankaj): upload three files to an open, unfiled period with test n
 
 | # | Question | Default (reversible) | Who |
 |---|---|---|---|
-| T13-1 | Do marketplace-issued series count in the seller's Table 13? | No by default, opt-in per series (A1, A2) | Human CA |
+| T13-1 | Do marketplace-issued series count in the seller's Table 13? | Yes, counted by default, can be unticked (D-207, Kartaa's reading: s.31, rule 46(a); matches the seller's accepted November 2026 return). Superseded the earlier opt-in. | Pankaj (decision card) |
 | T13-2 | Are `chksum`, flags and empty slots required in `doc_issue`? | Omit `chksum`; flags as tool; all 12 slots | Pankaj's test upload |
 | T13-3 | Portal validations (totnum, overlap, nature codes) | Our own checks in section 6; do not claim them as portal rules | Test upload |
 | T13-4 | Does Table 13 for a quarterly filer cover IFF months? | Yes, whole quarter | Human CA |

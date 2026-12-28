@@ -28,11 +28,41 @@ def row(nature, a, b, total, cancelled=0, source="manual", counted=True):
 # -- Suggestions -------------------------------------------------------------------------------------------------
 
 
-def test_a_series_with_one_number_missing_counts_the_numbers_found_and_says_how_many_are_missing():
+def test_a_series_with_a_number_missing_is_cut_into_two_rows_so_no_range_hides_the_gap():  # #891
     nums = [f"INV/26-27/{n:04d}" for n in (1, 2, 3, 4, 5, 6, 8)]
-    (r,) = table13.suggest(docs_of(*nums))
-    assert (r.nature, r.from_no, r.to_no, r.total, r.cancelled, r.net_issue) == (1, "INV/26-27/0001", "INV/26-27/0008", 7, 0, 7)
-    assert r.missing == 1 and r.source == "uploaded_own" and r.counted
+    a, b = table13.suggest(docs_of(*nums))
+    assert (a.nature, a.from_no, a.to_no, a.total, a.cancelled, a.net_issue) == (1, "INV/26-27/0001", "INV/26-27/0006", 6, 0, 6)
+    assert (b.from_no, b.to_no, b.total) == ("INV/26-27/0008", "INV/26-27/0008", 1)
+    assert a.missing == b.missing == 0 and a.source == "uploaded_own" and a.counted
+
+
+def test_the_november_series_around_a_non_gst_bill_is_split_as_filed():  # 0018 was a non-GST bill, not uploaded
+    nums = [f"VE/11/26-27/{n:04d}" for n in (17, *range(19, 32))]
+    out = table13.suggest(docs_of(*nums))
+    assert [(r.from_no, r.to_no, r.total) for r in out] == [
+        ("VE/11/26-27/0017", "VE/11/26-27/0017", 1), ("VE/11/26-27/0019", "VE/11/26-27/0031", 13)]
+
+
+def market(market, kind, *numbers):
+    return [SimpleNamespace(source_kind="marketplace_row", doc_kind=kind, doc_number=n, source_ref=f"m.csv row {i}",
+                            marketplace=market) for i, n in enumerate(numbers, 2)]  # fmt: skip
+
+
+def test_amazon_and_flipkart_series_are_suggested_counted_and_meesho_sub_orders_are_not():  # D-207
+    lines = (docs_of("VE/10/26-27/0015") + market("amazon", "invoice", "IN-15", "IN-16", "IN-17", "IN-18", "IN-19")
+             + market("amazon", "credit_note", "CN-3")
+             + market("flipkart", "invoice", "NUBBNAD270000001", "NUBCIA3270000001")
+             + market("flipkart", "credit_note", *[f"MFAFIWF2700000{n}" for n in (22, 23, 24, 25)])
+             + market("meesho", "invoice", "337215366966619840_1", "340269507178744513_1"))
+    out = table13.suggest(lines)
+    assert [(r.nature, r.source, r.from_no, r.to_no, r.total, r.counted) for r in out] == [
+        (1, "uploaded_own", "VE/10/26-27/0015", "VE/10/26-27/0015", 1, True),
+        (1, "marketplace", "IN-15", "IN-19", 5, True),
+        (1, "marketplace", "NUBBNAD270000001", "NUBBNAD270000001", 1, True),
+        (1, "marketplace", "NUBCIA3270000001", "NUBCIA3270000001", 1, True),
+        (5, "marketplace", "CN-3", "CN-3", 1, True),
+        (5, "marketplace", "MFAFIWF270000022", "MFAFIWF270000025", 4, True),
+    ]
 
 
 def test_lines_of_one_document_count_once_and_credit_notes_are_their_own_nature():
@@ -59,8 +89,8 @@ def test_two_prefixes_and_two_digit_widths_are_separate_series():
 
 
 def test_the_range_runs_by_the_number_in_the_text_not_by_the_text():
-    (r,) = table13.suggest(docs_of("INV-2", "INV-9", "INV-5"))
-    assert (r.from_no, r.to_no, r.total, r.missing) == ("INV-2", "INV-9", 3, 5)  # 2 to 9 is 8 numbers, 3 found
+    (r,) = table13.suggest(docs_of("INV-0010", "INV-0009", "INV-0011"))
+    assert (r.from_no, r.to_no, r.total, r.missing) == ("INV-0009", "INV-0011", 3, 0)
 
 
 def test_a_series_made_only_of_live_documents_says_so_and_debit_notes_are_their_own_nature():

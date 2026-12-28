@@ -78,12 +78,15 @@ describe("Documents issued (Table 13)", () => {
     expect(screen.getByRole("button", { name: "Confirm these rows" })).toBeEnabled();
   });
 
-  it("labels a marketplace series 'Needs CA check', and sends the counted flag the person sets", async () => {
+  it("shows a marketplace series as Marketplace with no CA label, says why it counts, and sends the counted flag the person sets (D-207)", async () => {
     server.reply(DETAIL, detail());
-    server.reply(T13, t13({ rows: [row({ source: "marketplace", needs_ca_check: true, counted: false, missing: 0, from_no: "AMZ0001", to_no: "AMZ0003", total_issued: 3 })] }));
+    server.reply(T13, t13({ rows: [row({ source: "marketplace", needs_ca_check: false, counted: false, missing: 0, from_no: "AMZ0001", to_no: "AMZ0003", total_issued: 3 })] }));
     server.reply(`PUT ${T13}`, t13());
     open();
-    expect(await screen.findByText("Needs CA check")).toBeInTheDocument();
+    expect(await screen.findByText("Marketplace")).toBeInTheDocument();
+    expect(screen.queryByText("Needs CA check")).toBeNull();
+    expect(screen.queryByText(/your CA/)).toBeNull();
+    expect(screen.getByText(/Amazon and Flipkart issue in your name are your documents/)).toBeInTheDocument();
     const box = screen.getByLabelText(/Count Invoices for outward supply AMZ0001/) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(screen.getByText(/at least one series below is counted/)).toBeInTheDocument();

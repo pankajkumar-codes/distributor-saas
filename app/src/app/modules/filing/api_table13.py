@@ -38,7 +38,7 @@ class DocRowOut(BaseModel):
     counted: bool
     manual: bool  # from and to may be edited only on a manual row
     missing: int  # numbers inside the range that no document of ours has: enter them as cancelled or confirm a smaller total
-    needs_ca_check: bool  # a marketplace series: whether it counts in the seller's Table 13 is a CA question
+    needs_ca_check: bool  # always false since D-207 (marketplace series are counted, Kartaa's reading); kept for old clients
 
 
 class Table13Out(BaseModel):
@@ -79,7 +79,7 @@ def _out(uow: BusinessUoW, inst, build, rows, last) -> Table13Out:
         confirmed_at=None if last is None else last.at, fingerprint=build.fingerprint,
         rows=[DocRowOut(nature=r.nature, nature_label=table13.NATURES[r.nature], from_no=r.from_no, to_no=r.to_no,
                         total_issued=r.total, cancelled=r.cancelled, net_issue=r.net_issue, source=r.source, counted=r.counted,
-                        manual=r.source == "manual", missing=r.missing, needs_ca_check=r.source == "marketplace")
+                        manual=r.source == "manual", missing=r.missing, needs_ca_check=False)
               for r in rows],
     )  # fmt: skip
 
