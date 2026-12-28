@@ -52,7 +52,7 @@ export const FILING_STEPS: HelpStep[] = [
   },
   {
     title: "Do your GSTR-3B",
-    text: "Open the GSTR-3B worksheet. It shows figures from your GSTR-1 and your purchase bills, and boxes you type in yourself. Enter them in GSTR-3B on the portal, pay any tax due there, and file it. We never work out interest or late fee.",
+    text: "Open the GSTR-3B worksheet. It shows figures from your GSTR-1 and your purchase bills, and boxes you type in yourself. The portal fills your sales tax from your GSTR-1 and won't let you change it in GSTR-3B; if it is wrong, correct it through GSTR-1A before you file GSTR-3B. Enter your input tax credit, save the Tax Liability Breakup on the payment page, pay any tax due there, and file it. We never work out interest or late fee.",
   },
 ];
 

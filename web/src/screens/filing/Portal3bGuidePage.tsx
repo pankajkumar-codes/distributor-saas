@@ -18,9 +18,10 @@ import { NoAccess } from "../../kit/NoAccess";
 export const GUIDE_3B_STEPS = (periodLabel: string): string[] => [
   "Sign in to the GST portal with your own login. We never ask for it.",
   `Open the Returns Dashboard, choose "${periodLabel}", and open GSTR-3B.`,
-  "Check the outward supplies the portal already shows against Table 3.1(a) of your worksheet. If they differ, stop and look at your GSTR-1 first.",
+  "Check the outward supplies the portal already shows against Table 3.1(a) of your worksheet. The tax there can't be changed in GSTR-3B: if they differ, correct them through GSTR-1A for this month before you file GSTR-3B.",
   "Enter your input tax credit in Table 4 from the figures you typed on your worksheet.",
   "Look at the tax the portal shows for payment. The portal works out the cash amount; this worksheet does not.",
+  "On the payment page, open Tax Liability Breakup, check it and press Save; the portal won't let you file until you do.",
   "Pay any balance on the portal, then submit the return there yourself with your usual signature or OTP.",
 ];
 
@@ -82,8 +83,7 @@ export function Portal3bGuidePage() {
             ))}
           </ol>
           <p className="pad hint">
-            The step order and screen names have not yet been checked on the live portal, so the portal's own screens may differ slightly. The official GSTR-3B Excel utility can also make a file for the portal's offline upload, for Tables 3.1, 3.1.1 and 3.2 only; Kartaa does not make that file.{" "}
-            <span className="chip chip-warn">Not checked</span> We have not tried that utility.
+            The step order and screen names have not yet been checked on the live portal, so the portal's own screens may differ slightly. The tax in Tables 3.1 and 3.2 is locked, so an upload from the GSTR-3B Excel utility can't change it (GSTN advisories, 2025 and 2026).
           </p>
         </Panel>
       </main>
