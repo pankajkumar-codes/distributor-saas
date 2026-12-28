@@ -52,6 +52,7 @@ class Table13Out(BaseModel):
     confirmed_at: datetime | None
     fingerprint: str
     rows: list[DocRowOut]
+    warnings: list[str] = []  # what looks wrong but may be right (gaps, counts against this return's documents); never blocks (#904)
 
 
 class DocRowIn(BaseModel):
@@ -82,6 +83,7 @@ def _out(uow: BusinessUoW, inst, build, rows, last) -> Table13Out:
                         total_issued=r.total, cancelled=r.cancelled, net_issue=r.net_issue, source=r.source, counted=r.counted,
                         manual=r.source == "manual", missing=r.missing, needs_ca_check=False)
               for r in rows],
+        warnings=table13.warnings(list(rows), build.lines, build.cancelled) if inst.form == "GSTR1" else [],
     )  # fmt: skip
 
 
