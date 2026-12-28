@@ -25,7 +25,8 @@ from .gstr1 import Amounts
 from .periods import month_end
 
 # Tables a build can hold that the file does not carry yet; the screen tells the user to enter them on the portal.
-NOT_IN_FILE = ("Table 14 (tax collected by e-commerce operators)",)
+# Table 14 is written since #860 (`supeco`, the real file's layout).
+NOT_IN_FILE: tuple[str, ...] = ()
 
 
 class NotRenderable(ValueError):
@@ -81,6 +82,18 @@ class SmallRow:  # B2CS: one row per place of supply, rate and supply type, the 
 
 
 @dataclass(frozen=True)
+class EcoLine:  # Table 14(a): one row per e-commerce operator collecting tax u/s 52 (#860)
+    operator_gstin: str
+    amounts: Amounts
+
+
+@dataclass(frozen=True)
+class NilLine:  # Table 8: one row per supply type, nil-rated value only (#860)
+    supply_type: str
+    nil_rated: Decimal
+
+
+@dataclass(frozen=True)
 class HsnLine:
     hsn: str
     uqc: str
@@ -102,10 +115,12 @@ class ExportModel:
     hsn_b2b: tuple[HsnLine, ...] = ()
     hsn_b2c: tuple[HsnLine, ...] = ()
     docs: tuple = ()  # Table 13: the counted `table13.DocRow`s the person confirmed; written once, in the last file
+    eco: tuple[EcoLine, ...] = ()  # Table 14, a summary: written once, in the last file
+    nil: tuple[NilLine, ...] = ()  # Table 8, a summary: written once, in the last file
 
     @property
     def empty(self) -> bool:
-        return not any((self.b2b, self.b2cl, self.b2cs, self.cdnr, self.cdnur, self.hsn_b2b, self.hsn_b2c))
+        return not any((self.b2b, self.b2cl, self.b2cs, self.cdnr, self.cdnur, self.hsn_b2b, self.hsn_b2c, self.nil))
 
 
 def export_model(build: ReturnBuild, docs: tuple = (), marketplace_b2cs_type: str = "OE") -> ExportModel:
@@ -129,6 +144,8 @@ def export_model(build: ReturnBuild, docs: tuple = (), marketplace_b2cs_type: st
         hsn_b2b=_hsn(s.hsn_b2b),
         hsn_b2c=_hsn(s.hsn_b2c),
         docs=tuple(docs),
+        eco=tuple(EcoLine(r.operator_gstin, r.amounts) for r in s.eco),
+        nil=tuple(NilLine(r.supply_type, r.amounts.taxable_value) for r in s.nil),
     )
 
 
@@ -226,6 +243,8 @@ def rows_in(model: ExportModel) -> int:
         + len(model.hsn_b2b)
         + len(model.hsn_b2c)
         + len(model.docs)
+        + len(model.eco)
+        + len(model.nil)
     )
 
 
@@ -259,16 +278,21 @@ def split(model: ExportModel, max_rows: int) -> list[ExportModel]:
             used = 0
         groups[-1].append(d)
         used += d.rows
-    summary = len(model.b2cs) + len(model.hsn_b2b) + len(model.hsn_b2c) + len(model.docs)
+    summary = len(model.b2cs) + len(model.hsn_b2b) + len(model.hsn_b2c) + len(model.docs) + len(model.eco) + len(model.nil)
     if summary > max_rows:
         raise NotRenderable("The summary tables are longer than one file can hold, so no file can be made.")
     parts = [_part(model, g) for g in groups]
     if used + summary <= max_rows and groups[-1]:
         last = parts[-1]
-        parts[-1] = replace(last, b2cs=model.b2cs, hsn_b2b=model.hsn_b2b, hsn_b2c=model.hsn_b2c, docs=model.docs)
+        parts[-1] = replace(last, **_summaries(model))
     elif summary:
-        parts.append(replace(_part(model, []), b2cs=model.b2cs, hsn_b2b=model.hsn_b2b, hsn_b2c=model.hsn_b2c, docs=model.docs))
+        parts.append(replace(_part(model, []), **_summaries(model)))
     return parts
+
+
+def _summaries(model: ExportModel) -> dict:
+    return {"b2cs": model.b2cs, "hsn_b2b": model.hsn_b2b, "hsn_b2c": model.hsn_b2c, "docs": model.docs, "eco": model.eco,
+            "nil": model.nil}
 
 
 def _part(model: ExportModel, group) -> ExportModel:

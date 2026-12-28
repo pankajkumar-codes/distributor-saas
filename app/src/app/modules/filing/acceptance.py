@@ -40,7 +40,8 @@ def accept(
         raise Conflict("finding_not_current", "That item has changed. Reload the return and look at it again.")
     if any(f.level == "block" for f in mine):
         raise Invalid("cannot_accept", "This can't be accepted. It has to be fixed.", field="check_code")
-    if any(f.level != ACCEPTABLE for f in mine):
+    mine = [f for f in mine if f.level == ACCEPTABLE]  # a check's information items never need accepting (#885)
+    if not mine:
         raise Invalid("cannot_accept", "This does not need accepting.", field="check_code")
     note = note.strip()
     if not note:

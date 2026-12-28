@@ -24,7 +24,7 @@ from .gstr1 import Amounts, Gstr1Sections
 from .periods import ReturnInstance
 
 # Bump when `build_return` or the rows below change what a fingerprint means, so an old snapshot says which rules made it.
-BUILDER_VERSION = "r1-m8.1"
+BUILDER_VERSION = "r1-m8.2"  # r1-m8.2: Table 14 and Table 8 rows, 0% lines out of Tables 4A to 9B (#860)
 
 PURPOSES = ("export", "lock")
 
@@ -63,6 +63,10 @@ def rows_of(sections: Gstr1Sections, docs=()) -> list[dict]:
     for r in sections.cdnur:
         add("cdnur", doc_number=r.note_number, doc_date=r.note_date, pos_state_code=r.pos_state_code, rate=r.rate,
             note_type=r.note_type, ur_type=r.ur_type, invoice_value=r.note_value, amounts=r.amounts)  # fmt: skip
+    for r in sections.eco:  # Table 14 (#860): the operator's GSTIN in counterparty_gstin
+        add("eco", counterparty_gstin=r.operator_gstin, amounts=r.amounts)
+    for r in sections.nil:  # Table 8 (#860): the supply type in ur_type, the nil-rated value as the taxable value
+        add("nil", ur_type=r.supply_type, amounts=r.amounts)
     for name in ("hsn_b2b", "hsn_b2c"):
         for r in getattr(sections, name):
             add(name, hsn=r.hsn, uqc=r.uqc, rate=r.rate, quantity=r.quantity, amounts=r.amounts)

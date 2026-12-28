@@ -254,8 +254,8 @@ def test_other_forms_are_not_rendered_with_a_plain_reason():
     assert str(e.value).endswith(".") and "available" in str(e.value)
 
 
-def test_the_tables_left_out_of_the_file_are_named_for_the_screen():
-    assert len(em.NOT_IN_FILE) == 1 and "Table 14" in em.NOT_IN_FILE[0]  # Table 13 is in the file now
+def test_no_table_is_left_out_of_the_file_any_more():
+    assert em.NOT_IN_FILE == ()  # Table 13, Table 14 and Table 8 are in the file now (#860)
 
 
 def test_an_invoice_value_and_place_come_from_its_first_row_and_two_notes_do_not_merge():

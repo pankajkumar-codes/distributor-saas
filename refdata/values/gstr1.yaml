@@ -65,6 +65,17 @@
   status: provisional
   note: "False: a negative B2CS row is reported as a block. QA open item 3 (does the offline tool import a negative B2CS row) decides."
 
+- key: gstr1_offline.allow_negative_b2cs
+  value: "true"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-01
+  source_url: team/program-lead/ca-filing-points-settled-v1.md
+  source_title: "A GSTR-1 filed for November 2026 and downloaded from the GST portal holds a negative B2C Others row, so the portal accepts one; GSTR-3B FAQ: negative values may arise from credit notes (#860)"
+  last_checked: 2026-12-27
+  status: provisional
+  note: "True from November 2026: a B2CS row that nets negative after credit notes goes in the file as it is (C-12 no longer blocks). Earlier months keep the block. Not yet tried on the Offline Tool import itself."
+
 - key: gstr1.portal_file.verified
   value: "false"
   type: boolean

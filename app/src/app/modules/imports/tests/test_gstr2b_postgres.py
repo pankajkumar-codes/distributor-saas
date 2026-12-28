@@ -8,6 +8,9 @@ import uuid
 import pytest
 from sqlalchemy import text
 
+from app import api as app_api
+from platform_common.clock import get_clock
+
 from .conftest import PG_ADMIN_URL, new_business, scalar
 from .test_purchase_notes_postgres import a_bill, note
 from .test_purchases_postgres import SUPPLIER, shop  # noqa: F401  (shop is a fixture)
@@ -59,7 +62,11 @@ def upload(shop_, content: bytes, name="gstr2b.json", sub="alice"):
 
 def test_every_route_is_a_404_while_the_switch_is_off(shop):  # noqa: F811
     pg, biz, _ = shop
-    assert scalar(pg.owner, "select value from refdata.values where key = 'purchases.gstr2b.enabled' order by valid_from limit 1") == "false"
+    # The row in force on the shop's frozen day (13 Nov 2026), not whichever of the key's rows Postgres returns first:
+    # the switch-on row from 15 Dec 2026 (D-164) is a second row (#884).
+    day = app_api.app.dependency_overrides[get_clock]().now().date()
+    assert scalar(pg.owner, "select value from refdata.values where key = 'purchases.gstr2b.enabled' and valid_from <= :d"
+                            " order by valid_from desc limit 1", d=day) == "false"
     assert get(pg, f"/api/v1/b/{biz}/gstr2b").status_code == 404
     assert post(pg, f"/api/v1/b/{biz}/gstr2b/files", {"file_name": "a.json", "size_bytes": 10}).status_code == 404
     assert get(pg, f"/api/v1/b/{biz}/gstr2b/periods/2026-07").status_code == 404

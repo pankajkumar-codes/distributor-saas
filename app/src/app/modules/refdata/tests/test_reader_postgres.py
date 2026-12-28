@@ -117,7 +117,7 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
         "imports.cashback_treatment": "hold_until_seller_confirms",
         "imports.flipkart_return_cancellation": "net_against_return",
         "invoice.inclusive_price_method": "back_calc_then_round_off_line",
-        "gstr1_offline.allow_negative_b2cs": False,  # waits for QA's test upload
+        # gstr1_offline.allow_negative_b2cs is true from November 2026 (#860): see the test below.
         "sales.finalize.enabled": False,
         "sales.finalize.live": False,
     }
@@ -224,3 +224,10 @@ def test_app_ro_reads_refdata_too(engines):
     with Session(engines[0]) as s, s.begin():
         s.execute(text("set local role app_ro"))
         assert value_on(s, "auth.code_max_tries", TODAY) == 5
+
+
+def test_a_negative_b2cs_row_is_allowed_from_november_2026_only(tx):
+    """#860: a GSTR-1 filed for November 2026 holds a negative B2C Others row, so C-12 stops blocking from that month."""
+    key = "gstr1_offline.allow_negative_b2cs"
+    assert value_on(tx, key, dt.date(2026, 10, 31)) is False
+    assert value_on(tx, key, dt.date(2026, 11, 30)) is True

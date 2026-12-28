@@ -34,6 +34,7 @@ from ..rates import RateRow, rate_on
 _MINE = "business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 
 __all__ = [
+    "special_buyer_gstins",
     "export_tables",
     "code_in_use",
     "Address",
@@ -120,6 +121,7 @@ class CustomerSnapshot:
     delivery_same_as_billing: bool
     credit_days: int
     status: str  # active or archived; LLD-4 decides what an archived customer may do
+    buyer_kind: str = "regular"  # regular, sez or deemed_export (#868): the last two can't be invoiced yet
 
 
 @dataclass(frozen=True)
@@ -200,7 +202,7 @@ def customer_snapshot(tx: Session, customer_id: uuid.UUID) -> CustomerSnapshot:
         text(
             "select id, name, gstin, gstin_state_code, billing_line1, billing_line2, billing_city, billing_pin,"
             " billing_state_code, delivery_same_as_billing, delivery_line1, delivery_line2, delivery_city,"
-            " delivery_pin, delivery_state_code, credit_days, status"
+            " delivery_pin, delivery_state_code, credit_days, status, buyer_kind"
             f" from catalog.customers where id = :c and {_MINE} and status <> 'deleted'"
         ),
         {"c": customer_id},
@@ -212,7 +214,15 @@ def customer_snapshot(tx: Session, customer_id: uuid.UUID) -> CustomerSnapshot:
         row.delivery_line1, row.delivery_line2, row.delivery_city, row.delivery_pin, row.delivery_state_code
     )
     return CustomerSnapshot(row.id, row.name, row.gstin, row.gstin_state_code, billing, delivery,
-                            row.delivery_same_as_billing, row.credit_days, row.status)
+                            row.delivery_same_as_billing, row.credit_days, row.status, row.buyer_kind)
+
+
+def special_buyer_gstins(tx: Session) -> frozenset[str]:
+    """The GSTINs of this business's customers marked as an SEZ unit or developer or a buyer of deemed exports (#868),
+    archived ones included. Imports hold an uploaded sale to one of them instead of filing it as ordinary B2B."""
+    rows = tx.execute(text(f"select gstin from catalog.customers where {_MINE} and status <> 'deleted'"
+                           " and buyer_kind <> 'regular' and gstin is not null")).scalars()
+    return frozenset(rows)
 
 
 def customer_names(tx: Session, customer_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:

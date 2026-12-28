@@ -52,6 +52,8 @@ const CHECKS: Record<string, string> = {
   "C-19": "IFF not marked filed: its invoices are in this quarter",
   "C-20": "IFF submitted but not filed: file it first",
   "C-21": "Marketplace sales have no e-commerce operator GSTIN",
+  "C-22": "A rate that is not a GST rate on the date",
+  "C-23": "0% sales are reported as nil-rated",
   "A-01": "Tax does not equal taxable value times rate",
   "A-02": "Tax heads do not fit the place of supply",
   "A-03": "CGST and SGST are not equal",
@@ -77,11 +79,13 @@ const SECTIONS: { name: SectionName; title: string; code: string; table: string;
   { name: "b2cs", title: "Other sales to consumers", code: "B2CS", table: "Table 7", hint: "One row per state and tax rate." },
   { name: "cdnr", title: "Credit and debit notes to businesses", code: "CDNR", table: "Table 9B", hint: "One row per note and tax rate." },
   { name: "cdnur", title: "Credit and debit notes to consumers", code: "CDNUR", table: "Table 9B", hint: "Notes against large inter-state consumer sales." },
+  { name: "nil", title: "Nil-rated sales (0%)", code: "NIL", table: "Table 8", hint: "One row per kind of supply: inter- or intra-state, to a business or a consumer." },
+  { name: "eco", title: "Sales through e-commerce operators", code: "ECO", table: "Table 14", hint: "Liable to collect tax u/s 52 (TCS): one row per operator GSTIN, net of returns. These sales are also in the tables above." },
   { name: "hsn_b2b", title: "HSN summary: business sales", code: "HSN", table: "Table 12", hint: "One row per HSN, unit and rate." },
   { name: "hsn_b2c", title: "HSN summary: consumer sales", code: "HSN", table: "Table 12", hint: "One row per HSN, unit and rate." },
 ];
 
-type Kind = "text" | "date" | "money" | "rate" | "note";
+type Kind = "text" | "date" | "money" | "rate" | "note" | "supply";
 type Col = { label: string; key: string; kind: Kind };
 const col = (label: string, key: string, kind: Kind = "text"): Col => ({ label, key, kind });
 const TAX = [col("Taxable value", "taxable_value", "money"), col("IGST", "igst", "money"), col("CGST", "cgst", "money"), col("SGST", "sgst", "money"), col("Cess", "cess", "money")];
@@ -93,12 +97,22 @@ const COLUMNS: Record<SectionName, Col[]> = {
   cdnur: [col("Note", "note_number"), col("Type", "note_type", "note"), col("Date", "note_date", "date"), col("Note value", "note_value", "money"), col("Against invoice", "original_doc_number"), col("Rate", "rate", "rate"), ...TAX],
   hsn_b2b: [col("HSN", "hsn"), col("Unit", "uqc"), col("Rate", "rate", "rate"), col("Quantity", "quantity"), ...TAX],
   hsn_b2c: [col("HSN", "hsn"), col("Unit", "uqc"), col("Rate", "rate", "rate"), col("Quantity", "quantity"), ...TAX],
+  nil: [col("Kind of supply", "supply_type", "supply"), col("Nil-rated value", "taxable_value", "money")],
+  eco: [col("Operator GSTIN", "operator_gstin"), col("Net value", "taxable_value", "money"), col("IGST", "igst", "money"), col("CGST", "cgst", "money"), col("SGST", "sgst", "money"), col("Cess", "cess", "money")],
+};
+/** GSTR-1 Table 8's four kinds of supply (#860). */
+const SUPPLY: Record<string, string> = {
+  INTRB2B: "Inter-state, to registered buyers",
+  INTRAB2B: "Intra-state, to registered buyers",
+  INTRB2C: "Inter-state, to unregistered buyers",
+  INTRAB2C: "Intra-state, to unregistered buyers",
 };
 
 function show(value: unknown, kind: Kind): string {
   if (value === null || value === undefined || value === "") return "—";
   const s = String(value);
   if (kind === "note") return s === "D" ? "Debit (adds)" : s === "C" ? "Credit (takes off)" : s; // GSTR-1 note type (#484)
+  if (kind === "supply") return SUPPLY[s] ?? s;
   return kind === "money" ? amountOrDash(s) : kind === "rate" ? formatRate(s) : kind === "date" ? formatDate(s) : s;
 }
 
@@ -134,7 +148,7 @@ function TotalsPanel({ totals, banner }: { totals: ReturnDetail["totals"]; banne
 function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean }) {
   const level = LEVEL[group.level] ?? LEVEL.info;
   const support = useSupportView() !== undefined; // the links below are for whoever can change the settings
-  const mine = findings.filter((f) => f.code === group.code);
+  const mine = findings.filter((f) => f.code === group.code && f.level === group.level); // a check has a group per level (#885)
   const accept = useAccept(businessId, instanceId);
   const [note, setNote] = useState("");
   const waiting = group.level === "warn" ? group.count - group.accepted : 0;
@@ -218,7 +232,7 @@ function ChecksPanel({ d, businessId, instanceId, canAccept, left }: { d: Return
       ) : (
         <>
           {shown.map((g) => (
-            <FindingGroup key={g.code} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} />
+            <FindingGroup key={`${g.code}-${g.level}`} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} />
           ))}
           {groups.length > CHECKS_PAGE && <Pager page={at} size={CHECKS_PAGE} shown={shown.length} total={groups.length} noun="checks" onPage={setPage} />}
         </>

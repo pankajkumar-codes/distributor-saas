@@ -597,3 +597,17 @@ def test_the_ca_reads_issued_documents_but_not_drafts(shop):
     listed = pg.client.get(f"/api/v1/b/{biz}/documents", headers=h("cathy"))
     assert listed.status_code == 200
     assert pg.client.get(f"/api/v1/b/{biz}/drafts", headers=h("cathy")).status_code == 404
+
+
+def test_a_draft_to_an_sez_customer_is_not_ready_until_they_are_a_regular_buyer(shop):  # #868
+    pg, biz, _ = shop
+    p = make_product(pg, biz, hsn="340120")
+    cust = make_customer(pg, biz)
+    marked = pg.client.patch(f"/api/v1/b/{biz}/customers/{cust}", json={"buyer_kind": "sez"}, headers=h(**{"If-Match": "1"}))
+    assert marked.status_code == 200, marked.text
+    d = create(pg, biz, draft_body(p, customer_id=cust)).json()
+    assert d["ready"] is False and [b["code"] for b in d["computation"]["blocks"]] == ["buyer_kind_not_supported"]
+    cleared = pg.client.patch(f"/api/v1/b/{biz}/customers/{cust}", json={"buyer_kind": "regular"}, headers=h(**{"If-Match": "2"}))
+    assert cleared.status_code == 200, cleared.text
+    read = pg.client.get(f"/api/v1/b/{biz}/drafts/{d['id']}", headers=h()).json()
+    assert read["computation"]["blocks"] == []
