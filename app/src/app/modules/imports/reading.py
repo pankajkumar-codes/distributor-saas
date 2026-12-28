@@ -44,6 +44,9 @@ class Refused(Exception):
 def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_name: str, content: bytes,
                 today) -> list[ImportRun]:
     """Stages every file in the upload and returns its runs in file order."""
+    if file_name.lower().endswith(".pdf"):
+        # A marketplace card takes a PDF only to say what it is: a fee invoice is a bill to add to Purchases (#905).
+        raise Refused(_marketplace_pdf(uow, content, today))
     readers = readers_for(section)
     try:
         files = _files(uow, file_name, content, readers, today)
@@ -70,11 +73,25 @@ def _zipped_bill(uow: UnitOfWork, content: bytes, today) -> bool:
             pdf = z.read(items[0])
     except (zipfile.BadZipFile, OSError, ValueError):
         return False
+    return _kind_of_pdf(uow, pdf, today) == "bill_to_you"
+
+
+def _marketplace_pdf(uow: UnitOfWork, content: bytes, today) -> str:
+    """What a PDF dropped on a marketplace's card is (#905): a bill made out to the business, a marketplace's order
+    invoice, or neither, said as the refusal's code. Nothing from it is staged."""
+    from .uploads import PDF_MAGIC
+
+    if not content.startswith(PDF_MAGIC):
+        return "not_a_pdf"
+    return _kind_of_pdf(uow, content, today) or "pdf_not_a_report"
+
+
+def _kind_of_pdf(uow: UnitOfWork, pdf: bytes, today) -> str | None:
     tx = uow.tx
     card = business_card(tx, [uow.principal.business_id])
     memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
     hsn = value_on(tx, "hsn.pattern", today).pattern
-    return _bill_kind(pdf, pdf_limits(tx, today), hsn, memory, card[0].gstin if card else None) == "bill_to_you"
+    return _bill_kind(pdf, pdf_limits(tx, today), hsn, memory, card[0].gstin if card else None)
 
 
 # What a refused PDF is called on the upload, never what the file held. A file that ran out of time or memory fails the

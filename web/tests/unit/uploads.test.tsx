@@ -164,19 +164,19 @@ describe("upload page", () => {
     open();
     const amazon = await card("Amazon");
     pick(amazon.querySelector("input")!, "notes.txt");
-    expect(await screen.findByText("Choose a CSV, Excel or zip file.")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a CSV, Excel, zip or PDF file.")).toBeInTheDocument();
     fireEvent.click(amazon.querySelector("button")!);
     pick(amazon.querySelector("input")!, "empty.csv", "");
     expect(await screen.findByText("That file is empty.")).toBeInTheDocument();
     expect(sent(BASE)).toHaveLength(0);
   });
 
-  it("offers platforms CSV, Excel and zip, and your own invoices Excel and PDF but no zip", async () => {
+  it("offers platforms CSV, Excel, zip and a PDF (a fee invoice, #905), and your own invoices Excel and PDF but no zip", async () => {
     open();
     const own = await card("Your own sales invoices");
     expect(own.querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.pdf");
     expect(own.querySelector("input")!.hasAttribute("multiple")).toBe(true);
-    expect((await card("Amazon")).querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.zip");
+    expect((await card("Amazon")).querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.zip,.pdf");
     fireEvent.change(own.querySelector("input")!, { target: { files: [new File(["x"], "invoices.zip"), new File(["x"], "notes.txt")] } });
     expect(await screen.findByText("invoices.zip: Choose a CSV, Excel or PDF file.")).toBeInTheDocument();
     expect(screen.getByText("notes.txt: Choose a CSV, Excel or PDF file.")).toBeInTheDocument();

@@ -143,7 +143,7 @@ def test_a_replayed_start_returns_a_fresh_post_for_the_same_upload(shop, tmp_pat
 @pytest.mark.parametrize(
     ("section", "name", "size", "code"),
     [
-        ("amazon", "x.pdf", 10, "file_type_not_allowed"),
+        ("amazon", "x.txt", 10, "file_type_not_allowed"),  # a PDF is taken since #905, to say what it is
         ("own_invoices_pdf", "x.csv", 10, "file_type_not_allowed"),
         ("own_invoices_excel", "x.zip", 10, "file_type_not_allowed"),
         ("amazon", "x.xls", 10, "file_type_not_allowed"),

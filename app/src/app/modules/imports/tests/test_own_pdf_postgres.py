@@ -216,3 +216,18 @@ def test_a_bill_uploaded_with_the_sales_reports_goes_to_purchases_in_one_press(s
     run_jobs(shop)
     assert state(shop, zipped)["reject_reason"] == "bill_to_you"
     assert post(pg, f"/api/v1/b/{biz}/uploads/{zipped}/to-purchases").status_code == 202
+
+
+def test_a_pdf_on_a_marketplace_card_is_said_for_what_it_is(shop):  # noqa: F811  # #905
+    from .test_uploads_postgres import post
+
+    pg, biz, _ = shop
+    fee, _ = upload(shop, "meesho", "fee.pdf", pdf([invoice_page("FEE-7", seller=xl.OTHER, buyer=GSTIN)]), APP_PDF)
+    own, _ = upload(shop, "amazon", "inv.pdf", pdf([page("INV-8")]), APP_PDF)
+    fake, _ = upload(shop, "flipkart", "fake.pdf", b"a,b\n1,2\n", APP_PDF)
+    run_jobs(shop)
+    assert state(shop, fee)["reject_reason"] == "bill_to_you"
+    assert post(pg, f"/api/v1/b/{biz}/uploads/{fee}/to-purchases").status_code == 202
+    out = state(shop, own)
+    assert out["reject_reason"] == "pdf_not_a_report" and "Your own sales invoices" in out["reject_message"]
+    assert state(shop, fake)["reject_reason"] == "not_a_pdf"
