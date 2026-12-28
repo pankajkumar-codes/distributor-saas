@@ -294,6 +294,73 @@ const NOTE_NAME: Record<string, string> = { credit: "Credit notes from suppliers
  * #550), for 4(A)(5) "All other ITC". Reference only: "Copy into 4(A)(5)" fills those boxes on the 4(A) tab, and nothing counts until the person saves. Bills kept out
  * (reverse charge, CGST and SGST from another state, no tax) are listed with the reason. Wording from the GST CA expert.
  */
+const G2B_NAME: Record<string, string> = {
+  matched: "In GSTR-2B, bill in Kartaa",
+  no_bill: "In GSTR-2B, no bill in Kartaa (keep a copy)",
+  debit: "Debit notes from suppliers (added)",
+  credit: "Credit notes from suppliers (taken off)",
+  not_received: "Not in 4(A)(5): goods not received yet",
+  not_in_2b: "Not in 4(A)(5): your bills not in GSTR-2B",
+  not_available: "Not in 4(A)(5): ITC not available",
+  reverse_charge: "Not in 4(A)(5): reverse charge",
+  amendment: "Not added: amended documents",
+};
+const monthName = (p: string) => new Date(`${p}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+
+/**
+ * 4(A)(5) from the period's GSTR-2B (#889): what the 2B makes available, with the seller's bills as the check. Credit
+ * notes are taken off; lines left out are listed with the reason. Shown above the bills once a GSTR-2B is uploaded.
+ */
+function FromGstr2b({ g2b }: { g2b: NonNullable<PurchaseTax["gstr2b"]> }) {
+  const rows = [...g2b.counted, ...g2b.listed];
+  return (
+    <div className="tablewrap" tabIndex={0} role="region" aria-label="From your GSTR-2B for 4(A)(5)">
+      <table className="rowcards ltable">
+        <thead>
+          <tr>
+            <th scope="col">From your GSTR-2B ({g2b.periods.map(monthName).join(", ")})</th>
+            {TAX_HEADS.map((h) => (
+              <th scope="col" className="r" key={h}>
+                {HEAD_NAME[h]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((g) => (
+            <tr key={g.key}>
+              <th scope="row" className="rowname">
+                {G2B_NAME[g.key] ?? g.key}{" "}
+                <span className="sub2">
+                  {g.count}: {g.refs.join(", ")}
+                </span>
+                <span className="sub2 g2b-why">{g.text}</span>
+              </th>
+              {TAX_HEADS.map((h) => (
+                <td data-label={HEAD_NAME[h]} className="r num" key={h}>
+                  {g.key === "credit" && !isZero(g.taxes[h]) ? `−${amountOrDash(g.taxes[h])}` : amountOrDash(g.taxes[h])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className="rowname">
+              For 4(A)(5) All other ITC
+            </th>
+            {TAX_HEADS.map((h) => (
+              <td data-label={HEAD_NAME[h]} className="r num" key={h}>
+                <b>{amountOrDash(g2b.total[h])}</b>
+              </td>
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined; error: ApiError | null; onCopy: (values: Record<string, string>) => void }) {
   if (error) return <Banner tone="error">{errorText(error)}</Banner>;
   if (!data) return <Loading />;
@@ -306,9 +373,12 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
   const below = TAX_HEADS.some((h) => data.total[h].trim().startsWith("-"));
   // State/UT tax is never typed: the worksheet takes it from central tax, as the offline utility does.
   const copy = () => onCopy(Object.fromEntries(TAX_HEADS.filter((h) => h !== "sgst").map((h) => [data.copy_to[h], isZero(data.total[h]) ? "" : data.total[h]])));
+  const g2b = data.gstr2b ?? null;
+  const billsTotal = data.bills_total ?? data.total;
+  const from2b = data.source === "gstr2b" && g2b !== null;
   return (
     <Panel
-      title="From your purchase bills (by date received, or bill date)"
+      title={from2b ? "From your GSTR-2B, checked against your purchase bills" : "From your purchase bills (by date received, or bill date)"}
       aside={
         <MembersOnly>
           <Button type="button" variant="secondary" className="btn-sm" disabled={counted === 0 || below} onClick={copy}>
@@ -317,6 +387,13 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
         </MembersOnly>
       }
     >
+      {from2b && <FromGstr2b g2b={g2b} />}
+      {g2b && g2b.missing.length > 0 && (
+        <Banner tone="info">
+          Upload your GSTR-2B for {g2b.missing.map(monthName).join(", ")} to build 4(A)(5) from it. Until then the figure below is the total of your bills.
+        </Banner>
+      )}
+      {from2b && <p className="pad hint">Your purchase bills, to check against the GSTR-2B:</p>}
       {/* Scrolls inside once there are many kinds of rows (bills, notes, kept out), so the tab keeps to one screen. */}
       <div className="tablewrap scrollpanel" tabIndex={0} role="region" aria-label="Purchase bills for 4(A)(5)">
         <table className="rowcards ltable">
@@ -377,11 +454,11 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
           <tfoot>
             <tr>
               <th scope="row" className="rowname">
-                For 4(A)(5) All other ITC
+                {from2b ? "Your bills' total (for checking)" : "For 4(A)(5) All other ITC"}
               </th>
               {TAX_HEADS.map((h) => (
                 <td data-label={HEAD_NAME[h]} className="r num" key={h}>
-                  <b>{amountOrDash(data.total[h])}</b>
+                  <b>{amountOrDash(from2b ? billsTotal[h] : data.total[h])}</b>
                 </td>
               ))}
             </tr>
@@ -389,8 +466,16 @@ function PurchaseBills({ data, error, onCopy }: { data: PurchaseTax | undefined;
         </table>
       </div>
       <div className="pad">
-        {below && <p className="hint">Credit notes from suppliers are more than this period's bills for at least one tax, so nothing is copied. Ask your CA how to show it on the return.</p>}
-        <p className="hint">Claim only what is in your GSTR-2B for this month, for goods you have received. More in the note below.</p>
+        {below && (
+          <p className="hint">
+            Credit notes from suppliers are more than this period's credit for at least one tax, so nothing is copied. The GST portal fills 4(A)(5) with the figure below zero (GSTR-3B FAQ Q6): leave it as the portal shows it.
+          </p>
+        )}
+        <p className="hint">
+          {from2b
+            ? "Credit is claimed only for what is in your GSTR-2B (Section 16(2)(aa), Rule 36(4)), for goods you have received. More in the note below."
+            : "Claim only what is in your GSTR-2B for this month, for goods you have received. Upload your GSTR-2B to build this from it. More in the note below."}
+        </p>
         <details>
           <summary>Why some bills are not counted, and purchases that never get credit</summary>
           <p className="hint">{data.warning}</p>
@@ -479,7 +564,13 @@ function WorksheetForm({ businessId, instanceId, ws, tab, onTab }: { businessId:
       label: WORKSHEET_TAB_LABELS[3],
       panel: (
         <Panel title="4(A) ITC available" aside={<span className="hint">From your GSTR-2B on the GST portal.</span>}>
-          {copied && <Banner>4(A)(5) now shows the tax from your purchase bills. Check it against your GSTR-2B, then save.</Banner>}
+          {copied && (
+            <Banner>
+              {purchaseTax.data?.source === "gstr2b"
+                ? "4(A)(5) now shows the credit from your GSTR-2B. Check it, then save."
+                : "4(A)(5) now shows the tax from your purchase bills. Check it against your GSTR-2B, then save."}
+            </Banner>
+          )}
           <EntryTable
             tables={[byId("t4a")]}
             entry={entry}

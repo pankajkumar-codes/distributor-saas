@@ -242,13 +242,14 @@ def _errors(value) -> list[dict]:
     return [{"field": e.get("field"), "code": e.get("code"), "message": e.get("message")} for e in items]
 
 
-def run_ids_for(uow: UnitOfWork, upload_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
-    """The runs of each upload, in the order they were staged (a zip makes one per file)."""
+def run_ids_for(uow: UnitOfWork, upload_ids: list[uuid.UUID], *, staged_only: bool = False) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The runs of each upload, in the order they were staged (a zip makes one per file); with `staged_only`, only the
+    runs still waiting to be added to the returns (#893)."""
     out: dict[uuid.UUID, list[uuid.UUID]] = {u: [] for u in upload_ids}
     if upload_ids:
         for upload_id, run_id in uow.tx.execute(
             text("select upload_id, id from imports.import_runs where business_id = :b and upload_id = any(:u)"
-                 " order by uploaded_at, id"),
+                 + (" and status = 'staged'" if staged_only else "") + " order by uploaded_at, id"),
             {"b": _business(uow), "u": upload_ids},
         ):
             out[upload_id].append(run_id)

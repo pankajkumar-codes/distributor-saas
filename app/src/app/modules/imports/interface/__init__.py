@@ -12,6 +12,7 @@ from ..data_export import export_files, export_tables
 from ..parsing.files import FileRejected, SourceTable, read_table
 from ..parsing.normalize import _looks_like_formula
 from ..parsing.profiles import FieldKind
+from ..gstr2b_itc import itc_from_2b
 from ..line_units import units_for_lines
 from .platform_files import missing_platform_months
 
@@ -20,6 +21,7 @@ __all__ = [
     "SourceTable",
     "export_files",
     "export_tables",
+    "itc_from_2b",
     "looks_like_formula",
     "mark_raw_files_deleted",
     "mark_raw_files_missing",

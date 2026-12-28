@@ -1392,3 +1392,4 @@ button.side-link { width: 100%; border: 0; background: none; font-family: inheri
 
 /* Table 13 series numbers: wide enough to read a 16-character number while typing it (#886); never wider than the cell on a phone. */
 input.t13-no { width: 17ch; max-width: 100%; }
+.g2b-why { display: block; white-space: normal; margin-top: 2px; }
