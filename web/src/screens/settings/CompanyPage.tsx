@@ -16,6 +16,7 @@ import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { RadioGroup } from "../../kit/RadioGroup";
+import { TaxpayerTypeField, type TaxpayerType } from "../../kit/TaxpayerTypeField";
 import { Tabs } from "../../kit/Tabs";
 import { SetupFrame, SetupTitle } from "./SetupFrame";
 import { PlatformsSection } from "./PlatformsSection";
@@ -34,6 +35,7 @@ export type Values = {
   address: Address;
   einvoice_history: Einvoice | "";
   business_types: BusinessType[];
+  taxpayer_type: TaxpayerType | ""; // #869: "" = not asked yet; once answered it can't be cleared
   this_band: Band | "";
   last_band: Band | "";
 };
@@ -55,6 +57,7 @@ export const valuesOf = (p: Profile): Values => ({
   address: addressOf(p.address),
   einvoice_history: p.einvoice_history ?? "",
   business_types: orderedTypes(p.business_types ?? []),
+  taxpayer_type: p.taxpayer_type ?? "",
   this_band: p.turnover_band?.band ?? "",
   last_band: p.previous_turnover_band?.band ?? "",
 });
@@ -78,6 +81,7 @@ export function patchBody(from: Values, to: Values): components["schemas"]["Prof
     if (k === "address") out.address = addressIn(to.address);
     else if (k === "einvoice_history") out.einvoice_history = to.einvoice_history || null;
     else if (k === "business_types") out.business_types = to.business_types;
+    else if (k === "taxpayer_type") { if (to.taxpayer_type) out.taxpayer_type = to.taxpayer_type; }
     else out[k] = to[k].trim() || null;
   }
   return out;
@@ -201,7 +205,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
     },
     onError: (e) => {
       // A field error on the other tab opens that tab, so the message is never hidden.
-      if (/^(einvoice_history|this_band|last_band)$/.test(e.field ?? "")) setTab(1);
+      if (/^(einvoice_history|this_band|last_band|taxpayer_type)$/.test(e.field ?? "")) setTab(1);
       else if (/^(legal_name|trade_name|business_types|address(\..+)?)$/.test(e.field ?? "")) setTab(0);
       // Part of the save landed: what we wrote is now what the edits are against, so it is
       // neither "someone else's change" nor sent again. The unsaved edits stay in the form.
@@ -249,7 +253,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
   const error = save.error && !["stale_record", "if_match_required"].includes(save.error.code ?? "") ? save.error : null;
   const words = (e: ApiError) => e.fix ?? (e.message || errorText(e));
   const errorFor = (field: string) => (error && error.field === field ? words(error) : undefined);
-  const onField = error && /^(legal_name|trade_name|einvoice_history|business_types|address(\..+)?)$/.test(error.field ?? "");
+  const onField = error && /^(legal_name|trade_name|einvoice_history|business_types|taxpayer_type|address(\..+)?)$/.test(error.field ?? "");
   const theirHint = (k: Key) => {
     if (!stale || !theirs.includes(k)) return undefined;
     const now = valuesOf(opened)[k];
@@ -361,6 +365,15 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
                 label: "Turnover and e-invoicing",
                 panel: (
                   <fieldset disabled={!canEdit} className="plain turnover">
+            {/* #869: beside the e-invoicing question, so the tab still fits one laptop screen. */}
+            <div className="taxpayer">
+            <TaxpayerTypeField
+              value={values.taxpayer_type}
+              onChange={(v) => edit({ ...values, taxpayer_type: v })}
+              hint={theirHint("taxpayer_type")}
+              error={errorFor("taxpayer_type")}
+            />
+            </div>
             <RadioGroup<Einvoice>
               legend="Has your business's total turnover (all GSTINs on your PAN) been above the e-invoicing limit in any financial year since 2017-18?"
               name="einvoice_history"

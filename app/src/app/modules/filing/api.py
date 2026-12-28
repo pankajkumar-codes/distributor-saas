@@ -42,6 +42,7 @@ from platform_common.idempotency import run_once
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import acceptance, export_job, lock, period_gate, periods, plans
 from .build import build_return
 from .checks import run_checks
@@ -200,8 +201,8 @@ def post_frequency(
 
 # -- A built return (R1-M7 slice 5) ---------------------------------------------------------------------------------
 
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
-SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c")
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
+SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c", "eco", "nil")
 PAGE = 100
 BANNER = "Draft: not filed. Check every figure against your own records before you use it."
 DEBIT_NOTE_NOTICE = ("{n} debit note(s) uploaded before debit notes were supported are not in this return yet."
@@ -218,7 +219,7 @@ class Heads(BaseModel):
 
 
 class SectionOut(BaseModel):
-    name: Literal["b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c"]
+    name: Literal["b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c", "eco", "nil"]
     rows_count: int
     totals: Heads
 
@@ -424,6 +425,14 @@ class HSNRowOut(RowBase):
     quantity: str
 
 
+class EcoRowOut(RowBase):  # Table 14 (#860)
+    operator_gstin: str
+
+
+class NilRowOut(RowBase):  # Table 8 (#860): the nil-rated value is the taxable value
+    supply_type: Literal["INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"]
+
+
 class _Page(BaseModel):
     has_more: bool
     next_cursor: str | None
@@ -466,12 +475,23 @@ class HsnB2cPage(_Page):
     rows: list[HSNRowOut]
 
 
+class EcoPage(_Page):
+    section: Literal["eco"]
+    rows: list[EcoRowOut]
+
+
+class NilPage(_Page):
+    section: Literal["nil"]
+    rows: list[NilRowOut]
+
+
 SectionRowsOut = Annotated[
-    B2BPage | B2CLPage | B2CSPage | CDNRPage | CDNURPage | HsnB2bPage | HsnB2cPage, Field(discriminator="section")
+    B2BPage | B2CLPage | B2CSPage | CDNRPage | CDNURPage | HsnB2bPage | HsnB2cPage | EcoPage | NilPage,
+    Field(discriminator="section"),
 ]
 _PAGES = {
     "b2b": B2BPage, "b2cl": B2CLPage, "b2cs": B2CSPage, "cdnr": CDNRPage, "cdnur": CDNURPage,
-    "hsn_b2b": HsnB2bPage, "hsn_b2c": HsnB2cPage,
+    "hsn_b2b": HsnB2bPage, "hsn_b2c": HsnB2cPage, "eco": EcoPage, "nil": NilPage,
 }  # fmt: skip
 
 
@@ -542,10 +562,10 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
     def _acc(f) -> bool:
         return f.level == "warn" and accepted_key(f) in accepted
 
-    groups: dict[str, FindingGroupOut] = {}
+    groups: dict[tuple[str, str], FindingGroupOut] = {}  # one group per check and level: its level is every item's (#885)
     for f in findings:
-        g = groups.get(f.code)
-        groups[f.code] = FindingGroupOut(
+        g = groups.get((f.code, f.level))
+        groups[(f.code, f.level)] = FindingGroupOut(
             code=f.code, level=f.level, count=1 if g is None else g.count + 1,
             needs_ca_check=f.needs_ca_check or (g is not None and g.needs_ca_check),
             accepted=(0 if g is None else g.accepted) + _acc(f),
@@ -643,7 +663,7 @@ class PlanOut(BaseModel):
     free_for_now: bool  # true while payments are a placeholder: nothing is charged
 
 
-@router.get("/plan", dependencies=PREPARE)
+@router.get("/plan", dependencies=[Depends(require(Permission.RETURNS_PREPARE))])  # prices: no return built
 def get_plan() -> PlanOut:
     """The GST-filing plan and its prices, and whether it is free for now (`plans.FREE_FOR_NOW`). Read-only; nothing is charged."""
     return PlanOut(

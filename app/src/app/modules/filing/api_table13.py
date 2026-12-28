@@ -15,12 +15,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW
 
+from .taxpayer import REGULAR
 from . import table13
 from .api import _instance_or_404
 from .build import build_return
 
 router = APIRouter(prefix="/b/{business_id}", tags=["filing"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 Source = Literal["own_live", "uploaded_own", "marketplace", "manual"]
 Count = Annotated[int, Field(ge=0, le=99_999_999)]
 Number = Annotated[str, Field(min_length=1, max_length=table13.MAX_LEN)]

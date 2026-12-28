@@ -41,16 +41,17 @@ _LINE_COLUMNS = (
 # Part 3). Shown with the return, never hidden. Codes are stable; the wording is for people. It names what is not built
 # and where it goes on the portal; it never says a CA confirmed anything.
 M7_OMISSIONS = (
-    ("marketplace_reports", "Table 14 (supplies made through an e-commerce operator, tab \"Liable to collect tax u/s 52"
-                            " (TCS)\") is not built yet: enter one row per operator GSTIN on the portal yourself, with"
-                            " the net value and tax of your Amazon, Flipkart and Meesho sales. Flipkart cash back and"
-                            " Meesho price adjustments are left out at the full sale value."),
     ("exports_sez_rcm", "Not built yet: enter these on the portal yourself. Exports go in Table 6A, SEZ supplies in"
-                        " 6B, reverse-charge supplies in 4B, nil-rated, exempt and non-GST supplies in Table 8, and"
-                        " advances in Table 11."),
+                        " 6B, reverse-charge supplies in 4B, exempt and non-GST supplies in Table 8 (nil-rated, 0%"
+                        " supplies are built), and advances in Table 11."),
     ("uqc_mapping", "Units come from your file as typed. Table 12 takes units only from the GST list (OTH for"
                     " others): pick a unit from the GST list for any that is not on it."),
 )
+
+
+MARKETPLACE_LEFT_OUT = ("Flipkart cash back and Meesho price adjustments are left out at the full sale value. Table 14"
+                        " (supplies through e-commerce operators) is built from your Amazon, Flipkart and Meesho rows,"
+                        " one row per operator GSTIN.")
 
 
 @dataclass(frozen=True)
@@ -270,6 +271,8 @@ def _flags(
                                                     " return for the month it was issued: add it on the portal (Table 9B, or"
                                                     " netted into Table 7 for a small sale to a consumer)."))
     flags += [CaFlag(code, t) for code, t in M7_OMISSIONS]
+    if any(ln.source_kind == "marketplace_row" for ln in lines):  # Table 14 is built since #860; this is what it leaves out
+        flags.insert(0, CaFlag("marketplace_reports", MARKETPLACE_LEFT_OUT))
     known = uqc_codes(tx, instance.period_end)
     unlisted = sorted({ln.uqc for ln in lines if ln.uqc not in known})
     if unlisted:

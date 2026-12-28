@@ -79,6 +79,7 @@ class Profile:
     round_off_total: bool  # D-174: invoice totals to the nearest rupee, with a round-off line
     stock_since: datetime | None  # #800: stock tracking on since then; None = off
     invoicing_enabled: bool  # #814: False = no new invoices, notes or cancellations here
+    taxpayer_type: str | None  # #869: regular, composition, casual, non_resident, other; None = not asked yet
     version: int  # bumped by every change the company form can see (If-Match)
 
 
@@ -115,7 +116,7 @@ class BusinessSetup:
 _PROFILE = text(
     "select business_id, legal_name, trade_name, registration_kind, gstin, enrolment_number, state_code,"
     " gstin_locked_at is not null as gstin_locked, address_line1, address_line2, city, pin, address_state_code,"
-    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, stock_since, invoicing_enabled, version from business.profiles"
+    " einvoice_history, business_types, marketplaces_answered_at, round_off_total, stock_since, invoicing_enabled, taxpayer_type, version from business.profiles"
     " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
 )
 
@@ -141,6 +142,27 @@ def ready_for_documents(tx: Session) -> Readiness:
     return Readiness(not missing, missing)
 
 
+# #869: the GST registration types a business can have. Kartaa supports "regular" only; the others are asked so that
+# Kartaa can stop instead of preparing a tax invoice or a GSTR-1/3B that such a taxpayer must not file.
+TaxpayerType = Literal["regular", "composition", "casual", "non_resident", "other"]
+SUPPORTED_TAXPAYER_TYPES = ("regular",)
+
+
+def taxpayer_type(tx: Session) -> str | None:
+    """The bound business's GST registration type, None when it hasn't been asked yet (or there is no profile)."""
+    return tx.execute(
+        text("select taxpayer_type from business.profiles"
+             " where business_id = nullif(current_setting('app.tenant_id', true), '')::uuid")
+    ).scalar()
+
+
+def taxpayer_supported(tx: Session) -> bool:
+    """False only for a business that said it is not a regular taxpayer. Not asked yet counts as supported, so a
+    business that signed up before #869 is never locked out of its own data; it is asked on its next visit."""
+    kind = taxpayer_type(tx)
+    return kind is None or kind in SUPPORTED_TAXPAYER_TYPES
+
+
 class ProfilePatch(BaseModel):
     """PATCH /profile: only the fields sent change. `registration` replaces the whole
     registration; `address` changes only the address fields sent."""
@@ -157,6 +179,7 @@ class ProfilePatch(BaseModel):
     round_off_total: bool | None = None  # D-174; null leaves it as it is
     invoicing_enabled: bool | None = None  # #814; null leaves it as it is
     stock_tracking: bool | None = None  # #800: true turns stock on afresh (from now), false turns it off; null leaves it
+    taxpayer_type: TaxpayerType | None = None  # #869; null leaves it as it is (it can't be unset once answered)
 
 
 _UPDATE = text(
@@ -165,7 +188,7 @@ _UPDATE = text(
     " state_code = :state_code, address_line1 = :address_line1, address_line2 = :address_line2, city = :city,"
     " pin = :pin, address_state_code = :address_state_code, einvoice_history = :einvoice_history,"
     " business_types = :business_types, round_off_total = :round_off_total,"
-    " invoicing_enabled = :invoicing_enabled,"
+    " invoicing_enabled = :invoicing_enabled, taxpayer_type = :taxpayer_type,"
     " version = version + 1, updated_at = now(), updated_by = :by where business_id = :b"
 )
 _ADDRESS = {"line1": "address_line1", "line2": "address_line2", "city": "city", "pin": "pin",
@@ -216,6 +239,8 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
         new["round_off_total"] = patch.round_off_total
     if patch.invoicing_enabled is not None:
         new["invoicing_enabled"] = patch.invoicing_enabled
+    if patch.taxpayer_type is not None:
+        new["taxpayer_type"] = patch.taxpayer_type
     if "address" in sent:
         # null clears the whole address; an object changes only the fields it carries.
         fields = _ADDRESS if patch.address is None else patch.address.model_fields_set
@@ -241,6 +266,7 @@ def update_profile(uow: UnitOfWork, patch: ProfilePatch, *, today: date, if_matc
     audit.record(uow, "business.profile_update", "business", p.business_id, data={"fields": changed}
                  | ({"round_off_total": new["round_off_total"]} if "round_off_total" in changed else {})
                  | ({"invoicing_enabled": new["invoicing_enabled"]} if "invoicing_enabled" in changed else {})
+                 | ({"taxpayer_type": new["taxpayer_type"]} if "taxpayer_type" in changed else {})
                  | ({"stock_tracking": patch.stock_tracking} if stock else {}))
     if p.gstin is not None and new["gstin"] is not None and new["gstin"] != p.gstin:
         if carry_frequency(uow, p.gstin, new["gstin"]):

@@ -24,6 +24,9 @@ from platform_common.uow import UnitOfWork
 from . import checks
 
 ADDRESS = ("line1", "line2", "city", "pin", "state_code")
+# #868: an SEZ unit or developer, or a buyer of deemed exports. Marking one stops invoices to them (sales) until Kartaa
+# files those supplies in their own GSTR-1 tables; both are registered, so they need a GSTIN.
+BUYER_KINDS = ("regular", "sez", "deemed_export")
 _LIMITS = {"line1": 200, "line2": 200, "city": 100}  # the columns' widths
 
 
@@ -45,6 +48,7 @@ class Customer:
     delivery_pin: str | None
     delivery_state_code: str | None
     credit_days: int
+    buyer_kind: str  # regular, sez or deemed_export (#868)
     status: str
     version: int
     in_use: bool
@@ -231,6 +235,13 @@ def _columns(uow: UnitOfWork, body: dict, today: date) -> dict:
     if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= most:
         found.add(Invalid("credit_days_invalid", f"Credit days is a whole number from 0 to {most}", field="credit_days"))
     cols["credit_days"] = days
+    kind = body.get("buyer_kind", "regular")
+    if kind not in BUYER_KINDS:
+        found.add(Invalid("buyer_kind_invalid", "Choose regular, SEZ or deemed export", field="buyer_kind"))
+    elif kind != "regular" and cols["gstin"] is None and not found.has("gstin"):
+        found.add(Invalid("buyer_kind_needs_gstin", "An SEZ unit or a buyer of deemed exports is registered: add its GSTIN",
+                          field="gstin"))
+    cols["buyer_kind"] = kind
     found.raise_if_any()
     return cols
 
@@ -269,6 +280,7 @@ def update(uow: UnitOfWork, customer_id: uuid.UUID, changes: dict, if_match: int
         "name": c.name, "gstin": c.gstin, "billing": c.address("billing"),
         "delivery_same_as_billing": c.delivery_same_as_billing,
         "delivery": None if c.delivery_same_as_billing else c.address("delivery"), "credit_days": c.credit_days,
+        "buyer_kind": c.buyer_kind,
     }
     if changes.get("delivery_same_as_billing") is True and "delivery" not in changes:
         body["delivery"] = None

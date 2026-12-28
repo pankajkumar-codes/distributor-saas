@@ -2030,3 +2030,107 @@
   source_title: "#858: A-4 is a fact only the seller knows, asked in the promo warning (Part 1 row 6)"
   last_checked: 2026-12-27
   status: provisional
+
+# #868: a sale to a customer marked as an SEZ unit or developer or a buyer of deemed exports. It belongs in GSTR-1 Table
+# 6B (SEZ, IGST Act s.7(5)(b) and s.16) or 6C (deemed exports), which Kartaa does not build, so it is held out of the
+# return and never accepted as an ordinary B2B sale.
+- key: imports.held.sez_buyer.label
+  value: "Buyer is an SEZ or deemed-export buyer"
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: what a seller reads for a sale held because its buyer is marked SEZ or deemed export"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.effect_note
+  value: "Kartaa can't file sales to SEZ or deemed-export buyers yet. This row is left out of the return; report it on the GST portal yourself."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: what leaving a sez_buyer row alone does"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.accept_allowed
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: accepting it would file a zero-rated supply as ordinary B2B in Table 4A"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: the table is set by law (GSTR-1 Table 6B/6C); nothing for a CA to judge"
+  last_checked: 2026-12-28
+  status: provisional
+
+# #866 (reworked 2026-12-28, Pankaj): the seller is never asked what a marketplace report can answer. Flipkart's
+# Sales Report Help sheet says its Cash Back Report lists notes "for those promotion offers where offer burn is by the
+# bank", so the bank paid them: the seller was paid the full price, that payment is consideration (CGST Act s.2(31)),
+# and the sale stays at full value (settled filing rules, Part 1 row 4). No seller action, nothing reaches the return.
+- key: imports.cashback_treatment
+  value: "hold_always"
+  type: enum
+  allowed: [hold_always, hold_until_seller_confirms]
+  kind: tax
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/866
+  source_title: "#866: Flipkart Sales Report, Help sheet, Cash Back Report: cash back is given for offers where the offer burn is by the bank; CGST Act s.2(31), s.15(1); settled filing rules Part 1 row 4"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "hold_always: a cash-back row is set aside at confirm with no seller action, so the sale stays at its full value. Debit notes in the same report (negative amounts) undo a cash back and are left out the same way. Same result in the return as before; only the question to the seller is gone."
+
+- key: imports.held.cashback_adjustment.label
+  value: "Flipkart bank-offer cash back"
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/866
+  source_title: "#866: Flipkart's Cash Back Report lists bank-funded offers only (its Help sheet)"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.action.set_aside.cashback_adjustment.effect_note
+  value: "Flipkart's report says this cash back was a bank offer, paid by the bank. You were paid the full price, so your sale stays at its full value and this note is left out of your return. Nothing to do."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/866
+  source_title: "#866: Flipkart Sales Report Help sheet; CGST Act s.2(31), s.15(1)"
+  last_checked: 2026-12-28
+  status: provisional
+
+# Meesho's GST report marks a price adjustment only by quantity 0 and its payment report has no column for it, so no
+# report says who paid. The safe side stays (full sale value, settled filing rules Part 1 row 5), told plainly.
+- key: imports.action.set_aside.price_adjustment.effect_note
+  value: "Meesho's reports don't say who paid for this price adjustment, so it is left out and your sale stays at its full value (the safe side). Nothing to do."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/866
+  source_title: "#866: Meesho GST report (quantity-0 rows) and Payments to date report (no price-adjustment column); settled filing rules Part 1 row 5"
+  last_checked: 2026-12-28
+  status: provisional
+
+# Amazon's MTR shows a promo discount on the invoice but not who paid it. The value after the discount stands
+# (s.15(3)(a)) unless Amazon paid the seller for it (s.2(31)); Amazon's settlement report answers that, not the seller.
+- key: imports.confirm.amazon_promo.label
+  value: "Some invoices carry a promotional discount, and the return uses the value after the discount, as the invoice shows. Amazon's settlement report shows whether the discount was taken from your payout (Promotional rebates). If it was not, Amazon paid it and the full price counts: correct those rows before you file."
+  type: text
+  kind: product
+  valid_from: 2026-12-29
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/866
+  source_title: "#866: no question to the seller; Amazon's settlement report has a Promotional rebates column; CGST Act s.2(31), s.15(1), s.15(3)(a)"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "From 29 Dec 2026 because the 28 Dec row (#862) is already on main and values are never edited (refdata/README.md)."

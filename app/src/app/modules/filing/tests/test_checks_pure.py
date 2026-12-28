@@ -210,3 +210,41 @@ def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_ga
     assert strict.level == "warn" and "Check the invoice." in strict.message  # the tolerance is the refdata value
     exact = replace(rounded, cgst=Decimal("12.475"), sgst=Decimal("12.475"))
     assert checks.a1_findings(build(exact), TOLERANCE) == []
+
+
+# -- C-22 (#871) and C-23 (#873) ----------------------------------------------------------------------------------------
+
+def fake_rates(day):
+    """gst.allowed_rates as loaded: 28 ends on 1 Feb 2026 (the refdata rows)."""
+    base = {Decimal(x) for x in ("0.25", "1.5", "3", "5", "6", "12", "18", "40")}
+    return sorted(base | ({Decimal("28")} if day < date(2026, 2, 1) else set()))
+
+
+def c22(monkeypatch, *lines):
+    monkeypatch.setattr(checks, "gst_rates", lambda tx, day: fake_rates(day))
+    return checks.c22_rate_not_a_gst_rate(None, build(*lines))
+
+
+def test_c22_a_rate_that_is_not_a_gst_rate_on_the_day_blocks_and_names_the_row(monkeypatch):
+    found = c22(monkeypatch, ln(1), ln(2, rate=Decimal("17")), ln(3, rate=Decimal("28"), d=date(2026, 2, 1)),
+                ln(4, rate=Decimal("28"), d=date(2026, 1, 31)), ln(5, rate=Decimal("0")))
+    assert [(f.code, f.level, f.source_refs) for f in found] == [
+        ("C-22", "block", ("f.xlsx row 2",)), ("C-22", "block", ("f.xlsx row 3",))]
+    assert found[0].message == "invoice INV-2 (f.xlsx row 2): 17% is not a GST rate on 05-10-2026. Check the rate on the" \
+                               " document and correct the file."
+
+
+def test_c22_a_note_takes_the_rate_of_its_sale(monkeypatch):
+    late = date(2026, 3, 10)
+    with_original = ln(1, rate=Decimal("28"), d=late, doc_kind="credit_note", original_doc_date=date(2026, 1, 20))
+    no_original = ln(2, rate=Decimal("28"), d=late, doc_kind="credit_note")  # its sale may be up to a year earlier
+    too_late = ln(3, rate=Decimal("28"), d=date(2027, 3, 10), doc_kind="credit_note")
+    assert [f.source_refs for f in c22(monkeypatch, with_original, no_original, too_late)] == [("f.xlsx row 3",)]
+
+
+def test_c23_zero_rate_sales_get_one_warning_naming_their_hsns():
+    lines = (ln(1, rate=Decimal("0"), hsn="0713"), ln(2, rate=Decimal("0"), hsn="0401"), ln(3))
+    (f,) = checks.c23_zero_rate_kind(None, build(*lines))
+    assert (f.code, f.level, f.source_refs) == ("C-23", "warn", ("f.xlsx row 1", "f.xlsx row 2"))
+    assert "HSN 0401, 0713" in f.message and "3.1(e)" in f.message
+    assert checks.c23_zero_rate_kind(None, build(ln(3))) == []

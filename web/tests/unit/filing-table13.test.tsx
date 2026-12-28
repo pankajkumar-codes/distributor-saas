@@ -114,6 +114,20 @@ describe("Documents issued (Table 13)", () => {
     await waitFor(() => expect(server.sent.find((s) => s.method === "PUT")?.body).toEqual({ rows: [{ nature: 1, from_no: "A001", to_no: "A005", total_issued: 5, cancelled: 0, counted: true, manual: true }] }));
   });
 
+  it("says which row the server refused and why, not just that it didn't work (#886)", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ rows: [] }));
+    server.reply(`PUT ${T13}`, { status: 422, body: { error: { code: "table13_row_invalid", message: "Rows 1 and 2: the numbers overlap.", field: "rows" } } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a series" }));
+    fireEvent.change(screen.getByLabelText("From, Invoices for outward supply new series"), { target: { value: "A001" } });
+    fireEvent.change(screen.getByLabelText("To, Invoices for outward supply A001"), { target: { value: "A005" } });
+    fireEvent.change(screen.getByLabelText("Total issued, Invoices for outward supply A001"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm these rows" }));
+    expect(await screen.findByText("Rows 1 and 2: the numbers overlap.")).toBeInTheDocument();
+    expect(screen.queryByText("That didn't work. Try again.")).toBeNull();
+  });
+
   it("is absent for IFF, for a locked return and for a role that cannot prepare", async () => {
     for (const [form, status, role] of [["IFF", "open", "owner"], ["GSTR1", "filed_locked", "owner"]] as const) {
       resetSessionForTests();

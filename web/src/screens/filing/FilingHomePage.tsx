@@ -7,6 +7,7 @@ import { canLockReturns, canViewReturns, canViewUploads, isSupport } from "../..
 import { useFeatures } from "../../auth/useFeatures";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { TaxpayerNotice } from "../../kit/TaxpayerNotice";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
@@ -223,6 +224,7 @@ export function FilingHomePage() {
             </>
           }
         />
+        <TaxpayerNotice businessId={businessId} />
         {now.isPending && business && <Loading />}
         {notSet && (
           <Panel title="How often you file">
