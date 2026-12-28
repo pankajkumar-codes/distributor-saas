@@ -10,7 +10,9 @@ Cell values never reach a log or an audit row from here; only ids and counts do.
 """
 
 import dataclasses
+import io
 import logging
+import zipfile
 import uuid
 
 from app.modules.business.interface import business_card, gstin_pan
@@ -50,8 +52,29 @@ def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_nam
     except Refused as refused:
         # A file the card can't read may be one a marketplace gives beside its sales report: say what it is (#853).
         if refused.code in ("unknown_layout", "unreadable_file", "bad_zip") and (code := recognise(file_name, content)):
+            if code == "invoice_pdfs_zip" and _zipped_bill(uow, content, today):
+                raise Refused("bill_to_you") from None  # one fee invoice, zipped (Meesho, #905)
             raise Refused(code) from None
         raise
+
+
+def _zipped_bill(uow: UnitOfWork, content: bytes, today) -> bool:
+    """A zip holding exactly one PDF, which is a bill made out to the business (#905)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            items = [i for i in z.infolist() if not i.is_dir()]
+            if len(items) != 1 or not items[0].filename.lower().endswith(".pdf"):
+                return False
+            if items[0].file_size > int(value_on(uow.tx, "imports.max_file_bytes", today)):
+                return False
+            pdf = z.read(items[0])
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return False
+    tx = uow.tx
+    card = business_card(tx, [uow.principal.business_id])
+    memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
+    hsn = value_on(tx, "hsn.pattern", today).pattern
+    return _bill_kind(pdf, pdf_limits(tx, today), hsn, memory, card[0].gstin if card else None) == "bill_to_you"
 
 
 # What a refused PDF is called on the upload, never what the file held. A file that ran out of time or memory fails the

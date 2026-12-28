@@ -55,6 +55,11 @@ class PurchaseFileStartOut(BaseModel):
     upload: PurchasePresignedPostOut
 
 
+class PurchaseFileMovedOut(BaseModel):
+    file_id: str
+    job_id: str
+
+
 class PurchaseJobRef(BaseModel):
     job_id: str
 
@@ -109,6 +114,16 @@ def complete_file(file_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depend
     """The upload finished: check it is there, then queue the read. Calling it again returns the same job."""
     f = purchases.received(uow, parse_id(file_id), clock.today())
     return PurchaseJobRef(job_id=str(jobs.create(uow, import_jobs.PURCHASE_PARSE, natural_key=str(f.id))))
+
+
+@router.post("/b/{business_id}/uploads/{upload_id}/to-purchases", status_code=http.HTTP_202_ACCEPTED,
+             response_model=PurchaseFileMovedOut, dependencies=CREATE)
+def upload_to_purchases(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
+    """A bill uploaded on the sales screen (#905), added to Purchases under Setup and business use and queued to read.
+    Calling it again returns the same purchase file and job."""
+    f = purchases.from_upload(uow, parse_id(upload_id), clock.today())
+    job = jobs.create(uow, import_jobs.PURCHASE_PARSE, natural_key=str(f.id))
+    return PurchaseFileMovedOut(file_id=str(f.id), job_id=str(job))
 
 
 @router.get("/b/{business_id}/purchase-files", response_model=PurchaseFilesOut, dependencies=VIEW)
