@@ -88,7 +88,7 @@
   source_title: "#874: CGST Act s.37(3) (an omission in GSTR-1 is rectified in the return for the month it is noticed, until 30 Nov after the FY); GSTR-1 FAQ Q11"
   last_checked: 2026-12-28
   status: provisional
-  note: "roll_forward: an uploaded invoice whose own month's GSTR-1 is filed goes into the GSTR-1 open for today, keeping its date, until the s.37(3) last date; after that it is refused. Needs Pankaj's approval before it ships (D-row)."
+  note: "roll_forward: an uploaded invoice whose own month's GSTR-1 is filed goes into the GSTR-1 open for today, keeping its date, until the s.37(3) last date; after that it is refused. Approved by Pankaj 2026-12-28 (D-208)."
 
 - key: filing.missed_invoice_deadline_month_day
   value: "11-30"
