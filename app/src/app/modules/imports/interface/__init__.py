@@ -14,7 +14,7 @@ from ..parsing.normalize import _looks_like_formula
 from ..parsing.profiles import FieldKind
 from ..gstr2b_itc import itc_from_2b
 from ..line_units import units_for_lines
-from .platform_files import missing_platform_months
+from .platform_files import ReportGap, missing_platform_months, platform_report_gaps
 
 __all__ = [
     "FileRejected",
@@ -25,7 +25,9 @@ __all__ = [
     "looks_like_formula",
     "mark_raw_files_deleted",
     "mark_raw_files_missing",
+    "ReportGap",
     "missing_platform_months",
+    "platform_report_gaps",
     "read_table",
     "units_for_lines",
 ]

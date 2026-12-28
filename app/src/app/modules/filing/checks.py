@@ -12,12 +12,13 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from app.modules.business.interface import check_gstin, fy_of, gstin_state, hsn_min_digits
+from app.modules.business.interface import channels, check_gstin, fy_of, gstin_state, hsn_min_digits
 from platform_common.money import PAISE
 
 from app.modules.refdata import RefdataMissing, gst_rates, provenance_on, state_name, uqc_codes, value_on
@@ -25,6 +26,9 @@ from app.modules.refdata import RefdataMissing, gst_rates, provenance_on, state_
 from . import table13
 from .build import ReturnBuild
 from .gstr1 import SupplyLine
+
+if TYPE_CHECKING:
+    from app.modules.imports.interface import ReportGap
 
 # Refdata values a build rests on; C-16 names any still marked provisional.
 RELIED_ON = (
@@ -115,6 +119,46 @@ def c23_zero_rate_kind(tx: Session, b: ReturnBuild) -> list[Finding]:
                     " tell nil-rated from exempt or non-GST supplies: if any of these are exempt or non-GST, move them to"
                     " that column of Table 8 on the portal (non-GST also goes in GSTR-3B 3.1(e)).", refs,
                     _fp("C-23", *zero, *refs))]
+
+
+PLATFORM_NAMES = {"amazon": "Amazon", "flipkart": "Flipkart", "meesho": "Meesho"}
+REPORT_NAMES = {"mtr_b2b": "B2B report (MTR B2B)", "mtr_b2c": "B2C report (MTR B2C)", "orders": "sales report",
+                "returns": "returns report (tcs_sales_return)", "cashback": "Cash Back sheet"}
+# An IFF carries registered buyers only, so only the reports that can name one matter to it.
+IFF_REPORTS = {("amazon", "mtr_b2b"), ("flipkart", "orders")}
+
+
+def c24_marketplace_reports(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """C-24 (#909): a marketplace report this period lacks, or one uploaded but not added. Nothing in the figures shows
+    it, so the seller is told and either brings the file or accepts that there was none."""
+    from app.modules.imports.interface import platform_report_gaps  # here: imports.interface imports filing at load
+
+    chosen = channels(tx)
+    start, end = b.instance.period_start, b.instance.period_end
+    months = [start.replace(month=m) for m in range(start.month, end.month + 1)]  # a period stays in one calendar year
+    gaps = platform_report_gaps(tx, [p for p in PLATFORM_NAMES if getattr(chosen, p)], months)
+    return c24_findings(gaps, iff=b.instance.form == "IFF")
+
+
+def c24_findings(gaps: "list[ReportGap]", *, iff: bool = False) -> list[Finding]:
+    out = []
+    for g in gaps:
+        reports = tuple(r for r in g.reports if not iff or (g.platform, r) in IFF_REPORTS)
+        if (g.reports and not reports) or (iff and g.platform == "meesho"):
+            continue
+        who, month = PLATFORM_NAMES[g.platform], f"{date.fromisoformat(g.month + '-01'):%B %Y}"
+        named = " and ".join(REPORT_NAMES[r] for r in reports)
+        if not reports:
+            text = (f"No {who} report for {month} is uploaded, so no {who} sales are in this return. Upload it, or accept"
+                    f" this if you sold nothing on {who} that month.")
+        elif g.not_added:
+            text = (f"{who}'s {named} for {month} is uploaded but not added to your returns, so it is not in these"
+                    " figures. Open Uploads and add it.")
+        else:
+            text = (f"{who}'s {named} for {month} is not uploaded. Upload it, or accept this if {who} has none for that"
+                    " month.")
+        out.append(Finding("C-24", "warn", text, (), _fp("C-24", g.platform, g.month, str(g.not_added), *reports)))
+    return out
 
 
 def c02_customer_gstin(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -436,7 +480,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
-    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator, c22_rate_not_a_gst_rate, c23_zero_rate_kind,
+    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator, c22_rate_not_a_gst_rate, c23_zero_rate_kind, c24_marketplace_reports,
     c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip

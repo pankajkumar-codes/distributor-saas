@@ -4,7 +4,11 @@ A platform's month is covered when every report type its readers need has been r
 business has said the platform had no sales that month ("none this month"). Nothing here changes data."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from platform_common.uow import UnitOfWork
 
@@ -24,4 +28,45 @@ def missing_platform_months(uow: UnitOfWork, platforms: Sequence[str], months: S
         gaps = [m for m in wanted if (m, platform) not in complete and (m, platform) not in none]
         if gaps:
             out[platform] = gaps
+    return out
+
+
+@dataclass(frozen=True)
+class ReportGap:
+    platform: str
+    month: str  # YYYY-MM
+    reports: tuple[str, ...]  # the report types not in; empty when no report of this platform is in at all
+    not_added: bool  # the reports are uploaded, but not added to the returns yet
+
+
+def platform_report_gaps(tx: Session, platforms: Sequence[str], months: Sequence[date]) -> list[ReportGap]:
+    """#909: each marketplace report a period still lacks, for the bound business. A platform is looked at when the
+    business sells on it (`platforms`) or has any report of it in these months. A report counts as in once a run of it is
+    confirmed; one that is only uploaded is named as not added. "None this month" settles a platform's month."""
+    if not months:
+        return []
+    bound = "nullif(current_setting('app.tenant_id', true), '')::uuid"
+    wanted = sorted({f"{m:%Y-%m}" for m in months})
+    confirmed: set[tuple[str, str, str]] = set()
+    uploaded: set[tuple[str, str, str]] = set()
+    for r in tx.execute(text("select marketplace, report_type, status, summary -> 'months' as months from imports.import_runs"
+                             f" where business_id = {bound} and status <> 'discarded' and upload_id is not null")):
+        for m in r.months or []:
+            if m in wanted and r.marketplace in coverage.PLATFORM_SECTIONS:
+                (confirmed if r.status == "confirmed" else uploaded).add((r.marketplace, m, r.report_type))
+    none = {(r.section, f"{r.month:%Y-%m}") for r in tx.execute(
+        text(f"select section, month from imports.period_confirmations where business_id = {bound}"))}
+    out = []
+    for platform in coverage.PLATFORM_SECTIONS:
+        for m in wanted:
+            seen = {t for p, month, t in confirmed | uploaded if (p, month) == (platform, m)}
+            if (platform, m) in none or (platform not in platforms and not seen):
+                continue
+            if not seen:
+                out.append(ReportGap(platform, m, (), False))
+                continue
+            waiting = tuple(sorted(t for t in seen if (platform, m, t) not in confirmed))
+            missing = tuple(t for t in coverage.required_reports(platform) if t not in seen)
+            out += [ReportGap(platform, m, missing, False)] if missing else []
+            out += [ReportGap(platform, m, waiting, True)] if waiting else []
     return out

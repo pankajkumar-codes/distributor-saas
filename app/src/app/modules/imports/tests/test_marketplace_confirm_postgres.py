@@ -419,3 +419,58 @@ def test_from_8_december_the_reviewed_flag_itself_lets_an_amazon_file_be_confirm
     done = confirm(shop, run_id)
     assert done.status_code == 200 and done.json()["documents"] == 1, done.text
     assert scalar(pg.owner, "select count(*) from imports.documents where marketplace = 'amazon'") == 1
+
+
+def test_a_missing_marketplace_report_is_named_on_the_return_until_it_is_added_or_marked_none(shop):  # noqa: F811
+    """#909 (C-24): a seller with marketplace sales only was never told that a report was missing."""
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.modules.filing.interface import build_return, instances_between, run_checks
+    from app.modules.imports.interface import platform_report_gaps
+
+    from .conftest import ctx, user_id
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 28))
+    monthly(shop)
+
+    def found():
+        with pg.app_rw.begin() as c:
+            ctx(c, user_id(pg.owner, "alice"), biz)
+            tx = Session(bind=c)
+            inst = [i for i in instances_between(tx, GSTIN, date(2026, 7, 1), date(2026, 7, 31)) if i.form == "GSTR1"][0]
+            return [f.message for f in run_checks(tx, build_return(tx, inst)) if f.code == "C-24"]
+
+    def gaps(platforms):
+        with pg.app_rw.begin() as c:
+            ctx(c, user_id(pg.owner, "alice"), biz)
+            return [(g.platform, g.reports, g.not_added)
+                    for g in platform_report_gaps(Session(bind=c), platforms, [date(2026, 7, 1)])]
+
+    run_id = stage_meesho(shop, [fx.sale("1", gstin=GSTIN, hsn=FULL)])
+    assert gaps([]) == [("meesho", ("returns",), False), ("meesho", ("orders",), True)]  # has data, though not chosen
+    assert gaps(["amazon"])[0] == ("amazon", (), False)  # chosen, nothing uploaded
+    assert confirm(shop, run_id).status_code == 200
+    (only,) = found()
+    assert only.startswith("Meesho's returns report (tcs_sales_return) for July 2026 is not uploaded")
+    r = post(pg, f"/api/v1/b/{biz}/uploads/none-this-month", {"section": "meesho", "month": "2026-07"}, key=uuid.uuid4().hex)
+    assert r.status_code in (200, 201), r.text
+    assert found() == []
+
+
+def test_another_business_never_sees_these_report_gaps(shop):  # noqa: F811
+    from datetime import date
+
+    from sqlalchemy.orm import Session
+
+    from app.modules.imports.interface import platform_report_gaps
+
+    pg, _, _ = shop
+    on_day(shop, (2026, 12, 28))
+    monthly(shop)
+    stage_meesho(shop, [fx.sale("1", gstin=GSTIN, hsn=FULL)])
+    with pg.app_rw.begin() as c:
+        c.execute(text("select set_config('app.tenant_id', :b, true)"), {"b": str(uuid.uuid4())})
+        assert platform_report_gaps(Session(bind=c), [], [date(2026, 7, 1)]) == []
