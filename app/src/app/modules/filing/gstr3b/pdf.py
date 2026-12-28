@@ -42,6 +42,10 @@ def render_input(m: SheetModel) -> dict:
     for row in TABLE_3_1:
         if row.key == "a":
             cells = [taxable[h] for h in heads31]
+        elif row.key == "c":  # nil-rated value from GSTR-1 Table 8 (#860); exempt is not built
+            cells = [m.outward.get("nil_exempt", "0"), *([ZERO] * (len(heads31) - 1))]
+            rows31.append({"label": f"{row.label} (nil-rated from Table 8; exempt not built)", "cells": cells})
+            continue
         elif row.key == "d":
             cells = [m.entries.get(f"t3_1.d.{h}", "") for h in heads31]
         else:

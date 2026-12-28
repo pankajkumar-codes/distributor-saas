@@ -136,8 +136,9 @@ class OwnExcelReader(HeaderReader):
         pattern = context.get(NUMBER_PATTERN_KEY)
         if pattern is not None and not pattern.fullmatch(str(n.get("doc_number") or "").strip()):
             return StagedRowStatus.held, "number_format"
-        if kind in NOTES and not n.get("original_number"):
-            return StagedRowStatus.held, "missing_original"
+        # A note without its original invoice number is not held (#860): "taxpayers can directly report credit or debit
+        # notes without linking it to any original invoice" (GSTR-1 FAQ, notes Q1). Rule 53(1A)(g) asks the issuer to
+        # name the invoice on the note, which is the seller's paperwork, not a reason to keep it out of the return.
         if not n.get("hsn"):
             return StagedRowStatus.held, "blank_hsn"
         if n.get("quantity") is None:

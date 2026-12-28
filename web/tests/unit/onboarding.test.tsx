@@ -70,6 +70,7 @@ const channelsSaved = { status: 200, body: { amazon: true, flipkart: false, mees
 function answerTurnover() {
   pickIn(THIS_YEAR, "Up to the limit for quarterly filing (QRMP)");
   pick("No");
+  fireEvent.change(screen.getByLabelText("GST registration type"), { target: { value: "regular" } });
 }
 /** Continue from the business; then both, one platform and quarterly; then the turnover, `onLast` and Finish.
  *  A test that wants the channels call to fail queues its reply first. */
@@ -265,6 +266,7 @@ describe("saving the business", () => {
       trade_name: null,
       turnover_band: "up_to_threshold",
       einvoice_history: "no",
+      taxpayer_type: "regular",
       invoicing_enabled: true,
       address: { line1: "12 Market Road", line2: null, city: "Pune", pin: "411001", state_code: "27" },
     });
@@ -557,5 +559,27 @@ describe("GSTIN lookup (#249): fills the form, never blocks it", () => {
     submitAll();
     await screen.findByRole("heading", { name: HOME });
     expect(sentTo(CREATE)[0].body).toMatchObject({ legal_name: "Vashi Essentials Pvt Ltd" });
+  });
+});
+
+describe("the GST registration type (#869)", () => {
+  it("must be answered, and a non-regular type is told invoices and returns stay off", async () => {
+    await open();
+    fillGstinBusiness();
+    server.reply(CHANNELS, channelsSaved);
+    next();
+    pick("Both");
+    pickPlatform("Amazon");
+    pick("Quarterly (QRMP)");
+    next();
+    pickIn(THIS_YEAR, "Up to the limit for quarterly filing (QRMP)");
+    pick("No");
+    finish();
+    expect(await screen.findByText("Choose your GST registration type.")).toBeInTheDocument();
+    expect(sentTo(CREATE)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("GST registration type"), { target: { value: "composition" } });
+    expect(screen.getByText(/Kartaa supports regular GST taxpayers only for now/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("GST registration type"), { target: { value: "regular" } });
+    expect(screen.queryByText(/Kartaa supports regular GST taxpayers only for now/)).toBeNull();
   });
 });

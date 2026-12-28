@@ -86,6 +86,7 @@ export async function createBusiness(page: Page, legalName = "E2E Traders Privat
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
   await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByLabel("GST registration type").selectOption("regular"); // #869
   await page.getByRole("button", { name: "Finish and go to Home" }).click();
   await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/home$/);
 }

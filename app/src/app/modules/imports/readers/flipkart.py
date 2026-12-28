@@ -167,9 +167,9 @@ class FlipkartCashbackReader(HeaderReader):
     section = "flipkart"
     report_type = "cashback"
     coverage_field = "invoice_date"
-    # Confirm maps it to no documents (#854): cash back rows are set aside when the file is confirmed (D-127), and a row the
-    # seller says they paid for keeps that statement with the row but does not reach a return yet (refdata
-    # imports.action.accept.cashback_adjustment.effect_note). Without this, even an empty Cash Back sheet could never be
+    # Confirm maps it to no documents (#854): cash back rows are set aside when the file is confirmed (D-127). Flipkart's
+    # Help sheet says this report lists bank-funded offers, so the sale stays at full value and, from 28 Dec 2026, the
+    # seller is not asked who paid (#866, refdata imports.cashback_treatment = hold_always). Without this, even an empty Cash Back sheet could never be
     # confirmed and showed "waiting on your CA".
     maps_documents = True
 

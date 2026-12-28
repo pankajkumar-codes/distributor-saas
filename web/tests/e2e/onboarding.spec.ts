@@ -29,6 +29,7 @@ for (const need of ["Only GST returns", "Only invoices"] as const) {
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
     await page.getByRole("radio", { name: "No", exact: true }).check();
+    await page.getByLabel("GST registration type").selectOption("regular"); // #869
     await fits();
     await page.getByRole("button", { name: "Finish and go to Home" }).click();
     await expect(page).toHaveURL(/\/home$/);
@@ -70,6 +71,7 @@ test("create the business with a GSTIN and land on its Home", async ({ page }, i
   const lastYear = page.getByRole("group", { name: /^What was your turnover last financial year \(FY \d{4}-\d{2}\)\? \(optional\)$/ });
   await lastYear.getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
   await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByLabel("GST registration type").selectOption("regular"); // #869
   await noSeriousAxeFindings(page);
   await page.getByRole("button", { name: "Finish and go to Home" }).click();
   await expect(page.getByRole("heading", { name: /^(Welcome|Good (morning|afternoon|evening))/ })).toBeVisible();

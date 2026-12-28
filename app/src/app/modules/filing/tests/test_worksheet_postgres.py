@@ -109,7 +109,8 @@ def test_build_gives_the_gstr1_outward_figures_and_a_version(ws):
     assert o["version"] == 1
     assert o["taxable"] == {"taxable_value": "1100.00", "igst": "10.00", "cgst": "81.00", "sgst": "81.00", "cess": "0.00"}
     assert [(x["pos_state_code"], x["unregistered_taxable"]) for x in o["inter_state"]] == [("29", "200.00")]
-    assert {f["code"] for f in o["flags"]} >= {"note_netting", "nil_exempt_non_gst_not_built"}
+    assert {f["code"] for f in o["flags"]} >= {"note_netting", "exempt_non_gst_not_built"}
+    assert o["nil_exempt"] == "0" and o["nil_refs"] == []  # no 0% rows in this month
     assert scalar(pg.owner, "select count(*) from platform.audit_log where action = 'worksheet.built'") == 1
 
 

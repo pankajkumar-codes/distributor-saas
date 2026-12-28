@@ -117,12 +117,33 @@ def test_a_return_cancellation_is_kept_beside_its_return_and_a_plain_cancellatio
     assert (by[("OI-2", "Cancellation")]["status"], by[("OI-2", "Cancellation")]["hold_reason"]) == ("held", "sanity")
 
 
+def _on(day):
+    from datetime import datetime
+
+    from app import api as app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(*day, 12, tzinfo=IST))
+
+
+def test_from_28_dec_a_cash_back_row_is_a_bank_offer_left_out_with_no_question(shop):  # noqa: F811
+    """#866: Flipkart's Help sheet says the Cash Back Report lists bank-funded offers, so the seller is not asked who paid:
+    the only way out is set aside (also done for them at confirm), and the words say why."""
+    _on((2026, 12, 28))
+    (row,) = _stage(shop, [fx.sale("1", gstin=GSTIN)], [fx.note("CN-1", gstin=GSTIN)])["flipkart/cashback@1"]
+    assert (row["status"], row["hold_reason"]) == ("held", "cashback_adjustment")
+    (only,) = row["allowed_actions"]
+    assert only["action"] == "set_aside" and row["reason_label"] == "Flipkart bank-offer cash back"
+    assert "paid by the bank" in only["effect_note"] and "Nothing to do" in only["effect_note"]
+
+
 def test_a_cash_back_row_offers_i_paid_for_this_cash_back_and_nothing_else_releases_it(shop):  # noqa: F811
-    """D-124: imports.cashback_treatment = hold_until_seller_confirms. The seller's statement is `accept` with its own wording."""
+    """D-124: imports.cashback_treatment = hold_until_seller_confirms, until 27 Dec 2026 (#866 ends the question).
+    The seller's statement is `accept` with its own wording."""
     import uuid
 
     from .conftest import new_business
     from .test_uploads_postgres import post
+    _on((2026, 12, 27))
     pg, biz, _ = shop
     (row,) = _stage(shop, [fx.sale("1", gstin=GSTIN)], [fx.note("CN-1", gstin=GSTIN)])["flipkart/cashback@1"]
     assert (row["status"], row["hold_reason"]) == ("held", "cashback_adjustment")

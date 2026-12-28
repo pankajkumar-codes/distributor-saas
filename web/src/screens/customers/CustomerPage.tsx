@@ -20,21 +20,32 @@ import { TopBar } from "../../kit/TopBar";
 import { NoAccess } from "../../kit/NoAccess";
 import { useFormKey } from "../../kit/formKey";
 import { TEXT_MAX } from "../../kit/limits";
+import { SelectField } from "../../kit/SelectField";
 
 type Customer = components["schemas"]["CustomerOut"];
-export type Values = { name: string; gstin: string; credit_days: string; same: boolean; billing: Address; delivery: Address };
+// buyer_kind "" is a regular buyer; "sez" and "deemed_export" can't be invoiced yet (#868).
+export type Values = { name: string; gstin: string; credit_days: string; buyer_kind: string; same: boolean; billing: Address; delivery: Address };
 type Key = keyof Values;
 
-const EMPTY: Values = { name: "", gstin: "", credit_days: "0", same: true, billing: NO_ADDRESS, delivery: NO_ADDRESS };
+const EMPTY: Values = { name: "", gstin: "", credit_days: "0", buyer_kind: "", same: true, billing: NO_ADDRESS, delivery: NO_ADDRESS };
 const valuesOf = (c: Customer): Values => ({
   name: c.name,
   gstin: c.gstin ?? "",
   credit_days: String(c.credit_days),
+  buyer_kind: c.buyer_kind === "regular" ? "" : c.buyer_kind,
   same: c.delivery_same_as_billing,
   billing: addressOf(c.billing),
   delivery: addressOf(c.delivery),
 });
 const blank = (v: string) => v.trim() || null;
+// #868: SEZ supplies and deemed exports are filed in their own GSTR-1 tables (6B and 6C), which Kartaa doesn't build yet,
+// so marking a buyer stops invoices to them instead of filing them as ordinary sales.
+const BUYER_KINDS = [
+  { value: "sez", label: "SEZ unit or developer" },
+  { value: "deemed_export", label: "Buyer of deemed exports (EOU, advance authorisation)" },
+];
+export const BUYER_KIND_NOTE = "Kartaa can't invoice this buyer yet. Make their invoices outside Kartaa; uploaded sales to them are held out of your return.";
+const kindIn = (v: string) => (v === "sez" || v === "deemed_export" ? v : "regular");
 const equal = (a: Values[Key], b: Values[Key]) =>
   typeof a === "object" && typeof b === "object" ? sameAddress(a, b) : typeof a === "string" ? a.trim() === (b as string).trim() : a === b;
 
@@ -50,6 +61,7 @@ export function patchBody(from: Values, to: Values): components["schemas"]["Cust
   if (keys.includes("name")) out.name = to.name.trim();
   if (keys.includes("gstin")) out.gstin = blank(to.gstin);
   if (keys.includes("credit_days")) out.credit_days = Number(to.credit_days.trim());
+  if (keys.includes("buyer_kind")) out.buyer_kind = kindIn(to.buyer_kind);
   if (keys.includes("billing")) out.billing = addressIn(to.billing);
   if (keys.includes("same")) out.delivery_same_as_billing = to.same;
   if (!to.same && (keys.includes("same") || keys.includes("delivery"))) out.delivery = addressIn(to.delivery);
@@ -138,6 +150,7 @@ export function CustomerPage() {
           delivery_same_as_billing: values.same,
           delivery: values.same ? null : addressIn(values.delivery),
           credit_days: Number(values.credit_days.trim()),
+          buyer_kind: kindIn(values.buyer_kind),
         };
         return call(() => api.POST("/api/v1/b/{business_id}/customers", { params: { path, header: { "Idempotency-Key": formKey.current() } }, body }));
       }
@@ -226,7 +239,7 @@ export function CustomerPage() {
     if (typeof now === "object") return `Now saved as: ${addressLine(now)}`;
     return `Now saved as: ${typeof now === "boolean" ? (now ? "yes" : "no") : now || "(blank)"}`;
   };
-  const known = ["name", "gstin", "credit_days", "delivery", "delivery_same_as_billing"];
+  const known = ["name", "gstin", "credit_days", "buyer_kind", "delivery", "delivery_same_as_billing"];
   const onField = error && (known.includes(error.field ?? "") || /^(billing|delivery)\./.test(error.field ?? ""));
   const otherError = (error && !onField ? error : null) ?? archive.error ?? remove.error;
   const dirty = Boolean(opened) && changedKeys(valuesOf(opened!), values).length > 0;
@@ -286,6 +299,15 @@ export function CustomerPage() {
           hint={theirHint("credit_days") ?? "Days the customer has to pay. 0 means on the invoice date."}
           required
           error={errorFor("credit_days")}
+        />
+        <SelectField
+          label="Type of buyer"
+          placeholder="Regular buyer"
+          options={BUYER_KINDS}
+          value={values.buyer_kind}
+          onChange={(e) => setValues({ ...values, buyer_kind: e.target.value })}
+          hint={theirHint("buyer_kind") ?? (values.buyer_kind ? BUYER_KIND_NOTE : undefined)}
+          error={errorFor("buyer_kind")}
         />
       </section>
       <section className="panel pad" aria-label="Billing address">
