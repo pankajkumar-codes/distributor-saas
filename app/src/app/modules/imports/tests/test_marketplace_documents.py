@@ -125,6 +125,23 @@ def test_flipkart_cgst_sgst_rows_and_two_lines_of_one_invoice_group_into_one_doc
     assert problems == [] and len(d.lines) == 2 and d.lines[0].rate == Decimal("18") and d.inter_state is False
 
 
+def test_a_flipkart_sale_to_a_registered_buyer_is_b2b_and_its_return_a_registered_note():  # #908
+    from app.modules.imports.documents import supply_class
+
+    gstin = "29demob5678b1zd"
+    ret = flipkart(event_type="Return", event_subtype="Return", taxable_value="-100.00", igst_tax="-18.00",
+                   buyer_invoice_id="FKCN1", buyer_gstin=gstin)
+    (sale, note), problems = m.flipkart_documents([row(2, flipkart(buyer_gstin=gstin)), row(3, ret)], fy_of, STATES)
+    assert problems == [] and sale.buyer_gstin == note.buyer_gstin == gstin.upper()
+    assert supply_class(sale.kind, sale.buyer_gstin, sale.inter_state, sale.total, Decimal("250000"), None) == "B2B"
+    assert supply_class(note.kind, note.buyer_gstin, note.inter_state, note.total, Decimal("250000"), None) == "CDNR"
+
+
+def test_two_lines_of_one_flipkart_invoice_with_different_buyers_are_a_problem():  # #908
+    rows = [row(2, flipkart(buyer_gstin="29DEMOB5678B1ZD")), row(3, flipkart())]
+    assert m.flipkart_documents(rows, fy_of, STATES)[1] == [("place_of_supply_disagrees", [3])]
+
+
 def test_the_supply_class_of_a_marketplace_sale_is_b2cs_unless_it_is_a_large_inter_state_one():
     from app.modules.imports.documents import supply_class
 

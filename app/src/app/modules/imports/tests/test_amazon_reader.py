@@ -9,6 +9,7 @@ from app.modules.imports import readers
 from app.modules.imports.models import StagedRowStatus
 from app.modules.imports.parsing import RowStatus, parse, read_table
 from app.modules.imports.readers import amazon
+from app.modules.imports.readers.base import bill_ship_differ
 
 from .fixtures import amazon as fx
 
@@ -200,14 +201,14 @@ def test_a_b2b_row_whose_ship_to_state_is_not_the_bill_to_state_is_held():
 
 def test_a_state_code_in_the_ship_to_column_counts_as_the_state():
     n = {"buyer_gstin": fx.OTHER, "ship_to_state": "27"}
-    assert amazon._bill_ship_differ(n, STATES) is False
-    assert amazon._bill_ship_differ({**n, "ship_to_state": "19"}, STATES) is True
+    assert bill_ship_differ(n, STATES) is False
+    assert bill_ship_differ({**n, "ship_to_state": "19"}, STATES) is True
 
 
 def test_without_a_bill_to_state_or_the_state_list_the_row_is_read_as_before():
-    assert amazon._bill_ship_differ({"buyer_gstin": None, "ship_to_state": "West Bengal"}, STATES) is False
-    assert amazon._bill_ship_differ({"buyer_gstin": "99ZZZZ", "ship_to_state": "West Bengal"}, STATES) is False
-    assert amazon._bill_ship_differ({"buyer_gstin": fx.OTHER, "ship_to_state": "West Bengal"}, None) is False
+    assert bill_ship_differ({"buyer_gstin": None, "ship_to_state": "West Bengal"}, STATES) is False
+    assert bill_ship_differ({"buyer_gstin": "99ZZZZ", "ship_to_state": "West Bengal"}, STATES) is False
+    assert bill_ship_differ({"buyer_gstin": fx.OTHER, "ship_to_state": "West Bengal"}, None) is False
 
 
 def test_a_b2c_row_is_never_held_for_bill_ship():

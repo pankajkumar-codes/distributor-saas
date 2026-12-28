@@ -193,7 +193,8 @@ def _parse_row(row_number, cells, labels, columns, profile) -> ParsedRow:
     row.dedup_key = tuple(_key_part(profile.by_name[name], normalized[name])
                           for name in profile.dedup_key if name != profile.occurrence_field)
     row.content_hash = hashlib.sha256(
-        json.dumps({k: _canonical(v) for k, v in normalized.items()}, sort_keys=True).encode()
+        json.dumps({k: _canonical(v) for k, v in normalized.items() if v or not profile.by_name[k].added_later},
+                   sort_keys=True).encode()
     ).hexdigest()
     return row
 
