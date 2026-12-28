@@ -68,8 +68,16 @@ export function statusText(u: Upload): string {
   }
 }
 
+/**
+ * Files a marketplace gives beside its sales report, which the server names for what they are (#853): not a failure, just
+ * not needed. The codes are the server's reject reasons.
+ */
+export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you"]);
+export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.has(u.reject_reason ?? "");
+
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {
+  if (notNeeded(u)) return { label: "Not needed", tone: "chip-info" };
   switch (u.status) {
     case "pending":
       return { label: "Waiting", tone: "chip-info" };
@@ -92,11 +100,14 @@ export function statusChip(u: Upload): { label: string; tone: string } {
  */
 export function sectionChip(uploads: Upload[]): { label: string; tone: string } | null {
   if (uploads.length === 0) return null;
-  const latest = statusChip(uploads[0]);
-  if (uploads.length === 1) return latest;
-  const read = uploads.filter((u) => u.status === "parsed").length;
+  // A file that is not needed (#853) is neither read nor failed: it is left out of the count.
+  const counted = uploads.filter((u) => !notNeeded(u));
+  if (counted.length === 0) return statusChip(uploads[0]);
+  const latest = statusChip(counted[0]);
+  if (counted.length === 1) return latest;
+  const read = counted.filter((u) => u.status === "parsed").length;
   if (read === 0) return latest;
-  const reading = uploads.some((u) => !settled(u) && u.status !== "stored");
-  const label = read === uploads.length ? `All ${read} read` : `${read} of ${uploads.length} read`;
-  return { label, tone: read === uploads.length ? "chip-ok" : reading ? "chip-info" : "chip-warn" };
+  const reading = counted.some((u) => !settled(u) && u.status !== "stored");
+  const label = read === counted.length ? `All ${read} read` : `${read} of ${counted.length} read`;
+  return { label, tone: read === counted.length ? "chip-ok" : reading ? "chip-info" : "chip-warn" };
 }

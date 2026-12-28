@@ -6,6 +6,7 @@ import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Panel } from "../filing/ledger";
+import { AddAllReady } from "./AddAllReady";
 import { HeldLink } from "./HeldLink";
 import { OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
@@ -76,6 +77,7 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
     <Panel title={label} aside={uploads.length > 0 ? <span className="chip">{uploads.length === 1 ? "1 file" : `${uploads.length} files`}</span> : undefined}>
       <p className="pad-x hint">{hint}</p>
 
+      {canUpload && <AddAllReady businessId={businessId} uploads={uploads} />}
       {uploads.length > 0 && <ul className="list files">{uploads.slice(0, SHOWN).map(line)}</ul>}
       {uploads.length > SHOWN && (
         <details className="earlier">

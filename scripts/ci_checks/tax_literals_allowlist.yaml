@@ -185,10 +185,10 @@
   reason: "how many rows under a 'for <supplier>' line the Authorised Signatory may sit (#851); layout, not a tax rule"
 - path: app/src/app/modules/imports/pdf/extract.py
   value: "30"
-  reason: "page geometry in points: how far right of a cell a party heading may sit and still head its column (#851)"
+  reason: "page geometry in points: how far right of a cell a party heading may sit and still head its column (#851); and a table heading cell is at most 30 characters (#852); page layout, not a tax rule"
 - path: app/src/app/modules/imports/pdf/extract.py
   value: "3"
-  reason: "a line number printed against an item has at most 3 digits, and a third of the column slack (#851); layout"
+  reason: "a line number printed against an item has at most 3 digits, and a third of the column slack (#851); at most three heading rows are joined into one heading row (#852); page layout, not a tax rule"
 - path: app/src/app/modules/imports/pdf/layout.py
   value: "0.6"
   reason: "page geometry: a gap of this many font sizes starts a new cell; not a tax rule"
@@ -582,9 +582,6 @@
 - path: app/src/app/modules/imports/pdf/extract.py
   value: "0"
   reason: "the starting sum of quantities per HSN from an invoice's item table (#852)"
-- path: app/src/app/modules/imports/pdf/extract.py
-  value: "3"
-  reason: "at most three heading rows printed one under another are joined into one heading row (#852); page layout, not a tax rule"
-- path: app/src/app/modules/imports/pdf/extract.py
-  value: "30"
-  reason: "a table heading cell is at most 30 characters (#852); page layout, not a tax rule"
+- path: app/src/app/modules/imports/pdf/derive.py
+  value: "0.00"
+  reason: "the start of a sum of printed amounts when choosing between an invoice's item table and HSN summary (#864); arithmetic, not a tax value"

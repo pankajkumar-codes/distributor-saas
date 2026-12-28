@@ -19,6 +19,8 @@ export const ownAiKey = (businessId: string) => ["b", businessId, "own-ai"];
 const POLL_GIVE_UP_MS = 10 * 60 * 1000;
 export const fileSettled = (f: AiFile | undefined) => f?.status === "read" || f?.status === "rejected";
 export const PRACTICE_READER = "ai_practice_v1";
+/** Drafts filled from a PDF's own text when AI did not read it (#867). */
+export const TEXT_READER = "pdf_text_v1";
 
 /** Whether AI reading of own invoices is switched on for this business (or the demo's practice reader is). */
 export function useOwnAiStatus(businessId: string) {

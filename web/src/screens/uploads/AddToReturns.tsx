@@ -40,7 +40,7 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
         </span>
         <div className="tx">
           <b>Added to your returns</b>
-          <span>{confirm.data ? `${plural(confirm.data.documents, "document")} from this file are in your returns.` : "This file's rows are in your returns."}</span>
+          <span>{confirm.data ? `${plural(confirm.data.documents, "document")} from this file ${confirm.data.documents === 1 ? "is" : "are"} in your returns.` : "This file's rows are in your returns."}</span>
         </div>
         <ReturnLinks businessId={businessId} months={run.months} />
       </div>
@@ -66,7 +66,7 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
           <>
             <b>Ready to add to your returns</b>
             <span>
-              {plural(c.included, "row")} go into GSTR-1.
+              {plural(c.included, "row")} {c.included === 1 ? "goes" : "go"} into GSTR-1.
               <LeftOut check={c} />
             </span>
           </>
