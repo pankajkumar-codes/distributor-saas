@@ -94,7 +94,7 @@ def get_table13(instance_id: str, uow: BusinessUoW) -> Table13Out:
     inst = _instance_or_404(uow, instance_id)
     build = build_return(uow.tx, inst)
     last = table13.latest(uow.tx, inst.id)
-    numbers, listed = table13.load_numbers(uow.tx, build.lines)
+    numbers, listed = table13.load_numbers(uow.tx, build.lines, build.instance)
     rows = table13.working_rows(table13.suggest(build.lines, build.cancelled, numbers), last) if inst.form == "GSTR1" else []
     return _out(uow, inst, build, rows, last, numbers, listed)
 
@@ -106,6 +106,6 @@ def put_table13(instance_id: str, body: Table13In, uow: BusinessUoW) -> Table13O
     sent = [(table13.DocRow(r.nature, r.from_no, r.to_no, r.total_issued, r.cancelled, "manual", r.counted), r.manual)
             for r in body.rows]  # fmt: skip
     last, _ = table13.confirm(uow, inst, build, sent)
-    numbers, listed = table13.load_numbers(uow.tx, build.lines)
+    numbers, listed = table13.load_numbers(uow.tx, build.lines, build.instance)
     rows = table13.working_rows(table13.suggest(build.lines, build.cancelled, numbers), last)
     return _out(uow, inst, build, rows, last, numbers, listed)

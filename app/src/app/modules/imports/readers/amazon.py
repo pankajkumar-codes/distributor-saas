@@ -221,7 +221,7 @@ class AmazonReader(HeaderReader):
             return StagedRowStatus.held, "unknown_txn_type"
         amounts = (n.get("invoice_amount"), n.get("taxable_value"), n.get("total_tax"))
         if kind in ("Cancel", "FreeReplacement") and _zero(*amounts):
-            return StagedRowStatus.skipped_zero, None  # A1: no value, no supply to report (s.37(1)); not in Table 13
+            return StagedRowStatus.skipped_zero, None  # A1: no value, no supply to report (s.37(1)); its number counts in Table 13 (D-217)
         if kind in ("Cancel", "FreeReplacement"):
             return StagedRowStatus.held, "sanity"  # A1: a cancel or free replacement that carries value is never placed
         if not n.get("hsn"):

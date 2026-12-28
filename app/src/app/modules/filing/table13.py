@@ -117,12 +117,32 @@ def _numbered(ln) -> bool:
     return ln.source_kind == "marketplace_row" and getattr(ln, "marketplace", None) in NUMBERED_MARKETPLACES
 
 
-def load_numbers(tx, lines) -> tuple[Numbers, tuple[Listed, ...]]:
+ZERO = "zero:"  # key kind of a number used by a zero-value marketplace row (#916): "zero:Cancel", "zero:FreeReplacement"
+ZERO_MARKETPLACES = ("amazon",)
+
+
+def _zero_numbers(tx, instance) -> Numbers:
+    """Invoice numbers Amazon used on zero-value Cancel and FreeReplacement rows dated in the return's period (#916, D-217).
+    The rows stay out of Tables 4 to 12 (A1); their numbers are documents issued in the series."""
+    if instance is None or getattr(instance, "form", "GSTR1") != "GSTR1":
+        return {}
+    rows = tx.execute(
+        text("select marketplace, txn_type, doc_number from imports.v_marketplace_zero_numbers"
+             " where gstin = :g and doc_date between :s and :e and marketplace = any(:m)"
+             " order by marketplace, txn_type, doc_number"),
+        {"g": instance.gstin, "s": instance.period_start, "e": instance.period_end, "m": list(ZERO_MARKETPLACES)},
+    ).all()
+    return {(r.marketplace, ZERO + r.txn_type, r.doc_number): frozenset({r.doc_number}) for r in rows}
+
+
+def load_numbers(tx, lines, instance=None) -> tuple[Numbers, tuple[Listed, ...]]:
     """The numbers the business's marketplace lists give for the return's own lines, and every listed row of those
-    marketplaces (for the cross-check). Nothing is read when the return has no such line."""
+    marketplaces (for the cross-check), plus the numbers zero-value marketplace rows used in the return's period
+    (`instance`, #916). Nothing is read from the lists when the return has no such line."""
+    zero = _zero_numbers(tx, instance)
     markets = sorted({ln.marketplace for ln in lines if _numbered(ln)})
     if not markets:
-        return {}, ()
+        return zero, ()
     rows = tx.execute(
         text("select marketplace, doc_kind, sub_order, doc_number, order_date from imports.v_marketplace_doc_numbers"
              " where marketplace = any(:m) order by marketplace, doc_kind, sub_order, doc_number"),
@@ -132,7 +152,12 @@ def load_numbers(tx, lines) -> tuple[Numbers, tuple[Listed, ...]]:
     for r in rows:
         found.setdefault((r.marketplace, r.doc_kind, r.sub_order), set()).add(r.doc_number)
     listed = tuple(Listed(r.marketplace, r.doc_kind, r.sub_order, r.doc_number, r.order_date) for r in rows)
-    return {k: frozenset(v) for k, v in found.items()}, listed
+    return {**{k: frozenset(v) for k, v in found.items()}, **zero}, listed
+
+
+def zero_numbers(numbers: Numbers) -> list[tuple[str, str, str]]:
+    """(marketplace, txn_type, number) of every zero-value row's number in `numbers`, sorted (#916)."""
+    return sorted((m, k[len(ZERO):], n) for m, k, n in numbers if k.startswith(ZERO))
 
 
 PRICE_CUT = "price_cut"  # #907: a Meesho price cut, a credit note whose number is in the list's CREDIT_DISCOUNT (CM) rows
@@ -172,6 +197,7 @@ def fingerprint(build: ReturnBuild, numbers: Numbers) -> str:
     uploaded after a confirmation changes the suggested rows, so the confirmation must be made again. A return with no
     numbered marketplace line keeps the build's own fingerprint, so earlier confirmations still stand."""
     used = sorted({(*_key(ln), ",".join(numbers_of(ln, numbers))) for ln in build.lines if _numbered(ln)})
+    used += [(ZERO + kind, n, n) for _, kind, n in zero_numbers(numbers)]  # #916: a later report changes the rows too
     if not any(n for _, _, n in used):
         return build.fingerprint
     h = hashlib.sha256(build.fingerprint.encode())
@@ -229,6 +255,18 @@ def checks(build: ReturnBuild, numbers: Numbers, listed: tuple[Listed, ...]) -> 
             out.append(f"{name}'s invoice list has {len(extra)} {'invoice' if len(extra) == 1 else 'invoices'} ordered in"
                        f" this period whose sale isn't in this return ({some}). That's fine if the sale is dated in"
                        f" another month; otherwise check {name}'s sales report for this month is added.")
+    sold = {ln.doc_number.strip() for ln in build.lines if ln.source_kind == "marketplace_row"}
+    zero = [(m, k, n) for m, k, n in zero_numbers(numbers) if n not in sold]
+    for market in sorted({m for m, _, _ in zero}):
+        name = market.capitalize()
+        free = [n for m, k, n in zero if m == market and k == "FreeReplacement"]
+        gone = [n for m, k, n in zero if m == market and k == "Cancel"]
+        parts = ([f"{len(free)} free replacement{'' if len(free) == 1 else 's'} ({', '.join(free[:3])}"
+                  f"{' and more' if len(free) > 3 else ''}) counted as issued"] if free else [])
+        parts += ([f"{len(gone)} cancelled ({', '.join(gone[:3])}{' and more' if len(gone) > 3 else ''}) counted as"
+                   " issued and cancelled"] if gone else [])
+        out.append(f"{name}'s report used invoice numbers on zero-value rows: {'; '.join(parts)}. They carry no value,"
+                   " so they are not in the sales tables, but each number is a document in your series.")
     return out
 
 
@@ -254,7 +292,8 @@ def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]
     series' total and in its cancelled count. Amazon's and Flipkart's invoice and credit-note numbers are suggested as
     marketplace rows, counted (D-207). Meesho's lines carry sub-order numbers; each takes the one number Meesho's list
     gives for it (`numbers`, #903); a sale with none, or with two, is left out (`checks` names it), and a return takes
-    every credit note the list gives (#924)."""
+    every credit note the list gives (#924). An Amazon number used by a zero-value FreeReplacement row counts as issued,
+    and one used by a zero-value Cancel row as issued and cancelled, unless a sale of the return carries it (#916)."""
     numbers = numbers or {}
     found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
@@ -275,6 +314,15 @@ def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]
         prefix, digits = split_number(number)
         live = not market and ln.source_ref == ln.doc_number  # sales publishes the number as its reference
         found.setdefault((nature, "marketplace" if market else "own", prefix, len(digits)), {})[number] = live
+    sold = {n for (_, group, _, _), got in found.items() if group == "marketplace" for n in got}
+    for _, kind, number in zero_numbers(numbers):
+        if number in sold:
+            continue  # the number is on a sale of the return already; the zero row adds nothing
+        prefix, digits = split_number(number)
+        key = (DOC_KIND_NATURE["invoice"], "marketplace", prefix, len(digits))
+        found.setdefault(key, {})[number] = False
+        if kind == "Cancel":
+            gone.setdefault(key, set()).add(number)
     for c in cancelled:
         nature = DOC_KIND_NATURE.get(c.doc_kind)
         number = c.doc_number.strip()
@@ -384,6 +432,8 @@ def warnings(rows: list[DocRow], lines=(), cancelled=(), numbers: Numbers | None
         if nature is not None and d.doc_number.strip():
             listed = numbers_of(d, numbers) if numbers and _numbered(d) else ()
             held.setdefault(nature, set()).update(listed or {d.doc_number.strip()})  # #924: each listed note is one
+    for _, _, number in zero_numbers(numbers or {}):  # #916: zero-value rows' numbers are invoices issued too
+        held.setdefault(DOC_KIND_NATURE["invoice"], set()).add(number)
     for nature, (one, many) in _KIND_WORDS.items():
         have = len(held.get(nature, ()))
         counted = sum(r.total for r in rows if r.counted and r.nature == nature)
@@ -437,7 +487,7 @@ def latest(tx, instance_id: uuid.UUID) -> Confirmation | None:
 def current(tx, build: ReturnBuild) -> Confirmation | None:
     """The latest confirmation, only if it was made for this build, and its marketplace numbers, as they are now."""
     c = latest(tx, build.instance.id)
-    return c if c is not None and c.fingerprint == fingerprint(build, load_numbers(tx, build.lines)[0]) else None
+    return c if c is not None and c.fingerprint == fingerprint(build, load_numbers(tx, build.lines, build.instance)[0]) else None
 
 
 def counted_rows(tx, build: ReturnBuild) -> tuple[DocRow, ...]:
@@ -469,7 +519,7 @@ def confirm(uow: BusinessUoW, inst: ReturnInstance, build: ReturnBuild, sent: li
         raise Conflict("return_not_open", "This return is not open, so its documents issued cannot be changed.")
     tx, p = uow.tx, uow.principal
     lock_instance(tx, inst.id)
-    numbers, _ = load_numbers(tx, build.lines)
+    numbers, _ = load_numbers(tx, build.lines, build.instance)
     stands_for = fingerprint(build, numbers)
     suggested = {s.key: s for s in suggest(build.lines, build.cancelled, numbers)}
     rows: list[DocRow] = []

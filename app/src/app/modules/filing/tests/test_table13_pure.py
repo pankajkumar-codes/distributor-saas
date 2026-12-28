@@ -394,3 +394,14 @@ def test_one_number_per_line_keeps_the_fingerprint_of_before():  # confirmations
     h = hashlib.sha256(build.fingerprint.encode())
     h.update(f"|invoice:{SUBS[0]}:abcde27115".encode())
     assert table13.fingerprint(build, numbers) == h.hexdigest()
+
+
+def test_amazon_numbers_on_zero_value_rows_fill_the_series_and_a_sold_number_is_not_doubled():  # #916, D-217
+    lines = market("amazon", "invoice", "IN-1", "IN-3", "IN-5")
+    numbers = {("amazon", "zero:Cancel", "IN-2"): frozenset({"IN-2"}),
+               ("amazon", "zero:FreeReplacement", "IN-4"): frozenset({"IN-4"}),
+               ("amazon", "zero:Cancel", "IN-5"): frozenset({"IN-5"})}  # IN-5 is a sale: the zero row adds nothing
+    rows = table13.suggest(lines, (), numbers)
+    assert [(r.from_no, r.to_no, r.total, r.cancelled) for r in rows] == [("IN-1", "IN-5", 5, 1)]
+    assert table13.warnings(rows, lines, (), numbers) == []
+    assert table13.suggest(lines, (), {}) != rows  # without them the series is cut at IN-2 and IN-4
