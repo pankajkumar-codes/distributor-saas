@@ -10778,6 +10778,11 @@ export interface components {
         Table13Out: {
             /** Applies */
             applies: boolean;
+            /**
+             * Checks
+             * @default []
+             */
+            checks: string[];
             /** Confirmed */
             confirmed: boolean;
             /** Confirmed At */
@@ -11234,6 +11239,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Doc Numbers
+             * @default 0
+             */
+            doc_numbers: number;
             /** File Name */
             file_name: string;
             /** Id */

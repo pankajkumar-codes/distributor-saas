@@ -52,6 +52,7 @@ class Table13Out(BaseModel):
     confirmed_at: datetime | None
     fingerprint: str
     rows: list[DocRowOut]
+    checks: list[str] = []  # #903: cross-checks of marketplace numbers (Meesho's invoice list), warnings only
 
 
 class DocRowIn(BaseModel):
@@ -72,12 +73,13 @@ class Table13In(BaseModel):
     rows: Annotated[list[DocRowIn], Field(max_length=500)]
 
 
-def _out(uow: BusinessUoW, inst, build, rows, last) -> Table13Out:
-    standing = last is not None and last.fingerprint == build.fingerprint
-    return Table13Out(
+def _out(uow: BusinessUoW, inst, build, rows, last, numbers=None, listed=()) -> Table13Out:
+    stands_for = table13.fingerprint(build, numbers or {})
+    standing = last is not None and last.fingerprint == stands_for
+    return Table13Out(checks=table13.checks(build, numbers or {}, listed) if inst.form == "GSTR1" else [],
         instance_id=str(inst.id), applies=inst.form == "GSTR1", required=inst.form == "GSTR1" and table13.has_data(build),
         confirmed=standing, stale=last is not None and not standing, version=None if last is None else last.version,
-        confirmed_at=None if last is None else last.at, fingerprint=build.fingerprint,
+        confirmed_at=None if last is None else last.at, fingerprint=stands_for,
         rows=[DocRowOut(nature=r.nature, nature_label=table13.NATURES[r.nature], from_no=r.from_no, to_no=r.to_no,
                         total_issued=r.total, cancelled=r.cancelled, net_issue=r.net_issue, source=r.source, counted=r.counted,
                         manual=r.source == "manual", missing=r.missing, needs_ca_check=False)
@@ -90,8 +92,9 @@ def get_table13(instance_id: str, uow: BusinessUoW) -> Table13Out:
     inst = _instance_or_404(uow, instance_id)
     build = build_return(uow.tx, inst)
     last = table13.latest(uow.tx, inst.id)
-    rows = table13.working_rows(table13.suggest(build.lines, build.cancelled), last) if inst.form == "GSTR1" else []
-    return _out(uow, inst, build, rows, last)
+    numbers, listed = table13.load_numbers(uow.tx, build.lines)
+    rows = table13.working_rows(table13.suggest(build.lines, build.cancelled, numbers), last) if inst.form == "GSTR1" else []
+    return _out(uow, inst, build, rows, last, numbers, listed)
 
 
 @router.put("/returns/{instance_id}/table13", dependencies=PREPARE)
@@ -101,4 +104,6 @@ def put_table13(instance_id: str, body: Table13In, uow: BusinessUoW) -> Table13O
     sent = [(table13.DocRow(r.nature, r.from_no, r.to_no, r.total_issued, r.cancelled, "manual", r.counted), r.manual)
             for r in body.rows]  # fmt: skip
     last, _ = table13.confirm(uow, inst, build, sent)
-    return _out(uow, inst, build, table13.working_rows(table13.suggest(build.lines, build.cancelled), last), last)
+    numbers, listed = table13.load_numbers(uow.tx, build.lines)
+    rows = table13.working_rows(table13.suggest(build.lines, build.cancelled, numbers), last)
+    return _out(uow, inst, build, rows, last, numbers, listed)

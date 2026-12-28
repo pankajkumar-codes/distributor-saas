@@ -24,6 +24,8 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
+from . import doc_numbers
+from .parsing import FileRejected
 from .readers import SECTIONS
 from .reading import Refused, read_pdf, read_upload
 
@@ -238,6 +240,16 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
     _set(uow, upload_id, checksum_sha256=sha)
     if up.section == "own_invoices_pdf" and not content.startswith(PDF_MAGIC):
         reject(uow, upload_id, "not_a_pdf")
+        return get(uow, upload_id)
+    if up.section == "meesho" and (workbook := doc_numbers.find(up.file_name, content)) is not None:
+        # #903: Meesho's list of the invoice and credit-note numbers it issued (Tax_invoice_details, on its own or in the
+        # TAX_INVOICE zip). Kept for Table 13 only; it is never a sale, so the upload makes no run.
+        try:
+            doc_numbers.store(uow, upload_id, doc_numbers.parse(workbook))
+        except FileRejected:
+            reject(uow, upload_id, "unknown_layout")
+            return get(uow, upload_id)
+        _set(uow, upload_id, status="parsed")
         return get(uow, upload_id)
     if not readers_for(up.section):
         reject(uow, upload_id, "no_reader")

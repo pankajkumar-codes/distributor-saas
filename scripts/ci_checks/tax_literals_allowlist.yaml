@@ -594,3 +594,24 @@
 - path: app/src/app/modules/imports/gstr2b_itc.py
   value: "20"
   reason: "how many document numbers the 3B purchase tab lists per group (display cap, as in filing/gstr3b/purchases.py)"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "2000"
+  reason: "most files a Meesho TAX_INVOICE zip may list before it is not read as one (#903); an abuse limit"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "200"
+  reason: "zip-bomb cap in MB for a Meesho TAX_INVOICE zip's inflated size (#903)"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "1024"
+  reason: "bytes per KB/MB in the size cap"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "10"
+  reason: "length of a YYYY-MM-DD date at the start of Meesho's Order Date cell"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "2"
+  reason: "the first data row of the sheet is row 2 (row 1 is the header)"
+- path: app/src/app/modules/imports/doc_numbers.py
+  value: "40"
+  reason: "longest sub-order kept, the column's varchar(40)"
+- path: app/src/app/modules/filing/table13.py
+  value: "3"
+  reason: "how many example numbers a Table 13 cross-check message names before 'and more' (#903)"

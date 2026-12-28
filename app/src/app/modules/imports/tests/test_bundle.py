@@ -346,3 +346,11 @@ def test_classifying_reads_only_the_header_rows():
     assert len(head.rows) == HEADER_ROWS and head.rows[0] == read_table(book, "a.xlsx", sheet="Invoices").rows[0]
     # a file sorted from its head is sorted the same as one read whole
     assert one([("a.xlsx", book)]).section == "own_invoices_excel"
+
+
+def test_meeshos_invoice_list_goes_to_the_meesho_card_for_its_document_numbers():  # #903
+    from .test_doc_numbers import ROWS, workbook
+
+    data = workbook(*ROWS)
+    (o,) = classify([BundleFile(1, "Tax_invoice_details.xlsx", data, len(data))])
+    assert (o.section, o.state) == ("meesho", "used")

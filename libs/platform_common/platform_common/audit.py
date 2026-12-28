@@ -130,6 +130,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     # Uploads (LLD-7 §11): the section and ids only, never a file's contents or name.
     "imports.upload_received": frozenset({"section", "upload_id"}),
     "imports.rejected": frozenset({"section", "upload_id", "reason"}),
+    "imports.doc_numbers_read": frozenset({"marketplace", "listed", "left_out"}),  # #903: counts only
     # A zip of reports (bundle plan): ids and counts only, never a file name from inside it.
     "imports.bundle_upload": frozenset({"bundle_id"}),
     "imports.bundle_classified": frozenset({"bundle_id", "files", "used", "not_used", "not_selected"}),
