@@ -28,6 +28,15 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
     <div className="stack">
       {data.stale && <Banner tone="error">The documents in this period have changed since you confirmed these rows. Check them and confirm again.</Banner>}
       {data.required && !standing && counted === 0 && <Banner tone="error">The GST portal will not let you generate the summary until at least one series below is counted. Tick a series, or add your own.</Banner>}
+      {unchanged && (data.warnings ?? []).length > 0 && (
+        <Banner tone="warn">
+          <ul className="plain">
+            {(data.warnings ?? []).map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </Banner>
+      )}
       {rows.length === 0 && <p className="pad">We found no invoice series in this period. Add the series you issued, with its first and last number.</p>}
       {rows.length > 0 && (
         <div className="tablewrap">

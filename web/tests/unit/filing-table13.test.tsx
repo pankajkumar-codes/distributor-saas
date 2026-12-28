@@ -171,6 +171,14 @@ describe("Documents issued (Table 13)", () => {
     await waitFor(() => expect(server.sent.some((s) => s.method === "PUT")).toBe(true));
   });
 
+  it("shows the server's warnings, such as counts that differ from this return's credit notes (#904)", async () => {
+    const w = "This return holds 2 credit notes, cancelled ones included, but the counted rows for credit notes add up to 1. Check the from and to numbers and the totals.";
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ confirmed: true, version: 1, warnings: [w], rows: [row({ nature: 5, nature_label: "Credit note", from_no: "rqxdz27C39", to_no: "rqxdz27C39", total_issued: 1, net_issue: 1, missing: 0, manual: true, source: "manual" })] }));
+    open();
+    expect(await screen.findByText(w)).toBeInTheDocument();
+  });
+
   it("says which row the server refused and why, not just that it didn't work (#886)", async () => {
     server.reply(DETAIL, detail());
     server.reply(T13, t13({ rows: [] }));

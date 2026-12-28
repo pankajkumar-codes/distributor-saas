@@ -174,9 +174,10 @@ def validate(rows: list[DocRow]) -> None:
                 raise RowInvalid(f"{where}: the from and to numbers must start the same way and have the same number of digits.")
             lo, hi = int(d1), int(d2)
             if hi < lo:
-                raise RowInvalid(f"{where}: the to number is before the from number.")
+                raise RowInvalid(f"{where}: the to number {r.to_no} is before the from number {r.from_no}.")
             if r.total > hi - lo + 1:
-                raise RowInvalid(f"{where}: the total is more than the numbers between from and to.")
+                raise RowInvalid(f"{where}: from {r.from_no} to {r.to_no} holds {_numbers(hi - lo + 1)}, but the total issued "
+                                 f"is {r.total}.")  # fmt: skip
         if r.counted:  # a row left out of the file overlaps nothing: the person replaces it with rows of their own (#886)
             ranges.setdefault((p1, len(d1)), []).append((lo, hi, n - 1))
     for spans in ranges.values():
@@ -187,6 +188,56 @@ def validate(rows: list[DocRow]) -> None:
                 raise RowInvalid(
                     f"Rows {ia + 1} and {ib + 1}: the numbers overlap" + (
                         "." if same else ", and one number cannot be two kinds of document."))  # fmt: skip
+
+
+def _numbers(n: int) -> str:
+    return "1 number" if n == 1 else f"{n} numbers"
+
+
+_KIND_WORDS = {1: ("invoice", "invoices"), 4: ("debit note", "debit notes"), 5: ("credit note", "credit notes")}
+
+
+def warnings(rows: list[DocRow], lines=(), cancelled=()) -> list[str]:
+    """What looks wrong but may be right, so it never blocks (#904). Rows that `validate` accepts only.
+    - A gap between two counted rows of one series and kind: a number used for a non-GST bill, or never used, is a real
+      gap (the November 0018), so it is only pointed out.
+    - A row typed by hand whose range holds more numbers than its total.
+    - Per kind (invoices, credit notes, debit notes), counted totals that differ from the documents of that kind in this
+      return, cancelled ones included: a slipped number such as C39 to C39 for two credit notes shows up here."""
+    out: list[str] = []
+    series: dict[tuple[int, str, int], list[tuple[int, int, int]]] = {}
+    for n, r in enumerate(rows, 1):
+        if not r.counted:
+            continue
+        (p1, d1), (_, d2) = split_number(r.from_no), split_number(r.to_no)
+        if not d1 or not d2:
+            continue
+        lo, hi = int(d1), int(d2)
+        if r.source == "manual" and r.total < hi - lo + 1:
+            out.append(f"Row {n}: from {r.from_no} to {r.to_no} holds {_numbers(hi - lo + 1)}, but the total issued is "
+                       f"{r.total}. That is fine if the others were never issued; otherwise raise the total.")  # fmt: skip
+        series.setdefault((r.nature, p1, len(d1)), []).append((lo, hi, n))
+    for (_, prefix, width), spans in series.items():
+        spans.sort()
+        for (_, hi_a, na), (lo_b, _, nb) in zip(spans, spans[1:], strict=False):
+            first, last = hi_a + 1, lo_b - 1
+            if first <= last:
+                name = lambda v: f"{prefix}{v:0{width}d}"  # noqa: E731
+                which = name(first) if first == last else f"{name(first)} to {name(last)}"
+                out.append(f"Rows {na} and {nb}: no row holds {which}. That is fine if it was never issued or was not a GST "
+                           "invoice; otherwise add it.")  # fmt: skip
+    held: dict[int, set[str]] = {}
+    for d in (*lines, *cancelled):
+        nature = DOC_KIND_NATURE.get(d.doc_kind)
+        if nature is not None and d.doc_number.strip():
+            held.setdefault(nature, set()).add(d.doc_number.strip())
+    for nature, (one, many) in _KIND_WORDS.items():
+        have = len(held.get(nature, ()))
+        counted = sum(r.total for r in rows if r.counted and r.nature == nature)
+        if have and counted != have:
+            out.append(f"This return holds {have} {one if have == 1 else many}, cancelled ones included, but the counted rows "
+                       f"for {many} add up to {counted}. Check the from and to numbers and the totals.")  # fmt: skip
+    return out
 
 
 # -- Store: insert-only versions per return ---------------------------------------------------------------------
