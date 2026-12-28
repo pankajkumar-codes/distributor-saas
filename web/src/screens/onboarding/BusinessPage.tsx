@@ -107,7 +107,7 @@ function LookupNote({ lookup, gstin }: { lookup: { isPending: boolean; isError: 
       We filled in the details we found for this GSTIN{lookup.data.source === "demo" ? " (made-up demo details)" : ""}.
       Check them against your GST certificate and change anything that is wrong.
       {lookup.data.status && lookup.data.status.toLowerCase() !== "active"
-        ? ` The lookup shows this registration as "${lookup.data.status}". Check with your CA.`
+        ? ` The lookup shows this registration as "${lookup.data.status}". Check its status on the GST portal (Search Taxpayer) before you issue invoices or file.`
         : ""}
     </Banner>
   );
@@ -572,7 +572,7 @@ export function BusinessPage() {
             options={BAND_OPTIONS}
             value={band}
             onChange={setBand}
-            hint="Count every GSTIN on your PAN, with exempt sales, exports and inter-state supplies between your own GSTINs, before GST (CGST Act section 2(6)). Rule 61A sets the limit."
+            hint="All GSTINs on your PAN, before GST (CGST Act s.2(6)). Rule 61A sets the limit."
             error={err("turnover_band")}
           />
           <RadioGroup<Band | "not_sure">

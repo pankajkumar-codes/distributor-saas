@@ -133,7 +133,7 @@ describe("business details", () => {
       fireEvent.click(screen.getByRole("tab", { name: "Turnover and e-invoicing" }));
       expect(screen.getByText(`Not set yet. This decides whether 4-digit HSN codes are enough on your invoices.`)).toBeInTheDocument();
       // #899: the hint says what counts as turnover (s.2(6)), not "ask your CA"
-      expect(group(/^Turnover this financial year/).getByText(/Count every GSTIN on your PAN/)).toBeInTheDocument();
+      expect(group(/^Turnover this financial year/).getByText(/All GSTINs on your PAN, before GST/)).toBeInTheDocument();
       expect(screen.queryByText(/Ask your CA if you're not sure which applies/)).toBeNull();
       fireEvent.click(group(/^Turnover this financial year/).getByRole("radio", { name: "Above that limit" }));
       fireEvent.click(group(/^Turnover last financial year/).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }));

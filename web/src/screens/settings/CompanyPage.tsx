@@ -380,7 +380,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={EINVOICE}
               value={values.einvoice_history}
               onChange={(v) => edit({ ...values, einvoice_history: v })}
-              hint={theirHint("einvoice_history") ?? "If you're not sure, ask your CA."}
+              hint={theirHint("einvoice_history") ?? "Any one year since 2017-18 counts (all GSTINs on your PAN)."}
               error={errorFor("einvoice_history")}
             />
             <RadioGroup<Band>
@@ -389,7 +389,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={BAND_OPTIONS}
               value={values.this_band}
               onChange={(v) => edit({ ...values, this_band: v })}
-              hint={theirHint("this_band") ?? "Count every GSTIN on your PAN, with exempt sales, exports and inter-state supplies between your own GSTINs, before GST (CGST Act section 2(6)). Rule 61A sets the limit."}
+              hint={theirHint("this_band") ?? "All GSTINs on your PAN, before GST (CGST Act s.2(6)). Rule 61A sets the limit."}
             />
             <div id="last-year-band">
             <RadioGroup<Band>

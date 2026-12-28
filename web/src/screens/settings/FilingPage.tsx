@@ -186,7 +186,7 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
                     options={quarters.map((q) => ({ value: q, label: formatDate(q) }))}
                     value={start}
                     onChange={(v) => choose(() => setStartsOn(v))}
-                    hint="If you're not sure which quarter, ask your CA."
+                    hint="The quarter your choice on the GST portal starts from. Rule 61A sets when it can change."
                     error={err("effective_from")}
                   />
                 )}
