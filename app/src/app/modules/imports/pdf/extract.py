@@ -13,6 +13,8 @@ CGST or SGST rate is never doubled into one), and a row of labels over a row of 
 only when every label has a value under it and the row holds nothing else).
 One exception to "no arithmetic" (#851): under an item table with no tax columns, a Tally bill's HSN summary gives each
 line its HSN's printed rate, and its tax only when the lines add up exactly to the printed summary (`_rates_from_summary`).
+A second (#901), for purchase bills only: three tables whose figures run together in one cell are read by `bill_tables`,
+and taken only when they add up exactly as printed.
 """
 
 import re
@@ -21,6 +23,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from .interface import ExtractedInvoice, ExtractedLine, PdfRefused
+from .bill_tables import lines_for_bill
 from .layout import Cell, Row
 
 GSTIN = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]\b")
@@ -42,7 +45,9 @@ DATE_TOKENS = (
 )
 # "Original for recipient" is the copy marker at the top of an invoice, not the buyer's block (#853).
 # A date that is not the document's own: the order, the e-invoice acknowledgement, the delivery note, a due date (#851).
-OTHER_DATE = re.compile(r"(?:order|ack(?:nowledge?ment)?|delivery\s*note|dispatch|due|challan|po|lr|e-?way\s*bill)\.?\s*$",
+# A payment's "Date & Time" is a payment's, not the bill's (#901).
+OTHER_DATE = re.compile(r"(?:order|ack(?:nowledge?ment)?|delivery\s*note|dispatch|due|challan|po|lr|e-?way\s*bill|payment"
+                        r"|transaction)\.?\s*$",
                         re.I)
 # "Buyer's Order No." is a field of the seller's block, not the buyer's heading (#851).
 BUYER = re.compile(r"bill(?:ed|ing)?\s*(?:to|address)|buyer(?![\u2019']?s?\s*(?:order|ref))|receiver|consignee|ship(?:ped|ping)?\s*(?:to|address)|customer(?!\s*(?:care|support|service))|(?<!for\s)(?<!for)recipient", re.I)
@@ -205,13 +210,17 @@ def _invoice_date(text: str) -> str | None:
     for m in re.finditer("date", low):
         if OTHER_DATE.search(low[:m.start()]) or "original" in low[:m.start()]:
             continue
+        if re.match(r"date\s*(?:&|and)\s*time", low[m.start():]):
+            continue  # a time stamp (a payment's), never a bill's own date (#901)
         d = parse_date(text[m.start():])
         if d:
             return d
     return None
 
 
-def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
+def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool = False) -> PageFacts:
+    """`supplier_bill` (#901): a purchase bill, where three more tables are read (`bill_tables`) when the usual one
+    gives no lines."""
     f = PageFacts(page)
     rows = join_stacked_labels(rows)
     texts = [text_of(r) for r in rows]
@@ -270,6 +279,12 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
             if nums:
                 f.totals.append(nums[-1])
     f.lines, f.table_found = _table(page, rows, hsn)
+    if supplier_bill and not f.lines:
+        more, total = lines_for_bill(page, rows, hsn)
+        if more:
+            f.lines, f.table_found = more, True
+        if total is not None and not f.totals:
+            f.totals.append(total)
     return f
 
 
