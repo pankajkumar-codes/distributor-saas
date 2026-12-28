@@ -88,7 +88,7 @@ describe("supplier notes without a bill in Kartaa (#890)", () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ doc_type: "Invoice" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/purchases/d-1");
-    fireEvent.click(await screen.findByRole("button", { name: "It's a note" }));
+    fireEvent.click(await screen.findByRole("button", { name: "It's a credit or debit note" }));
     expect(screen.getByRole("button", { name: "Record this credit note" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "It's a bill, not a note" }));
     expect(screen.getByRole("button", { name: "Confirm this bill" })).toBeInTheDocument();

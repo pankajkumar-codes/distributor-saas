@@ -158,6 +158,8 @@ export function ReviewPage() {
   const draft = useDraft(businessId, draftId);
   const [purpose, setPurpose] = useState<Purpose | null>(null); // null: the section the bill was uploaded under
   const shown: Purpose = purpose ?? draft.data?.purpose ?? "resale";
+  // Bill or note (#890): a file the reader saw as a note opens as one; it can be switched before it is recorded.
+  const [noteChoice, setNoteChoice] = useState<{ id: string; note: boolean } | null>(null);
 
   if (businesses.isPending || (business && draft.isPending)) {
     return (
@@ -169,6 +171,9 @@ export function ReviewPage() {
   if (!business) return <NotFound />;
   if (!canViewPurchases(business)) return <NoAccess businessId={businessId} />;
   if (draft.error?.status === 404) return <NotFound />;
+  const d = draft.data;
+  const asNote = d ? (noteChoice?.id === d.id ? noteChoice.note : d.decision === "noted" || (d.decision === null && looksLikeNote(d))) : false;
+  const mayNote = Boolean(d && d.decision === null && canUpload(business.role));
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
@@ -181,7 +186,7 @@ export function ReviewPage() {
             { label: "Check" },
           ]}
           title="Check this invoice"
-          sub={`${
+          sub={<>{`${
             draft.data?.reader === "none" && aiOutcomeText(draft.data.ai_outcome)
               ? `${aiOutcomeText(draft.data.ai_outcome)} Please type it in from the paper. Nothing counts until you confirm.`
               : draft.data?.reader === "none"
@@ -190,6 +195,15 @@ export function ReviewPage() {
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
           }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
+          {/* In the line under the title, not the save bar, so the check screen still fits one laptop screen. */}
+          {mayNote && !asNote && (
+            <>
+              {" "}
+              <Button type="button" variant="link" onClick={() => setNoteChoice({ id: d!.id, note: true })}>
+                It's a credit or debit note
+              </Button>
+            </>
+          )}</>}
         />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         {draft.data && readByAi(draft.data.reader) && !draft.data.decision && (
@@ -207,7 +221,7 @@ export function ReviewPage() {
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}
         </span>
-        {draft.data && <BillOrNote key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} />}
+        {draft.data && <BillOrNote key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} asNote={asNote} onAsNote={(note) => setNoteChoice({ id: draft.data!.id, note })} />}
       </main>
     </>
   );
@@ -216,11 +230,10 @@ export function ReviewPage() {
 /** A note file the reader saw as one (#890) opens as a note; any file can be switched between bill and note before it is recorded. */
 const looksLikeNote = (d: Draft) => /credit|debit/i.test(d.doc_type ?? "");
 
-function BillOrNote(props: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
-  const { draft } = props;
-  const [asNote, setAsNote] = useState(draft.decision === "noted" || (draft.decision === null && looksLikeNote(draft)));
-  if (asNote) return <DraftNote {...props} onBill={() => setAsNote(false)} />;
-  return <Review {...props} onNote={draft.decision === null && props.mayEdit ? () => setAsNote(true) : undefined} />;
+function BillOrNote(props: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void; asNote: boolean; onAsNote: (note: boolean) => void }) {
+  const { asNote, onAsNote, ...rest } = props;
+  if (asNote) return <DraftNote {...rest} onBill={() => onAsNote(false)} />;
+  return <Review {...rest} />;
 }
 
 /** The amounts of a draft's lines added up, for the note's own figures. Only a starting point: the business checks them. */
@@ -276,7 +289,7 @@ function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId
   );
 }
 
-function Review({ businessId, draft, mayEdit, purpose, onPurpose, onNote }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void; onNote?: () => void }) {
+function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
   const stock = purpose === "resale";
   const stockOn = useStockOn(businessId); // #800: a bill adds to stock only while the business tracks it
   const [reverseCharge, setReverseCharge] = useState(false);
@@ -580,11 +593,6 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose, onNote }: { bu
           <Button type="button" variant="secondary" busy={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => { leaving.current = true; navigate(`/b/${businessId}/purchases`); } })}>
             Set this invoice aside
           </Button>
-          {onNote && (
-            <Button type="button" variant="link" onClick={onNote}>
-              It's a note
-            </Button>
-          )}
         </div>
       )}
       {leaveQuestion}
