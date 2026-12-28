@@ -364,3 +364,33 @@ def test_flipkart_bank_offer_notes_are_listed_under_the_name_printed_on_them(): 
     out = table13.suggest(lines)
     assert [(r.nature, r.from_no, r.to_no, r.total) for r in out] == [(4, "LZ1", "LZ1", 1), (5, "LY1", "LY2", 2)]
     assert table13.warnings(out, lines) == []  # counted under the same name, so the counts agree (#926)
+
+
+def test_a_meesho_return_with_two_credit_notes_counts_both_and_warns_of_no_slip():  # #924
+    lines = market("meesho", "invoice", *SUBS[:3]) + market("meesho", "credit_note", SUBS[1])
+    numbers = {**meesho_numbers([("invoice", s, f"abcde{27115 + i}") for i, s in enumerate(SUBS[:3])]),
+               ("meesho", "credit_note", SUBS[1]): frozenset({"abcde27C21", "abcde27C28"})}
+    rows = table13.suggest(lines, (), numbers)
+    assert sorted((r.nature, r.from_no, r.to_no, r.total) for r in rows) == [
+        (1, "abcde27115", "abcde27117", 3), (5, "abcde27C21", "abcde27C21", 1), (5, "abcde27C28", "abcde27C28", 1)]
+    counts = [w for w in table13.warnings(rows, lines, (), numbers) if "add up to" in w]
+    assert counts == []
+    said = table13.checks(build_with(lines, "2026-08-01", "2026-08-31"), numbers, ())
+    assert len(said) == 1 and "abcde27C21, abcde27C28" in said[0] and "all are counted" in said[0]
+
+
+def test_a_meesho_sale_with_two_invoice_numbers_is_still_left_out():  # #903 rule kept for invoices
+    lines = market("meesho", "invoice", SUBS[0])
+    numbers = {("meesho", "invoice", SUBS[0]): frozenset({"abcde27115", "abcde27116"})}
+    assert table13.suggest(lines, (), numbers) == []
+    assert "more than one number" in table13.checks(build_with(lines, "2026-08-01", "2026-08-31"), numbers, ())[0]
+
+
+def test_one_number_per_line_keeps_the_fingerprint_of_before():  # confirmations made before #924 still stand
+    lines = market("meesho", "invoice", SUBS[0])
+    numbers = meesho_numbers([("invoice", SUBS[0], "abcde27115")])
+    build = build_with(lines, "2026-08-01", "2026-08-31")
+    import hashlib
+    h = hashlib.sha256(build.fingerprint.encode())
+    h.update(f"|invoice:{SUBS[0]}:abcde27115".encode())
+    assert table13.fingerprint(build, numbers) == h.hexdigest()
