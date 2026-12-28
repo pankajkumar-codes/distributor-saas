@@ -105,15 +105,15 @@
   note: "Settled by the template for the meaning. The JSON key name for the operator's GSTIN (etin) is from memory, unverified, and is confirmed on the first real portal upload."
 
 - key: gstr1.b2cs_type_marketplace
-  value: "E"
+  value: "OE"
   type: text
   kind: tax
   valid_from: 2017-07-01
-  source_url: team/program-lead/ca-golive-queue-answers-v1.md
-  source_title: "CA go-live queue, b2cs Type E and OE: template b2cs.csv Type E rows carry an E-Commerce GSTIN; GSTR-1 FAQ Q26 says supplies through an operator are declared with the operator's GSTIN"
-  last_checked: 2026-11-28
+  source_url: team/research/gstr1-offline-json-structure.md
+  source_title: "The seller's two real GSTR-1 files from the Returns Offline Tool (October 2026 sample; November 2026, filed): every Table 7 row is type OE, one per place, rate and supply type, and each operator is in Table 14 (supeco)"
+  last_checked: 2026-12-28
   status: provisional
-  note: "Marketplace B2C small sales only (R1b). The B2B and B2CL templates also carry an E-Commerce GSTIN column, filled for marketplace rows (judgement). The Table 14 TCS tab is still not exported."
+  note: "Was E with the operator's GSTIN (CA go-live queue). Changed under #876 to match the files the portal accepted, now that Table 14 names the operator. The B2B template still carries an E-Commerce GSTIN for marketplace rows (judgement, no real file has one)."
 
 # Marketplace B2B place of supply (CA go-live queue, CA-4). The rule the Amazon reader applies when it holds a row as
 # bill_ship_diff (D-102); nothing else reads this row, it records the rule and who settled it.

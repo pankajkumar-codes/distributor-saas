@@ -6,8 +6,10 @@ renderer (`render_json.py`) turns this tree into the file; a renderer for the of
 from the same tree if the test upload says the JSON is not accepted. The tree holds no float and no text that a reader of
 the file would not see.
 
-Only a monthly GSTR-1 is rendered. A quarterly GSTR-1 and an IFF need a file type and period we have not seen in any sample
-(research: `gstr1-offline-json-structure.md` §5.8), so they raise `NotRenderable` with a plain reason.
+A monthly GSTR-1, a quarterly GSTR-1 and an IFF are rendered (#870). Only the monthly file type has a real sample behind it:
+the quarterly and IFF files use `filing_typ` "Q" and the last month of their period as `fp`, which no file we hold shows
+(research: `gstr1-offline-json-structure.md` §5.8), so the export lists them as unverified until a portal test says otherwise.
+Other forms raise `NotRenderable` with a plain reason.
 """
 
 from dataclasses import dataclass, replace
@@ -71,12 +73,11 @@ class PlaceGroup:  # B2CL groups by place of supply
 
 
 @dataclass(frozen=True)
-class SmallRow:  # B2CS: one row per place of supply and rate; type E rows (a marketplace's) are one per operator too
+class SmallRow:  # B2CS: one row per place of supply, rate and supply type, the seller's own and marketplace sales together (#876)
     pos: str
     rate: Decimal
     intra: bool
     amounts: Amounts
-    operator_gstin: str | None = None  # type E: the e-commerce operator's GSTIN (written as `etin`); None is type OE
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,8 @@ class HsnLine:
 @dataclass(frozen=True)
 class ExportModel:
     gstin: str
-    period: str  # MMYYYY
+    period: str  # MMYYYY: the month, or the last month of a quarter
+    filing_type: str = "M"  # "M" monthly GSTR-1; "Q" a quarterly GSTR-1 or an IFF (#870, no sample of "Q" yet)
     b2b: tuple[Party, ...] = ()
     b2cl: tuple[PlaceGroup, ...] = ()
     b2cs: tuple[SmallRow, ...] = ()
@@ -108,27 +110,38 @@ class ExportModel:
 
 def export_model(build: ReturnBuild, docs: tuple = ()) -> ExportModel:
     inst = build.instance
-    if inst.form != "GSTR1":
+    if inst.form not in ("GSTR1", "IFF"):
         raise NotRenderable("A file for the portal is not available for this return yet.")
-    if month_end(inst.period_start) != inst.period_end:
-        raise NotRenderable("A file for a quarterly return is not available yet. We will tell you when it is.")
     s = build.sections
-    seller_state = gstin_state(inst.gstin)
     return ExportModel(
         gstin=inst.gstin,
         period=f"{inst.period_end:%m%Y}",
+        filing_type="Q" if quarterly_file(inst) else "M",
         b2b=_parties((r.recipient_gstin, r) for r in s.b2b),
         b2cl=_places(s.b2cl),
-        b2cs=tuple(
-            SmallRow(r.pos_state_code, r.rate, r.pos_state_code == seller_state, r.amounts, r.operator_gstin)
-            for r in sorted(s.b2cs, key=lambda r: (r.pos_state_code, r.rate, r.operator_gstin or ""))
-        ),
+        b2cs=_small_rows(s.b2cs, gstin_state(inst.gstin)),
         cdnr=_note_parties(s.cdnr),
         cdnur=_notes(s.cdnur, with_ur=True),
         hsn_b2b=_hsn(s.hsn_b2b),
         hsn_b2c=_hsn(s.hsn_b2c),
         docs=tuple(docs),
     )
+
+
+def quarterly_file(inst) -> bool:
+    """An IFF, or a GSTR-1 for a whole quarter: the file a QRMP seller uploads (`filing_typ` "Q")."""
+    return inst.form == "IFF" or month_end(inst.period_start) != inst.period_end
+
+
+def _small_rows(rows, seller_state: str) -> tuple[SmallRow, ...]:
+    """Table 7 as both of the seller's real files have it (#876): one type OE row per place of supply, rate and supply type,
+    the seller's own and marketplace sales added together. The screen keeps a row per operator; the file names the operator
+    only in Table 14 (`supeco`), so two rows with one place and rate are never written."""
+    by: dict[tuple, Amounts] = {}
+    for r in rows:
+        key = (r.pos_state_code, r.rate)
+        by[key] = by.get(key, Amounts()) + r.amounts
+    return tuple(SmallRow(pos, rate, pos == seller_state, a) for (pos, rate), a in sorted(by.items()))
 
 
 def _items(rows) -> tuple[Item, ...]:
@@ -267,6 +280,7 @@ def _part(model: ExportModel, group) -> ExportModel:
     return ExportModel(
         gstin=model.gstin,
         period=model.period,
+        filing_type=model.filing_type,
         b2b=under("b2b", lambda p, d: Party(p.gstin, invoices=tuple(d))),
         b2cl=under("b2cl", lambda g, d: PlaceGroup(g.pos, tuple(d))),
         cdnr=under("cdnr", lambda p, d: Party(p.gstin, notes=tuple(d))),

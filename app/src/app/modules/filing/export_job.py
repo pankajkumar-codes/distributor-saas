@@ -36,9 +36,9 @@ from . import entitlement, periods, snapshots, table13
 from .acceptance import accepted_set
 from .build import build_return
 from .checks import run_checks
-from .export_model import NOT_IN_FILE, NotRenderable, ExportModel, export_model, rows_in, split
+from .export_model import NOT_IN_FILE, NotRenderable, ExportModel, export_model, quarterly_file, rows_in, split
 from .gate import accepted_key, export_gate
-from .render_json import UNVERIFIED, render_json
+from .render_json import QUARTERLY, UNVERIFIED, render_json
 
 JOB = "filing.export"
 AREA = "exports"
@@ -237,7 +237,7 @@ def files_of(uow: UnitOfWork, inst, sid: uuid.UUID, version: int | None) -> dict
         {"s": sid},
     ).all()
     store = get_store()
-    name = f"GSTR1_{inst.gstin}_{inst.period_end:%m%Y}"
+    name = f"{'IFF' if inst.form == 'IFF' else 'GSTR1'}_{inst.gstin}_{inst.period_end:%m%Y}"
     unverified = _unverified(uow, inst, sid)
     verified = _portal_verified(uow.tx)
     return {
@@ -268,4 +268,4 @@ def _unverified(uow: UnitOfWork, inst, sid: uuid.UUID) -> list[str]:
             text("select distinct section from filing.snapshot_lines where snapshot_id = :s"), {"s": sid}
         )
     }
-    return [t for t in UNVERIFIED if t in sections]
+    return [t for t in UNVERIFIED if t in sections] + ([QUARTERLY] if quarterly_file(inst) else [])

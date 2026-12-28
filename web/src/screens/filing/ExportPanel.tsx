@@ -46,7 +46,7 @@ export function FileResult({ file, title }: { file: ExportStatus; title: string 
             ? "Not every table in this file has been checked against the GST portal."
             : "This file has not been through the GST portal yet."}{" "}
           Upload it there and check what the portal says before you rely on it.
-          {file.unverified_tables.length > 0 && <> We are least sure of these tables: {file.unverified_tables.map((t) => t.toUpperCase()).join(", ")}.</>}
+          {file.unverified_tables.length > 0 && <> We are least sure of these tables: {file.unverified_tables.map(unverifiedLabel).join(", ")}.</>}
         </Banner>
       )}
       {file.not_in_file.length > 0 && (
@@ -58,6 +58,11 @@ export function FileResult({ file, title }: { file: ExportStatus; title: string 
   );
 }
 
+/** A table name as the portal shows it; "quarterly" is the file type of a quarterly GSTR-1 or an IFF (#870). */
+function unverifiedLabel(t: string): string {
+  return t === "quarterly" ? "the quarterly file type" : t.toUpperCase();
+}
+
 /** The file being made or last made on this screen, and the build of the return it was made from. */
 export type ExportJob = { id: string; madeFor: string } | null;
 
@@ -67,14 +72,14 @@ export type ExportJob = { id: string; madeFor: string } | null;
  * here says "ready to upload" unless the server says the file is. The page holds the job, so the step strip above can
  * show that a file was made and a tab switch does not lose it.
  */
-export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, onJob, guideHref }: { businessId: string; instanceId: string; gate: ReturnDetail["export"]; fingerprint: string; job: ExportJob; onJob: (job: ExportJob) => void; guideHref: string }) {
+export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, onJob, guideHref, formLabel = "GSTR-1" }: { businessId: string; instanceId: string; gate: ReturnDetail["export"]; fingerprint: string; job: ExportJob; onJob: (job: ExportJob) => void; guideHref: string; formLabel?: string }) {
   const start = useStartExport(businessId, instanceId);
   const status = useExportStatus(businessId, instanceId, job?.id ?? null);
   const s = status.data;
   const busy = start.isPending || s?.status === "preparing";
   return (
     <section className="dl" aria-labelledby="file">
-      <h2 id="file">Your GSTR-1 file</h2>
+      <h2 id="file">Your {formLabel} file</h2>
       {!gate.ready && (
         <div className="stack">
           {gate.reasons.map((r) =>
@@ -116,7 +121,7 @@ export function ExportPanel({ businessId, instanceId, gate, fingerprint, job, on
           disabled={!gate.ready}
           onClick={() => start.mutate(undefined, { onSuccess: (r) => onJob({ id: r.job_id, madeFor: fingerprint }) })}
         >
-          {busy ? "Making your file…" : s?.status === "ready" ? "Make the file again" : "Make my GSTR-1 file"}
+          {busy ? "Making your file…" : s?.status === "ready" ? "Make the file again" : `Make my ${formLabel} file`}
         </Button>
       </div>
       </MembersOnly>

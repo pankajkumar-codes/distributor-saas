@@ -110,7 +110,7 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
         "filing.tax_diff_tolerance": Decimal("0.01"),
         "imports.cgst_sgst_max_diff": Decimal("0.01"),
         "gstr1.hsn_quantity_decimals": 2,
-        "gstr1.b2cs_type_marketplace": "E",
+        "gstr1.b2cs_type_marketplace": "OE",  # #876: as in the seller's filed GSTR-1
         "imports.cashback_treatment": "hold_until_seller_confirms",
         "imports.flipkart_return_cancellation": "net_against_return",
         "invoice.inclusive_price_method": "back_calc_then_round_off_line",
