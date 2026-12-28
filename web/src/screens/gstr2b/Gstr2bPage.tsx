@@ -191,7 +191,7 @@ function Matching({ businessId, report }: { businessId: string; report: Report }
         <Tile tone="bad" label="ITC at risk" value={formatRupees(report.at_risk)} />
       </div>
       <p className="banner banner-warn" style={{ marginTop: 12 }}>
-        Kartaa only suggests. You act on the GST portal's IMS yourself; check with your CA before rejecting a record. Actions lock when you file GSTR-3B, and
+        Kartaa only suggests. You act on the GST portal's IMS yourself. Reject only a record for a supply you didn't receive or that is wrong: a rejected record drops out of your recomputed GSTR-2B and gives no credit. Pending keeps it for later. Actions lock when you file GSTR-3B, and
         after the 14th you must recompute GSTR-2B for them to count.
         {otherCount > 0 &&
           ` ${otherCount} ${others.map(([k]) => OTHER_NAME[k] ?? k).join(", ")} record${otherCount === 1 ? "" : "s"} in this file ${otherCount === 1 ? "is" : "are"} not matched yet.`}
