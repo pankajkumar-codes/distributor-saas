@@ -103,6 +103,17 @@ def test_good_rows_pass_and_a_number_may_follow_in_another_series():
     table13.validate([row(6, "RV-1", "RV-1", 1)])
 
 
+def test_a_row_left_out_overlaps_nothing_so_it_can_be_replaced_by_split_rows():
+    """#886: the suggested 0017 to 0031 had one number that is not in this return (a non-GST bill); the person left it
+    out and added 0017 and 0019 to 0031 instead, which the overlap check refused."""
+    from dataclasses import replace
+
+    suggested = replace(row(1, "VE/11/26-27/0017", "VE/11/26-27/0031", 14), source="uploaded_own", counted=False)
+    table13.validate([suggested, row(1, "VE/11/26-27/0017", "VE/11/26-27/0017", 1), row(1, "VE/11/26-27/0019", "VE/11/26-27/0031", 13)])
+    with pytest.raises(table13.RowInvalid, match="overlap"):
+        table13.validate([replace(suggested, counted=True), row(1, "VE/11/26-27/0019", "VE/11/26-27/0031", 13)])
+
+
 def test_the_two_natures_message_names_the_problem():
     with pytest.raises(table13.RowInvalid, match="two kinds"):
         table13.validate([row(1, "A-1", "A-5", 5), row(5, "A-3", "A-9", 5)])

@@ -146,7 +146,7 @@ function TotalsPanel({ totals, banner }: { totals: ReturnDetail["totals"]; banne
 function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean }) {
   const level = LEVEL[group.level] ?? LEVEL.info;
   const support = useSupportView() !== undefined; // the links below are for whoever can change the settings
-  const mine = findings.filter((f) => f.code === group.code);
+  const mine = findings.filter((f) => f.code === group.code && f.level === group.level); // a check has a group per level (#885)
   const accept = useAccept(businessId, instanceId);
   const [note, setNote] = useState("");
   const waiting = group.level === "warn" ? group.count - group.accepted : 0;
@@ -230,7 +230,7 @@ function ChecksPanel({ d, businessId, instanceId, canAccept, left }: { d: Return
       ) : (
         <>
           {shown.map((g) => (
-            <FindingGroup key={g.code} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} />
+            <FindingGroup key={`${g.code}-${g.level}`} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} />
           ))}
           {groups.length > CHECKS_PAGE && <Pager page={at} size={CHECKS_PAGE} shown={shown.length} total={groups.length} noun="checks" onPage={setPage} />}
         </>

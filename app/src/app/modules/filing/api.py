@@ -562,10 +562,10 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
     def _acc(f) -> bool:
         return f.level == "warn" and accepted_key(f) in accepted
 
-    groups: dict[str, FindingGroupOut] = {}
+    groups: dict[tuple[str, str], FindingGroupOut] = {}  # one group per check and level: its level is every item's (#885)
     for f in findings:
-        g = groups.get(f.code)
-        groups[f.code] = FindingGroupOut(
+        g = groups.get((f.code, f.level))
+        groups[(f.code, f.level)] = FindingGroupOut(
             code=f.code, level=f.level, count=1 if g is None else g.count + 1,
             needs_ca_check=f.needs_ca_check or (g is not None and g.needs_ca_check),
             accepted=(0 if g is None else g.accepted) + _acc(f),

@@ -77,6 +77,30 @@ describe("A return (read-only)", () => {
     expect(screen.queryByRole("link", { name: /download/i })).toBeNull(); // nothing to download until a file is made
   });
 
+  it("shows a check with warnings and information items as two groups, the warnings with their own Accept (#885)", async () => {
+    server.reply(
+      DETAIL,
+      detail({
+        findings: [finding("A-01", "warn", 2), finding("A-01", "warn", 3), finding("A-01", "info", 4)],
+        finding_groups: [{ code: "A-01", level: "warn", count: 2, accepted: 0, needs_ca_check: false }, { code: "A-01", level: "info", count: 1, accepted: 0, needs_ca_check: false }],
+      }),
+    );
+    open();
+    await screen.findByText(/Draft: not filed/);
+    const groups = screen.getAllByText("Tax does not equal taxable value times rate").map((e) => e.closest("details")!);
+    expect(groups).toHaveLength(2);
+    const [warn, info] = groups;
+    expect(within(warn).getByText("Please check")).toBeInTheDocument();
+    expect(within(warn).getByText("2 items")).toBeInTheDocument();
+    expect(within(warn).getByText(/A-01 message 2/)).toBeInTheDocument();
+    expect(within(warn).queryByText(/A-01 message 4/)).toBeNull();
+    expect(within(warn).getByRole("button", { name: "Accept as shown" })).toBeInTheDocument();
+    expect(within(info).getByText("1 item")).toBeInTheDocument();
+    expect(within(info).getByText(/A-01 message 4/)).toBeInTheDocument();
+    expect(within(info).queryByRole("button", { name: "Accept as shown" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveTextContent("2 to fix");
+  });
+
   it("shows a nil amount as a dash, never ₹0.00, and the totals match when the HSN summary agrees", async () => {
     server.reply(DETAIL, detail());
     open();
