@@ -13,7 +13,9 @@ values typed never reach a log or an audit row from here; only ids, counts and f
 """
 
 import hashlib
+import io
 import uuid
+import zipfile
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -34,6 +36,7 @@ from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 from platform_common.uow import side_session_factory as uow_side_factory
 
+from . import uploads
 from .bill_reader import get_bill_reader, media_of
 from .pdf import PdfRefused
 from .pdf.sandbox import read_sandboxed
@@ -237,6 +240,46 @@ def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date, purpose
         {"i": file_id, "b": _business(uow), "k": storage.key_for(_business(uow), "uploads", file_id), "n": name,
          "z": size_bytes, "kind": EXTENSIONS[ext][0], "me": uow.principal.user_id, "pu": purpose})
     return get_file(uow, file_id)
+
+
+MOVABLE = ("bill_to_you",)  # upload reject reasons that are a bill to the business (#905)
+
+
+def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date) -> PurchaseFile:
+    """A bill uploaded on the sales screen (#905), added to Purchases under Setup and business use: the stored file is
+    copied into a new purchase file, received and ready to read. Pressing it again gives the same purchase file. Only an
+    upload refused as a bill to the business moves; a zip moves only when it holds exactly one PDF."""
+    up = uploads.get(uow, upload_id, lock=True)
+    found = uow.tx.execute(text("select id from imports.purchase_files where business_id = :b and source_upload_id = :u"),
+                           {"b": _business(uow), "u": upload_id}).first()
+    if found:
+        return get_file(uow, found[0])
+    if up.status != "rejected" or up.reject_reason not in MOVABLE or up.raw_deleted_at is not None:
+        raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
+    content = storage.get_store().get_bytes(_business(uow), storage.check_key(_business(uow), up.s3_key))
+    name = up.file_name
+    if name.lower().endswith(".zip"):
+        name, content = _one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", today)))
+    if not content.startswith(PDF_MAGIC):
+        raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
+    f = start(uow, name, len(content), today, "business_use")
+    storage.get_store().put(_business(uow), storage.check_key(_business(uow), f.s3_key), content, "application/pdf")
+    _set(uow, f.id, status="received", source_upload_id=upload_id)
+    audit.record(uow, "imports.purchase_file_received", "purchase_file", f.id, data={"file_id": str(f.id)})
+    return get_file(uow, f.id)
+
+
+def _one_pdf(content: bytes, most: int) -> tuple[str, bytes]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            pdfs = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith(".pdf")]
+            others = [i for i in z.infolist() if not i.is_dir() and not i.filename.lower().endswith(".pdf")]
+            if len(pdfs) != 1 or others or pdfs[0].file_size > most:
+                raise Conflict("upload_not_a_bill", "Only a zip holding one bill can be added")
+            name = pdfs[0].filename.rsplit("/", 1)[-1][:MAX_FILE_NAME] or "bill.pdf"
+            return name, z.read(pdfs[0])
+    except (zipfile.BadZipFile, OSError, ValueError):
+        raise Conflict("upload_not_a_bill", "Only a zip holding one bill can be added") from None
 
 
 def received(uow: UnitOfWork, file_id: uuid.UUID, today: date) -> PurchaseFile:

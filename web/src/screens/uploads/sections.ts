@@ -4,7 +4,7 @@ import { FILE_MAX, fileProblem } from "../../kit/limits";
 export type Upload = components["schemas"]["app__modules__imports__api__UploadOut"];
 export type Section = components["schemas"]["UploadStartIn"]["section"];
 
-const PLATFORM_TYPES = [".csv", ".xlsx", ".zip"];
+const PLATFORM_TYPES = [".csv", ".xlsx", ".zip", ".pdf"]; // a PDF only to say what it is, such as a fee invoice (#905)
 
 /**
  * The sections offered in M3, with the file types each one takes (the server's `ALLOWED` list;
@@ -12,9 +12,9 @@ const PLATFORM_TYPES = [".csv", ".xlsx", ".zip"];
  * (R1-M6, decision D2).
  */
 export const SECTIONS: { id: Section; label: string; hint: string; types: string[]; typeWords: string }[] = [
-  { id: "amazon", label: "Amazon", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel or zip file" },
-  { id: "flipkart", label: "Flipkart", hint: "Your Sales Report workbook for the month (Excel).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel or zip file" },
-  { id: "meesho", label: "Meesho", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel or zip file" },
+  { id: "amazon", label: "Amazon", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "flipkart", label: "Flipkart", hint: "Your Sales Report workbook for the month (Excel).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "meesho", label: "Meesho", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
   { id: "own_invoices_excel", label: "Your own sales invoices", hint: "An Excel sheet of the invoices you issued, the invoice PDFs, or both. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
 ];
 
@@ -77,6 +77,7 @@ export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.ha
 
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {
+  if (notNeeded(u) && u.reject_reason === "bill_to_you") return { label: "A purchase bill", tone: "chip-info" }; // #905
   if (notNeeded(u)) return { label: "Not needed", tone: "chip-info" };
   switch (u.status) {
     case "pending":

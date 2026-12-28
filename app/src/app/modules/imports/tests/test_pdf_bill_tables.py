@@ -177,3 +177,65 @@ def test_a_payments_date_is_not_the_bills_own(payment):
             (330, 754, "Invoice Date : 15.10.2026"), (40, 600, payment)]
     (inv,) = read([page]).invoices
     assert inv.doc_date == "15-10-2026" and "doc_date" not in inv.unclear
+
+
+# --- a marketplace's monthly fee invoice: tax amounts on the row above each item, rates on the row below (#905) ----
+
+FEE_HEADING = [
+    row((289, 324, "Taxable")),
+    row((353, 377, "SGST"), (413, 437, "CGST"), (475, 495, "IGST"), (534, 556, "Total")),
+    row((34, 60, "S.No."), (137, 157, "Item"), (238, 256, "SAC"), (293, 318, "Value")),
+    row((356, 377, "(Rs.)"), (416, 437, "(Rs.)"), (476, 497, "(Rs.)"), (536, 557, "(Rs.)")),
+]
+
+
+def fee_item(serial, words, sac, taxable, igst, total, rate="@18%"):
+    zero = (364, 369, "0")
+    return [
+        row((93, 201, words), zero, (424, 429, "0"), (475, 498, igst)),
+        row((44, 50, serial), (232, 262, sac), (293, 320, taxable), (533, 560, total)),
+        row((96, 198, "for the month"), (355, 378, "@0%"), (415, 438, "@0%"), (472, 501, rate)),
+    ]
+
+
+def monthly_fees(printed="250.00"):
+    return FEE_HEADING + fee_item("1", "Advertisement fees", "998365", "0", "0", "0.00", "@0%") \
+        + fee_item("2", "Shipping charges", "996799", "100.00", "18.00", "118.00") \
+        + fee_item("3", "Support services charge", "998599", "111.86", "20.14", "132.00") \
+        + [row((227, 267, "Total(Rs.)"), (293, 320, "211.86"), (358, 375, "0.00"), (418, 435, "0.00"),
+               (475, 498, "38.14"), (533, 560, printed))]
+
+
+def test_a_monthly_fee_invoice_reads_each_charged_fee_with_its_tax_from_the_row_above():
+    lines, total = lines_for_bill(1, monthly_fees(), HSN)
+    assert total == "250.00"
+    assert [(x.hsn, x.taxable_value, x.igst, x.gst_rate) for x in lines] == [
+        ("996799", "100.00", "18.00", "18"), ("998599", "111.86", "20.14", "18")]  # the fee not charged is left out
+    assert lines[0].description.startswith("Shipping charges")
+
+
+def test_a_monthly_fee_invoice_whose_items_do_not_make_the_printed_total_gives_no_lines():
+    assert lines_for_bill(1, monthly_fees(printed="251.00"), HSN) == ([], None)
+
+
+def footer_gstin_page(pan="DEMOS1234S"):
+    """A fee invoice printing its supplier's GSTIN only in the footer, after the buyer's block (#905)."""
+    return [
+        (250, 780, "Tax Invoice"),
+        (330, 766, "Invoice No.: XX/1126/0000001"),
+        (330, 754, "Invoice Date: 30/11/2026"),
+        (44, 712, "Bill to"),
+        (44, 700, "Demo Buyer Private Limited"),
+        (44, 688, f"GSTIN: {OWN}"),
+        (44, 640, "Shipping charges for the month"),
+        (44, 300, "Demo Marketplace Private Limited"),
+        (44, 288, f"GSTIN: {SUPPLIER}"),
+        (44, 276, f"PAN No.: {pan}"),
+    ]
+
+
+def test_a_supplier_gstin_printed_only_in_the_footer_is_known_by_the_bills_pan():
+    (inv,) = read([footer_gstin_page()]).invoices
+    assert (inv.seller_gstin, inv.buyer_gstin) == (SUPPLIER, OWN)
+    (inv,) = read([footer_gstin_page(pan="ZZZZZ9999Z")]).invoices  # no PAN to go by: neither is guessed
+    assert (inv.seller_gstin, inv.buyer_gstin) == (None, None)

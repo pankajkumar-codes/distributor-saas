@@ -8,7 +8,8 @@ import { Button } from "../../kit/Button";
 import { Panel } from "../filing/ledger";
 import { AddAllReady } from "./AddAllReady";
 import { HeldLink } from "./HeldLink";
-import { OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
+import { ToPurchases } from "./ToPurchases";
+import { notNeeded, OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { MembersOnly } from "../../kit/SupportView";
@@ -71,6 +72,7 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
     <li key={u.id}>
       <FileLine upload={u} />
       <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
+      <ToPurchases businessId={businessId} upload={u} canUpload={canUpload} />
     </li>
   );
   return (
@@ -135,7 +137,7 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
 }
 
 function FileLine({ upload }: { upload: Upload }) {
-  const rejected = upload.status === "rejected";
+  const rejected = upload.status === "rejected" && !notNeeded(upload); // a file not needed here is no failure (#905)
   return (
     <div className={rejected ? "kv bad" : "kv"}>
       <span>
