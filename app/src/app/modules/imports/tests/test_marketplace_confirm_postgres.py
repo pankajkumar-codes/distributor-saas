@@ -479,10 +479,6 @@ def test_another_business_never_sees_these_report_gaps(shop):  # noqa: F811
 def test_amazon_numbers_on_zero_value_rows_count_in_documents_issued(shop, monkeypatch):  # noqa: F811  # #916, D-217
     from datetime import date
 
-    from sqlalchemy.orm import Session
-
-    from app.modules.filing import table13
-
     from .conftest import ctx, new_business, user_id
 
     pg, biz, _ = shop
@@ -501,15 +497,11 @@ def test_amazon_numbers_on_zero_value_rows_count_in_documents_issued(shop, monke
     assert confirm(shop, run_id).status_code == 200
     build, _ = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
     assert sorted(ln.doc_number for ln in build.lines) == ["IN-1", "IN-3"]  # the zero rows stay out of the tables (A1)
-    with pg.app_rw.begin() as c:
-        ctx(c, user_id(pg.owner, "alice"), biz)
-        numbers, _ = table13.load_numbers(Session(bind=c), build.lines, build.instance)
-    rows13 = table13.suggest(build.lines, build.cancelled, numbers)
-    assert [(r.from_no, r.to_no, r.total, r.cancelled) for r in rows13] == [("IN-1", "IN-4", 4, 1)]
-    assert [w for w in table13.warnings(rows13, build.lines, build.cancelled, numbers) if "add up to" in w] == []
-    said = table13.checks(build, numbers, ())
-    assert len(said) == 1 and "IN-4" in said[0] and "IN-2" in said[0], said
-    assert table13.fingerprint(build, numbers) != build.fingerprint  # a confirmation stands for the zero rows too
+    out = get(pg, f"/api/v1/b/{biz}/returns/{build.instance.id}/table13").json()
+    assert [(r["from_no"], r["to_no"], r["total_issued"], r["cancelled"]) for r in out["rows"]] == [("IN-1", "IN-4", 4, 1)]
+    assert not [w for w in out["warnings"] if "add up to" in w]
+    assert len(out["checks"]) == 1 and "IN-4" in out["checks"][0] and "IN-2" in out["checks"][0], out["checks"]
+    assert out["fingerprint"] != build.fingerprint  # a confirmation stands for the zero rows too
     other = new_business(pg, "olga")
     for sub, b, seen in (("olga", other, 0), ("alice", biz, 2)):  # another business sees none of them
         with pg.app_rw.begin() as c:
