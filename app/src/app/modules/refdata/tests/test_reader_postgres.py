@@ -98,6 +98,9 @@ def test_the_ca_golive_answers_are_loaded_settled_ones_confirmed_and_judgements_
     assert value_on(tx, "filing.credit_note_locked_treatment", GOLIVE) == "roll_forward"
     require_confirmed(tx, "filing.credit_note_locked_treatment", GOLIVE)
     assert value_on(tx, "gstr1.b2cs_type_own", GOLIVE) == "OE"
+    # #876: Table 7 marketplace rows are OE from Table 14's start (1 Jan 2024); before that the E row stays in force
+    assert value_on(tx, "gstr1.b2cs_type_marketplace", dt.date(2023, 12, 31)) == "E"
+    assert value_on(tx, "gstr1.b2cs_type_marketplace", dt.date(2026, 10, 31)) == "OE"
     require_confirmed(tx, "gstr1.b2cs_type_own", GOLIVE)
     assert value_on(tx, "imports.marketplace_b2b.place_of_supply", GOLIVE) == "ship_to_if_same_state_else_hold"
     require_confirmed(tx, "imports.marketplace_b2b.place_of_supply", GOLIVE)

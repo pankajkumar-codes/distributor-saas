@@ -51,6 +51,24 @@ def test_the_file_writes_one_type_oe_row_per_place_and_rate_with_own_and_marketp
     assert all("etin" not in r for r in rows)
 
 
+def test_a_return_before_table_14_with_marketplace_sales_gets_no_file_and_own_sales_still_do():  # #876
+    from app.modules.filing.build import ReturnBuild
+    from app.modules.filing.periods import ReturnInstance
+
+    def build(lines):
+        inst = ReturnInstance(uuid.UUID(int=1), SELLER, "GSTR1", "2023-10", date(2023, 10, 1), date(2023, 10, 31), None, "open")
+        return ReturnBuild(instance=inst, sections=build_sections(lines, kind="GSTR1"), liability=Amounts(),
+                           hsn_total=Amounts(), gap=Amounts(), members=(), line_items=0, fingerprint="a" * 64,
+                           refdata_as_of={}, ca_flags=(), debit_notes=0, draft=True, lines=tuple(lines))  # fmt: skip
+
+    try:
+        em.export_model(build([sale(1)]), marketplace_b2cs_type="E")
+        raise AssertionError("a file was made")
+    except em.NotRenderable as e:
+        assert "January 2024" in str(e)
+    assert em.export_model(build([sale(2, marketplace=False)]), marketplace_b2cs_type="E").b2cs
+
+
 def test_a_marketplace_row_without_an_operator_gstin_blocks_the_file_and_nothing_is_guessed():
     s = build_sections([sale(1, operator=None), sale(2)], kind="GSTR1")
     found = checks.c21_marketplace_operator(None, SimpleNamespace(sections=s))

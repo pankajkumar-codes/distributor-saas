@@ -108,11 +108,15 @@ class ExportModel:
         return not any((self.b2b, self.b2cl, self.b2cs, self.cdnr, self.cdnur, self.hsn_b2b, self.hsn_b2c))
 
 
-def export_model(build: ReturnBuild, docs: tuple = ()) -> ExportModel:
+def export_model(build: ReturnBuild, docs: tuple = (), marketplace_b2cs_type: str = "OE") -> ExportModel:
+    """`marketplace_b2cs_type` is `gstr1.b2cs_type_marketplace` in force on the return's last day: OE from 2024-01-01, when
+    Table 14 began. An older return with marketplace B2C small sales would need type E rows, which we do not write."""
     inst = build.instance
     if inst.form not in ("GSTR1", "IFF"):
         raise NotRenderable("A file for the portal is not available for this return yet.")
     s = build.sections
+    if marketplace_b2cs_type != "OE" and any(r.operator_gstin for r in s.b2cs):
+        raise NotRenderable("A file for a return before January 2024 with marketplace sales is not available.")
     return ExportModel(
         gstin=inst.gstin,
         period=f"{inst.period_end:%m%Y}",
