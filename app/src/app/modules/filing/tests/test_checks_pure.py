@@ -248,3 +248,35 @@ def test_c23_zero_rate_sales_get_one_warning_naming_their_hsns():
     assert (f.code, f.level, f.source_refs) == ("C-23", "warn", ("f.xlsx row 1", "f.xlsx row 2"))
     assert "HSN 0401, 0713" in f.message and "3.1(e)" in f.message
     assert checks.c23_zero_rate_kind(None, build(ln(3))) == []
+
+
+# -- C-24 (#909): a marketplace report the period lacks ----------------------------------------------------------------
+
+def gap(platform, *reports, not_added=False, month="2026-11"):
+    return SimpleNamespace(platform=platform, month=month, reports=reports, not_added=not_added)
+
+
+def test_c24_names_the_platform_the_report_and_the_month():
+    missing, none_at_all, waiting = checks.c24_findings([
+        gap("amazon", "mtr_b2b"), gap("flipkart"), gap("meesho", "returns", not_added=True)])
+    assert {f.code for f in (missing, none_at_all, waiting)} == {"C-24"} and missing.level == "warn"
+    assert missing.message == "Amazon's B2B report (MTR B2B) for November 2026 is not uploaded. Upload it, or accept this" \
+                              " if Amazon has none for that month."
+    assert none_at_all.message.startswith("No Flipkart report for November 2026 is uploaded")
+    assert "is uploaded but not added to your returns" in waiting.message
+
+
+def test_c24_an_acceptance_covers_only_the_same_platform_month_and_reports():
+    fps = {f.subject_fp for f in checks.c24_findings([
+        gap("amazon", "mtr_b2b"), gap("amazon", "mtr_b2b", month="2026-12"), gap("amazon", "mtr_b2b", not_added=True),
+        gap("amazon", "mtr_b2b", "mtr_b2c")])}
+    assert len(fps) == 4
+    (again,) = checks.c24_findings([gap("amazon", "mtr_b2b")])
+    assert again.subject_fp in fps
+
+
+def test_c24_an_iff_asks_only_for_reports_that_can_name_a_registered_buyer():
+    found = checks.c24_findings([gap("amazon", "mtr_b2b", "mtr_b2c"), gap("flipkart", "cashback"), gap("meesho"),
+                                 gap("meesho", "returns")], iff=True)
+    (f,) = found
+    assert "B2B report" in f.message and "B2C report" not in f.message
