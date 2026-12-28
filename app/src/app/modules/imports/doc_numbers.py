@@ -19,7 +19,7 @@ import io
 import re
 import uuid
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from sqlalchemy import text
@@ -40,6 +40,7 @@ KINDS = {"invoice": "invoice", "credit note": "credit_note", "debit note": "debi
 NUMBER = re.compile(r"^[A-Za-z0-9/-]{1,16}$")
 MAX_ENTRIES = 2000  # a month's TAX_INVOICE zip holds one PDF per document plus the workbook
 MAX_INFLATE = 200 * 1024 * 1024
+MAX_NOTE_PDFS, MAX_NOTE_BYTES = 200, 1024 * 1024  # price-cut notes read for their date; one PDF is about 2 KB
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class DocNumber:
     sub_order: str
     doc_number: str
     order_date: date | None
+    note_date: date | None = None  # a price-cut note's own date, from its PDF in the same zip (#907)
 
 
 @dataclass(frozen=True)
@@ -118,16 +120,51 @@ def parse(workbook: bytes) -> Parsed:
     return Parsed(out, left)
 
 
+def note_pdfs(file_name: str, data: bytes, parsed: Parsed) -> list[bytes]:
+    """The PDFs of the price-cut notes the list names, from the same zip (each is named by its number). At most
+    MAX_NOTE_PDFS of them: the rest are dated by their month."""
+    wanted = {f"{d.doc_number}.pdf".casefold() for d in parsed.numbers if d.doc_kind == "credit_discount"}
+    if not wanted or not file_name.lower().endswith(".zip"):
+        return []
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            hits = [i for i in z.infolist() if i.filename.rsplit("/", 1)[-1].casefold() in wanted
+                    and i.file_size <= MAX_NOTE_BYTES]
+            return [z.read(i) for i in hits[:MAX_NOTE_PDFS]]
+    except (zipfile.BadZipFile, ValueError, OSError, RuntimeError):
+        return []
+
+
+def with_note_dates(parsed: Parsed, dates: dict[str, date]) -> Parsed:
+    """The list with each price-cut note's printed date."""
+    return replace(parsed, numbers=[replace(d, note_date=dates.get(d.doc_number)) if d.doc_kind == "credit_discount" else d
+                                    for d in parsed.numbers])
+
+
+def price_cut_dates(uow: UnitOfWork, sub_orders: set[str]) -> dict[str, date]:
+    """The date printed on each sub-order's price-cut note, where the lists uploaded so far agree on one."""
+    if not sub_orders:
+        return {}
+    rows = uow.tx.execute(
+        text("select sub_order, min(note_date) as day from imports.marketplace_doc_numbers where business_id = :b"
+             " and marketplace = 'meesho' and doc_kind = 'credit_discount' and sub_order = any(:s) and note_date is not null"
+             " group by sub_order having count(distinct note_date) = 1"),
+        {"b": uow.principal.business_id, "s": sorted(sub_orders)}).all()
+    return {r.sub_order: r.day for r in rows}
+
+
 def store(uow: UnitOfWork, upload_id: uuid.UUID, parsed: Parsed, marketplace: str = "meesho") -> int:
     """Keeps every number of an upload with its sheet row (a redelivered job adds nothing). Returns how many it listed."""
     b = uow.principal.business_id
     if parsed.numbers:
         uow.tx.execute(
             text("insert into imports.marketplace_doc_numbers (id, business_id, upload_id, row_number, marketplace,"
-                 " doc_kind, sub_order, doc_number, order_date) values (:i, :b, :u, :r, :m, :k, :s, :n, :d)"
+                 " doc_kind, sub_order, doc_number, order_date, note_date)"
+                 " values (:i, :b, :u, :r, :m, :k, :s, :n, :d, :nd)"
                  " on conflict (upload_id, row_number) do nothing"),
             [{"i": uuid7(), "b": b, "u": upload_id, "r": d.row_number, "m": marketplace, "k": d.doc_kind,
-              "s": d.sub_order, "n": d.doc_number, "d": d.order_date} for d in parsed.numbers],
+              "s": d.sub_order, "n": d.doc_number, "d": d.order_date,
+              "nd": d.note_date} for d in parsed.numbers],
         )  # fmt: skip
     audit.record(uow, "imports.doc_numbers_read", "upload", upload_id,
                  data={"marketplace": marketplace, "listed": len(parsed.numbers), "left_out": parsed.left_out})

@@ -33,6 +33,16 @@ def main() -> int:
         limits = Limits(**spec["limits"])
         # Imported before the limit is set would be cheaper to start; after, the import itself is inside it.
         _limit(int(spec["memory"]), limits.max_seconds + 1)
+        if "note_sizes" in spec:  # #907: only the number and date of each of several credit notes
+            from .note_dates import printed
+
+            found, at = [], 0
+            for size in spec["note_sizes"]:
+                found.append(printed(pdf[at:at + int(size)], limits))
+                at += int(size)
+            sys.stdout.write(json.dumps({"notes": found}))
+            sys.stdout.flush()
+            return 0
         from .sandbox import to_json
         from .text_reader import TextLayerReader
 

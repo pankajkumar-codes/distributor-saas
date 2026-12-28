@@ -14,6 +14,8 @@ from .conftest import PG_ADMIN_URL, as_user, ctx, user_id
 from .fixtures import amazon as fxa
 from .fixtures import flipkart as fxf
 from .fixtures import meesho as fx
+from .fixtures.pdf import pdf
+from .test_doc_numbers import workbook as numbers_book
 from .test_marketplace_confirm_postgres import (  # noqa: F401  (real_readers is a fixture)
     FULL, check, confirm, monthly, on_day, q, real_readers, stage_meesho)
 from .test_parse_postgres import GSTIN
@@ -163,6 +165,21 @@ def test_an_august_price_cut_on_a_july_order_never_clashes_with_the_july_sale(sh
     ok(shop, second)
     (doc,) = q(pg, "select doc_date, supply_class from imports.documents where note_type = 'price_cut'")
     assert (doc.doc_date, doc.supply_class) == (date(2026, 8, 31), "B2CS")
+
+
+def test_a_price_cut_takes_the_date_on_its_pdf_when_the_invoice_zip_came_first(shop):  # noqa: F811  # #907
+    pg, _, _ = shop
+    on_day(shop, FROM)
+    monthly(shop)
+    row = fx.adjustment("1", gstin=GSTIN, hsn=FULL)
+    listed = numbers_book(("CREDIT_DISCOUNT", "2026-07-03 10:00:00", row["sub_order_num"], "Toy", "950300", "abcde27CM1"))
+    note = pdf([[(40, 700, "Credit Note No: abcde27CM1"), (40, 680, "Credit Note Date: 16-07-2026 19:01:56"),
+                 (40, 660, "Invoice No and Date: abcde2779 12-07-2026 10:13:26")]])
+    upload(shop, "meesho", "TAX_INVOICE.zip", fxa.zipped({"Tax_invoice_details.xlsx": listed, "abcde27CM1.pdf": note}),
+           "application/zip")
+    run_jobs(shop)
+    ok(shop, stage_meesho(shop, [row]))
+    assert [d.doc_date for d in q(pg, "select doc_date from imports.documents where note_type = 'price_cut'")] == [date(2026, 7, 16)]
 
 
 def test_a_state_meesho_spells_its_own_way_is_read_and_an_unknown_one_waits_for_the_seller(shop):  # noqa: F811  # #918

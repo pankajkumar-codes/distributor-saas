@@ -31,6 +31,8 @@ def export_tables(tx) -> list[Table]:
         d("imports.own_ai_reviews", "created_at, id"),
         d("imports.gstr2b_files", "created_at, id"),
         d("imports.gstr2b_records", "file_id, position"),
+        d("imports.marketplace_doc_numbers", "upload_id, row_number"),
+        d("imports.marketplace_summaries", "created_at, id"),
         d("imports.payout_files", "created_at, id"),
         d("imports.payout_lines", "file_id, row_number"),
     ]

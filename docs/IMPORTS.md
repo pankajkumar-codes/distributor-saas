@@ -225,9 +225,11 @@ The whole sheet is read whatever size it declares (the declared-size bug).
 
 ## Months, coverage and filters (R1-M4 slice 4)
 
-- **`summary.months` on a run** (`RunOut.months`, `["2026-07"]`): the calendar months of one date field each reader names
-  (`coverage_field`: Amazon shipment date, Flipkart order approval date for sales and invoice date for cash-back, Meesho
-  order date for sales and return date for returns). It is **for the coverage view only**: it is not the return period.
+- **`summary.months` on a run** (`RunOut.months`, `["2026-07"]`): the months a marketplace's file name gives (#925), so an
+  empty month counts as in and an order placed the month before doesn't stand for that month's report. Without a month in
+  the name, or when no row's date falls in it, the calendar months of one date field each reader names (`coverage_field`:
+  Amazon shipment date, Flipkart invoice date, Meesho order date for sales and return date for returns). It is **for the
+  coverage view and the missing-report checks only**: it is not the return period.
   Which date places a row in a return is a CA question (spec section 5, item 1) and the build decides it (R1-M7). A sheet
   with no rows takes the months of the other sheets of its file. No migration: it lives in the run's `summary`.
 - **`already_uploaded_of`** (`RunOut`): the id of an earlier preview of the same file that was discarded, so the page can
@@ -428,7 +430,7 @@ order number and "Sold by" (the per-order invoices Amazon, Flipkart and Meesho m
 buyer label. On a marketplace card, a file no reader takes is named by `side_files.recognise` (sheet and file names only):
 `gstr1_summary`, `fee_report`, `order_invoices_list`, `invoice_pdfs_zip`. Each has a plain message in
 `uploads.REJECT_MESSAGES`; `bad_zip` points to A zip of your reports. A PDF in a bundle goes through the same read, so none
-of these is counted as a sale. **#903:** on the Meesho card, Meesho's invoice list (`Tax_invoice_details.xlsx`, sheet `Invoice_Info`, on its own or inside the TAX_INVOICE zip) is no longer turned away as `order_invoices_list` or `invoice_pdfs_zip`: `uploads.process` reads it with `doc_numbers` before any reader, keeps each row's kind, sub-order, number and order date in insert-only `imports.marketplace_doc_numbers` (RLS, audit `imports.doc_numbers_read` with counts only), and settles the upload as `parsed` with no run, so it is never a sale. A zip of reports sends that workbook to the Meesho card. Table 13 reads the published `imports.v_marketplace_doc_numbers` (docs/TABLE13_SPEC.md). A PDF the strict own-invoice split refuses (`ambiguous_split`) is read once more as a supplier's bill (#851's rule: a page that only repeats the title continues it), only to name it: a bill to the business gets `bill_to_you`; nothing from that read is staged.
+of these is counted as a sale. **#903:** on the Meesho card, Meesho's invoice list (`Tax_invoice_details.xlsx`, sheet `Invoice_Info`, on its own or inside the TAX_INVOICE zip) is no longer turned away as `order_invoices_list` or `invoice_pdfs_zip`: `uploads.process` reads it with `doc_numbers` before any reader, keeps each row's kind, sub-order, number and order date in insert-only `imports.marketplace_doc_numbers` (RLS, audit `imports.doc_numbers_read` with counts only), and settles the upload as `parsed` with no run, so it is never a sale. A zip of reports sends that workbook to the Meesho card. Table 13 reads the published `imports.v_marketplace_doc_numbers` (docs/TABLE13_SPEC.md). A price-cut (CREDIT_DISCOUNT) note's PDF in the same zip is read in the PDF sandbox for its number and date only (`pdf/note_dates.py`, #907). **#910:** on the Amazon and Flipkart cards, the marketplace's own GSTR-1 summary is read by `summaries` into insert-only `imports.marketplace_summaries` (no run, never a sale; audit `imports.marketplace_summary_read`) and compared with the sales on the return by check C-25; `gstr1_summary` is now only for one uploaded on another card or in a zip with other files. **#911:** `stock_transfer_report` names a file whose header has a sending and a receiving GSTIN. See D-215. A PDF the strict own-invoice split refuses (`ambiguous_split`) is read once more as a supplier's bill (#851's rule: a page that only repeats the title continues it), only to name it: a bill to the business gets `bill_to_you`; nothing from that read is staged.
 
 **#852 (December 2026), the owner's own invoice layout.** Read on 14 real November 2026 invoices (never committed; masked
 layout in `tests/test_pdf_own_layout.py`):

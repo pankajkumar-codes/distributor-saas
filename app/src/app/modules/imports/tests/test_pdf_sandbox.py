@@ -4,11 +4,12 @@ import os
 import re
 import sys
 import time
+from datetime import date
 
 import pytest
 
 from app.modules.imports.pdf import Limits, PdfRefused
-from app.modules.imports.pdf.sandbox import SandboxUnavailable, read_sandboxed
+from app.modules.imports.pdf.sandbox import SandboxUnavailable, read_note_dates, read_sandboxed
 
 from .fixtures.pdf import SELLER, bomb, one_invoice, pdf
 
@@ -20,6 +21,17 @@ linux_only = pytest.mark.skipif(sys.platform != "linux", reason="RLIMIT_AS is en
 
 def run(data, limits=LIMITS, memory=MEMORY):
     return read_sandboxed(data, limits, HSN, max_memory_bytes=memory)
+
+
+def test_several_credit_notes_dates_are_read_in_one_child_and_a_bad_one_is_only_left_out():  # #907
+    def note(number, *lines):
+        return pdf([[(40, 700, f"Credit Note No: {number}"), *[(40, 680 - 20 * n, t) for n, t in enumerate(lines)]]])
+
+    notes = [note("A27CM1", "Credit Note Date: 14-08-2026 19:01:56"), b"%PDF-1.4 broken", note("A27CM2"),
+             note("A27CM3", "Credit Note Date: 17-08-2026"), note("A27CM4", "Credit Note Date: 31-02-2026")]
+    found = read_note_dates(notes, LIMITS, max_memory_bytes=MEMORY)
+    assert found == {"A27CM1": date(2026, 8, 14), "A27CM3": date(2026, 8, 17)}
+    assert read_note_dates([], LIMITS, max_memory_bytes=MEMORY) == {}
 
 
 def test_the_child_returns_the_same_result_as_the_in_process_reader():

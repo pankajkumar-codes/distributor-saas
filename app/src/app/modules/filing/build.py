@@ -197,6 +197,13 @@ def _months(
     return tuple(out)
 
 
+def _operator_from_summary(tx: Session, market: str) -> str | None:
+    """The marketplace's GSTIN from its own GSTR-1 summary (#910), for a seller who hasn't entered one."""
+    from app.modules.imports.interface import summary_operator_gstin  # here: imports.interface imports filing at load
+
+    return summary_operator_gstin(tx, market)
+
+
 def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[SupplyLine]:
     rows = tx.execute(
         text(
@@ -210,7 +217,7 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
     # #626). It is applied here, not stored on the confirmed document, so entering or correcting it needs no new upload.
     for market in OPERATOR_GSTIN_MARKETPLACES:
         if any(ln.marketplace == market and not ln.operator_gstin for ln in lines):
-            entered = marketplace_operator_gstin(tx, market)
+            entered = marketplace_operator_gstin(tx, market) or _operator_from_summary(tx, market)
             if entered:
                 lines = [replace(ln, operator_gstin=entered) if ln.marketplace == market and not ln.operator_gstin
                          else ln for ln in lines]
