@@ -110,6 +110,27 @@ describe("filing frequency", () => {
     expect(screen.queryByText(/may fall outside the period/)).toBeNull();
   });
 
+  it("adds an earlier starting quarter for reports from before the seller joined (#923)", async () => {
+    server.reply(PROFILE, profile({ earlier_starts: ["2026-04-01", "2026-07-01"], current: { frequency: "quarterly", effective_from: "2026-10-01" } }), profile());
+    server.reply(CHANGE, { status: 201, body: { row: row({ id: "f-2", effective_from: "2026-07-01" }), warnings: [], superseded_instances: [] } });
+    open();
+    const add = await screen.findByRole("button", { name: "Add earlier quarters" });
+    expect(add).toBeDisabled();
+    fireEvent.click(within(screen.getByRole("group", { name: "First quarter to add" })).getByRole("radio", { name: "01-Jul-2026" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "How did you file GSTR-1 then?" })).getByRole("radio", { name: "Every quarter (QRMP)" }));
+    fireEvent.click(add);
+    expect(await screen.findByText(/Saved: Every quarter \(QRMP\), from 01-Jul-2026\./)).toBeInTheDocument();
+    expect(sent()[0].body).toEqual({ frequency: "quarterly", effective_from: "2026-07-01" });
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Add earlier quarters" })).toBeNull()); // none left
+  });
+
+  it("offers no earlier quarter to a role that can't change the frequency", async () => {
+    server.reply(PROFILE, profile({ earlier_starts: ["2026-04-01"] }));
+    open("accountant");
+    await screen.findByText(/Every quarter \(QRMP\), from/);
+    expect(screen.queryByRole("button", { name: "Add earlier quarters" })).toBeNull();
+  });
+
   it("uses a new key for a new choice", async () => {
     server.reply(PROFILE, profile());
     server.reply(CHANGE, { status: 503 }, { status: 503 });

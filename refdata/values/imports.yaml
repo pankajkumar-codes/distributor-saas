@@ -2217,3 +2217,13 @@
   source_title: "#906: what a seller reads when a marketplace amount has an unexpected sign (the code had no words, so the check failed instead of explaining)"
   last_checked: 2026-12-28
   status: provisional
+
+- key: imports.confirm.before_first_quarter.label
+  value: "Some rows are dated before the quarter you started with in Kartaa, so there is no return for them yet. Start from an earlier quarter in Settings, Filing frequency, then look again. Kartaa can go back to the start of this financial year, or to last quarter."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/923
+  source_title: "#923: a report from before the quarter a seller joined in said Ready, then could not be added"
+  last_checked: 2026-12-28
+  status: provisional

@@ -44,6 +44,7 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [startsOn, setStartsOn] = useState("");
   const key = useRef(crypto.randomUUID()); // one per choice; a retry of the same choice reuses it
   const [done, setDone] = useState<Changed | null>(null);
+  const [past, setPast] = useState<{ frequency: Frequency | ""; start: string }>({ frequency: "", start: "" }); // #923
 
   const change = useMutation<Changed, ApiError, { frequency: Frequency; effective_from: string }>({
     mutationFn: (body) =>
@@ -58,6 +59,7 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
       key.current = crypto.randomUUID();
       setFrequency("");
       setStartsOn("");
+      setPast({ frequency: "", start: "" });
       queryClient.invalidateQueries({ queryKey: ["b", businessId, "filing-profile"] });
       queryClient.invalidateQueries({ queryKey: ["b", businessId, "home"] });
       // The change can replace this quarter's returns (#476): the deadlines list must be read again.
@@ -102,6 +104,12 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
     : null;
   const err = (field: string) => (change.error?.field === field ? change.error.message || errorText(change.error) : undefined);
   const formError = change.error && !["frequency", "effective_from"].includes(change.error.field ?? "") ? change.error : null;
+  const earlier = data?.earlier_starts ?? [];
+  const adding = Boolean(past.frequency || past.start); // the server's refusal belongs to the form that was sent
+  const submitPast = (e: FormEvent) => {
+    e.preventDefault();
+    if (past.frequency && past.start) change.mutate({ frequency: past.frequency, effective_from: past.start });
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (changing && frequency && start) change.mutate({ frequency, effective_from: start });
@@ -176,8 +184,8 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
                     { value: "monthly", label: FREQUENCY_LABEL.monthly },
                   ]}
                   value={shown}
-                  onChange={(v) => choose(() => setFrequency(v))}
-                  error={err("frequency")}
+                  onChange={(v) => choose(() => { setPast({ frequency: "", start: "" }); setFrequency(v); })}
+                  error={adding ? undefined : err("frequency")}
                 />
                 {changing && (
                   <RadioGroup<string>
@@ -190,7 +198,7 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
                     error={err("effective_from")}
                   />
                 )}
-                {formError && <Banner tone="error">{formError.message || errorText(formError)}</Banner>}
+                {formError && !adding && <Banner tone="error">{formError.message || errorText(formError)}</Banner>}
                 {changing && (
                   <div className="actions">
                     <Button type="submit" busy={change.isPending}>
@@ -198,6 +206,41 @@ export function FilingPage({ embedded = false }: { embedded?: boolean } = {}) {
                     </Button>
                   </div>
                 )}
+              </form>
+            )}
+
+            {EDITORS.has(business.role) && earlier.length > 0 && (
+              <form onSubmit={submitPast} noValidate>
+                <h2>Start from an earlier quarter</h2>
+                <p>
+                  For reports dated before you joined Kartaa. Their returns are added to your list, and you can mark any you
+                  have already filed as completed. Returns you have now don't change.
+                </p>
+                <RadioGroup<string>
+                  legend="First quarter to add"
+                  name="earlier_start"
+                  options={earlier.map((q) => ({ value: q, label: formatDate(q) }))}
+                  value={past.start}
+                  onChange={(v) => choose(() => { setFrequency(""); setPast({ ...past, start: v }); })}
+                  error={adding ? err("effective_from") : undefined}
+                />
+                <RadioGroup<Frequency>
+                  legend="How did you file GSTR-1 then?"
+                  name="earlier_frequency"
+                  options={[
+                    { value: "quarterly", label: FREQUENCY_LABEL.quarterly },
+                    { value: "monthly", label: FREQUENCY_LABEL.monthly },
+                  ]}
+                  value={past.frequency}
+                  onChange={(v) => choose(() => { setFrequency(""); setPast({ ...past, frequency: v }); })}
+                  error={adding ? err("frequency") : undefined}
+                />
+                {formError && adding && <Banner tone="error">{formError.message || errorText(formError)}</Banner>}
+                <div className="actions">
+                  <Button type="submit" variant="secondary" busy={change.isPending && adding} disabled={!past.frequency || !past.start}>
+                    Add earlier quarters
+                  </Button>
+                </div>
               </form>
             )}
 
