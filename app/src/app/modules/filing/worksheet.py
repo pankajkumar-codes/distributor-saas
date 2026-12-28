@@ -55,6 +55,8 @@ def outward_json(out: Outward) -> dict:
     return {
         "taxable": {k: str(getattr(a, k)) for k in ("taxable_value", "igst", "cgst", "sgst", "cess")},
         "taxable_refs": list(out.taxable_refs),
+        "nil_exempt": str(out.nil_exempt),  # 3.1(c), #860; a version built before has no key and reads as 0
+        "nil_refs": list(out.nil_refs),
         "inter_state": [{"pos_state_code": r.pos_state_code, "unregistered_taxable": str(r.unregistered_taxable),
                          "unregistered_igst": str(r.unregistered_igst), "source_refs": list(r.source_refs)}
                         for r in out.inter_state],

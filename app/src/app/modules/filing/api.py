@@ -201,7 +201,7 @@ def post_frequency(
 # -- A built return (R1-M7 slice 5) ---------------------------------------------------------------------------------
 
 PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
-SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c")
+SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c", "eco", "nil")
 PAGE = 100
 BANNER = "Draft: not filed. Check every figure against your own records before you use it."
 DEBIT_NOTE_NOTICE = ("{n} debit note(s) uploaded before debit notes were supported are not in this return yet."
@@ -218,7 +218,7 @@ class Heads(BaseModel):
 
 
 class SectionOut(BaseModel):
-    name: Literal["b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c"]
+    name: Literal["b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c", "eco", "nil"]
     rows_count: int
     totals: Heads
 
@@ -424,6 +424,14 @@ class HSNRowOut(RowBase):
     quantity: str
 
 
+class EcoRowOut(RowBase):  # Table 14 (#860)
+    operator_gstin: str
+
+
+class NilRowOut(RowBase):  # Table 8 (#860): the nil-rated value is the taxable value
+    supply_type: Literal["INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"]
+
+
 class _Page(BaseModel):
     has_more: bool
     next_cursor: str | None
@@ -466,12 +474,23 @@ class HsnB2cPage(_Page):
     rows: list[HSNRowOut]
 
 
+class EcoPage(_Page):
+    section: Literal["eco"]
+    rows: list[EcoRowOut]
+
+
+class NilPage(_Page):
+    section: Literal["nil"]
+    rows: list[NilRowOut]
+
+
 SectionRowsOut = Annotated[
-    B2BPage | B2CLPage | B2CSPage | CDNRPage | CDNURPage | HsnB2bPage | HsnB2cPage, Field(discriminator="section")
+    B2BPage | B2CLPage | B2CSPage | CDNRPage | CDNURPage | HsnB2bPage | HsnB2cPage | EcoPage | NilPage,
+    Field(discriminator="section"),
 ]
 _PAGES = {
     "b2b": B2BPage, "b2cl": B2CLPage, "b2cs": B2CSPage, "cdnr": CDNRPage, "cdnur": CDNURPage,
-    "hsn_b2b": HsnB2bPage, "hsn_b2c": HsnB2cPage,
+    "hsn_b2b": HsnB2bPage, "hsn_b2c": HsnB2cPage, "eco": EcoPage, "nil": NilPage,
 }  # fmt: skip
 
 

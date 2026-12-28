@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from app.modules.filing import api
-from app.modules.filing.gstr1.model import B2BRow, B2CLRow, B2CSRow, CDNRRow, CDNURRow, HSNRow, Amounts
+from app.modules.filing.gstr1.model import B2BRow, B2CLRow, B2CSRow, CDNRRow, CDNURRow, EcoRow, HSNRow, NilRow, Amounts
 
 A = Amounts(Decimal("100.00"), Decimal("5.00"), Decimal(), Decimal(), Decimal())
 D = date(2026, 10, 5)
@@ -19,10 +19,12 @@ ROWS = {
     "cdnur": CDNURRow("CN-2", D, Decimal("105.00"), "27", Decimal("5"), A, None, None, REFS),
     "hsn_b2b": HSNRow("61091000", "PCS", Decimal("5"), Decimal("2.000"), A, REFS),
     "hsn_b2c": HSNRow("61091000", "PCS", Decimal("5"), Decimal("2.000"), A, REFS),
+    "eco": EcoRow("07AACCF0683K1ZE", A, REFS),
+    "nil": NilRow("INTRAB2C", A, REFS),
 }
 
 
-def test_the_seven_sections_are_the_seven_pages():
+def test_every_section_is_a_page():
     assert set(ROWS) == set(api.SECTIONS) == set(api._PAGES)
 
 

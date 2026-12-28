@@ -168,6 +168,24 @@ class HSNRow:  # Table 12, per tab: one row per HSN x UQC x rate, credit notes n
 
 
 @dataclass(frozen=True)
+class EcoRow:  # Table 14(a), tab "Liable to collect tax u/s 52 (TCS)": one row per e-commerce operator GSTIN (#860)
+    operator_gstin: str
+    amounts: Amounts  # net value and tax of the supplies made through the operator: credit notes take away, debit notes add
+    source_refs: tuple[str, ...]
+
+
+NilSupplyType = Literal["INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"]  # inter/intra-state x registered/unregistered buyer
+NIL_SUPPLY_TYPES: tuple[NilSupplyType, ...] = ("INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C")
+
+
+@dataclass(frozen=True)
+class NilRow:  # Table 8: nil-rated supplies (lines at a 0 rate), one row per supply type (#860)
+    supply_type: NilSupplyType
+    amounts: Amounts  # the nil-rated value as the taxable value (no tax); credit notes take away, debit notes add.
+    source_refs: tuple[str, ...]  # Exempt and non-GST supplies are not built.
+
+
+@dataclass(frozen=True)
 class Gstr1Sections:
     kind: ReturnKind
     b2b: tuple[B2BRow, ...] = ()
@@ -177,10 +195,13 @@ class Gstr1Sections:
     cdnur: tuple[CDNURRow, ...] = ()
     hsn_b2b: tuple[HSNRow, ...] = ()
     hsn_b2c: tuple[HSNRow, ...] = ()
-    pending: tuple[str, ...] = field(default=())  # [CA] items these rows rely on
+    pending: tuple[str, ...] = field(default=())  # open items these rows rely on (none since #858)
+    eco: tuple[EcoRow, ...] = ()  # Table 14: what the operators' rows in Tables 4A, 5, 7 and 9B add up to, per operator
+    nil: tuple[NilRow, ...] = ()  # Table 8: lines at a 0 rate, which are in no other liability table
 
     @property
     def line_items(self) -> int:
         """Data rows in every section (gstr1-examples Part D's line count; Table 13 is
         added by the full build)."""
-        return sum(len(s) for s in (self.b2b, self.b2cl, self.b2cs, self.cdnr, self.cdnur, self.hsn_b2b, self.hsn_b2c))
+        return sum(len(s) for s in (self.b2b, self.b2cl, self.b2cs, self.cdnr, self.cdnur, self.hsn_b2b, self.hsn_b2c,
+                                    self.eco, self.nil))
