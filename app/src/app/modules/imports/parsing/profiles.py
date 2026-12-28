@@ -63,6 +63,9 @@ class FieldSpec:
     # Text key fields only: the de-duplication key compares this value upper-cased with spaces removed, so
     # `inv-7` and `INV-7` are one document. The value itself is stored as typed.
     key_fold: bool = False
+    # A column a profile started to read after files were already imported with it. Blank or zero, it is left out of the
+    # content hash, so uploading the same file again still says "already imported"; a value in it counts as a change (#908).
+    added_later: bool = False
 
     def __post_init__(self):
         if self.key_fold and self.kind != FieldKind.text:
@@ -176,6 +179,7 @@ class MappingProfile:
                     key_blank_ok=bool(f.get("key_blank_ok", False)),
                     blank_tokens=tuple(f.get("blank_tokens", ())),
                     key_fold=bool(f.get("key_fold", False)),
+                    added_later=bool(f.get("added_later", False)),
                 )
                 for f in data["fields"]
             )

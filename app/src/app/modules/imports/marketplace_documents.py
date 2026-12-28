@@ -16,8 +16,9 @@ document (an invoice, positive), both by their own Buyer Invoice ID and date. Th
 credit note takes the absolute value. Flipkart's file has no e-commerce operator GSTIN, so `operator_gstin` is not
 filled for it here (open for the return build).
 
-Both: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None and the supply class follows
-the same rule as own invoices.
+Meesho: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None. Flipkart: a row that names the
+buyer's GSTIN ("Business GST Number") is a B2B document (#908), any other is B2C. The supply class follows the same rule as
+own invoices.
 
 Amazon (issue #626; Amazon items A1 to A8, team/program-lead/amazon-ca-questions-v1.md). A Shipment row is an invoice by
 its Invoice Number and Invoice Date; a Refund row is a credit note by its own Credit Note No and Credit Note Date, linked
@@ -111,13 +112,14 @@ def flipkart_documents(rows, fy_of, states: dict[str, str]) -> tuple[list[Doc], 
         elif min(taxable, igst, cgst, sgst) < 0:
             problems.setdefault("sign_unexpected", []).append(number)
             continue
+        buyer = _gstin(v.get("buyer_gstin")) or None
         key = (gstin, kind, fold(doc_number), fy_of(day))
         doc = docs.get(key)
         if doc is None:
             doc = docs[key] = Doc(
                 gstin=gstin, kind=kind, number=doc_number, key=key[2], date=day, original_number=None,
-                original_date=None, buyer_gstin=None, pos=pos, inter_state=pos != gstin[:2], stated_total=None)
-        elif doc.pos != pos:
+                original_date=None, buyer_gstin=buyer, pos=pos, inter_state=pos != gstin[:2], stated_total=None)
+        elif doc.pos != pos or doc.buyer_gstin != buyer:
             problems.setdefault("place_of_supply_disagrees", []).append(number)
         rate = dec(v.get("igst_rate")) or (dec(v.get("cgst_rate")) + dec(v.get("sgst_rate")))
         doc.lines.append(Line(

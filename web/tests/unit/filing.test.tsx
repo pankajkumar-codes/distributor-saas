@@ -81,7 +81,7 @@ describe("filing frequency", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save frequency" }));
 
     expect(await screen.findByText(/Saved: Every month, from 01-Apr-2099\. 2 empty return periods were replaced to match\./)).toBeInTheDocument();
-    expect(screen.getByText(/may fall outside the period when it can be changed on the GST portal/)).toBeInTheDocument();
+    expect(screen.getByText(/may fall outside the period when rule 61A lets it change/)).toBeInTheDocument();
     expect(await screen.findByText("Every month, from 01-Apr-2099.")).toBeInTheDocument();
     const [first, second] = sent();
     expect(first.body).toEqual({ frequency: "monthly", effective_from: NEXT });

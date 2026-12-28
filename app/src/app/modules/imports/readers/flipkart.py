@@ -18,9 +18,11 @@ as `cashback_adjustment`: how those notes enter GSTR-1 is a CA question (spec se
 
 from decimal import Decimal
 
+from app.modules.business.interface import check_gstin
+
 from ..models import StagedRowStatus
 from ..parsing import FieldKind, FieldSpec, MappingProfile
-from .base import HeaderReader
+from .base import HeaderReader, bill_ship_differ
 
 PERCENT = Decimal(100)
 # The real report writes Buyer Invoice Date and Invoice Date with a fraction of a second ("...10:00:00.0", #539).
@@ -77,6 +79,9 @@ SALES_FIELDS = (
     _text("buyer_invoice_id", "Buyer Invoice ID", required=False),
     _stamp("buyer_invoice_date", "Buyer Invoice Date"),
     _money("tcs_total", "Total TCS Deducted"),
+    # A sale to a registered buyer names its GSTIN; a consumer sale says "NA" (#908). A row with a GSTIN is B2B.
+    _text("buyer_gstin", "Business GST Number", required=False, blank_tokens=("NA",), added_later=True),
+    FieldSpec("cess_tax", ("Luxury Cess Amount",), FieldKind.decimal, required=False, added_later=True),
     *TAX,
 )
 # One sale item is one row per event: the same item may be sold, cancelled, returned.
@@ -153,6 +158,13 @@ class FlipkartSalesReader(HeaderReader):
             return StagedRowStatus.held, "blank_qty"
         if not n.get("ship_to_state"):
             return StagedRowStatus.held, "unknown_state"
+        buyer = str(n.get("buyer_gstin") or "").strip()
+        if buyer and not check_gstin(buyer, own=False).ok:
+            return StagedRowStatus.held, "sanity"  # #908: never filed as a consumer sale on a GSTIN we can't read
+        if bill_ship_differ(n, (context or {}).get("state_codes")):
+            return StagedRowStatus.held, "bill_ship_diff"  # the same rule as Amazon B2B (docs/MARKETPLACE_POS.md)
+        if not _zero(n.get("cess_tax")):
+            return StagedRowStatus.held, "sanity"  # #908: no real report shows a cess, so its meaning is not assumed
         if _rate_out_of_range(n):
             return StagedRowStatus.held, "sanity"
         igst = not _zero(n.get("igst_rate"), n.get("igst_tax"))
