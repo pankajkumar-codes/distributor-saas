@@ -18,6 +18,7 @@ from app.modules.refdata import first_valid_from, state_codes, value_on
 from platform_common.uow import UnitOfWork
 
 from . import staging
+from .side_files import recognise
 from .pdf import Limits, PdfRefused, to_table
 from .pdf.derive import derive
 from .pdf.sandbox import read_sandboxed
@@ -40,9 +41,15 @@ def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_nam
                 today) -> list[ImportRun]:
     """Stages every file in the upload and returns its runs in file order."""
     readers = readers_for(section)
-    files = _files(uow, file_name, content, readers, today)
-    tables = [table for name, data in files for table in _tables(name, data, readers)]
-    return stage_tables(uow, upload_id=upload_id, readers=readers, tables=tables, today=today)
+    try:
+        files = _files(uow, file_name, content, readers, today)
+        tables = [table for name, data in files for table in _tables(name, data, readers)]
+        return stage_tables(uow, upload_id=upload_id, readers=readers, tables=tables, today=today)
+    except Refused as refused:
+        # A file the card can't read may be one a marketplace gives beside its sales report: say what it is (#853).
+        if refused.code in ("unknown_layout", "unreadable_file", "bad_zip") and (code := recognise(file_name, content)):
+            raise Refused(code) from None
+        raise
 
 
 # What a refused PDF is called on the upload, never what the file held. A file that ran out of time or memory fails the
@@ -67,17 +74,53 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
     slice."""
     tx = uow.tx
     limits = pdf_limits(tx, today)
+    hsn = value_on(tx, "hsn.pattern", today).pattern
+    memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
+    card = business_card(tx, [uow.principal.business_id])
+    own_gstin = card[0].gstin if card else None
     try:
-        result = read_sandboxed(content, limits, value_on(tx, "hsn.pattern", today).pattern,
-                                max_memory_bytes=int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB)
+        result = read_sandboxed(content, limits, hsn, max_memory_bytes=memory)
     except PdfRefused as refused:
+        if refused.code == "ambiguous_split":  # a fee bill's page 2 repeats the title (#853): say what the file is
+            if code := _bill_kind(content, limits, hsn, memory, own_gstin):
+                raise Refused(code) from None
         raise Refused(PDF_REJECTS.get(refused.code, "read_failed")) from None
     if result.unreadable_pages or not result.invoices:
         raise Refused("no_text_layer")
+    if code := not_a_sale(result.invoices, own_gstin):
+        raise Refused(code)
     invoices = tuple(derive(inv) for inv in result.invoices)  # a per-half rate and an unprinted intra-state place (#852)
     table = to_table(invoices, filename=file_name, pdf=content)
     return stage_tables(uow, upload_id=upload_id, readers=readers_for("own_invoices_pdf"), tables=[table],
                         today=today)
+
+
+def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin: str | None) -> str | None:
+    """Why a PDF the own-invoice reader could not split is not a sale, if it is a bill: read again as a supplier's bill
+    (a page that only repeats the title continues it, #851). Only the refusal's code comes from this read; nothing from
+    it is staged, and own sales keep the strict split."""
+    try:
+        bill = read_sandboxed(content, limits, hsn, max_memory_bytes=memory, supplier_bill=True)
+    except PdfRefused:
+        return None
+    return not_a_sale(bill.invoices, own_gstin) if bill.invoices and not bill.unreadable_pages else None
+
+
+def not_a_sale(invoices, own_gstin: str | None) -> str | None:
+    """Why a PDF of invoices is not the seller's own sales (#853), or None. A bill made out to the business by someone
+    else (a purchase, or a marketplace's fee invoice) is `bill_to_you`; an invoice the marketplace made for an order the
+    seller sold through it is `marketplace_order_invoice`, already in that marketplace's report, so reading it here would
+    count the sale twice. Anything else goes on to the usual checks."""
+    own = (own_gstin or "").strip().upper()
+    for inv in invoices:
+        seller, buyer = (inv.seller_gstin or "").upper(), (inv.buyer_gstin or "").upper()
+        printed = [g.upper() for g in (inv.gstins or "").split(",") if g]
+        billed = {g.upper() for g in (inv.buyer_gstins or "").split(",") if g}
+        if own and seller != own and (buyer == own or own in billed or (printed and printed[0] != own and own in printed)):
+            return "bill_to_you"  # made out to the business, or the business's GSTIN printed after another's letterhead
+    if any(inv.kind_hint == "marketplace_order" for inv in invoices):
+        return "marketplace_order_invoice"
+    return None
 
 
 def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader], tables: list,

@@ -268,7 +268,7 @@ describe("Home", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     await waitFor(() => expect(within(nav).getAllByRole("link", { current: "page" })).toHaveLength(1));
     expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("Your GST filing");
-    expect(within(nav).getByRole("link", { name: "GSTR-1" })).toHaveAttribute("href", "/b/b-1/filing");
+    expect(within(nav).getByRole("link", { name: "GSTR-1" })).toHaveAttribute("href", "/b/b-1/filing?open=gstr1"); // opens the return (#863)
   });
 
   it("shows the attention list, linking only to this business's own screens", async () => {
@@ -568,6 +568,14 @@ describe("currentReturn (#669, #672)", () => {
     // Two overdue: the oldest first.
     const old = [r("October 2026", "2026-11-11", "open", "2026-10-02"), r("November 2026", "2026-12-11", "open", "2026-10-02")];
     expect(currentReturn(old, "GSTR1", "2026-12-12")?.period_label).toBe("October 2026");
+  });
+
+  it("leads with a month already past due at sign-up once the seller has put sales into it (#859)", () => {
+    const signedUp = [r("November 2026", "2026-12-11", "open", "2026-12-28"), r("December 2026", "2027-01-11", "open", "2026-12-28")];
+    expect(currentReturn(signedUp, "GSTR1", "2026-12-28")?.period_label).toBe("December 2026");
+    const withSales = [{ ...signedUp[0], has_work: true }, signedUp[1]];
+    expect(currentReturn(withSales, "GSTR1", "2026-12-28")?.period_label).toBe("November 2026");
+    expect(overdueReturn(withSales, "GSTR1", "2026-12-28")?.period_label).toBe("November 2026");
   });
 
   it("skips filed returns, rows without dates, and falls back to the earliest open one", () => {

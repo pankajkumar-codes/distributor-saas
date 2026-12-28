@@ -14,7 +14,7 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
 import { isoDate } from "../purchases/ReviewPage";
-import { PRACTICE_READER, checkInvoice, useAiDraft, useConfirmAiDraft, useSetAsideAiDraft, type AiDraft, type CheckOut, type Confirmed, type InvoiceIn } from "./useOwnAi";
+import { PRACTICE_READER, TEXT_READER, checkInvoice, useAiDraft, useConfirmAiDraft, useSetAsideAiDraft, type AiDraft, type CheckOut, type Confirmed, type InvoiceIn } from "./useOwnAi";
 import { TEXT_MAX } from "../../kit/limits";
 
 const DOC_TYPES = ["Invoice", "Credit note", "Debit note"] as const;
@@ -125,7 +125,9 @@ export function OwnAiReviewPage() {
           sub={
             d?.reader === "none"
               ? "AI didn't read this one, so please type it in from the paper. Nothing goes into your return until you confirm."
-              : "Compare every field with the paper. Fields in amber were hard to read. Nothing goes into your return until you confirm."
+              : d?.reader === TEXT_READER
+                ? "Fields in amber are blank or unclear in the PDF. Nothing goes into your return until you confirm."
+                : "Compare every field with the paper. Fields in amber were hard to read. Nothing goes into your return until you confirm."
           }
         />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
@@ -134,7 +136,9 @@ export function OwnAiReviewPage() {
           <Banner>
             {d.reader === PRACTICE_READER
               ? "Practice reading (demo only): these values are made up and do not come from your file. In the live app, AI reads your invoice here."
-              : "Read by AI from your file. AI can misread, so check every field against the paper before you confirm."}
+              : d.reader === TEXT_READER
+                ? "Filled in from the text of your PDF. Type in anything left blank (in amber), such as a quantity the PDF doesn't print, and check the rest before you confirm."
+                : "Read by AI from your file. AI can misread, so check every field against the paper before you confirm."}
           </Banner>
         )}
         {d && d.seller_gstin && business.gstin && d.seller_gstin.toUpperCase() !== business.gstin && (

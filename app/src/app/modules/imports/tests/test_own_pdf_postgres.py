@@ -166,3 +166,21 @@ def test_a_pdf_that_runs_out_of_time_or_memory_is_called_too_complex(shop, monke
     out = settle(shop, "heavy.pdf", pdf([page("INV-1")]))
     assert (out["status"], out["reject_reason"]) == ("rejected", "pdf_too_complex")
     assert "too complex" in out["reject_message"]
+
+
+def test_a_bill_to_the_business_and_a_marketplace_order_invoice_are_said_for_what_they_are(shop):  # noqa: F811  # #853
+    pg, _, _ = shop
+    fee = invoice_page("FEE-1", seller=xl.OTHER, buyer=GSTIN)  # a marketplace's fee invoice made out to the business
+    out = settle(shop, "fee.pdf", pdf([fee]))
+    assert out["reject_reason"] == "bill_to_you" and "Purchases" in out["reject_message"]
+    # A fee bill whose page 2 only repeats the title: the own-invoice split refuses it, the message still names it.
+    terms = [(40, 760, "TAX INVOICE"), (40, 700, "Terms and conditions apply."), (40, 680, "Authorised signatory")]
+    out = settle(shop, "fee-2.pdf", pdf([invoice_page("FEE-2", seller=xl.OTHER, buyer=GSTIN), terms]))
+    assert out["reject_reason"] == "bill_to_you"
+    out = settle(shop, "own-2.pdf", pdf([invoice_page("INV-9"), terms]))  # own sales keep the strict split
+    assert out["reject_reason"] == "pdf_ambiguous"
+    order = page("ORD-1", header_extra=[(330, 600, "Order Number: 1234-5678"), (40, 380, "Sold by: Demo Seller")])
+    out = settle(shop, "order.pdf", pdf([order]))
+    assert out["reject_reason"] == "marketplace_order_invoice" and "twice" in out["reject_message"]
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0  # never read as a sale
+    assert settle(shop, "own.pdf", pdf([page("INV-9", header_extra=[(270, 600, "ORDER DETAILS")])]))["status"] == "parsed"
