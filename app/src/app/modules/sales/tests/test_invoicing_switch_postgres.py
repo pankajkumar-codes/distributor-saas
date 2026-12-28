@@ -131,3 +131,20 @@ def test_home_asks_for_a_product_and_a_customer_only_while_invoicing_is_on(shop)
     assert {"first_product", "first_customer"} <= set(checklist(pg, biz))
     assert turn(pg, biz, False).status_code == 200
     assert checklist(pg, biz) == ["business_profile", "filing_frequency", "marketplaces", "invite_ca_or_teammate"]
+
+
+def test_a_business_that_is_not_a_regular_taxpayer_makes_no_invoice(shop):  # noqa: F811  (#869)
+    pg, biz, _ = shop
+    d = ready_draft(pg, biz)
+    url, who = f"/api/v1/b/{biz}/profile", as_user("alice")
+    seen = pg.client.get(url, headers=who).json()
+    assert seen["taxpayer_type"] is None  # signed up before the question: works as before
+    r = pg.client.patch(url, json={"taxpayer_type": "composition"}, headers={**who, "If-Match": str(seen["version"])})
+    assert r.status_code == 200, r.text
+    before = made(pg, biz)
+    for attempt in (fin(pg, biz, d), create(pg, biz, draft_body(d["lines"][0]["product_id"]))):
+        assert attempt.status_code == 409 and attempt.json()["error"]["code"] == "taxpayer_type_not_supported", attempt.text
+    assert made(pg, biz) == before
+    again = pg.client.get(url, headers=who).json()
+    pg.client.patch(url, json={"taxpayer_type": "regular"}, headers={**who, "If-Match": str(again["version"])})
+    assert fin(pg, biz, d, version=d["version"]).status_code == 200

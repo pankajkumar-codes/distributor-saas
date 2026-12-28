@@ -63,20 +63,14 @@ describe("held rows screen", () => {
     expect(screen.queryByText(/chartered accountant/i)).not.toBeInTheDocument();
   });
 
-  it("asks where the goods went for a Bill To / Ship To row, chooses nothing for the seller, and sends the state chosen (#858)", async () => {
+  it("asks where the goods went for a Bill To / Ship To row, suggests Ship To, and sends the state chosen (#858, D-201)", async () => {
     open("owner", [row(1)]);
     server.reply(resolve("row-1"), decided(1, "pick_state", "27", "Sent on the buyer's instruction"));
     await screen.findByText("Row 1 of b2b-oct.csv");
     fireEvent.click(screen.getByRole("button", { name: "Pick the state" }));
     const form = await screen.findByRole("form", { name: "Pick the state" });
     const question = within(form).getByRole("group", { name: /Did the goods go to the buyer's own address/ });
-    expect(within(question).getByRole("radio", { name: "To the buyer's own address (Ship To): West Bengal" })).not.toBeChecked();
-    expect(within(form).getByLabelText("Place of supply")).toHaveValue("");
-    fireEvent.change(within(form).getByLabelText("Note (why)"), { target: { value: "Sent on the buyer's instruction" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Use this state" }));
-    expect(await within(form).findByText("Choose a state.")).toBeInTheDocument();
-    expect(sent(resolve("row-1"))).toHaveLength(0);
-    fireEvent.click(within(question).getByRole("radio", { name: "To the buyer's own address (Ship To): West Bengal" }));
+    expect(within(question).getByRole("radio", { name: "To the buyer's own address (Ship To): West Bengal" })).toBeChecked();
     expect(within(form).getByLabelText("Place of supply")).toHaveValue("19");
     fireEvent.click(within(question).getByRole("radio", { name: "To someone else on the buyer's instruction (Bill To): Maharashtra" }));
     expect(within(form).getByLabelText("Place of supply")).toHaveValue("27");

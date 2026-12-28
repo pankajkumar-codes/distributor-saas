@@ -22,6 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import entitlement, periods, worksheet, worksheet_pdf
 from .build import build_return
 from .gstr1 import Amounts
@@ -31,7 +32,7 @@ from .gstr3b.entries import net_itc
 from .gstr3b.labels import OFFSET_NOTE, PORTAL_NOTE, WORKSHEET_LABEL
 
 router = APIRouter(prefix="/b/{business_id}", tags=["filing"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -60,6 +61,8 @@ class OutwardOut(BaseModel):
     built_at: str
     taxable: AmountsOut  # Table 3.1(a)
     taxable_refs: list[str]
+    nil_exempt: str = "0"  # Table 3.1(c) taxable value: GSTR-1 Table 8 nil-rated supplies (#860); 0 on builds before it
+    nil_refs: list[str] = []
     inter_state: list[InterStateOut]  # Table 3.2, unregistered buyers
     inter_state_taxable: str
     inter_state_igst: str
@@ -110,7 +113,8 @@ def _outward_out(v: worksheet.Version) -> OutwardOut:
     o = v.outward
     return OutwardOut(
         version=v.version, built_at=v.built_at.isoformat(), taxable=AmountsOut(**o["taxable"]),
-        taxable_refs=o["taxable_refs"], inter_state=[InterStateOut(**r) for r in o["inter_state"]],
+        taxable_refs=o["taxable_refs"], nil_exempt=o.get("nil_exempt", "0"), nil_refs=o.get("nil_refs", []),
+        inter_state=[InterStateOut(**r) for r in o["inter_state"]],
         inter_state_taxable=o["inter_state_taxable"], inter_state_igst=o["inter_state_igst"],
         zero_rate_rows=o["zero_rate_rows"], flags=[FlagOut(code=c, text=FLAG_TEXT[c]) for c in o["flags"]],
     )  # fmt: skip

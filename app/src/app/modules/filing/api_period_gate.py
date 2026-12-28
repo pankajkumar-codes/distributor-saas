@@ -15,10 +15,11 @@ from platform_common.clock import Clock, get_clock
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW
 
+from .taxpayer import REGULAR
 from . import period_gate
 
 router = APIRouter(prefix="/b/{business_id}", tags=["filing"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 Item = Literal["purchases_uploaded", "invoices_in_portal"]
 
 

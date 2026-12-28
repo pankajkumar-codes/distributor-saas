@@ -77,6 +77,30 @@ describe("A return (read-only)", () => {
     expect(screen.queryByRole("link", { name: /download/i })).toBeNull(); // nothing to download until a file is made
   });
 
+  it("shows a check with warnings and information items as two groups, the warnings with their own Accept (#885)", async () => {
+    server.reply(
+      DETAIL,
+      detail({
+        findings: [finding("A-01", "warn", 2), finding("A-01", "warn", 3), finding("A-01", "info", 4)],
+        finding_groups: [{ code: "A-01", level: "warn", count: 2, accepted: 0, needs_ca_check: false }, { code: "A-01", level: "info", count: 1, accepted: 0, needs_ca_check: false }],
+      }),
+    );
+    open();
+    await screen.findByText(/Draft: not filed/);
+    const groups = screen.getAllByText("Tax does not equal taxable value times rate").map((e) => e.closest("details")!);
+    expect(groups).toHaveLength(2);
+    const [warn, info] = groups;
+    expect(within(warn).getByText("Please check")).toBeInTheDocument();
+    expect(within(warn).getByText("2 items")).toBeInTheDocument();
+    expect(within(warn).getByText(/A-01 message 2/)).toBeInTheDocument();
+    expect(within(warn).queryByText(/A-01 message 4/)).toBeNull();
+    expect(within(warn).getByRole("button", { name: "Accept as shown" })).toBeInTheDocument();
+    expect(within(info).getByText("1 item")).toBeInTheDocument();
+    expect(within(info).getByText(/A-01 message 4/)).toBeInTheDocument();
+    expect(within(info).queryByRole("button", { name: "Accept as shown" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveTextContent("2 to fix");
+  });
+
   it("shows a nil amount as a dash, never ₹0.00, and the totals match when the HSN summary agrees", async () => {
     server.reply(DETAIL, detail());
     open();
@@ -102,6 +126,20 @@ describe("A return (read-only)", () => {
     expect(within(section).getByText("1–1 of 1 rows")).toBeInTheDocument();
     fireEvent.click(within(section).getByRole("button", { name: "All sections" }));
     expect(await screen.findByRole("region", { name: "What is in the return" })).toBeInTheDocument();
+  });
+
+  it("lists nil-rated sales (Table 8) and sales through e-commerce operators (Table 14), with their rows in plain words", async () => {
+    const NIL = DETAIL + "/sections/nil";
+    server.reply(DETAIL, detail({ sections: [{ name: "nil", rows_count: 1, totals: heads("500.00") }, { name: "eco", rows_count: 1, totals: heads("1000.00") }] }));
+    server.reply(NIL, { status: 200, body: { section: "nil", has_more: false, next_cursor: null, fingerprint: "fp-1", rows: [{ supply_type: "INTRAB2C", ...heads("500.00"), source_refs: ["a.xlsx row 9"] }] } });
+    open("owner", "contents");
+    await screen.findByText(/Draft: not filed/);
+    expect(screen.getByText("Sales through e-commerce operators")).toBeInTheDocument();
+    expect(screen.getByText("Table 14")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See the rows of Nil-rated sales (0%) (NIL)" }));
+    const section = await screen.findByRole("region", { name: /Nil-rated sales/ });
+    expect(await within(section).findByText("Intra-state, to unregistered buyers")).toBeInTheDocument();
+    expect(within(section).getByText("₹500.00")).toBeInTheDocument();
   });
 
   it("stops and asks for a reload when a page comes from a different build", async () => {
