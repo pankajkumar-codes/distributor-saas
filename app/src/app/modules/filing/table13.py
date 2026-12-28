@@ -147,18 +147,31 @@ def _key(ln) -> tuple[str, str]:
     return ln.doc_kind, ln.doc_number.strip()
 
 
-def number_of(ln, numbers: Numbers) -> str | None:
-    """The document number of a numbered marketplace line: the one number its list gives, else None."""
+NOTE_KINDS = ("credit_note", "credit_discount")  # a sub-order may carry several notes, each one issued (#924)
+
+
+def numbers_of(ln, numbers: Numbers) -> tuple[str, ...]:
+    """The document numbers of a numbered marketplace line. An invoice takes the one number its list gives; with none or
+    two, none (never guessed). A return or a price cut takes every credit-note number its list gives for the sub-order:
+    Meesho can issue two notes for one returned order, and Table 13 counts documents issued, not values (#924)."""
     kind, sub = _key(ln)
-    got = numbers.get((ln.marketplace, kind, sub), frozenset())
-    return next(iter(got)) if len(got) == 1 else None
+    got = sorted(numbers.get((ln.marketplace, kind, sub), frozenset()))
+    if len(got) == 1 or (got and kind in NOTE_KINDS):
+        return tuple(got)
+    return ()
+
+
+def number_of(ln, numbers: Numbers) -> str | None:
+    """The one document number of a numbered marketplace line, else None."""
+    got = numbers_of(ln, numbers)
+    return got[0] if len(got) == 1 else None
 
 
 def fingerprint(build: ReturnBuild, numbers: Numbers) -> str:
     """What a confirmation stands for: the return as it is now, and the marketplace numbers its lines have. A list
     uploaded after a confirmation changes the suggested rows, so the confirmation must be made again. A return with no
     numbered marketplace line keeps the build's own fingerprint, so earlier confirmations still stand."""
-    used = sorted({(*_key(ln), number_of(ln, numbers) or "") for ln in build.lines if _numbered(ln)})
+    used = sorted({(*_key(ln), ",".join(numbers_of(ln, numbers))) for ln in build.lines if _numbered(ln)})
     if not any(n for _, _, n in used):
         return build.fingerprint
     h = hashlib.sha256(build.fingerprint.encode())
@@ -181,7 +194,8 @@ def checks(build: ReturnBuild, numbers: Numbers, listed: tuple[Listed, ...]) -> 
                        f" {name} rows fill in here. Until then you can add them with Add a series.")
             continue
         none = sorted(sub for kind, sub in mine if not numbers.get((market, kind, sub)))
-        two = sorted(sub for kind, sub in mine if len(numbers.get((market, kind, sub), ())) > 1)
+        two = sorted(sub for kind, sub in mine if kind not in NOTE_KINDS and len(numbers.get((market, kind, sub), ())) > 1)
+        notes = sorted((sub, kind) for kind, sub in mine if kind in NOTE_KINDS and len(numbers.get((market, kind, sub), ())) > 1)
         if none:
             some = ", ".join(none[:3]) + (" and more" if len(none) > 3 else "")
             out.append(f"{len(none)} {name} {'sale or return has' if len(none) == 1 else 'sales or returns have'} no"
@@ -193,6 +207,11 @@ def checks(build: ReturnBuild, numbers: Numbers, listed: tuple[Listed, ...]) -> 
             both = ", ".join(sorted(numbers[(market, kind, sub)]))
             out.append(f"{name}'s files give sub-order {sub} more than one number ({both}). It is left out of the rows"
                        f" below: check the right one on {name}'s Supplier Panel and add it with Add a series.")
+        for sub, kind in notes:
+            both = ", ".join(sorted(numbers[(market, kind, sub)]))
+            out.append(f"{name} issued more than one credit note for sub-order {sub} ({both}). Each is a document issued,"
+                       " so all are counted below; the return's value counts once. If one of them was cancelled, enter"
+                       " it as cancelled in its row.")
         start, end = build.instance.period_start, build.instance.period_end
         extra = sorted({x.doc_number for x in listed if x.marketplace == market and x.doc_kind == "invoice"
                         and x.order_date is not None and start <= x.order_date <= end
@@ -234,7 +253,8 @@ def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]
     Lines of one document count once. `cancelled` (own live documents cancelled in the app, #456) count in the
     series' total and in its cancelled count. Amazon's and Flipkart's invoice and credit-note numbers are suggested as
     marketplace rows, counted (D-207). Meesho's lines carry sub-order numbers; each takes the one number Meesho's list
-    gives for it (`numbers`, #903), and a line with none, or with two, is left out (`checks` names it)."""
+    gives for it (`numbers`, #903); a sale with none, or with two, is left out (`checks` names it), and a return takes
+    every credit note the list gives (#924)."""
     numbers = numbers or {}
     found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
@@ -243,7 +263,11 @@ def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]
         number = ln.doc_number.strip()
         market = ln.source_kind == "marketplace_row"
         if market and _numbered(ln):
-            number = number_of(ln, numbers) or ""
+            prefix_kind = (nature, "marketplace")
+            for number in numbers_of(ln, numbers):
+                prefix, digits = split_number(number)
+                found.setdefault((*prefix_kind, prefix, len(digits)), {})[number] = False
+            continue
         elif market and getattr(ln, "marketplace", None) not in SERIES_MARKETPLACES:
             continue
         if nature is None or not number:
@@ -320,7 +344,7 @@ def _numbers(n: int) -> str:
 _KIND_WORDS = {1: ("invoice", "invoices"), 4: ("debit note", "debit notes"), 5: ("credit note", "credit notes")}
 
 
-def warnings(rows: list[DocRow], lines=(), cancelled=()) -> list[str]:
+def warnings(rows: list[DocRow], lines=(), cancelled=(), numbers: Numbers | None = None) -> list[str]:
     """What looks wrong but may be right, so it never blocks (#904). Rows that `validate` accepts only.
     - A gap between two counted rows of one series and kind: a number used for a non-GST bill, or never used, is a real
       gap (the November 0018), so it is only pointed out.
@@ -353,7 +377,8 @@ def warnings(rows: list[DocRow], lines=(), cancelled=()) -> list[str]:
     for d in (*lines, *cancelled):
         nature = DOC_KIND_NATURE.get(d.doc_kind)
         if nature is not None and d.doc_number.strip():
-            held.setdefault(nature, set()).add(d.doc_number.strip())
+            listed = numbers_of(d, numbers) if numbers and _numbered(d) else ()
+            held.setdefault(nature, set()).update(listed or {d.doc_number.strip()})  # #924: each listed note is one
     for nature, (one, many) in _KIND_WORDS.items():
         have = len(held.get(nature, ()))
         counted = sum(r.total for r in rows if r.counted and r.nature == nature)
