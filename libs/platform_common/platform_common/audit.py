@@ -150,7 +150,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.purchase_ai_read_skipped": frozenset({"file_id", "reader", "outcome"}),  # #595: a fixed code, no value
     "imports.purchase_confirmed": frozenset({"review_id", "draft_id", "lines", "purpose", "reverse_charge"}),
     "imports.purchase_discarded": frozenset({"review_id", "draft_id"}),
-    "imports.purchase_note_added": frozenset({"note_id", "review_id", "kind"}),  # #551: never the number or amounts
+    "imports.purchase_note_added": frozenset({"note_id", "review_id", "kind", "draft_id"}),  # #551, #890: never the number or amounts
     # Own sales invoices read by AI (#732): ids, counts, fixed codes and field names; never a number, GSTIN or value.
     "imports.own_ai_file_received": frozenset({"file_id"}),
     "imports.own_ai_file_rejected": frozenset({"file_id", "reason"}),

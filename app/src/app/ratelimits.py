@@ -137,6 +137,8 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/own-ai-drafts/{{draft_id}}/confirm"): "write",
     ("POST", f"{P}/own-ai-drafts/{{draft_id}}/set-aside"): "write",
     ("POST", f"{P}/purchase-invoices/{{review_id}}/notes"): "write",
+    ("POST", f"{P}/purchase-notes"): "write",  # #890: a supplier note without a bill in Kartaa
+    ("POST", f"{P}/purchase-drafts/{{draft_id}}/note"): "write",
     ("POST", f"{P}/annual-returns/{{fy}}/turnover"): "write",  # GSTR-9 year records (#706)
     ("POST", f"{P}/annual-returns/{{fy}}/filed"): "write",
     ("POST", f"{P}/annual-returns/{{fy}}/not-required"): "write",

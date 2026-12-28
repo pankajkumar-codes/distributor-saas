@@ -94,6 +94,9 @@ export function PurchasesPage() {
               Match with GSTR-2B
             </Link>
           )}
+          <Link className="btn btn-secondary" to={`/b/${businessId}/purchase-notes`}>
+            Supplier notes
+          </Link>
           {canViewReturns(business) && (
             <Link className="btn btn-secondary" to={`/b/${businessId}/period-files`}>
               Monthly and quarterly files

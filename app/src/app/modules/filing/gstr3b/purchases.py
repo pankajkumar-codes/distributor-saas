@@ -73,7 +73,8 @@ class Group:
     def add(self, doc: dict) -> None:
         if doc.get("kind"):
             self.notes += 1
-            ref = f"{doc['note_number']} (on {doc['doc_number']})"
+            # A note without a bill in Kartaa names its supplier instead, or its original invoice if it prints one (#890).
+            ref = f"{doc['note_number']} (on {doc['doc_number'] or doc['supplier_gstin']})"
         else:
             self.bills += 1
             ref = doc["doc_number"]
