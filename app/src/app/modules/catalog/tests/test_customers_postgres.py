@@ -420,3 +420,20 @@ def test_one_answer_names_every_bad_field(shop):
     assert fields == ["name", "billing.pin", "billing.state_code", "credit_days"], fields
     bad_gstin = post(pg, url(biz), customer(gstin="27AAPFU0939F1Z", billing={}))
     assert bad_gstin.json()["error"]["field"] == "gstin" and "errors" not in bad_gstin.json()["error"]  # no state asked too
+
+
+# --- SEZ and deemed-export buyers (#868) -----------------------------------------------
+
+
+def test_a_buyer_can_be_marked_sez_or_deemed_export_and_needs_a_gstin(shop):
+    pg, biz = shop
+    c = make(pg, biz)
+    assert c["buyer_kind"] == "regular"
+    sez = make(pg, biz, name="Zone Unit", gstin=KA, buyer_kind="sez")
+    assert sez["buyer_kind"] == "sez"
+    r = patch(pg, biz, c, {"buyer_kind": "deemed_export"})
+    assert r.status_code == 200 and r.json()["buyer_kind"] == "deemed_export", r.text
+    r = post(pg, url(biz), customer(name="No GSTIN", gstin=None, billing={"line1": "1 Road", "state_code": "27"},
+                                    buyer_kind="sez"))
+    assert err(r) == (422, "buyer_kind_needs_gstin") and r.json()["error"]["field"] == "gstin"
+    assert post(pg, url(biz), customer(name="Odd", buyer_kind="export")).status_code == 422

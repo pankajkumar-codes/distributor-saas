@@ -16,10 +16,11 @@ from platform_common.paging import PageParams, page_params
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import period_files
 
 router = APIRouter(prefix="/b/{business_id}", tags=["filing"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 
 
 class PeriodFilesIn(BaseModel):

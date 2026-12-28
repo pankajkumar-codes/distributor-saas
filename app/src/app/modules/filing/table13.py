@@ -155,7 +155,8 @@ def validate(rows: list[DocRow]) -> None:
                 raise RowInvalid(f"{where}: the to number is before the from number.")
             if r.total > hi - lo + 1:
                 raise RowInvalid(f"{where}: the total is more than the numbers between from and to.")
-        ranges.setdefault((p1, len(d1)), []).append((lo, hi, n - 1))
+        if r.counted:  # a row left out of the file overlaps nothing: the person replaces it with rows of their own (#886)
+            ranges.setdefault((p1, len(d1)), []).append((lo, hi, n - 1))
     for spans in ranges.values():
         spans.sort()
         for (_, hi_a, ia), (lo_b, _, ib) in zip(spans, spans[1:], strict=False):

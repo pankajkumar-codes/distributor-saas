@@ -724,3 +724,12 @@ def test_a_six_percent_line_warns_only_when_the_rule_says_so():
     assert [w.code for w in run(six, registered(MH), rules=on).warnings] == ["rate_six_check"]
     assert run(six, registered(MH)).warnings == ()
     assert [w.code for w in run([line("1", "100.00", "12", hsn="69041000")], registered(MH), rules=on).warnings] == []
+
+
+@pytest.mark.parametrize("kind, words", [("sez", "SEZ unit or developer"), ("deemed_export", "deemed exports")])
+def test_an_sez_or_deemed_export_buyer_stops_the_invoice(kind, words):  # #868
+    lines = [line(1, 100, 18)]
+    (block,) = run(lines, registered(MH, kind=kind)).blocks
+    assert (block.code, block.field) == ("buyer_kind_not_supported", "customer")
+    assert words in block.fix and "outside Kartaa" in block.fix
+    assert run(lines, registered(MH, kind="regular")).blocks == ()

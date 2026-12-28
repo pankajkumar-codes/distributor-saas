@@ -13,6 +13,7 @@ import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate, todayIst } from "../../format/dates";
 import { addAmounts, formatRupees } from "../../format/money";
 import { Banner } from "../../kit/Banner";
+import { TaxpayerNotice } from "../../kit/TaxpayerNotice";
 import { Button } from "../../kit/Button";
 import { noPlaces, useChannels } from "../uploads/useChannels";
 import { useInvoicingOff } from "../../kit/Invoicing";
@@ -506,6 +507,7 @@ function BusinessHome() {
         <h1>
           {greeting(data?.greeting_name)}. <span className="muted">Here is where your business stands today.</span>
         </h1>
+        <TaxpayerNotice businessId={business.business_id} />
         {warnings.length > 0 && (
           <Banner>
             <p>Your business is saved. Please check:</p>

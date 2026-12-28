@@ -259,3 +259,20 @@ def test_an_empty_return_has_no_ca_rules_box_and_no_c16(pg):
     d = detail(pg, b, inst).json()
     assert not [f for f in d["findings"] if f["code"] == "C-16"]
     assert d["ca_flags"] == []
+
+
+def test_a_check_with_warnings_and_information_shows_a_group_per_level_and_its_warnings_can_be_accepted(ret, monkeypatch):
+    """#885: A-01 held two warnings and 35 information items; the group took the last item's level, so the screen showed
+    information only with no Accept, while the gate waited on the two warnings, and accepting by code was refused."""
+    pg, b, inst = ret
+    stage(monkeypatch, finding("A-01", "warn", "a" * 64), finding("A-01", "warn", "b" * 64), finding("A-01", "info", "c" * 64))
+    d = detail(pg, b, inst).json()
+    groups = sorted((g["code"], g["level"], g["count"], g["accepted"]) for g in d["finding_groups"])
+    assert groups == [("A-01", "info", 1, 0), ("A-01", "warn", 2, 0)]
+    assert d["export"]["to_accept"] == 2
+    r = accept(pg, b, inst, {"check_code": "A-01", "note": "tax as printed on the invoice"})
+    assert r.status_code == 200 and r.json() == {"check_code": "A-01", "accepted": 2}
+    assert scalar(pg.owner, "select count(*) from filing.check_acceptances where check_code = 'A-01'") == 2
+    d = detail(pg, b, inst).json()
+    assert d["export"]["to_accept"] == 0
+    assert next(g for g in d["finding_groups"] if g["level"] == "warn")["accepted"] == 2

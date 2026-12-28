@@ -72,9 +72,9 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
                       {problems[i] && <p className="error" role="alert">{problems[i]}</p>}
                     </td>
                     <td data-label="From">
-                      {r.manual ? <input aria-label={`From, ${name}`} value={r.from_no} maxLength={16} onChange={(e) => edit(r.key, { from_no: e.target.value })} /> : r.from_no}
+                      {r.manual ? <input className="t13-no" aria-label={`From, ${name}`} value={r.from_no} maxLength={16} onChange={(e) => edit(r.key, { from_no: e.target.value })} /> : r.from_no}
                     </td>
-                    <td data-label="To">{r.manual ? <input aria-label={`To, ${name}`} value={r.to_no} maxLength={16} onChange={(e) => edit(r.key, { to_no: e.target.value })} /> : r.to_no}</td>
+                    <td data-label="To">{r.manual ? <input className="t13-no" aria-label={`To, ${name}`} value={r.to_no} maxLength={16} onChange={(e) => edit(r.key, { to_no: e.target.value })} /> : r.to_no}</td>
                     <td data-label="Total issued">
                       <input maxLength={TEXT_MAX.amount} aria-label={`Total issued, ${name}`} inputMode="numeric" value={r.total} onChange={(e) => edit(r.key, { total: e.target.value })} />
                     </td>
@@ -125,7 +125,7 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
         </MembersOnly>
       )}
       </div>
-      {confirm.isError && <Banner tone="error">{errorText(confirm.error)}</Banner>}
+      {confirm.isError && <Banner tone="error">{confirm.error.code === "table13_row_invalid" ? confirm.error.message : errorText(confirm.error)}</Banner>}
     </div>
   );
 }
