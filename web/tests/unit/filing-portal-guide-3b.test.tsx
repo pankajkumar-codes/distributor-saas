@@ -51,6 +51,22 @@ describe("GSTR-3B portal guide", () => {
     expect(screen.getByRole("link", { name: "Back to the worksheet" })).toHaveAttribute("href", `/b/b-1/filing/${G3}/worksheet`);
   });
 
+  it("follows the current GSTN advisories: sales tax fixed through GSTR-1A, breakup saved, no Excel upload for 3.1 or 3.2 (#912)", async () => {
+    server.reply(LIST, list(row(G3, "GSTR3B")));
+    open(G3);
+    await screen.findByRole("heading", { name: "Enter GSTR-3B on the GST portal" });
+    const steps = within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(steps[2]).toMatch(/tax there can't be changed in GSTR-3B: if they differ, correct them through GSTR-1A for this month before you file GSTR-3B/);
+    const breakup = steps.findIndex((t) => /Tax Liability Breakup/.test(t));
+    expect(breakup).toBeGreaterThan(steps.findIndex((t) => /tax the portal shows for payment/.test(t)));
+    expect(breakup).toBeLessThan(steps.findIndex((t) => /submit the return there yourself/.test(t)));
+    expect(steps[breakup]).toMatch(/press Save/);
+    const body = document.body.textContent ?? "";
+    expect(body).not.toMatch(/stop and look at your GSTR-1/);
+    expect(body).not.toMatch(/for Tables 3\.1, 3\.1\.1 and 3\.2 only/);
+    expect(body).toMatch(/Excel utility can't change it/);
+  });
+
   it("never says a return is filed or ready to file, and shows no payable amount", async () => {
     server.reply(LIST, list(row(G3, "GSTR3B")));
     open(G3);
