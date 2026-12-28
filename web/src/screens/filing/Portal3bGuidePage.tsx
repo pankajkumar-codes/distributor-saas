@@ -18,9 +18,10 @@ import { NoAccess } from "../../kit/NoAccess";
 export const GUIDE_3B_STEPS = (periodLabel: string): string[] => [
   "Sign in to the GST portal with your own login. We never ask for it.",
   `Open the Returns Dashboard, choose "${periodLabel}", and open GSTR-3B.`,
-  "Check the outward supplies the portal already shows against Table 3.1(a) of your worksheet. If they differ, stop and look at your GSTR-1 first.",
+  "Check the outward supplies the portal already shows against Table 3.1(a) of your worksheet. If they differ, you cannot change them in GSTR-3B: correct them through GSTR-1A for this month before you file GSTR-3B (GSTN advisories of 7 June 2025 and 5 December 2025).",
   "Enter your input tax credit in Table 4 from the figures you typed on your worksheet.",
   "Look at the tax the portal shows for payment. The portal works out the cash amount; this worksheet does not.",
+  "On the payment page, open Tax Liability Breakup, As Applicable, check it and press Save. The portal won't let you file until it is saved (GSTN advisory of 16 March 2026).",
   "Pay any balance on the portal, then submit the return there yourself with your usual signature or OTP.",
 ];
 
@@ -82,8 +83,7 @@ export function Portal3bGuidePage() {
             ))}
           </ol>
           <p className="pad hint">
-            The step order and screen names have not yet been checked on the live portal, so the portal's own screens may differ slightly. The official GSTR-3B Excel utility can also make a file for the portal's offline upload, for Tables 3.1, 3.1.1 and 3.2 only; Kartaa does not make that file.{" "}
-            <span className="chip chip-warn">Not checked</span> We have not tried that utility.
+            The step order and screen names have not yet been checked on the live portal, so the portal's own screens may differ slightly. The portal fills the tax in Tables 3.1 and 3.2 from your GSTR-1 and won't let you change it, so an upload from the GSTR-3B Excel utility can't change those figures either; the portal keeps its own.
           </p>
         </Panel>
       </main>
