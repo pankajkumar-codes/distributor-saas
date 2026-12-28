@@ -15,6 +15,14 @@ MIXED_GSTINS = "MIXED"  # never a valid GSTIN, so a file naming several sellers 
 HEADER_ROWS = 10  # how far down a report's title lines the header row may sit
 
 
+def known_state(n: dict, context: dict | None) -> bool:
+    """Is the delivery state filled, and one Kartaa can read (when the state list was given)? An unread name holds its own
+    row, where the seller picks the state, instead of stopping the whole file at confirm (#918)."""
+    name = " ".join(str(n.get("ship_to_state") or "").split()).casefold()
+    states = (context or {}).get("states")
+    return bool(name) and (states is None or name in states)
+
+
 def bill_ship_differ(n: dict, state_codes: dict[str, str] | None) -> bool:
     """A B2B row whose Bill To state (the first two characters of the Bill To GSTIN) is not the Ship To state, so the
     place of supply is Ship To's only if the goods went to the buyer itself and Bill To's if to a third party the buyer

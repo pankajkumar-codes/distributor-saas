@@ -206,14 +206,16 @@ The whole sheet is read whatever size it declares (the declared-size bug).
 - **Rates** are kept as written (percent numbers like 18.0); a rate outside 0 to 100 holds the row `sanity`.
 - **Sales rows** are held for: an event type or sub type outside Sale/Return and Sale/Cancellation/Return/Return
   Cancellation (`unknown_txn_type`), blank HSN, quantity or delivery state, IGST with CGST/SGST on one row, and a
-  Cancellation carrying value (`sanity`). A zero-value one is `skipped_zero`. A Return Cancellation carrying value undoes an
+  Cancellation carrying value (`sanity`), unless it is a Return / Cancellation row with negative amounts, which is its own
+  credit note (#917). A zero-value one is `skipped_zero`. A Return Cancellation carrying value undoes an
   earlier Return, so with refdata `imports.flipkart_return_cancellation = net_against_return` (D-124, a judgement, provisional) it
   is read as the signed row the file states and nets against its Return in the return; `hold` brings back the `sanity` hold.
   The other checks (HSN, quantity, state, rate) still apply to it. Nothing marketplace is in a return before R1b, so this
   only decides what the preview shows.
 - **Dedupe keys:** sales `(seller GSTIN, order item id, event type, event sub type)`; cash-back `(seller GSTIN, note
   id, order item id)`, a blank item id allowed.
-- **Cash Back rows** are all held as `cashback_adjustment` (new hold reason; the CA check is on). Cash back funded by the bank or Flipkart is not the seller's discount and the report does not say who funded it, so with refdata `imports.cashback_treatment = hold_until_seller_confirms` (D-124) the row offers `accept` worded "I paid for this cash back" (`imports.action.accept.cashback_adjustment.*`), with the usual required note; `hold_always` offers set aside only. The statement is kept and audited (`imports.row_accepted`). It does not make the Flipkart cash-back profile confirmable: `treatment_confirmed` stays false and whether a seller-funded bank offer meets s.15(3)(b)(i) is for a human CA. Migration
+- **Cash Back rows from 29 Dec 2026 (D-213)** are used: a credit note adds to its sale, a debit note takes off, with quantity 0 and the HSN of the order's Sales Report row. A row with an unknown type or state, the wrong sign, a cess or a registered buyer is held.
+- **Cash Back rows before that** were all held as `cashback_adjustment` (new hold reason; the CA check is on). Cash back funded by the bank or Flipkart is not the seller's discount and the report does not say who funded it, so with refdata `imports.cashback_treatment = hold_until_seller_confirms` (D-124) the row offers `accept` worded "I paid for this cash back" (`imports.action.accept.cashback_adjustment.*`), with the usual required note; `hold_always` offers set aside only. The statement is kept and audited (`imports.row_accepted`). It does not make the Flipkart cash-back profile confirmable: `treatment_confirmed` stays false and whether a seller-funded bank offer meets s.15(3)(b)(i) is for a human CA. Migration
   `202611131400` widens the `hold_reason` check; no row changes.
 - **The same all-sellers rule as Amazon:** a sheet naming more than one seller GSTIN is refused whole.
 - **Personal columns** (customer name, address, pincodes) are not mapped, so never stored.
@@ -604,7 +606,8 @@ Meesho `price_adjustment`; both from 2026-11-28, `provisional`, pending a human 
 gate and is left out of the return. It is set aside when the file is confirmed: the decision is recorded in the row
 resolutions like the seller's own set-aside, with a note, and left out at full sale value. The seller's "I paid for this
 cash back" (`accept`) is unchanged and still brings a cash back row in (D-124 amended, not removed). Before
-2026-11-28 the old behaviour stands: such a row is an undecided row and blocks.
+2026-11-28 the old behaviour stands: such a row is an undecided row and blocks. From 2026-12-29 (D-213) such a row is taken in
+instead (`accepted`, with a note), so a file uploaded earlier and added later counts its cash back and price cuts.
 
 **Not done yet (later slices):** `treatment_confirmed` is still false for every platform profile, so confirm still
 says `treatment_unconfirmed` for them (these paths are exercised in tests by switching the gate on in code). The Flipkart

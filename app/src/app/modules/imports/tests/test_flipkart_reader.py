@@ -103,6 +103,8 @@ def test_a_return_cancellation_is_held_as_before_when_refdata_says_hold_or_no_co
 def test_netting_is_only_for_a_return_cancellation_and_the_other_checks_still_apply():
     plain = [fx.sale("2", sub="Cancellation", taxable="100.0", invoice="118.0")]  # before shipment: no supply
     assert _classified(plain, "net_against_return")["OI-2/Cancellation"] == (StagedRowStatus.held, "sanity")
+    invoiced = [fx.sale("2", event="Return", sub="Cancellation", taxable="-100.0", invoice="-118.0")]  # its own credit note
+    assert _classified(invoiced, None)["OI-2/Cancellation"] is None
     no_hsn = [fx.sale("3", event="Return", sub="Return Cancellation", hsn="")]
     assert _classified(no_hsn, "net_against_return")["OI-3/Return Cancellation"] == (StagedRowStatus.held, "blank_hsn")
     zero = [fx.sale("4", event="Return", sub="Return Cancellation", taxable="0.0", invoice="0.0")]
@@ -118,6 +120,17 @@ def test_every_cash_back_row_is_held_for_the_ca():
     rows = parse(sheet(fx.good(), "Cash Back Report"), CASH.profile()).rows
     assert len(rows) == 2 and all(r.status == RowStatus.valid for r in rows)
     assert {CASH.classify(r) for r in rows} == {(StagedRowStatus.held, "cashback_adjustment")}
+
+
+def test_cash_back_rows_that_read_cleanly_are_used_once_they_are_counted_and_the_rest_are_held():  # #906
+    back = {**fx.note("DN-1", doc="Debit Note", sub="Return"), "Invoice Amount": "-10.0", "Taxable Value": "-8.47",
+            "CGST Amount": "-0.76", "SGST (or UTGST) Amount": "-0.76"}
+    notes = [fx.note("CN-1"), back, fx.note("DN-2", doc="Debit Note"), fx.note("X-1", doc="Memo"), fx.note("CN-2", state=""),
+             fx.note("CN-3", date=""), fx.note("CN-4", buyer="27AAPFU0939F1ZV")]
+    rows = parse(sheet(fx.workbook([], notes), "Cash Back Report"), CASH.profile()).rows
+    held = StagedRowStatus.held
+    assert [CASH.classify(r, {"imports.cashback_treatment": "count_with_sale"}) for r in rows] == [
+        None, None, (held, "sanity"), (held, "unknown_txn_type"), (held, "unknown_state"), (held, "sanity"), (held, "sanity")]
 
 
 def test_personal_columns_are_not_stored():
