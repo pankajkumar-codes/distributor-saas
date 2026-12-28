@@ -8,7 +8,7 @@ dependencies = ["fastapi==0.168.4", "sqlalchemy==2.1.10", "pyyaml==6.0.5", "pyjw
 
 [project.optional-dependencies]
 # platform_common.aws (SQS, S3). The app pins the same version; only Lambda loads it.
-aws = ["boto3==1.45.6"]
+aws = ["boto3==1.45.8"]
 
 [build-system]
 requires = ["setuptools>=68"]
