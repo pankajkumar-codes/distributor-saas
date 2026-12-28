@@ -80,6 +80,12 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
                   <li key={b.code}>
                     {b.label}
                     {b.rows.length > 0 && ` (row${b.rows.length === 1 ? "" : "s"} ${b.rows.join(", ")}${b.count > b.rows.length ? ", …" : ""})`}
+                    {b.code === "before_first_quarter" && (
+                      <>
+                        {" "}
+                        <Link to={`/b/${businessId}/settings#filing`}>Start from an earlier quarter</Link>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

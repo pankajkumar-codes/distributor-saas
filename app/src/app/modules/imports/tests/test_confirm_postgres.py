@@ -362,3 +362,20 @@ def test_after_the_s37_3_last_date_a_missed_invoice_is_refused(shop):  # noqa: F
     _on((2027, 12, 1))  # FY 2026-27's last date is 30 Nov 2027
     out = confirm(shop, stage(shop, [line("INV-9")], name="missed.xlsx"))
     assert out.status_code == 409 and out.json()["error"]["code"] == "period_locked"
+
+
+def test_rows_from_before_the_first_quarter_are_named_until_that_quarter_is_added(shop):  # noqa: F811  (#923)
+    pg, biz, _ = shop
+
+    def start(day):
+        r = post(pg, f"/api/v1/b/{biz}/filing-profile/frequency", {"frequency": "quarterly", "effective_from": day},
+                 key=uuid.uuid4().hex)
+        assert r.status_code == 201, r.text
+    start("2026-10-01")
+    run_id = stage(shop, [line("INV-1", date="05-07-2026")])
+    c = get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()
+    assert not c["can_confirm"] and [b["code"] for b in c["blockers"]] == ["before_first_quarter"]
+    assert confirm(shop, run_id).json()["error"]["code"] == "confirm_blocked"
+    start("2026-07-01")
+    assert get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()["can_confirm"]
+    assert confirm(shop, run_id).status_code == 200

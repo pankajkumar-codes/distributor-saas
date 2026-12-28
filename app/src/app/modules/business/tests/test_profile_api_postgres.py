@@ -646,3 +646,31 @@ def test_support_list_copes_with_a_grant_that_has_no_name(biz):
     listed = pg.client.get("/api/v1/support/grants", headers=as_user("staff"))
     assert listed.status_code == 200, listed.text
     assert [g["business_name"] for g in listed.json()["grants"]] == ["A business"]
+
+
+def test_quarters_before_the_first_can_be_added_later_and_nothing_existing_changes(biz):  # D-216, #923
+    pg, bid = biz
+
+    def earlier():
+        return pg.client.get(f"/api/v1/b/{bid}/filing-profile", headers=as_user("alice")).json()["earlier_starts"]
+    assert earlier() == []  # nothing chosen yet: the first choice itself may start at the FY's start
+    assert choose(pg.client, bid, "quarterly", "2026-10-01").status_code == 201
+    assert earlier() == ["2026-04-01", "2026-07-01"]
+    too_early = choose(pg.client, bid, "monthly", "2026-01-01")
+    assert (too_early.status_code, too_early.json()["error"]["code"]) == (422, "effective_from_past")
+
+    r = choose(pg.client, bid, "monthly", "2026-07-01")
+    assert r.status_code == 201 and r.json()["warnings"] == []  # a past quarter is a record, not a change on the portal
+    assert earlier() == ["2026-04-01"]
+    assert frequency_on(pg, bid, GSTIN, date(2026, 9, 30)) == ("monthly", date(2026, 7, 1))
+    assert frequency_on(pg, bid, GSTIN, TODAY) == ("quarterly", date(2026, 10, 1))
+    again = choose(pg.client, bid, "quarterly", "2026-07-01")
+    assert (again.status_code, again.json()["error"]["code"]) == (422, "effective_from_past")  # that quarter is set now
+
+
+@pytest.mark.parametrize("today, start", [(date(2027, 4, 5), date(2027, 1, 1)), (date(2027, 7, 1), date(2027, 4, 1)),
+                                          (date(2026, 12, 28), date(2026, 4, 1))])
+def test_the_earliest_start_is_this_financial_year_or_last_quarter(today, start):
+    from app.modules.business.frequency import _earliest_start
+
+    assert _earliest_start(today) == start

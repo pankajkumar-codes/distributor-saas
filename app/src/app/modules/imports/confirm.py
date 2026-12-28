@@ -26,7 +26,7 @@ from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import text
 
-from app.modules.business.interface import fy_of, hsn_band_missing, hsn_min_digits
+from app.modules.business.interface import first_filing_quarter, fy_of, hsn_band_missing, hsn_min_digits
 from app.modules.filing.interface import (
     assert_period_open,
     gstr1_period_month,
@@ -281,6 +281,13 @@ def _amazon_notes(reader, included: list[_Row], period: tuple[str, ...]) -> list
     return out
 
 
+def _before_first_quarter(uow: UnitOfWork, docs) -> list[int]:
+    """The rows dated in a quarter before the one this business started with (#923): no return exists to take them until
+    the seller adds that quarter. A business with no frequency at all is told so at confirm."""
+    first = {g: first_filing_quarter(uow.tx, g) for g in {d.gstin for d in docs}}
+    return sorted({ln.row_number for d in docs if (q := first[d.gstin]) is not None and d.date < q for ln in d.lines})
+
+
 def _late_invoices(uow: UnitOfWork, docs, today: date) -> int:
     """How many new invoices are dated in a period whose GSTR-1 (or IFF) is no longer open (#874). Read only: the
     return each one goes to is decided at confirm by target_return_instance."""
@@ -510,6 +517,8 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
         differs = sorted({*differs, *_already_on_document(uow, docs, existing, changed_ids)})
         if differs:
             block("document_differs_from_confirmed", differs)
+        if early := _before_first_quarter(uow, docs):
+            block("before_first_quarter", early)
         late = _late_invoices(uow, [d for d in docs if existing.get(_identity(d)) is None], today)
 
     notes: list[Note] = []

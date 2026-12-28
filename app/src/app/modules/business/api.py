@@ -122,6 +122,7 @@ class FilingProfileOut(BaseModel):
     history: list[freq.FrequencyRowOut]
     window: WindowOut
     warnings: list[str]
+    earlier_starts: list[date]  # quarters before the first one that may still be added (D-216), oldest first
 
 
 class ChannelsIn(BaseModel):
@@ -236,6 +237,7 @@ def get_filing_profile(uow: BusinessUoW, clock: Today) -> FilingProfileOut:
         history=[freq.row_out(r) for r in f.history],
         window=WindowOut(for_quarter=f.window.for_quarter, opens=f.window.opens, closes=f.window.closes),
         warnings=f.warnings,
+        earlier_starts=f.earlier_starts,
     )
 
 
