@@ -136,6 +136,19 @@ describe("purchase invoices", () => {
     expect(screen.queryByText(/didn't work/)).toBeNull();
   });
 
+  it("a bill with no date takes the invoice date as each line's GST rate date once it is typed (#894)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ doc_date: "" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    const from = (await screen.findByLabelText("GST rate applies from, line 1")) as HTMLInputElement;
+    expect(from).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "2026-10-13" } });
+    expect(screen.getByLabelText("GST rate applies from, line 1")).toHaveValue("2026-10-13");
+    fireEvent.change(screen.getByLabelText("GST rate applies from, line 1"), { target: { value: "2026-09-22" } });
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "2026-10-14" } });
+    expect(screen.getByLabelText("GST rate applies from, line 1")).toHaveValue("2026-09-22"); // a date the person typed stays
+  });
+
   it("a bill uploaded under goods can be moved to setup and business use before it is confirmed", async () => {
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ purpose: "resale" }) });
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
