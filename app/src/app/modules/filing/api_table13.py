@@ -53,6 +53,7 @@ class Table13Out(BaseModel):
     fingerprint: str
     rows: list[DocRowOut]
     checks: list[str] = []  # #903: cross-checks of marketplace numbers (Meesho's invoice list), warnings only
+    warnings: list[str] = []  # what looks wrong but may be right (gaps, counts against this return's documents); never blocks (#904)
 
 
 class DocRowIn(BaseModel):
@@ -84,6 +85,7 @@ def _out(uow: BusinessUoW, inst, build, rows, last, numbers=None, listed=()) -> 
                         total_issued=r.total, cancelled=r.cancelled, net_issue=r.net_issue, source=r.source, counted=r.counted,
                         manual=r.source == "manual", missing=r.missing, needs_ca_check=False)
               for r in rows],
+        warnings=table13.warnings(list(rows), build.lines, build.cancelled) if inst.form == "GSTR1" else [],
     )  # fmt: skip
 
 

@@ -10799,6 +10799,11 @@ export interface components {
             stale: boolean;
             /** Version */
             version: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** Target */
         Target: {
