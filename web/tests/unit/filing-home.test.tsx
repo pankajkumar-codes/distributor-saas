@@ -44,6 +44,16 @@ function open(role = "owner") {
 }
 
 describe("Filing home", () => {
+  it("opens the return the left menu asked for once the list is in (#863)", async () => {
+    const g1 = row({ form: "GSTR1", instance_id: "g1-id" });
+    const g3 = row({ form: "GSTR3B", instance_id: "g3-id", due_date: "2027-01-24" });
+    server.reply(NOW, ok([g1, g3]), ok([]));
+    server.reply(ME, me());
+    window.history.replaceState(null, "", "/b/b-1/filing?open=w3b");
+    render(<App />);
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/b/b-1/filing/g3-id/worksheet"));
+  });
+
   it("shows the server's rows in order with its labels, only GSTR-1 and GSTR-3B", async () => {
     server.reply(
       NOW,

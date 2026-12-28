@@ -9813,6 +9813,11 @@ export interface components {
              * @enum {string}
              */
             form: "GSTR1" | "IFF" | "GSTR3B" | "PMT06";
+            /**
+             * Has Work
+             * @default false
+             */
+            has_work: boolean;
             /** Instance Id */
             instance_id: string;
             /** Period */

@@ -36,11 +36,12 @@ DATE_TOKENS = (
     # Tally prints "5-Nov-26" (#851): a month name with a two-digit year is not ambiguous, so it is read as 20YY.
     (re.compile(r"\b(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{2})\b"), "{0} {1} {2}", "%d %b %y"),
 )
+# "Original for recipient" is the copy marker at the top of an invoice, not the buyer's block (#853).
 # A date that is not the document's own: the order, the e-invoice acknowledgement, the delivery note, a due date (#851).
 OTHER_DATE = re.compile(r"(?:order|ack(?:nowledge?ment)?|delivery\s*note|dispatch|due|challan|po|lr|e-?way\s*bill)\.?\s*$",
                         re.I)
 # "Buyer's Order No." is a field of the seller's block, not the buyer's heading (#851).
-BUYER = re.compile(r"bill(?:ed|ing)?\s*(?:to|address)|buyer(?![\u2019']?s?\s*(?:order|ref))|receiver|consignee|ship(?:ped|ping)?\s*(?:to|address)|customer(?!\s*(?:care|support|service))|recipient", re.I)
+BUYER = re.compile(r"bill(?:ed|ing)?\s*(?:to|address)|buyer(?![\u2019']?s?\s*(?:order|ref))|receiver|consignee|ship(?:ped|ping)?\s*(?:to|address)|customer(?!\s*(?:care|support|service))|(?<!for\s)(?<!for)recipient", re.I)
 SELLER = re.compile(r"seller|supplier|sold\s*by", re.I)
 TOTAL = re.compile(r"grand\s*total|total\s*amount|invoice\s*total|total\s*invoice\s*value|amount\s*payable|net\s*payable"
                    r"|total\s*payable", re.I)
@@ -105,6 +106,9 @@ class PageFacts:
     lines: list[ExtractedLine] = field(default_factory=list)
     table_found: bool = False
     has_title: bool = False
+    gstins: list[str] = field(default_factory=list)  # in print order (#853)
+    order_label: bool = False  # "Order Number", "Order No." or "Order ID" is printed (#853)
+    sold_by: bool = False  # "Sold by" is printed (#853)
     seller_names: set[str] = field(default_factory=set)
 
 
@@ -150,6 +154,10 @@ def join_stacked_labels(rows: list[Row]) -> list[Row]:
         out.append(row)
         i += 1
     return out
+
+
+ORDER_LABEL = re.compile(r"\border\s*(number|no\b\.?|id\b)", re.I)
+SOLD_BY = re.compile(r"\bsold\s+by\b", re.I)
 
 
 def _join_some_labels(row: Row, nxt: Row) -> tuple[Row, Row]:
@@ -222,6 +230,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
                 labels.append((cell, "seller"))
             for g in GSTIN.findall(cell.text):
                 (f.buyer if _side(labels, cell) == "buyer" else f.seller).add(g)
+                if g not in f.gstins:
+                    f.gstins.append(g)
             signed = SIGNED_FOR.match(cell.text.strip())
             if signed and any(SIGNATORY.search(x) for x in texts[n:n + SIGNATORY_REACH + 1]):
                 f.seller_names.add(" ".join(signed.group(1).split()))
@@ -243,6 +253,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
             value = pos.group(1).strip()
             code = re.search(r"\b(\d{2})\b", value)
             f.places.add(code.group(1) if code else re.sub(r"[^A-Za-z &]", "", value).strip()[:40])
+        f.order_label = f.order_label or bool(ORDER_LABEL.search(t))
+        f.sold_by = f.sold_by or bool(SOLD_BY.search(t))
         rupee_total = re.match(r"^total\s*:?$", row[0].text.strip(), re.I) and row[-1].text.strip().casefold().startswith(("₹", "rs"))
         if TOTAL.search(t) or rupee_total:  # "Total ... ₹ 28,530.00": the bill's total in rupees (Tally, #851)
             nums = [money(c.text) for c in row]
@@ -463,14 +475,16 @@ def _rates_from_summary(lines: list[ExtractedLine], summary: dict) -> list[Extra
     return out
 
 
-def _item_quantities(rows: list[Row], hsn: re.Pattern) -> dict[str, Decimal] | None:
+def _item_quantities(rows: list[Row], hsn: re.Pattern) -> tuple[dict[str, Decimal], dict[str, Decimal] | None] | None:
     """The quantity per HSN from an item table that has HSN and quantity columns but no taxable value (its values are
-    in an HSN summary below it). None when there is no such table or one of its lines has no readable quantity."""
+    in an HSN summary below it). None when there is no such table or one of its lines has no readable quantity. With
+    it, each HSN's amount (the last cell of its item rows, #864), or None when any item row ends in no amount."""
     for j in range(len(rows)):
         cols, width = _heading(rows, j, hsn, ("hsn", "quantity"))
         if cols is None or "taxable_value" in cols:
             continue
         found: dict[str, Decimal] = {}
+        amounts: dict[str, Decimal] | None = {}
         for data in rows[j + width:]:
             if TABLE_END.search(data[0].text):
                 break
@@ -486,7 +500,12 @@ def _item_quantities(rows: list[Row], hsn: re.Pattern) -> dict[str, Decimal] | N
             if not q:
                 return None
             found[code] = found.get(code, Decimal(0)) + Decimal(q.group(1).replace(",", ""))
-        return found or None
+            amount = money(data[-1].text) if len(data) > 1 else None
+            if amounts is not None and amount is not None:
+                amounts[code] = amounts.get(code, Decimal(0)) + Decimal(amount)
+            else:
+                amounts = None
+        return (found, amounts) if found else None
     return None
 
 
@@ -494,11 +513,13 @@ def _with_item_quantities(lines: list[ExtractedLine], above: list[Row], hsn: re.
     """Lines read from an HSN summary (one per HSN and rate) take their quantity from the item table above it: the sum of
     that HSN's item quantities. Only when the two tables name the same HSN codes and each code has one summary line;
     otherwise the quantity stays unclear rather than being split by guess."""
-    quantities = _item_quantities(above, hsn)
+    items = _item_quantities(above, hsn)
     codes = [ln.hsn for ln in lines]
-    if quantities is None or None in codes or len(set(codes)) != len(codes) or set(codes) != set(quantities):
+    if items is None or None in codes or len(set(codes)) != len(codes) or set(codes) != set(items[0]):
         return lines
-    return [replace(ln, quantity=format(quantities[ln.hsn], "f"), unclear=ln.unclear - {"quantity"}) for ln in lines]
+    quantities, amounts = items
+    return [replace(ln, quantity=format(quantities[ln.hsn], "f"), unclear=ln.unclear - {"quantity"},
+                    item_amount=format(amounts[ln.hsn], "f") if amounts else None) for ln in lines]
 
 
 def _parent(cell: Cell, cols: dict[str, Cell]) -> str | None:
@@ -705,4 +726,7 @@ def _invoice(group: list[PageFacts]) -> ExtractedInvoice:
         invoice_total=totals[-1] if totals else None,
         lines=lines,
         unclear=frozenset(unclear),
+        gstins=",".join(dict.fromkeys(g for f in group for g in f.gstins)) or None,
+        buyer_gstins=",".join(sorted(set().union(*(f.buyer for f in group)))) or None,
+        kind_hint="marketplace_order" if any(f.order_label for f in group) and any(f.sold_by for f in group) else None,
     )

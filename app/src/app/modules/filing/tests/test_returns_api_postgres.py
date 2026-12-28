@@ -162,3 +162,20 @@ def test_each_return_says_the_india_date_it_was_made(api):
     made = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
     rows = get(pg, b).json()["returns"]
     assert rows and {x["created_on"] for x in rows} == {made}
+
+
+def test_each_return_says_whether_it_holds_the_sellers_work(api):
+    # #859: a month past due at sign-up still leads on Home and Your GST filing once it holds the seller's work.
+    pg, b = api
+    choose(pg, b, "monthly")
+    rows = get(pg, b).json()["returns"]
+    assert rows and not any(x["has_work"] for x in rows)
+    first = rows[0]["instance_id"]
+    with pg.owner.begin() as c:  # a Table 13 confirmation is one kind of work (periods.has_work)
+        c.execute(
+            text("insert into filing.table13_confirmations (id, business_id, instance_id, version, build_fingerprint, created_by)"
+                 " values (:id, :b, :i, 1, repeat('a', 64), :u)"),
+            {"id": uuid.uuid4(), "b": b, "i": first, "u": scalar_user(pg)},
+        )
+    rows = get(pg, b).json()["returns"]
+    assert {x["instance_id"] for x in rows if x["has_work"]} == {first}

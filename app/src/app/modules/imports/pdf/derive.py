@@ -10,6 +10,12 @@ Kept apart from `extract`, which only reads what is printed, so each rule is nam
 - The place of supply of an invoice that prints none but charges CGST and SGST and no IGST: CGST and SGST are only
   charged on a supply within the seller's state (IGST Act s.8), so the place of supply is the seller's state, the first
   two digits of the seller's GSTIN. An invoice with IGST, or with no tax at all, keeps the place of supply unclear.
+- The taxable value of lines read from an HSN summary whose item table above prints other amounts (#864). One real
+  invoice's item table prints the discounted amounts (465.85, 428.32, 381.11: 1,275.28, its "Total Amount") while its
+  HSN summary prints 466.10, 428.57, 381.36. The table that is right is the one the invoice's own total proves: item
+  amounts plus the tax charged equal the printed grand total (within a paisa: that invoice's own tax column adds
+  up a paisa apart), and the summary's values plus the tax do not. Only then
+  do the item amounts become the taxable values; the tax stays as charged. Anything else leaves the summary's values.
 """
 
 from dataclasses import replace
@@ -19,6 +25,7 @@ from .interface import ExtractedInvoice, ExtractedLine
 
 PAISA = Decimal("0.01")
 HUNDRED = Decimal(100)
+NOTHING = Decimal("0.00")  # the start of a sum of amounts
 
 
 def _dec(value: str | None) -> Decimal | None:
@@ -53,8 +60,21 @@ def _intra_state(lines: tuple[ExtractedLine, ...]) -> bool:
     return bool(lines) and all(charged(ln.cgst) and charged(ln.sgst) and not charged(ln.igst) for ln in lines)
 
 
+def item_values(inv: ExtractedInvoice, lines: tuple[ExtractedLine, ...]) -> tuple[ExtractedLine, ...]:
+    total = _dec(inv.invoice_total)
+    items = [_dec(ln.item_amount) for ln in lines]
+    values = [_dec(ln.taxable_value) for ln in lines]
+    if total is None or not lines or None in items or None in values:
+        return lines
+    tax = sum((_dec(getattr(ln, n)) or NOTHING for ln in lines for n in ("igst", "cgst", "sgst", "cess")), NOTHING)
+    if _near(sum(items, NOTHING) + tax, total) and not _near(sum(values, NOTHING) + tax, total):
+        return tuple(replace(ln, taxable_value=ln.item_amount) for ln in lines)
+    return lines
+
+
 def derive(inv: ExtractedInvoice) -> ExtractedInvoice:
-    lines = tuple(line_rate(ln) for ln in inv.lines)
+    lines = tuple(line_rate(ln) for ln in inv.lines)  # the rate first: it is proven on the summary's own values
+    lines = item_values(inv, lines)
     out = replace(inv, lines=lines)
     if inv.place_of_supply is None and inv.seller_gstin and _intra_state(lines) and "place_of_supply" in inv.unclear:
         out = replace(out, place_of_supply=inv.seller_gstin[:2], unclear=inv.unclear - {"place_of_supply"})

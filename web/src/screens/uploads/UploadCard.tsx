@@ -65,7 +65,10 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
   const chip = sectionChip(rows);
   // The newest file shows as a row (mocks v16); the ones before it fold away.
   const latest = rows[0];
-  const others = rows.slice(1);
+  // #853: when the newest file was refused (often a side file that is not needed), the newest file that was read stays in
+  // view with its Add to my returns, instead of folding away under Earlier files.
+  const pinned = latest?.status === "rejected" ? rows.slice(1).find((u) => u.status !== "rejected") : undefined;
+  const others = rows.slice(1).filter((u) => u !== pinned);
   const aside = chip ? (
     <span className={`chip ${chip.tone}`.trim()}>{chip.label}</span>
   ) : recent.isSuccess ? (
@@ -79,6 +82,8 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
       <p className="pad-x hint">{hint}</p>
       {latest && <Result upload={latest} />}
       {latest && <HeldLink businessId={businessId} upload={latest} canConfirm={canUpload} />}
+      {pinned && <Result upload={pinned} />}
+      {pinned && <HeldLink businessId={businessId} upload={pinned} canConfirm={canUpload} />}
       {uploadId && current.error && (
         <Banner tone="error">
           {errorText(current.error)} <Button type="button" variant="link" onClick={() => current.refetch()}>Try again</Button>

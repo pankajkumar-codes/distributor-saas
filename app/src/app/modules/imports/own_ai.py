@@ -3,8 +3,10 @@
 A business uploads a photo, a scan or a PDF of invoices it issued outside Kartaa (Tally, a bill book, Excel). When
 refdata `imports.own_invoices.ai_reader_enabled` is on and a reader is configured for this environment, the parse job
 sends the file to the AI reader (Claude on Bedrock, India-only profile, D-094, D-134) and stores one draft per invoice
-it found, exactly as read. Otherwise, or when the reader fails, refuses or a spend cap is reached, the file gets one
-blank draft with a plain reason, to be typed in against the stored file.
+it found, exactly as read. Otherwise, or when the reader fails, refuses or a spend cap is reached, a PDF with a text
+layer gets one draft per invoice filled from that text, as the upload card reads it (`TEXT_READER`, #867), so a value
+the PDF does not print (a quantity) is typed in and nothing else is retyped; any other file gets one blank draft with a
+plain reason, to be typed in against the stored file.
 
 Nothing read reaches a return by itself. The seller opens each draft, corrects it, and confirms it. `check` runs on the
 values the seller sends (never on the AI's), and `confirm` runs it again: a block refuses the confirm, a difference in
@@ -21,13 +23,13 @@ import hashlib
 import json
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from sqlalchemy import text
 
-from app.modules.business.interface import business_card, check_gstin, fy_of, hsn_min_digits
+from app.modules.business.interface import business_card, check_gstin, fy_of, hsn_min_digits, marketplace_default_unit
 from app.modules.refdata import state_codes, value_on
 from platform_common import audit, storage
 from platform_common.clock import Clock, get_clock
@@ -40,6 +42,7 @@ from . import documents
 from .bill_reader import get_bill_reader, media_of
 from .parsing import SourceTable
 from .pdf import PdfRefused
+from .pdf.derive import derive
 from .pdf.sandbox import read_sandboxed
 from .purchases import HEIC_BRAND_AT, PDF_MAGIC, _ai_day_start, reserve_daily_ai_read
 from .reading import MB, PDF_REJECTS, Refused, pdf_limits, stage_tables
@@ -78,6 +81,8 @@ SKIP_MESSAGES = {
     "platform_reads_used": "Kartaa's AI reading limit for today is used up. Type the invoice in, or try again tomorrow.",
     "nothing_read": "AI found no invoice in this file. Type it in from the file.",
 }
+# A PDF with a text layer that AI did not read: its drafts are filled from that text (#867), as the upload card reads it.
+TEXT_READER = "pdf_text_v1"
 _FAILED = "AI couldn't read this file. Type the invoice in from the file."
 DOC_TYPES = {"Invoice": "invoice", "Credit note": "credit_note", "Debit note": "debit_note"}
 DOC_FIELDS = ("seller_gstin", "doc_number", "doc_date", "original_number", "buyer_gstin", "place_of_supply",
@@ -222,17 +227,24 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> AiFile:
         return get_file(uow, file_id)
     today = get_clock().today()
     pages = 1
+    text_read = None
     if f.kind == "pdf":
-        # The sandbox opens the untrusted PDF first (bombs, encryption, page caps) and counts its pages; its text is
-        # not used: the AI reads the file itself.
+        # The sandbox opens the untrusted PDF first (bombs, encryption, page caps) and counts its pages. The AI reads
+        # the file itself; the text read fills the drafts only when AI did not read it (#867).
         try:
-            pages = read_sandboxed(content, pdf_limits(uow.tx, today), value_on(uow.tx, "hsn.pattern", today).pattern,
-                                   max_memory_bytes=int(value_on(uow.tx, "imports.pdf.max_memory_mb", today)) * MB
-                                   ).page_count
+            text_read = read_sandboxed(content, pdf_limits(uow.tx, today), value_on(uow.tx, "hsn.pattern", today).pattern,
+                                       max_memory_bytes=int(value_on(uow.tx, "imports.pdf.max_memory_mb", today)) * MB)
+            pages = text_read.page_count
         except PdfRefused as refused:
             reject(uow, file_id, PDF_REJECTS.get(refused.code, "read_failed"))
             return get_file(uow, file_id)
     invoices, reader_id, skip = _read(uow, file_id, content, today, pages)
+    if not invoices and text_read is not None and text_read.invoices and not text_read.unreadable_pages:
+        invoices, reader_id, skip = tuple(derive(inv) for inv in text_read.invoices), TEXT_READER, None
+        unit = marketplace_default_unit(uow.tx, "own_invoices")  # the unit chosen for PDFs that print none (#852)
+        if unit:
+            invoices = tuple(replace(inv, lines=tuple(ln if ln.unit else replace(ln, unit=unit) for ln in inv.lines))
+                             for inv in invoices)
     _set(uow, file_id, status="read", checksum_sha256=sha)
     if not invoices:
         _insert_draft(uow, file_id, 1, "none", skip, pages=[1], doc_type=None, values={},

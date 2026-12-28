@@ -248,6 +248,15 @@ describe("upload card status chip", () => {
     expect(sectionChip([f("rejected", "2"), f("rejected", "1")])).toEqual({ label: "Not read", tone: "chip-bad" });
   });
 
+  it("counts a side file the server says is not needed as neither read nor failed (#853)", () => {
+    const f = (status: string, id: string, reject_reason: string | null = null) => ({ ...base, id, status, reject_reason }) as never;
+    expect(statusChip(f("rejected", "1", "gstr1_summary"))).toEqual({ label: "Not needed", tone: "chip-info" });
+    expect(sectionChip([f("rejected", "2", "fee_report"), f("parsed", "1")])).toEqual({ label: "Read", tone: "chip-ok" });
+    expect(sectionChip([f("rejected", "3", "invoice_pdfs_zip"), f("rejected", "2", "unknown_layout"), f("parsed", "1")]))
+      .toEqual({ label: "1 of 2 read", tone: "chip-warn" });
+    expect(sectionChip([f("rejected", "1", "bill_to_you")])).toEqual({ label: "Not needed", tone: "chip-info" });
+  });
+
   it("says nothing uploaded only once the list has loaded empty", async () => {
     open();
     const amazon = await card("Amazon");
@@ -281,6 +290,23 @@ describe("upload card status chip", () => {
     const amazon = await card("Amazon");
     expect(await within(amazon).findByText("2 of 3 read")).toBeInTheDocument();
     expect(within(amazon).queryByText("Not read")).toBeNull();
+  });
+
+  it("keeps the newest file that was read in view when a later one is a side file (#853)", async () => {
+    resetSessionForTests();
+    server = fakeApi();
+    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply(ME, me("owner"));
+    server.reply(CHANNELS, channels());
+    const side = upload("rejected", { id: "u-2", file_name: "summary.zip", reject_reason: "gstr1_summary", reject_message: "This is a GSTR-1 summary the marketplace made." });
+    const files = [side, upload("parsed", { id: "u-1", file_name: "mtr.zip" })];
+    server.reply(BASE, ...Array.from({ length: 8 }, () => ({ status: 200, body: { uploads: files } })));
+    window.history.replaceState(null, "", "/b/b-1/uploads");
+    render(<App />);
+    const amazon = await card("Amazon");
+    expect(await within(amazon).findByText("This is a GSTR-1 summary the marketplace made.")).toBeInTheDocument();
+    expect(within(amazon).getByText("mtr.zip")).toBeVisible(); // not folded under Earlier files
+    expect(within(amazon).getByText("Read")).toBeInTheDocument();
   });
 
   it("makes no empty claim while the list is loading or after it failed", async () => {

@@ -419,6 +419,15 @@ Two more layouts are read since slice 4c (D-079). **Tax over "Rate" and "Amt":**
 
 ### Own-invoice PDFs in uploads (R1-M6 slice 2b, `readers/own_pdf.py`, `reading.read_pdf`)
 
+**#853, files that are not sales.** `reading.not_a_sale`, before staging a PDF: a bill made out to the business (its GSTIN
+in a buyer block, or printed after another business's letterhead GSTIN) is refused `bill_to_you`; an invoice that prints an
+order number and "Sold by" (the per-order invoices Amazon, Flipkart and Meesho make) is refused
+`marketplace_order_invoice`, since the sale is in the marketplace's report. "Original for recipient" is no longer read as a
+buyer label. On a marketplace card, a file no reader takes is named by `side_files.recognise` (sheet and file names only):
+`gstr1_summary`, `fee_report`, `order_invoices_list`, `invoice_pdfs_zip`. Each has a plain message in
+`uploads.REJECT_MESSAGES`; `bad_zip` points to A zip of your reports. A PDF in a bundle goes through the same read, so none
+of these is counted as a sale. A PDF the strict own-invoice split refuses (`ambiguous_split`) is read once more as a supplier's bill (#851's rule: a page that only repeats the title continues it), only to name it: a bill to the business gets `bill_to_you`; nothing from that read is staged.
+
 **#852 (December 2026), the owner's own invoice layout.** Read on 14 real November 2026 invoices (never committed; masked
 layout in `tests/test_pdf_own_layout.py`):
 
@@ -490,7 +499,11 @@ made-up sales invoice.
   issued it, the buyer its customer). The reply is checked field by field by `pdf/bedrock_reader._validate`; a field that
   does not fit is blank and named in `unclear`. One insert-only draft per invoice found (`imports.own_ai_drafts`, values
   as read, lines as a JSON array of text). Not read (switch off, HEIC, too many pages, a cap reached, a failure, nothing
-  found): one blank draft with `skip_reason` and a plain `skip_message`, to type in from the file.
+  found): a PDF with a text layer gets one draft per invoice filled from the sandbox's text read, after `pdf/derive`, with
+  reader `pdf_text_v1` and the business's own-invoice default unit on lines that print none (#867), so a value the PDF
+  does not print (a quantity) is typed in and nothing else is retyped. Any other file gets one blank draft with
+  `skip_reason` and a plain `skip_message`, to type in from the file. A `pdf_unclear` row held on the upload card points
+  here (refdata `imports.held.pdf_unclear.effect_note` from 2026-12-28).
 - **Spend caps** (Pankaj, 2026-12-14, decision card option A), reserved before the call and never given back, as #728:
   per business per month `imports.own_invoices.ai_reads_per_month` (300, separate from purchase bills, counted on
   `own_ai_files.ai_read_at`); per person per day and for the whole of Kartaa per day the purchase reader's own counters
