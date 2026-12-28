@@ -389,7 +389,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={BAND_OPTIONS}
               value={values.this_band}
               onChange={(v) => edit({ ...values, this_band: v })}
-              hint={theirHint("this_band") ?? "Ask your CA if you're not sure which applies."}
+              hint={theirHint("this_band") ?? "Count every GSTIN on your PAN, with exempt sales, exports and inter-state supplies between your own GSTINs, before GST (CGST Act section 2(6)). Rule 61A sets the limit."}
             />
             <div id="last-year-band">
             <RadioGroup<Band>

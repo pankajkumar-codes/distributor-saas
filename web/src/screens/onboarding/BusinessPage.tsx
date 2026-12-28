@@ -572,7 +572,7 @@ export function BusinessPage() {
             options={BAND_OPTIONS}
             value={band}
             onChange={setBand}
-            hint="Ask your CA if you're not sure which applies."
+            hint="Count every GSTIN on your PAN, with exempt sales, exports and inter-state supplies between your own GSTINs, before GST (CGST Act section 2(6)). Rule 61A sets the limit."
             error={err("turnover_band")}
           />
           <RadioGroup<Band | "not_sure">
