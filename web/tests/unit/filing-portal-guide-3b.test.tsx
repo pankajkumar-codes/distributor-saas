@@ -64,7 +64,7 @@ describe("GSTR-3B portal guide", () => {
     const body = document.body.textContent ?? "";
     expect(body).not.toMatch(/stop and look at your GSTR-1/);
     expect(body).not.toMatch(/for Tables 3\.1, 3\.1\.1 and 3\.2 only/);
-    expect(body).toMatch(/can't change those figures either/);
+    expect(body).toMatch(/Excel utility can't change it/);
   });
 
   it("never says a return is filed or ready to file, and shows no payable amount", async () => {
