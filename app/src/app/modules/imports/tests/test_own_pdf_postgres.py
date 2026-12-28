@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.modules.imports import readers
 from app.modules.imports.readers import register_readers
 
-from .conftest import PG_ADMIN_URL, scalar
+from .conftest import PG_ADMIN_URL, new_business, scalar
 from .fixtures import own_excel as xl
 from .fixtures.pdf import bomb, invoice_page, pdf
 from .test_own_excel_postgres import XLSX, book
@@ -184,3 +184,35 @@ def test_a_bill_to_the_business_and_a_marketplace_order_invoice_are_said_for_wha
     assert out["reject_reason"] == "marketplace_order_invoice" and "twice" in out["reject_message"]
     assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0  # never read as a sale
     assert settle(shop, "own.pdf", pdf([page("INV-9", header_extra=[(270, 600, "ORDER DETAILS")])]))["status"] == "parsed"
+
+
+def test_a_bill_uploaded_with_the_sales_reports_goes_to_purchases_in_one_press(shop):  # noqa: F811  # #905
+    import io
+    import zipfile
+
+    from .test_uploads_postgres import post
+
+    pg, biz, _ = shop
+    fee = pdf([invoice_page("FEE-5", seller=xl.OTHER, buyer=GSTIN)])
+    upload_id, _ = upload(shop, "own_invoices_pdf", "fee.pdf", fee, APP_PDF)
+    run_jobs(shop)
+    assert state(shop, upload_id)["reject_reason"] == "bill_to_you"
+    moved = post(pg, f"/api/v1/b/{biz}/uploads/{upload_id}/to-purchases")
+    assert moved.status_code == 202, moved.text
+    again = post(pg, f"/api/v1/b/{biz}/uploads/{upload_id}/to-purchases")  # a second press gives the same file
+    assert again.status_code == 202 and again.json()["file_id"] == moved.json()["file_id"]
+    files = get(pg, f"/api/v1/b/{biz}/purchase-files?purpose=business_use").json()["files"]
+    assert [f["file_name"] for f in files] == ["fee.pdf"]
+    # Another business can't move it; an own sales invoice isn't a bill.
+    other = new_business(pg, "mallory")
+    assert post(pg, f"/api/v1/b/{other}/uploads/{upload_id}/to-purchases", sub="mallory").status_code == 404
+    own = settle(shop, "own.pdf", pdf([page("INV-7")]))
+    assert post(pg, f"/api/v1/b/{biz}/uploads/{own['id']}/to-purchases").status_code == 409
+    # Meesho sends its fee invoice as a zip holding one PDF: that counts as a bill too.
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("fee_Nov.pdf", pdf([invoice_page("FEE-6", seller=xl.OTHER, buyer=GSTIN)]))
+    zipped, _ = upload(shop, "meesho", "invoice-fee.zip", buf.getvalue(), "application/zip")
+    run_jobs(shop)
+    assert state(shop, zipped)["reject_reason"] == "bill_to_you"
+    assert post(pg, f"/api/v1/b/{biz}/uploads/{zipped}/to-purchases").status_code == 202
