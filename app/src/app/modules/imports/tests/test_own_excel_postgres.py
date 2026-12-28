@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.modules.imports import readers
 from app.modules.imports.readers import register_readers
 
-from .conftest import PG_ADMIN_URL, scalar
+from .conftest import PG_ADMIN_URL, as_user, scalar
 from .fixtures import own_excel as fx
 from .test_parse_postgres import GSTIN, state
 from .test_uploads_postgres import run_jobs, shop, upload  # noqa: F401  (the shop fixture)
@@ -127,3 +127,18 @@ def test_no_log_or_audit_row_carries_a_cell_value(shop, caplog):  # noqa: F811
     assert marker not in caplog.text and "29DEMOC9999C1Z1" not in caplog.text
     audit = pg.owner.connect().execute(text("select data::text from platform.audit_log")).scalars().all()
     assert all(marker not in a and "29DEMOC9999C1Z1" not in a for a in audit)
+
+
+def test_a_sale_to_a_customer_marked_sez_is_held_out_of_the_return(shop):  # noqa: F811  (#868)
+    pg, biz, _ = shop
+    sez, other = "29AAGCB7383J1Z4", "27AAPFU0939F1ZV"
+    r = pg.client.post(f"/api/v1/b/{biz}/customers", headers={**as_user("alice"), "Idempotency-Key": "sez-1"},
+                       json={"name": "Zone Unit", "gstin": sez, "billing": {"line1": "Plot 1"}, "buyer_kind": "sez"})
+    assert r.status_code == 201, r.text
+    rows = [fx.inter("INV-1", gstin=GSTIN, buyer=sez), fx.inter("INV-2", gstin=GSTIN, buyer=other),
+            fx.inter("INV-3", gstin=GSTIN, buyer=sez.lower(), hsn="")]
+    upload(shop, "own_invoices_excel", "invoices.xlsx", book(rows), XLSX)
+    assert run_jobs(shop) == ["done"]
+    # The SEZ reason comes first: fixing the HSN would never make the sale fileable.
+    assert [(r.status, r.hold_reason) for r in rows_of(pg)] == [("held", "sez_buyer"), ("new", None),
+                                                                 ("held", "sez_buyer")]

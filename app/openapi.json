@@ -4053,6 +4053,16 @@
             "$ref": "#/components/schemas/AddressIn",
             "default": {}
           },
+          "buyer_kind": {
+            "default": "regular",
+            "enum": [
+              "regular",
+              "sez",
+              "deemed_export"
+            ],
+            "title": "Buyer Kind",
+            "type": "string"
+          },
           "credit_days": {
             "default": 0,
             "title": "Credit Days",
@@ -4101,6 +4111,10 @@
         "properties": {
           "billing": {
             "$ref": "#/components/schemas/AddressOut"
+          },
+          "buyer_kind": {
+            "title": "Buyer Kind",
+            "type": "string"
           },
           "credit_days": {
             "title": "Credit Days",
@@ -4179,6 +4193,7 @@
           "delivery_same_as_billing",
           "delivery",
           "credit_days",
+          "buyer_kind",
           "status",
           "version",
           "in_use",
@@ -4294,6 +4309,22 @@
                 "type": "null"
               }
             ]
+          },
+          "buyer_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "regular",
+                  "sez",
+                  "deemed_export"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Kind"
           },
           "credit_days": {
             "anyOf": [
