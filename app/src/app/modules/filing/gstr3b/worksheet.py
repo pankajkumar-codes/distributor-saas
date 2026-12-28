@@ -27,8 +27,9 @@ FLAG_TEXT = {
     "nil_exempt_non_gst_not_built": "Nil-rated, exempt and non-GST supplies, exports and SEZ supplies are not built from"
                                     " your uploads yet, so those lines show zero. Check them on the GST portal.",
     # #860: codes for worksheets built from then on; the two above stay for older saved builds.
-    "nil_rated_rows": "Rows at a 0% rate are nil-rated: they are in 3.1(c) here, as the portal fills it from Table 8 of your"
-                      " GSTR-1, and not in 3.1(a).",
+    "nil_rated_rows": "Rows at a 0% rate are counted as nil-rated: they are in 3.1(c) here, as the portal fills it from Table 8"
+                      " of your GSTR-1, and not in 3.1(a). Kartaa cannot tell nil-rated from exempt or non-GST: if any of"
+                      " them are non-GST supplies, move them to 3.1(e) on the portal (#873).",
     "exempt_non_gst_not_built": "Exempt and non-GST supplies, exports and SEZ supplies are not built from your uploads"
                                 " yet, so 3.1(b) and 3.1(e), and the exempt part of 3.1(c), show zero. Check them on the GST"
                                 " portal.",

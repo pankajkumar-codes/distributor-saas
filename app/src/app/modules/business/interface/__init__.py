@@ -45,6 +45,7 @@ from ..profile import (
     lock_gstin,
     ready_for_documents,
     setup_state,
+    taxpayer_supported,
 )
 from ..marketplace_settings import default_unit as marketplace_default_unit
 from ..marketplace_settings import OPERATOR_GSTIN_MARKETPLACES
@@ -66,6 +67,8 @@ __all__ = [
     "export_tables",
     "stock_since",
     "invoicing_enabled",
+    "taxpayer_supported",
+    "TAXPAYER_NOT_SUPPORTED",
     "Address",
     "BusinessCard",
     "BusinessSetup",
@@ -119,6 +122,11 @@ __all__ = [
 ]
 
 
+# #869: what a business that said it isn't a regular taxpayer is told wherever invoicing or returns would start.
+TAXPAYER_NOT_SUPPORTED = ("Kartaa supports regular GST taxpayers only for now, so invoices and GST returns are off for "
+                          "this business.")
+
+
 class NewBusinessProfile(BaseModel):
     """The body of POST /api/v1/b (LLD-1 §5.10)."""
 
@@ -131,6 +139,8 @@ class NewBusinessProfile(BaseModel):
     business_types: list[BusinessType] | None = Field(default=None, max_length=7)  # R2-M1; optional
     business_type: Literal["distributor", "retail"] | None = None  # deprecated: use business_types
     invoicing_enabled: bool = True  # #816: False when the person signs up only for GST returns (the #814 switch)
+    # #869: asked at sign-up; optional here so an older client still signs up (the business is then asked later).
+    taxpayer_type: Literal["regular", "composition", "casual", "non_resident", "other"] | None = None
 
 
 @dataclass(frozen=True)
@@ -144,9 +154,9 @@ class BusinessCard:
 _INSERT_PROFILE = text(
     "insert into business.profiles (business_id, legal_name, trade_name, registration_kind, gstin,"
     " enrolment_number, state_code, address_line1, address_line2, city, pin, address_state_code,"
-    " einvoice_history, business_types, invoicing_enabled, updated_by)"
+    " einvoice_history, business_types, invoicing_enabled, taxpayer_type, updated_by)"
     " values (:b, :legal_name, :trade_name, :kind, :gstin, :enrolment_number, :state_code, :line1, :line2,"
-    " :city, :pin, :address_state_code, :einvoice_history, :business_types, :invoicing_enabled, :by)"
+    " :city, :pin, :address_state_code, :einvoice_history, :business_types, :invoicing_enabled, :taxpayer_type, :by)"
 )
 _INSERT_BAND = text(
     "insert into business.turnover_bands (business_id, fy, band, set_by) values (:b, :fy, :band, :by)"
@@ -184,6 +194,7 @@ def create_profile(tx: Session, business_id: uuid.UUID, profile_in: NewBusinessP
                 profile_in.business_types if profile_in.business_types is not None
                 else legacy_to_types(profile_in.business_type)),
             "invoicing_enabled": profile_in.invoicing_enabled,
+            "taxpayer_type": profile_in.taxpayer_type,
             "by": by,
         },
     )

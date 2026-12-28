@@ -13,7 +13,7 @@ from datetime import date
 
 from sqlalchemy import text
 
-from app.modules.refdata import value_on
+from app.modules.refdata import first_valid_from, value_on
 from platform_common.errors import Deny, Invalid
 from platform_common.uow import UnitOfWork
 
@@ -141,6 +141,11 @@ def _words(uow: UnitOfWork, key: str, today: date) -> str:
     return str(value_on(uow.tx, key, today))
 
 
+def _has_words(uow: UnitOfWork, key: str, today: date) -> bool:
+    first = first_valid_from(uow.tx, key)
+    return first is not None and first <= today
+
+
 def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status: str, today: date,
                     clash: bool = False) -> list[dict]:
     """What the user may do with a row: only a held row of a staged run. `set_aside` is always
@@ -153,9 +158,9 @@ def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status
     if status != "held" or run_status != "staged" or reason not in HOLD_REASONS:
         return []
     actions = ["set_aside"] + [a for a, r in FIX_REASON.items() if reason in r]
-    # Cash back is funded by the seller, the bank or the marketplace and the report does not say which, so the rows stay
-    # held until the seller says they paid (refdata imports.cashback_treatment, CA go-live queue, D-124). That is
-    # `accept` with its own wording: "I paid for this cash back".
+    # Until 27 Dec 2026 cash back rows stayed held until the seller said they paid (refdata imports.cashback_treatment,
+    # D-124): `accept` with its own wording, "I paid for this cash back". From 28 Dec 2026 the treatment is hold_always:
+    # Flipkart's own report says its cash back is bank-funded, so the seller is not asked (#866).
     seller_says = reason == "cashback_adjustment" and (
         value_on(uow.tx, "imports.cashback_treatment", today) == "hold_until_seller_confirms")
     if seller_says or bool(value_on(uow.tx, f"imports.held.{reason}.accept_allowed", today)):
@@ -163,7 +168,10 @@ def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status
 
     def words(a: str, part: str) -> str:
         own = f"imports.action.{a}.{reason}.{part}"
-        return _words(uow, own if a == "accept" and seller_says else f"imports.action.{a}.{part}", today)
+        # A reason may carry its own words for an action: accept on a seller's cash-back statement, and set aside where
+        # the report itself settles why the row stays out (#866: Flipkart bank-offer cash back, Meesho price adjustment).
+        mine = (a == "accept" and seller_says) or (a == "set_aside" and _has_words(uow, own, today))
+        return _words(uow, own if mine else f"imports.action.{a}.{part}", today)
 
     return [{"action": a, "label": words(a, "label"), "effect_note": words(a, "effect_note")} for a in actions]
 

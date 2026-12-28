@@ -22,6 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import entitlement, periods, worksheet, worksheet_pdf
 from .build import build_return
 from .gstr1 import Amounts
@@ -31,7 +32,7 @@ from .gstr3b.entries import net_itc
 from .gstr3b.labels import OFFSET_NOTE, PORTAL_NOTE, WORKSHEET_LABEL
 
 router = APIRouter(prefix="/b/{business_id}", tags=["filing"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 

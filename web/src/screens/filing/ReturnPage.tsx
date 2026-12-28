@@ -52,6 +52,8 @@ const CHECKS: Record<string, string> = {
   "C-19": "IFF not marked filed: its invoices are in this quarter",
   "C-20": "IFF submitted but not filed: file it first",
   "C-21": "Marketplace sales have no e-commerce operator GSTIN",
+  "C-22": "A rate that is not a GST rate on the date",
+  "C-23": "0% sales are reported as nil-rated",
   "A-01": "Tax does not equal taxable value times rate",
   "A-02": "Tax heads do not fit the place of supply",
   "A-03": "CGST and SGST are not equal",

@@ -23,10 +23,11 @@ from platform_common.permissions import Permission, require
 from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW
 
+from .taxpayer import REGULAR
 from . import annual, annual_excel, annual_files
 
 router = APIRouter(prefix="/b/{business_id}/annual-returns", tags=["annual-return"])
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 LOCK = [Depends(require(Permission.RETURNS_LOCK))]
 UNLOCK = [Depends(require(Permission.RETURNS_UNLOCK))]
 Today = Annotated[Clock, Depends(get_clock)]

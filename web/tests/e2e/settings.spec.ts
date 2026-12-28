@@ -23,6 +23,7 @@ test("Business setup and its sub-pages fit one laptop screen", async ({ page }, 
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("group", { name: "Turnover this financial year (declared)" }).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }).check();
   await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByLabel("GST registration type").selectOption("regular"); // #869
   await test.step("Onboarding: turnover and e-invoicing", () => fitsOneScreen(page));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "Finish and go to Home" }).click();
