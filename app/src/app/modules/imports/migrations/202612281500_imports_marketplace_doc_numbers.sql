@@ -42,6 +42,13 @@ create policy support_read on imports.marketplace_doc_numbers for select to app_
     using (platform.support_grant_active(business_id));
 grant select, insert on imports.marketplace_doc_numbers to app_rw;
 grant select on imports.marketplace_doc_numbers to app_ro;
+-- Erasing a closed business (#699, D-160): erasure_owner sees and deletes this business's rows only while
+-- erasure.business names it, like every other imports table (202612151200_imports_erasure.sql).
+grant select (business_id), delete on imports.marketplace_doc_numbers to erasure_owner;
+create policy erasure_select on imports.marketplace_doc_numbers for select to erasure_owner
+    using (current_setting('erasure.business', true) = business_id::text);
+create policy erasure_delete on imports.marketplace_doc_numbers for delete to erasure_owner
+    using (current_setting('erasure.business', true) = business_id::text);
 
 -- Published for filing (Table 13): only what a document number needs, from uploads that are still standing.
 create view imports.v_marketplace_doc_numbers with (security_invoker = true) as
