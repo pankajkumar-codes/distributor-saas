@@ -2030,3 +2030,46 @@
   source_title: "#858: A-4 is a fact only the seller knows, asked in the promo warning (Part 1 row 6)"
   last_checked: 2026-12-27
   status: provisional
+
+# #868: a sale to a customer marked as an SEZ unit or developer or a buyer of deemed exports. It belongs in GSTR-1 Table
+# 6B (SEZ, IGST Act s.7(5)(b) and s.16) or 6C (deemed exports), which Kartaa does not build, so it is held out of the
+# return and never accepted as an ordinary B2B sale.
+- key: imports.held.sez_buyer.label
+  value: "Buyer is an SEZ or deemed-export buyer"
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: what a seller reads for a sale held because its buyer is marked SEZ or deemed export"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.effect_note
+  value: "Kartaa can't file sales to SEZ or deemed-export buyers yet. This row is left out of the return; report it on the GST portal yourself."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: what leaving a sez_buyer row alone does"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.accept_allowed
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: accepting it would file a zero-rated supply as ordinary B2B in Table 4A"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.held.sez_buyer.needs_ca_check
+  value: "false"
+  type: boolean
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/868
+  source_title: "#868: the table is set by law (GSTR-1 Table 6B/6C); nothing for a CA to judge"
+  last_checked: 2026-12-28
+  status: provisional

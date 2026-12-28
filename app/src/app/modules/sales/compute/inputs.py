@@ -149,4 +149,5 @@ def _buyer(tx: Session, draft: DraftIn) -> Buyer:
         has_billing_address=_has_line(draft.bill_to) if draft.bill_to else _has_line(billing),
         ship_to_third_party=draft.ship_to_third_party,
         customer_collects=draft.customer_collects,
+        kind=snap.buyer_kind,
     )

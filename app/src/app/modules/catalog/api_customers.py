@@ -41,6 +41,8 @@ class CustomerIn(BaseModel):
     delivery_same_as_billing: bool = True
     delivery: AddressIn | None = None
     credit_days: StrictInt = 0  # true or "30" is refused, not read as 1 or 30
+    # #868: an SEZ unit or developer, or a buyer of deemed exports. Invoices to either are stopped until Kartaa files them.
+    buyer_kind: Literal["regular", "sez", "deemed_export"] = "regular"
 
 
 class CustomerPatch(BaseModel):
@@ -52,6 +54,7 @@ class CustomerPatch(BaseModel):
     delivery_same_as_billing: bool | None = None
     delivery: AddressIn | None = None
     credit_days: StrictInt | None = None
+    buyer_kind: Literal["regular", "sez", "deemed_export"] | None = None
 
 
 class AddressOut(BaseModel):
@@ -71,6 +74,7 @@ class CustomerOut(BaseModel):
     delivery_same_as_billing: bool
     delivery: AddressOut | None
     credit_days: int
+    buyer_kind: str  # regular, sez or deemed_export (#868)
     status: str
     version: int
     in_use: bool
@@ -93,6 +97,7 @@ def _out(c: customers.Customer) -> dict:
         "delivery_same_as_billing": c.delivery_same_as_billing,
         "delivery": None if c.delivery_same_as_billing else c.address("delivery"),
         "credit_days": c.credit_days,
+        "buyer_kind": c.buyer_kind,
         "status": c.status,
         "version": c.version,
         "in_use": c.in_use,
