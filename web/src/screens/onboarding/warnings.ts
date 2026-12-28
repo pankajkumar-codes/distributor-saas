@@ -13,13 +13,13 @@ const WORDS: Record<string, string> = {
   outside_window:
     "Your filing frequency choice may fall outside the period when rule 61A lets it change. Check on the GST portal that it was accepted.",
   last_return_unfiled:
-    "A return that was due may not be filed yet. Rule 61A lets you change filing frequency only once the last return due is filed.",
+    "A return that was due may not be filed yet. Rule 61A lets you choose quarterly filing only once the last return due is filed.",
   frequency_carried: "Your filing frequency was kept for the new GSTIN. Check it in Filing frequency.",
   carried_from_gstin_change: "Kept from your previous GSTIN.",
   platforms_not_saved: "We couldn't save where you sell. Add it in Settings → Business details.",
   previous_band_not_saved: "We couldn't save last year's turnover. Add it in Settings → Business details.",
   aato_above_threshold:
-    "Your declared turnover is above the limit for quarterly filing (QRMP) in rule 61A. Above it, you file monthly.",
+    "Your declared turnover is above the limit for quarterly filing (QRMP) set by rule 61A and Notification 84/2020-CT. Above it, you file monthly.",
 };
 
 export function warningText(code: string): string {

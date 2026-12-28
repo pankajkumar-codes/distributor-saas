@@ -69,7 +69,7 @@ const channelsSaved = { status: 200, body: { amazon: true, flipkart: false, mees
 /** The last step's turnover and e-invoicing answers. */
 function answerTurnover() {
   // #899: the hint says what counts as turnover (s.2(6)), not "ask your CA"
-  expect(screen.getByText(/All GSTINs on your PAN.*Rule 61A sets the limit/)).toBeInTheDocument();
+  expect(screen.getByText(/All GSTINs on your PAN.*Rule 61A and Notification 84\/2020-CT set the limit/)).toBeInTheDocument();
   pickIn(THIS_YEAR, "Up to the limit for quarterly filing (QRMP)");
   pick("No");
   fireEvent.change(screen.getByLabelText("GST registration type"), { target: { value: "regular" } });

@@ -572,7 +572,7 @@ export function BusinessPage() {
             options={BAND_OPTIONS}
             value={band}
             onChange={setBand}
-            hint="All GSTINs on your PAN, before GST (CGST Act s.2(6)). Rule 61A sets the limit."
+            hint="All GSTINs on your PAN, before GST (CGST Act s.2(6)). Rule 61A and Notification 84/2020-CT set the limit."
             error={err("turnover_band")}
           />
           <RadioGroup<Band | "not_sure">
