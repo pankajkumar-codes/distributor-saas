@@ -261,3 +261,14 @@ def test_c08_needs_data_in_tables_4_to_10_a_gstr1_and_counted_rows_for_this_buil
     monkeypatch.setattr(table13, "counted_rows", lambda tx, build: ())
     assert c08_documents_issued(None, build_of([])) == []  # a nil return needs no Table 13
     assert c08_documents_issued(None, SimpleNamespace(instance=SimpleNamespace(form="IFF"), sections=b.sections)) == []
+
+
+def test_flipkart_bank_offer_notes_are_listed_under_the_name_printed_on_them():  # D-213
+    from types import SimpleNamespace
+
+    def note(kind, note_type, number):
+        return SimpleNamespace(doc_kind=kind, doc_number=number, source_kind="marketplace_row", marketplace="flipkart",
+                               source_ref="f row 1", note_type=note_type)
+    out = table13.suggest([note("debit_note", "bank_offer_credit_note", "LY1"), note("debit_note", "bank_offer_credit_note", "LY2"),
+                           note("credit_note", "bank_offer_debit_note", "LZ1")])
+    assert [(r.nature, r.from_no, r.to_no, r.total) for r in out] == [(4, "LZ1", "LZ1", 1), (5, "LY1", "LY2", 2)]

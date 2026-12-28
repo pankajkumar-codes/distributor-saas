@@ -56,6 +56,7 @@ class SupplyLine:
     original_doc_date: date | None = None
     operator_gstin: str | None = None  # R1b
     marketplace: str | None = None  # R1b
+    note_type: str | None = None  # a marketplace note: bank_offer_credit_note, bank_offer_debit_note, price_cut (D-213)
 
 
 @dataclass(frozen=True)
