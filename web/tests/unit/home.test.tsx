@@ -585,3 +585,30 @@ describe("currentReturn (#669, #672)", () => {
     expect(currentReturn([], "GSTR1", "2026-12-09")).toBeUndefined();
   });
 });
+
+describe("the GST registration type on Home (#869)", () => {
+  const PROFILE = "/api/v1/b/b-1/profile";
+  it("asks a business that signed up before the question, and changes nothing else", async () => {
+    server.reply(HOME, home());
+    server.reply(PROFILE, { status: 200, body: { taxpayer_type: null } });
+    open();
+    expect(await screen.findByText(/Tell us your GST registration type in/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Business setup" })).toHaveAttribute("href", "/b/b-1/settings#company");
+  });
+
+  it("tells a composition taxpayer that invoices and returns are off", async () => {
+    server.reply(HOME, home());
+    server.reply(PROFILE, { status: 200, body: { taxpayer_type: "composition" } });
+    open();
+    expect(await screen.findByText(/Kartaa supports regular GST taxpayers only for now/)).toBeInTheDocument();
+  });
+
+  it("says nothing to a regular taxpayer", async () => {
+    server.reply(HOME, home());
+    server.reply(PROFILE, { status: 200, body: { taxpayer_type: "regular" } });
+    open();
+    await screen.findByRole("heading", { level: 1, name: /Welcome, Asha/ });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/GST registration type|regular GST taxpayers only/)).toBeNull();
+  });
+});
