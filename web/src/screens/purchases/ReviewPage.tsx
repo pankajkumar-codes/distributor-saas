@@ -290,6 +290,12 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
     }
   };
   const setHeadKey = (patch: Partial<typeof head>) => {
+    // A line's "GST rate applies from" follows the invoice date while it is empty or still the old date (#894): a blank
+    // draft (a scan nothing could read) otherwise leaves every line's date empty and the confirm refuses it.
+    if (patch.date !== undefined && patch.date !== head.date) {
+      const was = head.date;
+      setLines((ls) => ls.map((l) => (!l.rateFrom || l.rateFrom === was ? { ...l, rateFrom: patch.date as string } : l)));
+    }
     setHead({ ...head, ...patch });
     setDuplicate(false); // asked again when the field is left
   };

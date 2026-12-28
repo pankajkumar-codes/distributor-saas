@@ -63,6 +63,7 @@ class UploadOut(BaseModel):
     reject_message: str | None  # plain words for the screen
     run_id: str | None  # the first run (a zip makes one per file)
     run_ids: list[str]  # every run this upload made, in file order
+    staged_run_ids: list[str] = []  # the runs not yet added to the returns (#893): "Add every ready file" counts these
     created_at: datetime
     raw_available: bool  # false once the raw file has been purged
 
@@ -72,9 +73,9 @@ class UploadsOut(BaseModel):
     has_more: bool
 
 
-def _out(up: uploads.Upload, run_ids: list | None = None) -> UploadOut:
+def _out(up: uploads.Upload, run_ids: list | None = None, staged: list | None = None) -> UploadOut:
     return UploadOut(
-        run_ids=[str(r) for r in run_ids or []],
+        run_ids=[str(r) for r in run_ids or []], staged_run_ids=[str(r) for r in staged or []],
         id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
         reject_reason=up.reject_reason, reject_message=up.reject_message,
         run_id=None if up.run_id is None else str(up.run_id), created_at=up.created_at,
@@ -124,7 +125,8 @@ def list_uploads(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_para
                  from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None):
     found, more = uploads.list_uploads(uow, section, page.limit, page.offset, uploads.month_range(from_, to))
     ids = runs.run_ids_for(uow, [u.id for u in found])
-    return UploadsOut(uploads=[_out(u, ids[u.id]) for u in found], has_more=more)
+    staged = runs.run_ids_for(uow, [u.id for u in found], staged_only=True)
+    return UploadsOut(uploads=[_out(u, ids[u.id], staged[u.id]) for u in found], has_more=more)
 
 
 class NoneIn(BaseModel):
@@ -167,7 +169,7 @@ def own_invoices_template():
 @router.get("/b/{business_id}/uploads/{upload_id}", response_model=UploadOut, dependencies=VIEW)
 def get_upload(upload_id: str, uow: BusinessUoW):
     up = uploads.get(uow, parse_id(upload_id))
-    return _out(up, runs.run_ids_for(uow, [up.id])[up.id])
+    return _out(up, runs.run_ids_for(uow, [up.id])[up.id], runs.run_ids_for(uow, [up.id], staged_only=True)[up.id])
 
 
 class RunOut(BaseModel):
@@ -390,10 +392,11 @@ def list_sections(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)],
                   from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None):
     found = sections.sections(uow, clock.today(), uploads.month_range(from_, to))
     ids = runs.run_ids_for(uow, [u.id for s in found for u in s.uploads])
+    staged = runs.run_ids_for(uow, [u.id for s in found for u in s.uploads], staged_only=True)
     return SectionsOut(sections=[
         SectionOut(section=s.section, enabled=s.enabled, status=s.status, held_rows=s.held_rows,
                    needs_ca_check=s.needs_ca_check, requirement_note=s.requirement_note,
-                   uploads=[_out(u, ids[u.id]) for u in s.uploads])
+                   uploads=[_out(u, ids[u.id], staged[u.id]) for u in s.uploads])
         for s in found])
 
 

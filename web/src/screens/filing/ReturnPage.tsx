@@ -540,7 +540,7 @@ export function ReturnPage() {
           panel: (
             <div className="grid2">
               {d.export && !filed ? (
-                <ExportPanel businessId={businessId} instanceId={instanceId} gate={d.export} fingerprint={d.fingerprint} job={job} onJob={setJob} guideHref={`/b/${businessId}/filing/${instanceId}/portal-guide`} />
+                <ExportPanel businessId={businessId} instanceId={instanceId} gate={d.export} fingerprint={d.fingerprint} job={job} onJob={setJob} guideHref={`/b/${businessId}/filing/${instanceId}/portal-guide`} formLabel={d.instance.form === "IFF" ? "IFF" : "GSTR-1"} />
               ) : (
                 <section className="dl" aria-labelledby="file">
                   <h2 id="file">Your {form} file</h2>

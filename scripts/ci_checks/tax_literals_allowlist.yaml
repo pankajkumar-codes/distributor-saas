@@ -588,3 +588,6 @@
 - path: app/src/app/modules/filing/checks.py
   value: "365"
   reason: "C-22 (#871): days in a year, how far back a note with no original date may look for the rate of its sale; a lookup window, not a tax rule (the rates come from refdata gst.allowed_rates)"
+- path: app/src/app/modules/imports/gstr2b_itc.py
+  value: "20"
+  reason: "how many document numbers the 3B purchase tab lists per group (display cap, as in filing/gstr3b/purchases.py)"

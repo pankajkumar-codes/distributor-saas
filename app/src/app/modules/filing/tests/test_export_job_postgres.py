@@ -5,6 +5,7 @@ renderer), so what is real here is the route, the gate, the job queue, the store
 the audit row and tenant isolation. Skipped unless PG_ADMIN_URL points at a disposable server.
 """
 
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -133,6 +134,25 @@ def test_a_table_without_a_tool_sample_is_never_ready_to_upload(ex):
     run(queue)
     s = status(pg, b, inst, job).json()
     assert s["status"] == "ready" and "cdnr" in s["unverified_tables"] and s["ready_to_upload"] is False
+
+
+@pytest.mark.parametrize(("form", "period", "fp", "name", "tables"),
+                         [("GSTR1", "2026-Q3", "122026", "GSTR1", ["b2b", "hsn"]), ("IFF", "2026-10", "102026", "IFF", ["b2b"])])
+def test_a_quarterly_filer_gets_a_q_file_for_the_quarter_and_for_an_iff_never_ready_to_upload(ex, form, period, fp, name, tables):  # #870
+    pg, b, _, _, queue, store = ex
+    choose(pg, b, "quarterly")
+    rows = pg.client.get(f"/api/v1/b/{b}/returns", params={"fy": "2026-27"}, headers=as_user("alice")).json()["returns"]
+    inst = next(x["instance_id"] for x in rows if x["form"] == form and x["period"] == period)
+    r = start(pg, b, inst)
+    assert r.status_code == 202, r.text
+    run(queue)
+    s = status(pg, b, inst, r.json()["job_id"]).json()
+    assert s["status"] == "ready" and s["unverified_tables"] == ["quarterly"] and s["ready_to_upload"] is False
+    token = s["files"][0]["url"].rsplit("/", 1)[1].split(".")[0]
+    assert json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))["name"] == f"{name}_19AAPFU0939F1ZS_{fp}_part1.json"
+    key = scalar(pg.owner, "select object_key from filing.export_files order by part_no limit 1")
+    d = json.loads(stored(store, b, key))
+    assert (d["fp"], d["filing_typ"], sorted(set(d) & {"b2b", "b2cs", "hsn"})) == (fp, "Q", tables)  # an IFF has no Table 12
 
 
 def test_asking_again_joins_the_job_and_a_changed_return_is_the_next_version(ex):
