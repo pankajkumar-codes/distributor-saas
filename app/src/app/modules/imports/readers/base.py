@@ -3,6 +3,7 @@ from its column, accept a zip entry by file name. A reader built on it is data (
 its hold rule; it never touches the database or the object store, never logs a cell, and a file
 whose headers it does not find is not its file."""
 
+import dataclasses
 import re
 
 from ..parsing import MappingProfile, SourceTable
@@ -61,5 +62,23 @@ class HeaderReader:
             if value and value not in seen:
                 seen.append(value)
         if len(seen) > 1:
-            return MIXED_GSTINS  # one file, several sellers: refused whole as another business's file
+            return MIXED_GSTINS  # one file, several GSTINs: the caller keeps one business's rows or refuses it whole
         return seen[0] if seen else None
+
+    def keep_gstin(self, table: SourceTable, keep: str) -> tuple[SourceTable, dict[str, int]]:
+        """#875: the table with every data row of another GSTIN blanked, and how many rows each other GSTIN had. Rows are
+        blanked, not removed, so every kept row keeps its source row number (the file and row it came from)."""
+        found = self._header(table)
+        if found is None or self._gstin not in found[1]:
+            return table, {}
+        col, start = found[1].index(self._gstin), found[0] + 1
+        others: dict[str, int] = {}
+        rows = list(table.rows[:start])
+        for row in table.rows[start:]:
+            value = row[col].strip().upper() if len(row) > col else ""
+            if value and value != keep:
+                others[value] = others.get(value, 0) + 1
+                rows.append([""] * len(row))
+            else:
+                rows.append(row)
+        return dataclasses.replace(table, rows=rows), others

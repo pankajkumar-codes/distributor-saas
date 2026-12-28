@@ -21,6 +21,7 @@ from app.modules.business.interface import (
     add_months,
     filing_frequency_on,
     fy_quarter_label,
+    fy_start,
     gstin_state,
     quarter_months,
     quarter_start,
@@ -411,6 +412,16 @@ _LOCKED_TREATMENT = {
 }
 
 
+UPLOADED_INVOICE_KEY = "filing.uploaded_invoice_locked_treatment"
+
+
+def missed_invoice_last_date(tx: Session, doc_date: date, today: date) -> date:
+    """CGST Act s.37(3): a missed invoice can be reported up to 30 November after the end of its financial year
+    (refdata filing.missed_invoice_deadline_month_day; the annual-return limb is not checked, as for credit notes)."""
+    month, day = (int(p) for p in str(value_on(tx, "filing.missed_invoice_deadline_month_day", today)).split("-"))
+    return date(fy_start(doc_date).year + 1, month, day)  # the FY ends in March of the next year
+
+
 def target_return_instance(
     tx: Session,
     gstin: str,
@@ -421,6 +432,7 @@ def target_return_instance(
     *,
     taxable_value: Decimal | None = None,
     today: date | None = None,
+    uploaded: bool = False,
 ) -> ReturnInstance:
     """The return a document is assigned to, set once at finalize (LLD-5 §4, HLD §5.4).
     `taxable_value`: the invoice's taxable total, for the IFF cap (L5-3). Raises
@@ -431,12 +443,18 @@ def target_return_instance(
     A marketplace credit note (`marketplace_credit_note`, R1b) is reported in the return of the month it is issued too
     (s.34(2)), so it rolls forward under its own row, `filing.mp_credit_note_locked_treatment` (CA go-live queue,
     CA-1 (d), D-124); it joins the open return for today like any rolled-forward note. No marketplace path calls
-    it yet."""
+    it yet. `uploaded` (#874): an invoice from an upload, which may roll forward under
+    `filing.uploaded_invoice_locked_treatment` up to the s.37(3) last date."""
     today = today or Clock().today()
     inst = _covering(tx, gstin, kind, doc_date, supply_class, taxable_value, today)
     if inst.status == "open":
         return inst
     key = _LOCKED_TREATMENT[kind]
+    # #874: an invoice the seller issued earlier and uploads now (a missed invoice) may go in a later GSTR-1 until the
+    # s.37(3) last date; one made in Kartaa today but dated into a filed month stays refused (backdating, H-2).
+    if kind == "invoice" and uploaded and first_valid_from(tx, UPLOADED_INVOICE_KEY) is not None \
+            and first_valid_from(tx, UPLOADED_INVOICE_KEY) <= today:
+        key = UPLOADED_INVOICE_KEY if today <= missed_invoice_last_date(tx, doc_date, today) else key
     # The treatment in force when the document is finalized (today), not on its date.
     if value_on(tx, key, today) == "roll_forward":
         now = _covering(tx, gstin, kind, today, supply_class, taxable_value, today)
