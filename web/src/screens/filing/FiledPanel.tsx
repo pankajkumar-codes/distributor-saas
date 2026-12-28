@@ -16,7 +16,7 @@ import { TEXT_MAX } from "../../kit/limits";
 type Instance = ReturnDetail["instance"];
 
 const TABLE: Record<string, string> = { b2b: "business sales", b2cl: "large consumer sales", cdnr: "credit notes to businesses", cdnur: "credit notes to consumers" };
-const SUMMARY: Record<string, string> = { b2cs: "other consumer sales", hsn_b2b: "HSN summary, business sales", hsn_b2c: "HSN summary, consumer sales" };
+const SUMMARY: Record<string, string> = { b2cs: "other consumer sales", nil: "nil-rated sales (Table 8)", eco: "sales through e-commerce operators (Table 14)", hsn_b2b: "HSN summary, business sales", hsn_b2c: "HSN summary, consumer sales" };
 
 function Docs({ title, docs }: { title: string; docs: { section: string; number: string }[] }) {
   if (docs.length === 0) return null;

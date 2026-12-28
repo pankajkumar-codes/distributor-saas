@@ -248,8 +248,8 @@ const squash = (v: string) => v.split(/\s+/).filter(Boolean).join(" ").toLowerCa
 /**
  * A row held because Bill To and Ship To are in different states (#858). Which one is the place of supply is a fact only
  * the seller knows: Ship To when the goods went to the buyer's own address, Bill To when they went to someone else on the
- * buyer's instruction (IGST Act s.10(1)(a) and (b); the Act is not on file yet, OQ-RULES-1). Nothing is chosen for the
- * seller: the place of supply decides IGST or CGST and SGST, so they answer before "Use this state" (Staff review, #862).
+ * buyer's instruction (IGST Act s.10(1)(a) and (b); the Act is not on file yet, OQ-RULES-1). Ship To is suggested and the
+ * seller can change it (D-201, approved by Pankaj on its card); the answer still goes through "pick a state".
  */
 function billShipStates(row: HeldRow, states: StateOption[]): { ship?: StateOption; bill?: StateOption } | null {
   if (row.hold_reason !== "bill_ship_diff") return null;
@@ -314,6 +314,11 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
 
   const pick = (a: Action) => {
     setAction(a);
+    if (a === "pick_state" && both?.ship && both.bill && !value) {
+      // Suggest Ship To (IGST Act s.10(1)(a)); the seller can change it. Only with Pankaj's approval (D-201 card).
+      setWent("ship");
+      setValue(both.ship.code);
+    }
     setProblem(undefined);
     setSure(false);
     decide.reset();

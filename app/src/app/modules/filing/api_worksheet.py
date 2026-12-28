@@ -60,6 +60,8 @@ class OutwardOut(BaseModel):
     built_at: str
     taxable: AmountsOut  # Table 3.1(a)
     taxable_refs: list[str]
+    nil_exempt: str = "0"  # Table 3.1(c) taxable value: GSTR-1 Table 8 nil-rated supplies (#860); 0 on builds before it
+    nil_refs: list[str] = []
     inter_state: list[InterStateOut]  # Table 3.2, unregistered buyers
     inter_state_taxable: str
     inter_state_igst: str
@@ -110,7 +112,8 @@ def _outward_out(v: worksheet.Version) -> OutwardOut:
     o = v.outward
     return OutwardOut(
         version=v.version, built_at=v.built_at.isoformat(), taxable=AmountsOut(**o["taxable"]),
-        taxable_refs=o["taxable_refs"], inter_state=[InterStateOut(**r) for r in o["inter_state"]],
+        taxable_refs=o["taxable_refs"], nil_exempt=o.get("nil_exempt", "0"), nil_refs=o.get("nil_refs", []),
+        inter_state=[InterStateOut(**r) for r in o["inter_state"]],
         inter_state_taxable=o["inter_state_taxable"], inter_state_igst=o["inter_state_igst"],
         zero_rate_rows=o["zero_rate_rows"], flags=[FlagOut(code=c, text=FLAG_TEXT[c]) for c in o["flags"]],
     )  # fmt: skip

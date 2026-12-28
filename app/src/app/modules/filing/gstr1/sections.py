@@ -11,6 +11,8 @@ module gets the two sets and builds the rows.
 from collections.abc import Iterable
 from decimal import Decimal
 
+from app.modules.business.interface import gstin_state
+
 from .model import (
     Amounts,
     B2BRow,
@@ -18,8 +20,10 @@ from .model import (
     B2CSRow,
     CDNRRow,
     CDNURRow,
+    EcoRow,
     Gstr1Sections,
     HSNRow,
+    NilRow,
     ReturnKind,
     SupplyLine,
 )
@@ -41,7 +45,8 @@ ROUTE = {
 }
 # Table 12's tab follows the class; a note's class already follows its original (A6, HSN3).
 HSN_TAB = {"B2B": "b2b", "CDNR": "b2b", "B2CL": "b2c", "B2CS": "b2c", "CDNUR": "b2c"}
-# An IFF carries B2B invoices and registered notes only, and no Table 12 or 13 (IFFQ FAQ 10).
+# An IFF carries B2B invoices and registered notes only, and no Table 12 or 13 (IFFQ FAQ 10); since January 2024 it also
+# has Table 14 for the marketplace B2B invoices it carries (#872).
 IFF_SECTIONS = frozenset({"b2b", "cdnr"})
 
 # Open points these rows rely on; the build carries the list so the return page and the period files show it. Empty since
@@ -78,8 +83,15 @@ def build_sections(
         raise BadSupplyLine("an IFF has no Table 12, so it takes no hsn_lines")
     lines = tuple(lines)
     routed: dict[str, list[SupplyLine]] = {s: [] for s in ("b2b", "b2cl", "b2cs", "cdnr", "cdnur")}
+    nil: list[SupplyLine] = []
     for ln in lines:
         section = _route(ln)
+        # A line at a 0 rate is a nil-rated supply: GSTR-1 Table 8 and GSTR-3B 3.1(c), not Tables 4A to 9B (GSTR-3B FAQ,
+        # auto-population of 3.1(c) from Table 8; #860). It stays in Table 12. An IFF has no Table 8 (IFFQ FAQ 10), so
+        # there it is routed as before.
+        if ln.rate == 0 and kind != "IFF":
+            nil.append(ln)
+            continue
         if kind == "IFF" and section not in IFF_SECTIONS:
             raise BadSupplyLine(f"{ln.source_ref}: an IFF carries B2B invoices and registered notes only")
         routed[section].append(ln)
@@ -101,17 +113,25 @@ def build_sections(
         hsn_b2b=hsn_b2b,
         hsn_b2c=hsn_b2c,
         pending=PENDING,
+        # An IFF has its own Table 14 for the marketplace B2B invoices it carries (GSTN advisory on Tables 14 and 15 in
+        # GSTR-1/IFF, from January 2024), so a quarter's Table 14 does not repeat or lose its IFF months (#872).
+        eco=_eco(lines),
+        nil=_nil(nil),
     )
 
 
 def liability(*builds: Gstr1Sections) -> Amounts:
-    """Tables 4A + 5 + 7, less 9B credit notes and plus 9B debit notes, per head (gstr1-examples A8), over one or more builds."""
+    """Tables 4A + 5 + 7, less 9B credit notes and plus 9B debit notes, plus Table 8's nil-rated value, per head
+    (gstr1-examples A8), over one or more builds. Table 8 carries no tax; its value is counted so that the total still equals
+    Table 12, which keeps the 0% lines (#860). Table 14 repeats rows already counted, so it is not added."""
     total = Amounts()
     for b in builds:
         for row in (*b.b2b, *b.b2cl, *b.b2cs):
             total += row.amounts
         for row in (*b.cdnr, *b.cdnur):
             total += row.signed
+        for row in b.nil:
+            total += row.amounts
     return total
 
 
@@ -231,6 +251,36 @@ def _b2cs(lines) -> tuple[B2CSRow, ...]:
         for (pos, rate, marketplace, operator), (amounts, refs) in sorted(groups.items())
         if not amounts.is_zero()
     )
+
+
+def _eco(lines) -> tuple[EcoRow, ...]:
+    """Table 14(a): per e-commerce operator GSTIN, the net value and tax of the supplies made through it, from the same lines
+    as Tables 4A, 5, 7, 8 and 9B (GSTR-1 manual, Table 14: "GSTIN of e-commerce operator, Net values of supplies, Integrated
+    tax, Central tax, State/UT tax, Cess"; GSTR-1 FAQ Q6(j)). A marketplace line without the operator's GSTIN is left out:
+    check C-21 blocks the return until the seller enters it. A row that nets to zero is dropped."""
+    groups: dict[str, tuple[Amounts, set]] = {}
+    for ln in lines:
+        if ln.source_kind != "marketplace_row" or not ln.operator_gstin:
+            continue
+        amounts, refs = groups.get(ln.operator_gstin, (Amounts(), set()))
+        groups[ln.operator_gstin] = (amounts + _signed(ln), refs | {ln.source_ref})
+    return tuple(EcoRow(op, amounts, tuple(sorted(refs))) for op, (amounts, refs) in sorted(groups.items())
+                 if not amounts.is_zero())
+
+
+def _nil(lines) -> tuple[NilRow, ...]:
+    """Table 8 from lines at a 0 rate: inter- or intra-state (the place of supply against the seller's state, the first two
+    characters of the GSTIN) and to a registered buyer (with a GSTIN) or not. Only the nil-rated column is filled; exempt and
+    non-GST supplies are not built. A row that nets to zero is dropped."""
+    groups: dict[str, tuple[Decimal, set]] = {}
+    for ln in lines:
+        inter = "INTR" if ln.pos_state_code != gstin_state(ln.gstin) else "INTRA"
+        kind = f"{inter}{'B2B' if ln.counterparty_gstin else 'B2C'}"
+        value, refs = groups.get(kind, (Decimal(), set()))
+        groups[kind] = (value + _signed(ln).taxable_value, refs | {ln.source_ref})
+    order = {t: i for i, t in enumerate(("INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"))}
+    ordered = sorted(groups.items(), key=lambda kv: order[kv[0]])
+    return tuple(NilRow(t, Amounts(taxable_value=v), tuple(sorted(refs))) for t, (v, refs) in ordered if v != 0)
 
 
 def _hsn(lines) -> tuple[HSNRow, ...]:

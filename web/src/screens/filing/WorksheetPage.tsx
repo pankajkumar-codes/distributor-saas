@@ -205,7 +205,14 @@ function Outward31({ o, entry }: { o: Outward | null; entry: Entry }) {
               </tr>
               <tr>
                 <th scope="row" className="rowname">
-                  (b) Zero rated, (c) nil rated or exempted, (e) non-GST
+                  (c) Other outward supplies (nil rated, exempted) <span className="sub2">Your 0% sales. Exempt sales are not built yet: add them on the portal.</span>
+                </th>
+                {fig("taxable_value", o?.nil_exempt ?? "0")}
+                <td colSpan={COLS.length - 1} className="sub2" />
+              </tr>
+              <tr>
+                <th scope="row" className="rowname">
+                  (b) Zero rated, (e) non-GST
                 </th>
                 <td colSpan={COLS.length} className="sub2">
                   {NOT_BUILT}

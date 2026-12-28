@@ -192,3 +192,16 @@ def test_amazon_two_units_on_one_invoice_are_one_document_and_wrong_signs_are_pr
 def test_amazon_taxes_that_do_not_add_up_are_never_mapped():  # A3 (the reader holds such a row first)
     docs, problems = m.amazon_documents([row(2, amazon(total_tax="20.00"))], fy_of, STATES)
     assert docs == [] and problems == [("row_unusable", [2])]
+
+
+def test_a_note_with_no_known_original_is_placed_by_its_own_figures():
+    from app.modules.imports.documents import supply_class
+
+    threshold = Decimal("100000")
+    assert supply_class("credit_note", "19AAACX2222B1ZU", False, Decimal("50"), threshold, None) == "CDNR"
+    assert supply_class("credit_note", None, True, Decimal("200000"), threshold, None) == "CDNUR"
+    assert supply_class("credit_note", None, True, Decimal("50000"), threshold, None) == "B2CS"
+    assert supply_class("debit_note", None, False, Decimal("200000"), threshold, None) == "B2CS"  # intra-state
+    # A known original still decides.
+    assert supply_class("credit_note", None, True, Decimal("50"), threshold, "B2CL") == "CDNUR"
+    assert supply_class("credit_note", None, True, Decimal("200000"), threshold, "B2CS") == "B2CS"

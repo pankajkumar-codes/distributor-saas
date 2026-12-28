@@ -88,9 +88,10 @@ def test_an_unknown_document_type_is_held():
     assert verdict(one(kind="credit note", original="INV-1")) is None  # case is not a difference
 
 
-def test_a_note_with_no_original_invoice_is_held_but_an_invoice_needs_none():
-    assert verdict(one(kind="Credit note")) == (HELD, "missing_original")
-    assert verdict(one(kind="Debit note")) == (HELD, "missing_original")
+def test_a_note_with_no_original_invoice_is_not_held():
+    """#860: GSTR-1 lets a note be reported without linking it to an invoice, so a missing original is not a hold."""
+    assert verdict(one(kind="Credit note")) is None
+    assert verdict(one(kind="Debit note")) is None
     assert verdict(one(kind="Credit note", original="INV-1", original_date="03-07-2026")) is None
 
 
