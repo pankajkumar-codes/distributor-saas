@@ -54,6 +54,7 @@ def stage(
     flag_live_overlap: bool = False,
     result: ParseResult | None = None,
     months: list[str] | None = None,
+    other_gstins: dict[str, int] | None = None,
 ) -> tuple[ImportRun, bool]:
     """Returns (run, created). created is False when this file was already staged.
 
@@ -71,7 +72,9 @@ def stage(
     when the run is inserted (the app role cannot update a run afterwards). That is for the coverage view
     only: it is not the return period, which the build decides once the CA has answered (spec section 5,
     item 1). `result` is the file already parsed with this profile, so the caller can read its months first.
-    `summary.already_uploaded_of` is the id of an earlier preview of this same file that was discarded."""
+    `summary.already_uploaded_of` is the id of an earlier preview of this same file that was discarded.
+    `other_gstins` (#875): rows of the business's other GSTINs, blanked out of `table`, by GSTIN; kept in
+    `summary.other_gstins` and not counted as blank rows."""
     existing = _find_run(session, business_id, profile, table.checksum_sha256)
     if existing is not None:
         return existing, False
@@ -140,7 +143,7 @@ def stage(
             )
         )
     counts["total"] = len(rows)
-    counts["skipped_blank"] = result.skipped_blank_rows
+    counts["skipped_blank"] = result.skipped_blank_rows - sum((other_gstins or {}).values())
     earlier = session.scalar(
         select(ImportRun.id).where(
             ImportRun.business_id == business_id, ImportRun.marketplace == profile.marketplace,
@@ -150,6 +153,7 @@ def stage(
         **counts,
         "months": list(months or []),
         **({"already_uploaded_of": str(earlier)} if earlier is not None else {}),
+        **({"other_gstins": dict(sorted(other_gstins.items()))} if other_gstins else {}),
         # Header names only: personal and unmapped columns are read but never stored.
         "columns_not_stored": result.personal_headers + result.unmapped_headers,
     }

@@ -2134,3 +2134,27 @@
   last_checked: 2026-12-28
   status: provisional
   note: "From 29 Dec 2026 because the 28 Dec row (#862) is already on main and values are never edited (refdata/README.md)."
+
+# #875: a marketplace report lists every GSTIN in the seller's account. Rows of this business's other GSTINs (same PAN,
+# another state) are left out of this business and listed, never staged here; a GSTIN with another PAN still refuses the
+# whole file.
+- key: imports.confirm.other_gstin_rows.label
+  value: "This file also has rows for your other GSTINs. They were left out here, so they are not in this business's returns. Upload the same file in that business too:"
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/875
+  source_title: "#875: one marketplace account, several state registrations; each GSTIN files its own GSTR-1 (CGST Act s.25(2), s.37(1))"
+  last_checked: 2026-12-28
+  status: provisional
+
+# #874: invoices dated in a month whose GSTR-1 is already filed.
+- key: imports.confirm.late_invoices.label
+  value: "Some invoices in this file are dated in a month whose GSTR-1 is already filed. They go into your next open GSTR-1 with their own dates (CGST Act s.37(3)). The tax on them is paid late, so interest under s.50 may apply. After 30 November following the end of an invoice's financial year it can no longer be added, and the file can't be confirmed."
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/874
+  source_title: "#874: CGST Act s.37(3), s.50; GSTR-1 FAQ Q11"
+  last_checked: 2026-12-28
+  status: provisional

@@ -74,3 +74,29 @@
   last_checked: 2026-12-14
   status: provisional
   note: "The daily task due_reminders sends reminder emails; the EventBridge schedule due-reminders is enabled in the same change. While SES is in its sandbox only verified addresses receive them."
+
+# #874: a missed invoice the seller issued earlier and uploads now. CGST Act s.37(3) lets it be reported in a later
+# GSTR-1 (GSTR-1 FAQ Q11); interest under s.50 runs on tax paid late. Invoices made in Kartaa itself keep
+# filing.locked_return_treatment (refuse): a new invoice dated into a filed month would be backdated.
+- key: filing.uploaded_invoice_locked_treatment
+  value: "roll_forward"
+  type: enum
+  allowed: [refuse, roll_forward]
+  kind: tax
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/874
+  source_title: "#874: CGST Act s.37(3) (an omission in GSTR-1 is rectified in the return for the month it is noticed, until 30 Nov after the FY); GSTR-1 FAQ Q11"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "roll_forward: an uploaded invoice whose own month's GSTR-1 is filed goes into the GSTR-1 open for today, keeping its date, until the s.37(3) last date; after that it is refused. Needs Pankaj's approval before it ships (D-row)."
+
+- key: filing.missed_invoice_deadline_month_day
+  value: "11-30"
+  type: text
+  kind: tax
+  valid_from: 2022-10-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/874
+  source_title: "CGST Act s.37(3) proviso as amended by Finance Act 2022 (w.e.f. 01.10.2022): no rectification after 30 November following the end of the FY, or the date of the annual return, whichever is earlier"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "MM-DD in the year after the invoice's FY ends. The annual-return limb is not checked (the app does not record a filed GSTR-9), the same as credit_note.deadline_month_day."
