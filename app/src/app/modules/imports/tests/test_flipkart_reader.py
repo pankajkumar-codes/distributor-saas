@@ -103,6 +103,8 @@ def test_a_return_cancellation_is_held_as_before_when_refdata_says_hold_or_no_co
 def test_netting_is_only_for_a_return_cancellation_and_the_other_checks_still_apply():
     plain = [fx.sale("2", sub="Cancellation", taxable="100.0", invoice="118.0")]  # before shipment: no supply
     assert _classified(plain, "net_against_return")["OI-2/Cancellation"] == (StagedRowStatus.held, "sanity")
+    invoiced = [fx.sale("2", event="Return", sub="Cancellation", taxable="-100.0", invoice="-118.0")]  # its own credit note
+    assert _classified(invoiced, None)["OI-2/Cancellation"] is None
     no_hsn = [fx.sale("3", event="Return", sub="Return Cancellation", hsn="")]
     assert _classified(no_hsn, "net_against_return")["OI-3/Return Cancellation"] == (StagedRowStatus.held, "blank_hsn")
     zero = [fx.sale("4", event="Return", sub="Return Cancellation", taxable="0.0", invoice="0.0")]
@@ -118,6 +120,17 @@ def test_every_cash_back_row_is_held_for_the_ca():
     rows = parse(sheet(fx.good(), "Cash Back Report"), CASH.profile()).rows
     assert len(rows) == 2 and all(r.status == RowStatus.valid for r in rows)
     assert {CASH.classify(r) for r in rows} == {(StagedRowStatus.held, "cashback_adjustment")}
+
+
+def test_cash_back_rows_that_read_cleanly_are_used_once_they_are_counted_and_the_rest_are_held():  # #906
+    back = {**fx.note("DN-1", doc="Debit Note", sub="Return"), "Invoice Amount": "-10.0", "Taxable Value": "-8.47",
+            "CGST Amount": "-0.76", "SGST (or UTGST) Amount": "-0.76"}
+    notes = [fx.note("CN-1"), back, fx.note("DN-2", doc="Debit Note"), fx.note("X-1", doc="Memo"), fx.note("CN-2", state=""),
+             fx.note("CN-3", date=""), fx.note("CN-4", buyer="27AAPFU0939F1ZV")]
+    rows = parse(sheet(fx.workbook([], notes), "Cash Back Report"), CASH.profile()).rows
+    held = StagedRowStatus.held
+    assert [CASH.classify(r, {"imports.cashback_treatment": "count_with_sale"}) for r in rows] == [
+        None, None, (held, "sanity"), (held, "unknown_txn_type"), (held, "unknown_state"), (held, "sanity"), (held, "sanity")]
 
 
 def test_personal_columns_are_not_stored():
@@ -154,3 +167,57 @@ def test_a_lower_case_gstin_is_the_same_seller_as_its_upper_case_form():
 def test_a_header_only_sheet_has_no_rows():
     content = fx.workbook([fx.sale("1")], [])
     assert SALES.has_rows(sheet(content, "Sales Report")) and not CASH.has_rows(sheet(content, "Cash Back Report"))
+
+
+# --- A business buyer and a cess (#908) --------------------------------------------------------------------------------
+
+STATES = {"west bengal": "19", "19": "19", "maharashtra": "27", "27": "27"}
+
+
+def _real(**cells):
+    """One made-up inter-state sale under the real report's headers, with these cells set."""
+    import io
+
+    import openpyxl
+
+    row = fx._as_real(fx.sale("1", intra=False, state="Maharashtra"), "Buyer Invoice Date")
+    row.update({"Business GST Number": "NA", "Luxury Cess Amount": "0.0", **cells})
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Sales Report"
+    ws.append(fx.REAL_SALES_HEADERS)
+    ws.append([row.get(h, "") for h in fx.REAL_SALES_HEADERS])
+    out = io.BytesIO()
+    wb.save(out)
+    (parsed,) = parse(sheet(out.getvalue(), "Sales Report"), SALES.profile()).rows
+    return parsed
+
+
+def _verdict(row):
+    return SALES.classify(row, {"state_codes": STATES})
+
+
+def test_a_business_buyers_gstin_is_read_and_na_is_a_consumer():
+    assert _real().normalized["buyer_gstin"] is None and _verdict(_real()) is None
+    b2b = _real(**{"Business GST Number": fx.OTHER})
+    assert b2b.normalized["buyer_gstin"] == fx.OTHER and _verdict(b2b) is None
+
+
+def test_a_buyer_gstin_we_cannot_read_holds_the_row_instead_of_making_it_a_consumer_sale():
+    assert _verdict(_real(**{"Business GST Number": "27DEMOB5678B1Z"})) == (StagedRowStatus.held, "sanity")
+    assert _verdict(_real(**{"Business GST Number": fx.OTHER[:-1] + "A"})) == (StagedRowStatus.held, "sanity")
+
+
+def test_a_business_buyer_in_another_state_than_the_delivery_is_held_for_its_place_of_supply():
+    row = _real(**{"Business GST Number": fx.OTHER, "Customer's Delivery State": "West Bengal"})
+    assert _verdict(row) == (StagedRowStatus.held, "bill_ship_diff")
+
+
+def test_a_cess_is_held_not_dropped():
+    assert _verdict(_real(**{"Luxury Cess Amount": "5.0"})) == (StagedRowStatus.held, "sanity")
+
+
+def test_the_new_columns_do_not_make_a_file_imported_before_look_changed():
+    without = parse(sheet(fx.workbook([fx.sale("1", intra=False, state="Maharashtra")]), "Sales Report"), SALES.profile()).rows[0]
+    assert _real().content_hash == without.content_hash
+    assert _real(**{"Business GST Number": fx.OTHER}).content_hash != without.content_hash

@@ -2158,3 +2158,62 @@
   source_title: "#874: CGST Act s.37(3), s.50; GSTR-1 FAQ Q11"
   last_checked: 2026-12-28
   status: provisional
+
+# D-213 (#906, #907; Pankaj, 2026-12-28 07:31 UTC: "Yes, count both"; the GST CA expert's answers of the same day). Supersedes
+# the rows of #866 above: on the real July to September 2026 files Flipkart's Sales Report is AFTER the bank's offer, so
+# leaving the Cash Back sheet out understated the sale, and Meesho lists each quantity-0 row as a credit note.
+- key: imports.cashback_treatment
+  value: "count_with_sale"
+  type: enum
+  allowed: [hold_always, hold_until_seller_confirms, count_with_sale]
+  kind: tax
+  valid_from: 2026-12-29
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/906
+  source_title: "#906: CGST Act s.2(31) (consideration paid by the recipient or any other person) and s.15(1); Flipkart Sales Report plus Cash Back sheet equals Flipkart's own GSTR-8 sheet"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "count_with_sale: a Cash Back credit note adds its value and tax to the return at the order's delivery state and rate, with quantity 0, and a debit note takes it off. The HSN comes from the order's Sales Report row."
+
+- key: imports.meesho_price_cut_treatment
+  value: "leave_out"
+  type: enum
+  allowed: [leave_out, credit_note]
+  kind: tax
+  valid_from: 2017-07-01
+  valid_to: 2026-12-29
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/907
+  source_title: "#907: until D-213 a quantity-0 row was set aside when the file was confirmed (D-127, D-204)"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.meesho_price_cut_treatment
+  value: "credit_note"
+  type: enum
+  allowed: [leave_out, credit_note]
+  kind: tax
+  valid_from: 2026-12-29
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/907
+  source_title: "#907: CGST Act s.34(1), s.34(2), s.15(3)(b); Meesho's Tax_invoice_details lists each of these rows as CREDIT_DISCOUNT, numbered in the seller's own CM series"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "credit_note: a quantity-0 negative row of tcs_sales takes its value and tax off the return, with quantity 0. For invoices before 1 Nov 2026 the old s.15(3)(b) also needs a discount agreed before the sale and linked to the invoice; that Meesho's seller terms are that agreement is a judgement (OQ-MPC-1)."
+
+- key: imports.confirm.cashback_sale_missing.label
+  value: "Some cash back rows are for orders Kartaa has no Sales Report row for, so their HSN is not known. Upload the Flipkart Sales Report that has those orders, then add this sheet."
+  type: text
+  kind: product
+  valid_from: 2026-12-28
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/906
+  source_title: "#906: Flipkart's Cash Back sheet has no HSN column"
+  last_checked: 2026-12-28
+  status: provisional
+
+- key: imports.confirm.sign_unexpected.label
+  value: "Some amounts have the opposite sign to what this kind of row should have, so Kartaa can't tell whether they add to your sales or take off. Check those rows in the report, then download it again or set them aside."
+  type: text
+  kind: product
+  valid_from: 2026-11-13
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/906
+  source_title: "#906: what a seller reads when a marketplace amount has an unexpected sign (the code had no words, so the check failed instead of explaining)"
+  last_checked: 2026-12-28
+  status: provisional

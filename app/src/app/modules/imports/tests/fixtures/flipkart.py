@@ -23,7 +23,7 @@ SALES_HEADERS = [
 CASHBACK_HEADERS = [
     "Seller GSTIN", "Document Type", "Document Sub Type", "Credit Note ID/ Debit Note ID", "Order Item ID",
     "Invoice Amount", "Invoice Date", "Taxable Value", "IGST Rate", "IGST Amount", "CGST Rate", "CGST Amount",
-    "SGST (or UTGST) Rate", "SGST (or UTGST) Amount",
+    "SGST (or UTGST) Rate", "SGST (or UTGST) Amount", "Customer's Delivery State", "Business GST Number",
 ]
 
 
@@ -47,11 +47,13 @@ def sale(item, *, gstin=OWN, event="Sale", sub="Sale", qty="1.0", hsn="6109", st
             "Customer Name": "Made Up Buyer", "Customer's Delivery Address": "1 Made Up Lane", **tax_cols}
 
 
-def note(no, *, gstin=OWN, doc="Credit Note", sub="Sale", item="1", date="2026-07-10 00:00:00"):
+def note(no, *, gstin=OWN, doc="Credit Note", sub="Sale", item="1", date="2026-07-10 00:00:00",
+         state="West Bengal", buyer="NA"):
     return {"Seller GSTIN": gstin, "Document Type": doc, "Document Sub Type": sub,
             "Credit Note ID/ Debit Note ID": no, "Order Item ID": f"OI-{item}", "Invoice Amount": "10.0",
             "Invoice Date": date, "Taxable Value": "8.47", "IGST Rate": "0.0", "IGST Amount": "0.0",
-            "CGST Rate": "9.0", "CGST Amount": "0.76", "SGST (or UTGST) Rate": "9.0", "SGST (or UTGST) Amount": "0.76"}
+            "CGST Rate": "9.0", "CGST Amount": "0.76", "SGST (or UTGST) Rate": "9.0", "SGST (or UTGST) Amount": "0.76",
+            "Customer's Delivery State": state, "Business GST Number": buyer}
 
 
 def workbook(sales=(), notes=(), *, sales_headers=SALES_HEADERS, cashback=True, help_sheet=True) -> bytes:

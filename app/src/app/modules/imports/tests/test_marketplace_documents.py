@@ -125,6 +125,23 @@ def test_flipkart_cgst_sgst_rows_and_two_lines_of_one_invoice_group_into_one_doc
     assert problems == [] and len(d.lines) == 2 and d.lines[0].rate == Decimal("18") and d.inter_state is False
 
 
+def test_a_flipkart_sale_to_a_registered_buyer_is_b2b_and_its_return_a_registered_note():  # #908
+    from app.modules.imports.documents import supply_class
+
+    gstin = "29demob5678b1zd"
+    ret = flipkart(event_type="Return", event_subtype="Return", taxable_value="-100.00", igst_tax="-18.00",
+                   buyer_invoice_id="FKCN1", buyer_gstin=gstin)
+    (sale, note), problems = m.flipkart_documents([row(2, flipkart(buyer_gstin=gstin)), row(3, ret)], fy_of, STATES)
+    assert problems == [] and sale.buyer_gstin == note.buyer_gstin == gstin.upper()
+    assert supply_class(sale.kind, sale.buyer_gstin, sale.inter_state, sale.total, Decimal("250000"), None) == "B2B"
+    assert supply_class(note.kind, note.buyer_gstin, note.inter_state, note.total, Decimal("250000"), None) == "CDNR"
+
+
+def test_two_lines_of_one_flipkart_invoice_with_different_buyers_are_a_problem():  # #908
+    rows = [row(2, flipkart(buyer_gstin="29DEMOB5678B1ZD")), row(3, flipkart())]
+    assert m.flipkart_documents(rows, fy_of, STATES)[1] == [("place_of_supply_disagrees", [3])]
+
+
 def test_the_supply_class_of_a_marketplace_sale_is_b2cs_unless_it_is_a_large_inter_state_one():
     from app.modules.imports.documents import supply_class
 
@@ -205,3 +222,59 @@ def test_a_note_with_no_known_original_is_placed_by_its_own_figures():
     # A known original still decides.
     assert supply_class("credit_note", None, True, Decimal("50"), threshold, "B2CL") == "CDNUR"
     assert supply_class("credit_note", None, True, Decimal("200000"), threshold, "B2CS") == "B2CS"
+
+
+# -- D-213: notes that carry a value and no goods -----------------------------------------------------------------------
+
+def cashback(**kw):
+    base = {"seller_gstin": SELLER, "document_type": "Credit Note", "note_no": "LY-1", "invoice_date": "2026-08-18T00:00:00",
+            "taxable_value": "6.78", "igst_rate": "18", "igst_tax": "1.22", "ship_to_state": "Karnataka", "hsn": "84145130",
+            "sale_number": "LW-36", "sale_date": "2026-08-17"}
+    return {**base, **kw}
+
+
+def test_flipkart_cash_back_adds_to_the_sale_and_its_debit_note_takes_it_off_with_no_quantity():  # #906
+    back = cashback(document_type="Debit Note", note_no="LZ-1", taxable_value="-6.78", igst_tax="-1.22")
+    docs, problems = m.flipkart_cashback_documents([row(2, cashback()), row(3, back)], fy_of, STATES)
+    assert problems == []
+    plus, minus = docs
+    assert (plus.kind, plus.note_type, plus.number, plus.pos) == ("debit_note", "bank_offer_credit_note", "LY-1", "29")
+    assert (minus.kind, minus.note_type) == ("credit_note", "bank_offer_debit_note")
+    assert (plus.original_number, plus.original_date) == ("LW-36", date(2026, 8, 17))
+    for d in docs:
+        (ln,) = d.lines
+        assert (ln.quantity, ln.taxable_value, ln.igst, ln.rate) == (0, Decimal("6.78"), Decimal("1.22"), 18)
+
+
+def test_flipkart_cash_back_without_its_order_or_with_the_wrong_sign_is_a_problem_not_a_guess():
+    rows = [row(2, cashback(hsn=None)), row(3, cashback(taxable_value="-6.78")), row(4, cashback(document_type="Memo"))]
+    docs, problems = m.flipkart_cashback_documents(rows, fy_of, STATES)
+    assert docs == [] and sorted(problems) == [("cashback_sale_missing", [2]), ("row_unusable", [4]), ("sign_unexpected", [3])]
+
+
+def cut(**kw):
+    return meesho(**{"quantity": "0", "taxable_value": "-15.25", "tax_amount": "-2.745", "gst_rate": "18", "manifest_date": None,
+                     "order_date": "2026-07-10T00:00:00", "month_number": "7", **kw})
+
+
+def test_a_meesho_price_cut_is_a_credit_note_of_its_own_beside_the_sale_and_the_return():  # #907
+    docs, problems = m.meesho_documents([row(2, meesho()), row(3, cut(ship_to_state="Karnataka"))], fy_of, STATES, "sales")
+    assert problems == []
+    sale, note = docs
+    assert (sale.kind, sale.number, sale.note_type) == ("invoice", "SUB-1", None)
+    assert (note.kind, note.number, note.note_type) == ("credit_note", "SUB-1 PC 2026-07", "price_cut")
+    (ln,) = note.lines
+    assert (ln.quantity, ln.taxable_value, ln.igst) == (0, Decimal("15.25"), Decimal("2.75"))  # 2.745, half up
+    assert note.operator_gstin == OPERATOR
+
+
+def test_a_price_cut_is_dated_in_the_month_meesho_reported_it():
+    assert m.price_cut_date(cut()) == date(2026, 7, 31)  # not the order date
+    assert m.price_cut_date(cut(month_number="8")) == date(2026, 8, 31)  # an August note on a July order
+    assert m.price_cut_date(cut(order_date="2026-12-20T00:00:00", month_number="1")) == date(2027, 1, 31)
+    assert m.price_cut_date(cut(month_number="")) is None and m.price_cut_date(cut(month_number="13")) is None
+
+
+def test_a_price_cut_with_mixed_signs_is_a_problem():
+    docs, problems = m.meesho_documents([row(2, cut(tax_amount="2.75"))], fy_of, STATES, "sales")
+    assert docs == [] and problems == [("sign_unexpected", [2])]

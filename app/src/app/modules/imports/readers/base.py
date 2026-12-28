@@ -6,11 +6,34 @@ whose headers it does not find is not its file."""
 import dataclasses
 import re
 
+from app.modules.business.interface import gstin_state
+
 from ..parsing import MappingProfile, SourceTable
 from ..parsing.profiles import header_key
 
 MIXED_GSTINS = "MIXED"  # never a valid GSTIN, so a file naming several sellers is refused as wrong_gstin
 HEADER_ROWS = 10  # how far down a report's title lines the header row may sit
+
+
+def known_state(n: dict, context: dict | None) -> bool:
+    """Is the delivery state filled, and one Kartaa can read (when the state list was given)? An unread name holds its own
+    row, where the seller picks the state, instead of stopping the whole file at confirm (#918)."""
+    name = " ".join(str(n.get("ship_to_state") or "").split()).casefold()
+    states = (context or {}).get("states")
+    return bool(name) and (states is None or name in states)
+
+
+def bill_ship_differ(n: dict, state_codes: dict[str, str] | None) -> bool:
+    """A B2B row whose Bill To state (the first two characters of the Bill To GSTIN) is not the Ship To state, so the
+    place of supply is Ship To's only if the goods went to the buyer itself and Bill To's if to a third party the buyer
+    named (IGST Act s.10(1)(a), (b); CA expert v2, CA-4). The report does not say which, so the row is held. A Ship To
+    state that is not in the state list counts as different. Not decided without a Bill To GSTIN with a state in the
+    list (B2C files have none): the row is then read as before."""
+    bill = gstin_state(str(n.get("buyer_gstin") or "").strip())
+    if state_codes is None or bill not in state_codes.values():
+        return False
+    ship = state_codes.get(" ".join(str(n.get("ship_to_state") or "").split()).casefold())
+    return ship != bill
 
 
 class HeaderReader:

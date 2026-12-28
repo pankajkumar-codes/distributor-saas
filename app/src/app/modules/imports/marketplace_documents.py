@@ -16,8 +16,20 @@ document (an invoice, positive), both by their own Buyer Invoice ID and date. Th
 credit note takes the absolute value. Flipkart's file has no e-commerce operator GSTIN, so `operator_gstin` is not
 filled for it here (open for the return build).
 
-Both: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None and the supply class follows
-the same rule as own invoices.
+Two notes carry a value and no goods (D-213), so their quantity is 0 and Table 12 changes in value only:
+
+Flipkart cash back (#906). The Sales Report states a sale after the bank's offer is taken off; the offer is part of the
+price (CGST Act s.2(31), s.15(1)), so the Cash Back sheet's row adds it back, and its negative row on a return takes it off
+again. `kind` is the effect on value (a debit note adds, a credit note takes off); Flipkart prints the opposite names, kept
+in `note_type` for Table 13. Its HSN, and the invoice it belongs to, come from the order's row in the Sales Report.
+
+Meesho price cut (#907). A quantity-0 negative sales row is a credit note (s.34(1)) numbered in the seller's own CM series.
+The report has no note number, so the document number is the sub order, " PC " and the month. The report has no
+note date either: it is the last day of the month Meesho reported the row in, which is what places a note (s.34(2)).
+
+Meesho: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None. Flipkart: a row that names the
+buyer's GSTIN ("Business GST Number") is a B2B document (#908), any other is B2C. The supply class follows the same rule as
+own invoices.
 
 Amazon (issue #626; Amazon items A1 to A8, team/program-lead/amazon-ca-questions-v1.md). A Shipment row is an invoice by
 its Invoice Number and Invoice Date; a Refund row is a credit note by its own Credit Note No and Credit Note Date, linked
@@ -30,12 +42,16 @@ MTR file has no e-commerce operator GSTIN column (A7): the seller enters Amazon'
 A B2B row carries the buyer's GSTIN ("Customer Bill To Gstid"). Values are rounded half up to the paisa; never binary floating point.
 """
 
+import calendar
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from .documents import Doc, Line, _date, dec, fold, state_code
 from .readers.amazon import tax_heads as amazon_tax_heads
+from .readers.meesho import is_price_cut
 
 PAISA = Decimal("0.01")
+MONTHS = calendar.month_name[1:]
 
 
 def paisa(value: Decimal) -> Decimal:
@@ -46,6 +62,22 @@ def _gstin(value) -> str:
     return str(value or "").strip().upper()
 
 
+def price_cut_date(v: dict) -> date | None:
+    """The day that places a Meesho price cut in the month Meesho reported it in (s.34(2)): the last day of the first month,
+    from the order's own on, with that month number. Never the order date: the note can't come before its invoice."""
+    ordered = _date(v.get("order_date"))
+    try:
+        month = int(str(v.get("month_number") or "").strip())
+    except ValueError:
+        return None
+    if ordered is None or not 1 <= month <= len(MONTHS):
+        return None
+    following = date(ordered.year + (month < ordered.month), month, 1)
+    while following.month == month:
+        following += timedelta(days=1)
+    return following - timedelta(days=1)
+
+
 def meesho_documents(rows, fy_of, states: dict[str, str], kind: str) -> tuple[list[Doc], list[tuple[str, list[int]]]]:
     """Documents from the included rows of a Meesho run (`kind` is "sales" or "returns"), in file order, and the
     problems found: (code, row numbers). `rows` are (number, id, values, line_key, fixed_hsn, fixed_state)."""
@@ -53,23 +85,33 @@ def meesho_documents(rows, fy_of, states: dict[str, str], kind: str) -> tuple[li
     problems: dict[str, list[int]] = {}
     doc_kind = "credit_note" if kind == "returns" else "invoice"
     for number, row_id, v, line_key, fixed_hsn, fixed_state in rows:
-        day = _date(v.get("cancel_return_date")) if kind == "returns" else (
+        cut = kind == "sales" and is_price_cut(v)
+        day = price_cut_date(v) if cut else _date(v.get("cancel_return_date")) if kind == "returns" else (
             _date(v.get("manifest_date")) or _date(v.get("order_date")))
         pos = fixed_state or state_code(v.get("ship_to_state"), states)
         gstin, sub_order = _gstin(v.get("gstin")), str(v.get("sub_order_num") or "").strip()
         if day is None or pos is None or not gstin or not sub_order:
             problems.setdefault("row_unusable", []).append(number)
             continue
-        key = (gstin, doc_kind, fold(sub_order), fy_of(day))
-        taxable, tax = paisa(dec(v.get("taxable_value"))), paisa(dec(v.get("tax_amount")))
+        taxable, tax = dec(v.get("taxable_value")), dec(v.get("tax_amount"))
+        if cut:
+            if max(taxable, tax) > 0:
+                problems.setdefault("sign_unexpected", []).append(number)
+                continue
+            taxable, tax = -taxable, -tax
+        taxable, tax = paisa(taxable), paisa(tax)
+        this_kind = "credit_note" if cut else doc_kind
+        doc_number = f"{sub_order} PC {day:%Y-%m}" if cut else sub_order
+        key = (gstin, this_kind, fold(doc_number), fy_of(day))
         inter_state = pos != gstin[:2]
         half = paisa(tax / 2)
         doc = docs.get(key)
         if doc is None:
             doc = docs[key] = Doc(
-                gstin=gstin, kind=doc_kind, number=sub_order, key=key[2], date=day, original_number=None,
+                gstin=gstin, kind=this_kind, number=doc_number, key=key[2], date=day, original_number=None,
                 original_date=None, buyer_gstin=None, pos=pos, inter_state=inter_state,
-                stated_total=None, operator_gstin=_gstin(v.get("eco_gstin")) or None)
+                stated_total=None, operator_gstin=_gstin(v.get("eco_gstin")) or None,
+                note_type="price_cut" if cut else None)
         elif doc.pos != pos:
             problems.setdefault("place_of_supply_disagrees", []).append(number)
         doc.lines.append(Line(
@@ -111,19 +153,63 @@ def flipkart_documents(rows, fy_of, states: dict[str, str]) -> tuple[list[Doc], 
         elif min(taxable, igst, cgst, sgst) < 0:
             problems.setdefault("sign_unexpected", []).append(number)
             continue
+        buyer = _gstin(v.get("buyer_gstin")) or None
         key = (gstin, kind, fold(doc_number), fy_of(day))
         doc = docs.get(key)
         if doc is None:
             doc = docs[key] = Doc(
                 gstin=gstin, kind=kind, number=doc_number, key=key[2], date=day, original_number=None,
-                original_date=None, buyer_gstin=None, pos=pos, inter_state=pos != gstin[:2], stated_total=None)
-        elif doc.pos != pos:
+                original_date=None, buyer_gstin=buyer, pos=pos, inter_state=pos != gstin[:2], stated_total=None)
+        elif doc.pos != pos or doc.buyer_gstin != buyer:
             problems.setdefault("place_of_supply_disagrees", []).append(number)
         rate = dec(v.get("igst_rate")) or (dec(v.get("cgst_rate")) + dec(v.get("sgst_rate")))
         doc.lines.append(Line(
             row_id=row_id, row_number=number, line_key=line_key,
             hsn=str(fixed_hsn or v.get("hsn") or "").strip(), hsn_from="fixed" if fixed_hsn else "file",
             unit=None, quantity=quantity, rate=rate, taxable_value=taxable, igst=igst, cgst=cgst, sgst=sgst,
+            cess=Decimal(0)))
+    return list(docs.values()), [(code, sorted(nums)) for code, nums in problems.items()]
+
+
+# Flipkart's name for a cash back note -> (sign of its amounts, effect on the sale's value, note_type).
+_CASHBACK = {"Credit Note": (1, "debit_note", "bank_offer_credit_note"),
+             "Debit Note": (-1, "credit_note", "bank_offer_debit_note")}
+
+
+def flipkart_cashback_documents(rows, fy_of, states: dict[str, str]) -> tuple[list[Doc], list[tuple[str, list[int]]]]:
+    """Notes from the included rows of a Flipkart Cash Back Report run. `rows` as above, their values completed from the
+    order's Sales Report row (`hsn`, `ship_to_state`, `sale_number`, `sale_date`; confirm._with_sales)."""
+    docs: dict[tuple, Doc] = {}
+    problems: dict[str, list[int]] = {}
+    for number, row_id, v, line_key, fixed_hsn, fixed_state in rows:
+        day, doc_number = _date(v.get("invoice_date")), str(v.get("note_no") or "").strip()
+        pos = fixed_state or state_code(v.get("ship_to_state"), states)
+        gstin, what = _gstin(v.get("seller_gstin")), _CASHBACK.get(v.get("document_type"))
+        hsn = str(fixed_hsn or v.get("hsn") or "").strip()
+        if not hsn:
+            problems.setdefault("cashback_sale_missing", []).append(number)
+            continue
+        if what is None or day is None or not doc_number or pos is None or not gstin:
+            problems.setdefault("row_unusable", []).append(number)
+            continue
+        sign, kind, note_type = what
+        taxable, igst, cgst, sgst = (paisa(sign * dec(v.get(k))) for k in ("taxable_value", "igst_tax", "cgst_tax", "sgst_tax"))
+        if min(taxable, igst, cgst, sgst) < 0:
+            problems.setdefault("sign_unexpected", []).append(number)
+            continue
+        key = (gstin, kind, fold(doc_number), fy_of(day))
+        doc = docs.get(key)
+        if doc is None:
+            doc = docs[key] = Doc(
+                gstin=gstin, kind=kind, number=doc_number, key=key[2], date=day, original_number=v.get("sale_number"),
+                original_date=_date(v.get("sale_date")), buyer_gstin=None, pos=pos, inter_state=pos != gstin[:2],
+                stated_total=None, note_type=note_type)
+        elif doc.pos != pos:
+            problems.setdefault("place_of_supply_disagrees", []).append(number)
+        rate = dec(v.get("igst_rate")) or (dec(v.get("cgst_rate")) + dec(v.get("sgst_rate")))
+        doc.lines.append(Line(
+            row_id=row_id, row_number=number, line_key=line_key, hsn=hsn, hsn_from="fixed" if fixed_hsn else "file",
+            unit=None, quantity=Decimal(0), rate=rate, taxable_value=taxable, igst=igst, cgst=cgst, sgst=sgst,
             cess=Decimal(0)))
     return list(docs.values()), [(code, sorted(nums)) for code, nums in problems.items()]
 

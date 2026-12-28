@@ -144,6 +144,34 @@ def test_a_row_left_out_overlaps_nothing_so_it_can_be_replaced_by_split_rows():
         table13.validate([replace(suggested, counted=True), row(1, "VE/11/26-27/0019", "VE/11/26-27/0031", 13)])
 
 
+def test_the_slip_c39_to_c39_for_two_credit_notes_is_refused_with_its_own_numbers():  # #904, his November Meesho slip
+    with pytest.raises(table13.RowInvalid) as e:
+        table13.validate([row(5, "rqxdz27C39", "rqxdz27C39", 2)])
+    assert str(e.value) == "Row 1: from rqxdz27C39 to rqxdz27C39 holds 1 number, but the total issued is 2."
+    with pytest.raises(table13.RowInvalid) as e:
+        table13.validate([row(5, "rqxdz27C40", "rqxdz27C39", 1)])
+    assert str(e.value) == "Row 1: the to number rqxdz27C39 is before the from number rqxdz27C40."
+    table13.validate([row(5, "rqxdz27C39", "rqxdz27C40", 2)])
+
+
+def test_warnings_point_out_gaps_short_totals_and_counts_that_differ_from_the_return_but_never_block():  # #904
+    notes = docs_of("rqxdz27C39", "rqxdz27C40", kind="credit_note")
+    assert table13.warnings([row(5, "rqxdz27C39", "rqxdz27C40", 2)], notes) == []
+    w = table13.warnings([row(5, "rqxdz27C39", "rqxdz27C39", 1)], notes)
+    assert w == ["This return holds 2 credit notes, cancelled ones included, but the counted rows for credit notes add up to 1. "
+                 "Check the from and to numbers and the totals."]  # fmt: skip
+    invs = docs_of(*[f"VE/11/26-27/{n:04d}" for n in (17, *range(19, 32))])
+    w = table13.warnings([row(1, "VE/11/26-27/0017", "VE/11/26-27/0017", 1), row(1, "VE/11/26-27/0019", "VE/11/26-27/0031", 13)], invs)
+    assert w == ["Rows 1 and 2: no row holds VE/11/26-27/0018. That is fine if it was never issued or was not a GST invoice; "
+                 "otherwise add it."]  # fmt: skip
+    w = table13.warnings([row(6, "RV-01", "RV-05", 3)])
+    assert w == ["Row 1: from RV-01 to RV-05 holds 5 numbers, but the total issued is 3. That is fine if the others were "
+                 "never issued; otherwise raise the total."]  # fmt: skip
+    assert table13.warnings([row(1, "A-1", "A-1", 1, counted=False)], docs_of("A-1")) == [
+        "This return holds 1 invoice, cancelled ones included, but the counted rows for invoices add up to 0. Check the from and "
+        "to numbers and the totals."]  # fmt: skip
+
+
 def test_the_two_natures_message_names_the_problem():
     with pytest.raises(table13.RowInvalid, match="two kinds"):
         table13.validate([row(1, "A-1", "A-5", 5), row(5, "A-3", "A-9", 5)])
@@ -233,3 +261,14 @@ def test_c08_needs_data_in_tables_4_to_10_a_gstr1_and_counted_rows_for_this_buil
     monkeypatch.setattr(table13, "counted_rows", lambda tx, build: ())
     assert c08_documents_issued(None, build_of([])) == []  # a nil return needs no Table 13
     assert c08_documents_issued(None, SimpleNamespace(instance=SimpleNamespace(form="IFF"), sections=b.sections)) == []
+
+
+def test_flipkart_bank_offer_notes_are_listed_under_the_name_printed_on_them():  # D-213
+    from types import SimpleNamespace
+
+    def note(kind, note_type, number):
+        return SimpleNamespace(doc_kind=kind, doc_number=number, source_kind="marketplace_row", marketplace="flipkart",
+                               source_ref="f row 1", note_type=note_type)
+    out = table13.suggest([note("debit_note", "bank_offer_credit_note", "LY1"), note("debit_note", "bank_offer_credit_note", "LY2"),
+                           note("credit_note", "bank_offer_debit_note", "LZ1")])
+    assert [(r.nature, r.from_no, r.to_no, r.total) for r in out] == [(4, "LZ1", "LZ1", 1), (5, "LY1", "LY2", 2)]

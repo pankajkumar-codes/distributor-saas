@@ -15,11 +15,12 @@ import uuid
 
 from app.modules.business.interface import business_card, gstin_pan
 from app.modules.catalog.interface import special_buyer_gstins
-from app.modules.refdata import first_valid_from, state_codes, value_on
+from app.modules.refdata import first_valid_from, value_on
 from platform_common.uow import UnitOfWork
 
 from . import staging
 from .side_files import recognise
+from .states import codes_by_text
 from .pdf import Limits, PdfRefused, to_table
 from .pdf.derive import derive
 from .pdf.sandbox import read_sandboxed
@@ -254,7 +255,7 @@ def _context(uow, reader: Reader, today) -> dict | None:
     keys = getattr(reader, "refdata_keys", None)
     if keys is None:
         return None
-    by_text = {part.casefold(): code for code, name in state_codes(uow.tx, today) for part in (code, " ".join(name.split()))}
+    by_text = codes_by_text(uow, today)
     return {"states": set(by_text), "state_codes": by_text, **{key: value_on(uow.tx, key, today) for key in keys}}
 
 

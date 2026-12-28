@@ -20,9 +20,10 @@ We never guess. The CA expert's default (v2) is exactly this: use Ship To when t
 |---|---|---|---|
 | Amazon MTR B2B | `Customer Bill To Gstid`: the first two characters are the Bill To state | `Ship To State` (a name or code) | The rule applies |
 | Amazon MTR B2C | none (the end customer is both) | `Ship To State` | Unchanged: no Bill To to compare |
-| Flipkart and Meesho | none | one delivery state | Unchanged, same reason |
+| Flipkart Sales Report | `Business GST Number`, when the buyer gave one (#908) | the delivery state | The rule applies when it is filled; `NA` is a consumer |
+| Meesho | none | one delivery state | Unchanged, no Bill To to compare |
 
-Flipkart and Meesho files carry no separate Bill To column, so the rule cannot be applied to them today. If a real file shows one, the same check is added to that reader. `Customer Ship To Gstid` is not used: a GSTIN at the Ship To address would say the other location is the buyer's own, but the report does not say the buyer is the same legal person, so it does not settle the question.
+Flipkart's Sales Report has a `Business GST Number` column for a business buyer (#908). When it is filled, its first two characters are the Bill To state and the rule applies as for Amazon B2B; every real file so far has it as `NA`, so the filled case is tested on made-up rows only. Meesho files carry no Bill To column, so the rule cannot be applied to them. If a real file shows one, the same check is added to that reader. `Customer Ship To Gstid` is not used: a GSTIN at the Ship To address would say the other location is the buyer's own, but the report does not say the buyer is the same legal person, so it does not settle the question.
 
 ## 3. Defaults chosen
 
@@ -63,4 +64,4 @@ Tenant scoping and permissions use the existing row-resolution route (own busine
 ## 7. Open questions
 
 - **OQ-POS-1 (CA):** confirm holding on every Bill To and Ship To difference, and how the user should decide a held row (is the note enough, or should the app ask whether the goods went to a third party?).
-- **OQ-POS-2 (CA, test file):** whether a real Flipkart or Meesho file has a Bill To column; the rule is added to that reader if so.
+- **OQ-POS-2 (CA, test file):** whether a real Meesho file has a Bill To column; the rule is added to that reader if so. For Flipkart it is `Business GST Number` (#908); a real file with it filled is still needed.

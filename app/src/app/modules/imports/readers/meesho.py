@@ -12,8 +12,9 @@ report type (orders or returns) is the file kind. Rows with the same key and dif
 merged or dropped: they are all flagged as conflicts. The cost is that a re-issued file with a corrected
 value looks like new rows (D-051).
 
-A row with quantity 0 and a value is a price adjustment, not a sale: it is kept and held as
-`price_adjustment` for the CA. Missing dates are the text `null`. Rates are percent text (18.00) and are
+A row with quantity 0 and a negative value is a price cut: Meesho lists it as a CREDIT_DISCOUNT credit note in the
+seller's own series (#907, D-213). While refdata `imports.meesho_price_cut_treatment` is `credit_note` it is used as one;
+otherwise, and for a positive value, it is held as `price_adjustment`. Missing dates are the text `null`. Rates are percent text (18.00) and are
 kept as written; a rate outside 0 to 100 holds the row. Nothing here splits tax into CGST/SGST/IGST: the
 file has one `tax_amount`, and the build derives the split from place of supply.
 """
@@ -22,11 +23,13 @@ from decimal import Decimal
 
 from ..models import StagedRowStatus
 from ..parsing import FieldKind, FieldSpec, MappingProfile
-from .base import HeaderReader
+from .base import HeaderReader, known_state
 
 PERCENT = Decimal(100)
 DATETIME = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S")
 NULL = ("null",)
+
+PRICE_CUT_KEY = "imports.meesho_price_cut_treatment"  # credit_note since D-213
 
 CORE = ("gstin", "sub_order_num", "hsn_code", "quantity", "total_taxable_sale_value", "total_invoice_value")
 
@@ -74,12 +77,23 @@ def _zero(*values) -> bool:
     return all(v is None or v == 0 for v in values)
 
 
+def is_price_cut(values: dict) -> bool:
+    quantity = values.get("quantity")
+    return quantity not in (None, "") and Decimal(str(quantity)) == 0
+
+
 class MeeshoReader(HeaderReader):
     section = "meesho"
     maps_documents = True  # confirm turns its rows into documents (marketplace_documents.meesho_documents)
     # Two live rows with this key and different values are a corrected re-issue or a clash: confirm
     # makes the user pick one (R1-M7 gate, r1-m4-readers section 6).
     cross_run_key = ("gstin", "sub_order_num", "order_date")
+    refdata_keys = (PRICE_CUT_KEY,)
+
+    @staticmethod
+    def outside_cross_run(values: dict) -> bool:
+        """A price cut is its own note on a sale of another row, or another month's file: never a second copy of it."""
+        return is_price_cut(values)
 
     def __init__(self, kind: str):
         self.kind = kind  # "sales" or "returns"
@@ -108,7 +122,7 @@ class MeeshoReader(HeaderReader):
             notes="Meesho TCS report; headers from platform-reader-spec section 4, checked against real reports.",
         )
 
-    def classify(self, row):
+    def classify(self, row, context=None):
         n = row.normalized or {}
         if n.get("quantity") is None:
             return StagedRowStatus.held, "blank_qty"
@@ -116,15 +130,18 @@ class MeeshoReader(HeaderReader):
             # No units: a price adjustment when it carries a value, nothing at all when it carries none.
             if _zero(n.get("taxable_value"), n.get("tax_amount"), n.get("invoice_value")):
                 return StagedRowStatus.skipped_zero, None
-            return StagedRowStatus.held, "price_adjustment"
+            amounts = [n.get(k) for k in ("taxable_value", "tax_amount", "invoice_value")]
+            if (self.kind != "sales" or (context or {}).get(PRICE_CUT_KEY) != "credit_note"
+                    or any(a is not None and a > 0 for a in amounts)):
+                return StagedRowStatus.held, "price_adjustment"
         if not n.get("hsn"):
             return StagedRowStatus.held, "blank_hsn"
-        if not n.get("ship_to_state"):
+        if not known_state(n, context):
             return StagedRowStatus.held, "unknown_state"
         rate = n.get("gst_rate")
         if rate is not None and (rate < 0 or rate > PERCENT):
             return StagedRowStatus.held, "sanity"
-        if any(v is not None and v < 0 for v in (n.get("taxable_value"), n.get("invoice_value"))):
+        if n["quantity"] != 0 and any(v is not None and v < 0 for v in (n.get("taxable_value"), n.get("invoice_value"))):
             return StagedRowStatus.held, "sanity"  # units but a negative value: not a sale or a return we place
         if self.kind == "returns" and n.get("cancel_return_date") is None:
             return StagedRowStatus.held, "sanity"  # a return with no return date cannot be placed in a month
