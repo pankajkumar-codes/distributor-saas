@@ -380,7 +380,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={EINVOICE}
               value={values.einvoice_history}
               onChange={(v) => edit({ ...values, einvoice_history: v })}
-              hint={theirHint("einvoice_history") ?? "If you're not sure, ask your CA."}
+              hint={theirHint("einvoice_history") ?? "Rule 48(4) and Notification 13/2020-CT (as amended) set the limit."}
               error={errorFor("einvoice_history")}
             />
             <RadioGroup<Band>
@@ -389,7 +389,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={BAND_OPTIONS}
               value={values.this_band}
               onChange={(v) => edit({ ...values, this_band: v })}
-              hint={theirHint("this_band") ?? "Ask your CA if you're not sure which applies."}
+              hint={theirHint("this_band") ?? "All GSTINs on your PAN, before GST (CGST Act s.2(6)). Rule 61A and Notification 84/2020-CT set the limit."}
             />
             <div id="last-year-band">
             <RadioGroup<Band>
