@@ -265,7 +265,7 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool =
             d = _invoice_date(rest)
             if d:
                 f.dates.add(d)
-        pos = re.search(r"place\s*of\s*supply\s*[:\-]?\s*(.+)$", t, re.I)
+        pos = re.search(r"place\s+of\s+supply\s*[:\-]?\s*(.+)$", t, re.I)
         if pos:
             value = pos.group(1).strip()
             code = re.search(r"\b(\d{2})\b", value)
@@ -279,16 +279,7 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool =
             if nums:
                 f.totals.append(nums[-1])
     f.lines, f.table_found = _table(page, rows, hsn)
-    if supplier_bill and not f.seller and len(f.buyer) > 1:
-        # A bill printing its supplier's GSTIN only in the footer, under the buyer's block (Meesho, #905): the GSTIN
-        # whose PAN is the one printed as "PAN No." on the bill is the supplier's.
-        pans = {m.group(1) for t in texts for m in re.finditer(r"PAN\s*(?:No|Number)?\.?\s*:?\s*([A-Z]{5}\d{4}[A-Z])", t)}
-        mine = [g for g in f.buyer if g[2:12] in pans]
-        if len(mine) == 1:
-            f.buyer.discard(mine[0])
-            f.seller.add(mine[0])
-    # The usual table read nothing, or lines without a rate (a tax printed on the row above, #905): try the others.
-    if supplier_bill and (not f.lines or any(ln.gst_rate is None for ln in f.lines)):
+    if supplier_bill and not f.lines:
         more, total = lines_for_bill(page, rows, hsn)
         if more:
             f.lines, f.table_found = more, True

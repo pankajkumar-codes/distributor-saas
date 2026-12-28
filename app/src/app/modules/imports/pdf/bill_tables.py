@@ -11,9 +11,6 @@ them, so the bill is typed in or read by AI instead. No figure is ever guessed:
   items add up to the printed TOTAL.
 - fee subtotals: a service fee invoice or credit note that prints "Subtotal of fees amount", one "Subtotal for" each
   tax, and "Total Invoice amount". Read as one line, taken when fees plus taxes equal the total.
-- tax column items: a fee invoice whose item rows put each tax's amount on the row above the item and its rate on the
-  row below, under "Taxable Value", SGST, CGST, IGST and Total headings, with a "Total (Rs.)" row (Meesho's monthly fee
-  invoice). An item is taken when its taxable value plus taxes is its total, and the items must make the printed total.
 - taxable rows: one row per item with the taxable amount, then each tax's rate and amount, then the row's total, all
   under a "Taxable" heading (Tally bills with scheme discounts). A row is taken when each tax is its rate of the taxable
   amount and the row adds up to its total.
@@ -31,8 +28,6 @@ TAX_NAME = re.compile(r"^(IGST|CGST|SGST|UTGST|CESS)$", re.I)
 TAX_HEAD = re.compile(r"^(IGST|CGST|SGST|UTGST|CESS)(?:/(?:SGST|UTGST))?$", re.I)  # "SGST/UTGST" is one column
 _FIELD = {"igst": "igst", "cgst": "cgst", "sgst": "sgst", "utgst": "sgst", "cess": "cess"}
 DESCRIPTION_MAX = 100
-TAX_COLUMNS = ("igst", "cgst", "sgst", "cess")
-COLUMN_REACH = 30  # points: a figure this far from a heading's centre is not under it
 
 
 def _text(row: Row) -> str:
@@ -66,7 +61,7 @@ def _rate_total(rates: dict[str, Decimal]) -> str | None:
 
 def lines_for_bill(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedLine], str | None]:
     """The lines of one page of a supplier bill in one of these tables, and the bill's total when the table prints it."""
-    for reader in (_price_tax_blocks, _fee_subtotals, _taxable_rows, _tax_column_items):
+    for reader in (_price_tax_blocks, _fee_subtotals, _taxable_rows):
         got = reader(page, rows, hsn)
         if got is not None:
             return got
@@ -294,71 +289,3 @@ def _taxable_rows(page: int, rows: list[Row], hsn: re.Pattern):
                                    taxable_value=_s(taxable), gst_rate=_rate_total(per), unclear=frozenset(unclear),
                                    **values))
     return lines, printed_total
-
-
-# --- tax column items -------------------------------------------------------------------------------------------
-
-NUMBER = re.compile(r"^-?[\d,]*\d(?:\.\d{1,2})?$")
-AT_RATE = re.compile(r"^@\s*(\d{1,2}(?:\.\d{1,2})?)\s*%$")
-
-
-def _tax_column_items(page: int, rows: list[Row], hsn: re.Pattern):
-    heads: dict[str, Cell] = {}
-    start = None
-    for i, row in enumerate(rows):
-        for c in row:
-            name = c.text.casefold()
-            if name in ("sgst", "cgst", "igst", "total") or name.startswith("taxable"):
-                heads.setdefault("taxable" if name.startswith("taxable") else name, c)
-            if name in ("sac", "hsn") and "code" not in heads:
-                heads["code"] = c
-        if {"taxable", "igst", "total", "code"} <= heads.keys():
-            start = i + 1
-            break
-    if start is None or not ({"sgst", "cgst"} <= heads.keys()):
-        return None
-
-    def column(cell: Cell) -> str | None:
-        centre = (cell.x0 + cell.x1) / 2
-        name, head = min(((k, v) for k, v in heads.items() if k != "code"),
-                         key=lambda kv: abs((kv[1].x0 + kv[1].x1) / 2 - centre))
-        return name if abs((head.x0 + head.x1) / 2 - centre) <= COLUMN_REACH else None
-
-    lines, totals, printed = [], [], None
-    for n in range(start, len(rows)):
-        row = rows[n]
-        if re.match(r"^total\s*\(", row[0].text, re.I):
-            got = {column(c): _dec(c.text) for c in row[1:] if NUMBER.match(c.text)}
-            printed = got.get("total")
-            break
-        code = next((c.text for c in row if SAC.match(c.text) or (hsn.fullmatch(c.text) and c.x0 >= heads["code"].x0 - 10)), None)
-        if not (code and re.fullmatch(r"\d{1,3}", row[0].text) and row[0].x1 < heads["code"].x0):
-            continue
-        values = {column(c): _dec(c.text) for c in row[1:] if NUMBER.match(c.text) and c.text != code}
-        above = rows[n - 1] if n - 1 >= start else []
-        below = rows[n + 1] if n + 1 < len(rows) else []
-        taxes = {column(c): _dec(c.text) for c in above if NUMBER.match(c.text) and column(c) in TAX_COLUMNS}
-        rates = {column(c): Decimal(AT_RATE.match(c.text).group(1)) for c in below if AT_RATE.match(c.text)}
-        taxable, total = values.get("taxable"), values.get("total")
-        if taxable is None or total is None or any(v is None for v in taxes.values()):
-            return [], None
-        if taxable + sum(taxes.values(), Decimal()) != total:
-            return [], None
-        totals.append(total)
-        if not taxable and not total:
-            continue  # a fee not charged this month
-        before = rows[n - 2] if n - 2 >= start else []
-        lead = [before] if before and all(c.x1 < heads["code"].x0 and not NUMBER.match(c.text) for c in before) else []
-        words = [c.text for r in (*lead, above, row, below) for c in r
-                 if c.x1 < heads["code"].x0 and not NUMBER.match(c.text) and not AT_RATE.match(c.text)]
-        charged = {k: v for k, v in taxes.items() if v}
-        per = {k: rates[k] for k in charged if k in rates}
-        unclear = {"gst_rate"} if set(per) != set(charged) else set()
-        lines.append(ExtractedLine(
-            page=page, description=_description(" ".join(words)), hsn=code if hsn.fullmatch(code) else None,
-            quantity=None, taxable_value=_s(taxable), gst_rate=_rate_total(per) if per else None,
-            unclear=frozenset(unclear | ({"hsn"} if not hsn.fullmatch(code) else set())),
-            **{k: (_s(charged[k]) if k in charged else None) for k in ("igst", "cgst", "sgst", "cess")}))
-    if printed is None or not totals or sum(totals, Decimal()) != printed:
-        return [], None
-    return lines, _s(printed)
