@@ -149,7 +149,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         id: "marketplace-settings",
         q: "Why does my return ask for Flipkart's or Amazon's GSTIN, or a unit for marketplace sales?",
         a: [
-          "Flipkart's and Amazon's reports don't include their GSTIN for your state, and marketplace reports don't say the unit of what you sold. The return needs both, so Kartaa asks you once instead of guessing. The return links to the place to enter them, under Settings, Marketplaces you sell on.",
+          "Flipkart's and Amazon's reports don't include their GSTIN for your state, and marketplace reports don't say the unit of what you sold. The return needs both, so Kartaa asks you once instead of guessing. If you upload Flipkart's GSTR Return Report or Amazon's Ready-to-File GSTR-1 workbook, Kartaa reads the GSTIN from it. The return links to the place to enter them, under Settings, Marketplaces you sell on.",
         ],
       },
       {

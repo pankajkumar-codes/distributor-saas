@@ -55,6 +55,7 @@ const CHECKS: Record<string, string> = {
   "C-22": "A rate that is not a GST rate on the date",
   "C-23": "0% sales are reported as nil-rated",
   "C-24": "A marketplace report is missing",
+  "C-25": "The marketplace's own summary says something else",
   "A-01": "Tax does not equal taxable value times rate",
   "A-02": "Tax heads do not fit the place of supply",
   "A-03": "CGST and SGST are not equal",

@@ -259,7 +259,7 @@ def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]
     found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
     for ln in lines:
-        nature = NOTE_TYPE_NATURE.get(getattr(ln, "note_type", None)) or DOC_KIND_NATURE.get(ln.doc_kind)
+        nature = nature_of(ln)
         number = ln.doc_number.strip()
         market = ln.source_kind == "marketplace_row"
         if market and _numbered(ln):
@@ -344,6 +344,11 @@ def _numbers(n: int) -> str:
 _KIND_WORDS = {1: ("invoice", "invoices"), 4: ("debit note", "debit notes"), 5: ("credit note", "credit notes")}
 
 
+def nature_of(line) -> int | None:
+    """The kind of document a line is listed under in Table 13."""
+    return NOTE_TYPE_NATURE.get(getattr(line, "note_type", None)) or DOC_KIND_NATURE.get(line.doc_kind)
+
+
 def warnings(rows: list[DocRow], lines=(), cancelled=(), numbers: Numbers | None = None) -> list[str]:
     """What looks wrong but may be right, so it never blocks (#904). Rows that `validate` accepts only.
     - A gap between two counted rows of one series and kind: a number used for a non-GST bill, or never used, is a real
@@ -375,7 +380,7 @@ def warnings(rows: list[DocRow], lines=(), cancelled=(), numbers: Numbers | None
                            "invoice; otherwise add it.")  # fmt: skip
     held: dict[int, set[str]] = {}
     for d in (*lines, *cancelled):
-        nature = DOC_KIND_NATURE.get(d.doc_kind)
+        nature = nature_of(d)
         if nature is not None and d.doc_number.strip():
             listed = numbers_of(d, numbers) if numbers and _numbered(d) else ()
             held.setdefault(nature, set()).update(listed or {d.doc_number.strip()})  # #924: each listed note is one

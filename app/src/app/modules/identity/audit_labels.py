@@ -121,6 +121,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "imports.bundle_staged": ("Started reading the files of a zip", "gst_filing"),
     "imports.bundle_rejected": ("A zip of reports could not be read", "gst_filing"),
     "imports.rejected": ("A file could not be read", "gst_filing"),
+    "imports.marketplace_summary_read": ("Read a marketplace's own GSTR-1 summary", "gst_filing"),
     "imports.doc_numbers_read": ("Read a marketplace's invoice numbers", "gst_filing"),
     "imports.purchase_file_received": ("Uploaded a purchase invoice", "gst_filing"),
     "imports.purchase_file_rejected": ("A purchase invoice could not be read", "gst_filing"),

@@ -22,7 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
 from . import jobs as import_jobs
-from . import bundles, confirm, coverage, crosscheck, doc_numbers, runs, sections, template, uploads
+from . import bundles, confirm, coverage, crosscheck, doc_numbers, runs, sections, summaries, template, uploads
 
 router = APIRouter(tags=["imports"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
@@ -66,6 +66,7 @@ class UploadOut(BaseModel):
     staged_run_ids: list[str] = []  # the runs not yet added to the returns (#893): "Add every ready file" counts these
     created_at: datetime
     raw_available: bool  # false once the raw file has been purged
+    note: str | None = None  # #910: what a file that makes no run was used for (a marketplace's own GSTR-1 summary)
     doc_numbers: int = 0  # #903: document numbers read from Meesho's invoice list (no run: the list is never a sale)
 
 
@@ -74,8 +75,9 @@ class UploadsOut(BaseModel):
     has_more: bool
 
 
-def _out(up: uploads.Upload, run_ids: list | None = None, staged: list | None = None, numbers: int = 0) -> UploadOut:
-    return UploadOut(doc_numbers=numbers,
+def _out(up: uploads.Upload, run_ids: list | None = None, staged: list | None = None, numbers: int = 0,
+         note: str | None = None) -> UploadOut:
+    return UploadOut(doc_numbers=numbers, note=note,
         run_ids=[str(r) for r in run_ids or []], staged_run_ids=[str(r) for r in staged or []],
         id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
         reject_reason=up.reject_reason, reject_message=up.reject_message,
@@ -127,8 +129,9 @@ def list_uploads(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_para
     found, more = uploads.list_uploads(uow, section, page.limit, page.offset, uploads.month_range(from_, to))
     ids = runs.run_ids_for(uow, [u.id for u in found])
     staged = runs.run_ids_for(uow, [u.id for u in found], staged_only=True)
-    listed = doc_numbers.counts(uow, [u.id for u in found if u.status == "parsed" and u.run_id is None])
-    return UploadsOut(uploads=[_out(u, ids[u.id], staged[u.id], listed.get(u.id, 0)) for u in found], has_more=more)
+    no_run = [u.id for u in found if u.status == "parsed" and u.run_id is None]
+    listed, notes = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
+    return UploadsOut(uploads=[_out(u, ids[u.id], staged[u.id], listed.get(u.id, 0), notes.get(u.id)) for u in found], has_more=more)
 
 
 class NoneIn(BaseModel):
@@ -171,9 +174,10 @@ def own_invoices_template():
 @router.get("/b/{business_id}/uploads/{upload_id}", response_model=UploadOut, dependencies=VIEW)
 def get_upload(upload_id: str, uow: BusinessUoW):
     up = uploads.get(uow, parse_id(upload_id))
-    listed = doc_numbers.counts(uow, [up.id]) if up.status == "parsed" and up.run_id is None else {}
+    no_run = [up.id] if up.status == "parsed" and up.run_id is None else []
+    listed, notes = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
     return _out(up, runs.run_ids_for(uow, [up.id])[up.id], runs.run_ids_for(uow, [up.id], staged_only=True)[up.id],
-                listed.get(up.id, 0))
+                listed.get(up.id, 0), notes.get(up.id))
 
 
 class RunOut(BaseModel):

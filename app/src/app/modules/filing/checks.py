@@ -16,19 +16,21 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.business.interface import channels, check_gstin, fy_of, gstin_state, hsn_min_digits
+from app.modules.business.interface import marketplace_operator_gstin as operator_gstin_entered
 from platform_common.money import PAISE
 
 from app.modules.refdata import RefdataMissing, gst_rates, provenance_on, state_name, uqc_codes, value_on
 
 from . import table13
-from .build import ReturnBuild
+from .build import BOUND, ReturnBuild
 from .gstr1 import SupplyLine
 
 if TYPE_CHECKING:
-    from app.modules.imports.interface import ReportGap
+    from app.modules.imports.interface import ReportGap, Summary
 
 # Refdata values a build rests on; C-16 names any still marked provisional.
 RELIED_ON = (
@@ -158,6 +160,60 @@ def c24_findings(gaps: "list[ReportGap]", *, iff: bool = False) -> list[Finding]
             text = (f"{who}'s {named} for {month} is not uploaded. Upload it, or accept this if {who} has none for that"
                     " month.")
         out.append(Finding("C-24", "warn", text, (), _fp("C-24", g.platform, g.month, str(g.not_added), *reports)))
+    return out
+
+
+def c25_marketplace_summary(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """C-25 (#910): the sales read from a marketplace's reports against the marketplace's own GSTR-1 summary, over the
+    summary's dates, in the return its last day falls in. A difference means a report, a row or a correction is missing on
+    one side. The summary is never filed; amended sales it lists are named, because Kartaa doesn't put them in Table 10."""
+    from app.modules.imports.interface import marketplace_summaries, period_name  # here: imports.interface imports filing
+
+    i = b.instance
+    if i.form == "IFF":
+        return []
+    out = []
+    for s in marketplace_summaries(tx):
+        if s.gstin != i.gstin or s.period is None or not i.period_start <= s.period[1] <= i.period_end:
+            continue
+        ours = marketplace_totals(tx, i.gstin, s.marketplace, *s.period)
+        entered = operator_gstin_entered(tx, s.marketplace)
+        out += c25_findings(s, ours, value_on(tx, "filing.marketplace_summary_tolerance", i.period_end),
+                            period_name(*s.period), entered)
+    return out
+
+
+def marketplace_totals(tx: Session, gstin: str, marketplace: str, start: date, end: date) -> tuple[Decimal, ...]:
+    """(taxable, IGST, CGST, SGST) of the confirmed sales of a marketplace dated in these days, notes taken off or added."""
+    signed = ", ".join(f"coalesce(sum(case when doc_kind = 'credit_note' then -{c} else {c} end), 0)"
+                       for c in ("taxable_value", "igst", "cgst", "sgst"))
+    return tuple(tx.execute(
+        text(f"select {signed} from filing.v_supply_lines where {BOUND} and gstin = :g and marketplace = :m"
+             " and doc_date between :a and :z"), {"g": gstin, "m": marketplace, "a": start, "z": end}).one())
+
+
+def c25_findings(s: "Summary", ours: tuple[Decimal, ...], tolerance: Decimal, months: str, entered: str | None) -> list[Finding]:
+    who, theirs = PLATFORM_NAMES[s.marketplace], (s.taxable_value, s.igst, s.cgst, s.sgst)
+    out = []
+    names = ("sales before tax", "IGST", "CGST", "SGST")
+    off = [f"{name} {t} in the summary, {o} in Kartaa" for name, t, o in zip(names, theirs, ours, strict=True)
+           if abs(t - o) > tolerance]
+    if off:
+        out.append(Finding("C-25", "warn", f"{who}'s own GSTR-1 summary for {months} doesn't match the {who} sales in Kartaa: "
+                           f"{'; '.join(off)}. Check that every {who} report for those dates is uploaded and added, and look at"
+                           " the rows it held or left out.", (),
+                           _fp("C-25", s.marketplace, months, *map(str, theirs), *map(str, ours))))
+    if s.amended_rows:
+        when = f" ({s.amended_periods})" if s.amended_periods else ""
+        rows = "1 corrected sale" if s.amended_rows == 1 else f"{s.amended_rows} corrected sales"
+        out.append(Finding("C-25", "warn", f"{who}'s summary for {months} lists {rows} of an earlier month{when}. Kartaa doesn't"
+                           " put corrections in Table 10. Check them in the file's 10A and 10B sheets, and enter them on the"
+                           " GST portal if they are right.", (),
+                           _fp("C-25", "amended", s.marketplace, months, str(s.amended_rows), when)))
+    if entered and s.operator_gstin and entered != s.operator_gstin:
+        out.append(Finding("C-25", "warn", f"The {who} GSTIN you entered in Settings is not the one in {who}'s own summary for"
+                           f" {months}. Table 14 and the {who} rows use yours, so check it.", (),
+                           _fp("C-25", "operator", s.marketplace, entered, s.operator_gstin)))
     return out
 
 
@@ -480,7 +536,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
-    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator, c22_rate_not_a_gst_rate, c23_zero_rate_kind, c24_marketplace_reports,
+    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator, c22_rate_not_a_gst_rate, c23_zero_rate_kind, c24_marketplace_reports, c25_marketplace_summary,
     c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip

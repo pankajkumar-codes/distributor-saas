@@ -12,15 +12,17 @@ type SettingsOut = components["schemas"]["MarketplaceSettingsOut"];
 type GstinOut = components["schemas"]["OperatorGstinOut"];
 type Market = "flipkart" | "amazon";
 
-const TEXT: Record<Market, { name: string; report: string; hint: string }> = {
+const TEXT: Record<Market, { name: string; report: string; summary: string; hint: string }> = {
   flipkart: {
     name: "Flipkart",
     report: "Flipkart's sales report does not include it",
+    summary: "Flipkart's GSTR Return Report",
     hint: "On the GST portal: Services, Returns, Returns Dashboard, pick the month, GSTR-2A, Part C, TCS Credits. It shows once Flipkart has filed its GSTR-8 for that month. Flipkart's own GSTR return report (sheet “Section 3 in GSTR-8”, column “GSTIN of Flipkart.Com”) also has it.",
   },
   amazon: {
     name: "Amazon",
     report: "Amazon's tax reports do not include it",
+    summary: "Amazon's Ready-to-File GSTR-1 workbook",
     hint: "On the GST portal: Services, Returns, Returns Dashboard, pick the month, GSTR-2A, Part C, TCS Credits. Or in Amazon's GSTR-1 report from Seller Central, column “E-Commerce GSTIN”. It starts with your state code. If you have more than one GST registration, enter it for each one.",
   },
 };
@@ -72,8 +74,8 @@ export function MarketplaceGstinSection({ businessId, canEdit, market = "flipkar
         {saved.data && (
           <form onSubmit={submit} noValidate>
             <p className="lead">
-              {text.report}, and your GST return needs it for sales made through {text.name}. Until it is entered,
-              the return cannot be prepared.
+              {text.report}, and your GST return needs it for sales made through {text.name}. If you upload{" "}
+              {text.summary}, Kartaa reads it from there. Otherwise enter it here, or the return cannot be prepared.
             </p>
             <Field
               label={heading}

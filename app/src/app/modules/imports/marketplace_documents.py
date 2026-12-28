@@ -25,7 +25,8 @@ in `note_type` for Table 13. Its HSN, and the invoice it belongs to, come from t
 
 Meesho price cut (#907). A quantity-0 negative sales row is a credit note (s.34(1)) numbered in the seller's own CM series.
 The report has no note number, so the document number is the sub order, " PC " and the month. The report has no
-note date either: it is the last day of the month Meesho reported the row in, which is what places a note (s.34(2)).
+note date either: it is the date on the note's PDF when the TAX_INVOICE zip was added first, otherwise the last day of the
+month Meesho reported the row in, which is what places a note (s.34(2)).
 
 Meesho: the customer is not registered (a marketplace B2C row), so `buyer_gstin` is None. Flipkart: a row that names the
 buyer's GSTIN ("Business GST Number") is a B2B document (#908), any other is B2C. The supply class follows the same rule as
@@ -62,9 +63,10 @@ def _gstin(value) -> str:
     return str(value or "").strip().upper()
 
 
-def price_cut_date(v: dict) -> date | None:
-    """The day that places a Meesho price cut in the month Meesho reported it in (s.34(2)): the last day of the first month,
-    from the order's own on, with that month number. Never the order date: the note can't come before its invoice."""
+def price_cut_date(v: dict, printed: date | None = None) -> date | None:
+    """The day that places a Meesho price cut in the month Meesho reported it in (s.34(2)): `printed`, the date on the note's
+    PDF, when it is in that month, otherwise the month's last day. The month is the first one, from the order's own on, with
+    the file's month number. Never the order date: the note can't come before its invoice."""
     ordered = _date(v.get("order_date"))
     try:
         month = int(str(v.get("month_number") or "").strip())
@@ -75,18 +77,21 @@ def price_cut_date(v: dict) -> date | None:
     following = date(ordered.year + (month < ordered.month), month, 1)
     while following.month == month:
         following += timedelta(days=1)
-    return following - timedelta(days=1)
+    last = following - timedelta(days=1)
+    return printed if printed and (printed.year, printed.month) == (last.year, last.month) else last
 
 
-def meesho_documents(rows, fy_of, states: dict[str, str], kind: str) -> tuple[list[Doc], list[tuple[str, list[int]]]]:
+def meesho_documents(rows, fy_of, states: dict[str, str], kind: str,
+                     note_dates: dict[str, date] | None = None) -> tuple[list[Doc], list[tuple[str, list[int]]]]:
     """Documents from the included rows of a Meesho run (`kind` is "sales" or "returns"), in file order, and the
-    problems found: (code, row numbers). `rows` are (number, id, values, line_key, fixed_hsn, fixed_state)."""
+    problems found: (code, row numbers). `rows` are (number, id, values, line_key, fixed_hsn, fixed_state).
+    `note_dates`: a price-cut note's printed date by sub order, where its PDF was read (doc_numbers.price_cut_dates)."""
     docs: dict[tuple, Doc] = {}
     problems: dict[str, list[int]] = {}
     doc_kind = "credit_note" if kind == "returns" else "invoice"
     for number, row_id, v, line_key, fixed_hsn, fixed_state in rows:
         cut = kind == "sales" and is_price_cut(v)
-        day = price_cut_date(v) if cut else _date(v.get("cancel_return_date")) if kind == "returns" else (
+        day = price_cut_date(v, (note_dates or {}).get(str(v.get("sub_order_num") or "").strip())) if cut else _date(v.get("cancel_return_date")) if kind == "returns" else (
             _date(v.get("manifest_date")) or _date(v.get("order_date")))
         pos = fixed_state or state_code(v.get("ship_to_state"), states)
         gstin, sub_order = _gstin(v.get("gstin")), str(v.get("sub_order_num") or "").strip()

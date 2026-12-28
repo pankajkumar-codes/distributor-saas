@@ -30,6 +30,7 @@ from .parsing import FileRejected, sheet_names
 from .parsing.files import read_head
 from .readers import SECTIONS, readers_for
 from .readers.base import HEADER_ROWS
+from .summaries import marketplace_of
 
 PDF_MAGIC = b"%PDF-"
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # an old .xls (or .doc): not read here
@@ -276,6 +277,8 @@ def _section_of(data: bytes) -> tuple[str | None, str | None]:
     xlsx = _is_xlsx(data)
     if xlsx and _is_meesho_list(data):
         return "meesho", None  # #903: Meesho's Tax_invoice_details list, read for its document numbers only
+    if xlsx and (market := marketplace_of(data)):
+        return market, None  # #910: the marketplace's own GSTR-1 summary, compared with the sales and never added
     if data.startswith(ZIP_MAGICS) and not xlsx:
         return None, "not_a_report"  # another Office file or a zip we did not open
     if not xlsx and (data.startswith(b"\xfe\xff") or data.startswith(b"\xff\xfe") and not data.startswith(UTF32_LE_BOM)):

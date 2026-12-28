@@ -11281,6 +11281,8 @@ export interface components {
             file_name: string;
             /** Id */
             id: string;
+            /** Note */
+            note?: string | null;
             /** Raw Available */
             raw_available: boolean;
             /** Reject Message */
