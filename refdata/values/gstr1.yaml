@@ -122,9 +122,20 @@
   valid_from: 2017-07-01
   source_url: team/program-lead/ca-golive-queue-answers-v1.md
   source_title: "CA go-live queue, b2cs Type E and OE: template b2cs.csv Type E rows carry an E-Commerce GSTIN; GSTR-1 FAQ Q26 says supplies through an operator are declared with the operator's GSTIN"
-  last_checked: 2026-11-28
+  last_checked: 2026-12-28
   status: provisional
-  note: "Marketplace B2C small sales only (R1b). The B2B and B2CL templates also carry an E-Commerce GSTIN column, filled for marketplace rows (judgement). The Table 14 TCS tab is still not exported."
+  note: "Before Table 14 existed. From 2024-01-01 the row below applies (OE, operator in Table 14, #876). Kartaa makes no file for a return that reads this row."
+
+- key: gstr1.b2cs_type_marketplace
+  value: "OE"
+  type: text
+  kind: tax
+  valid_from: 2024-01-01
+  source_url: team/program-lead/ca-filing-points-settled-v1.md
+  source_title: "Returns Offline Tool release notes: Tables 14, 14A, 15 and 15A apply from 1 January 2024. GSTR-1 manual Table 7 step 4.3 (no e-commerce field); FAQ Q26, Q6(j), Q27 met by Table 14; the seller's filed November 2026 GSTR-1 and October 2026 file: all Table 7 rows OE, operators in supeco"
+  last_checked: 2026-12-28
+  status: provisional
+  note: "Marketplace B2C small sales go into the same OE row as own sales (one per place, rate and supply type); the operator is named in Table 14 (#876, D-202). Provisional until Pankaj's decision on D-202."
 
 # Marketplace B2B place of supply (CA go-live queue, CA-4). The rule the Amazon reader applies when it holds a row as
 # bill_ship_diff (D-102); nothing else reads this row, it records the rule and who settled it.

@@ -221,7 +221,7 @@ def _store_file(uow: UnitOfWork, inst, build: ReturnBuild, sid: uuid.UUID) -> bo
     """The GSTR-1 file of the locked build, kept with its lock snapshot. A return that cannot be written as a file (an IFF, a
     quarterly return, nothing in it, a part over the size limit) is locked all the same, without one."""
     try:
-        model = export_model(build, table13.counted_rows(uow.tx, build))
+        model = export_model(build, table13.counted_rows(uow.tx, build), export_job.marketplace_b2cs_type(uow.tx, build.instance))
         if model.empty:
             return False
         files = export_job.make_files(uow.tx, model)

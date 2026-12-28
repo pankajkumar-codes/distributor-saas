@@ -27,7 +27,10 @@ def _clock(y, m, d):
 
 
 @pytest.fixture()
-def qrmp(shop):  # noqa: F811
+def qrmp(shop, tmp_path):  # noqa: F811
+    from platform_common.storage import LocalObjectStore, set_store
+
+    set_store(LocalObjectStore(tmp_path))  # marking an IFF filed now stores its file with the lock snapshot (#870)
     pg, biz, _ = shop
     _clock(2026, 11, 15)
     switch(pg, True)
@@ -43,6 +46,7 @@ def qrmp(shop):  # noqa: F811
                       {"b": biz, "k": kind, "p": prefix, "u": user_id(pg.owner, "alice")})  # fmt: skip
     yield pg, biz
     flip_live(pg, False)
+    set_store(None)
 
 
 def get(pg, biz, path):

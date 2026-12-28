@@ -36,9 +36,9 @@ from . import entitlement, periods, snapshots, table13
 from .acceptance import accepted_set
 from .build import build_return
 from .checks import run_checks
-from .export_model import NOT_IN_FILE, NotRenderable, ExportModel, export_model, rows_in, split
+from .export_model import NOT_IN_FILE, NotRenderable, ExportModel, export_model, quarterly_file, rows_in, split
 from .gate import accepted_key, export_gate
-from .render_json import UNVERIFIED, render_json
+from .render_json import QUARTERLY, UNVERIFIED, render_json
 
 JOB = "filing.export"
 AREA = "exports"
@@ -89,13 +89,18 @@ def start(uow: UnitOfWork, instance_id: uuid.UUID) -> uuid.UUID:
     if gate.to_accept:
         raise Conflict("not_ready", "Some warnings still need you to accept them.")
     try:
-        model = export_model(build, table13.counted_rows(uow.tx, build))
+        model = export_model(build, table13.counted_rows(uow.tx, build), marketplace_b2cs_type(uow.tx, inst))
     except NotRenderable as exc:
         raise Conflict("not_renderable", str(exc)) from exc
     if model.empty:
         raise Conflict("nothing_to_file", "There is nothing in this return to put in a file.")
     attempt = _failed_before(uow.tx, inst.id, build.fingerprint, business)
     return jobs.create(uow, JOB, natural_key=_key(inst.id, build.fingerprint, attempt))
+
+
+def marketplace_b2cs_type(tx, inst) -> str:
+    """How marketplace B2C small sales go into Table 7 for this return: the refdata row in force on its last day (#876)."""
+    return str(value_on(tx, "gstr1.b2cs_type_marketplace", inst.period_end))
 
 
 def make_files(tx, model: ExportModel) -> list[tuple[bytes, int]]:
@@ -163,7 +168,7 @@ def run(ctx: jobs.JobContext) -> dict:
         raise jobs.JobFailed("not_ready")
     try:
         docs = table13.counted_rows(tx, build)
-        model = export_model(build, docs)
+        model = export_model(build, docs, marketplace_b2cs_type(tx, inst))
     except NotRenderable as exc:
         raise jobs.JobFailed("not_renderable") from exc
     if model.empty:
@@ -237,7 +242,7 @@ def files_of(uow: UnitOfWork, inst, sid: uuid.UUID, version: int | None) -> dict
         {"s": sid},
     ).all()
     store = get_store()
-    name = f"GSTR1_{inst.gstin}_{inst.period_end:%m%Y}"
+    name = f"{'IFF' if inst.form == 'IFF' else 'GSTR1'}_{inst.gstin}_{inst.period_end:%m%Y}"
     unverified = _unverified(uow, inst, sid)
     verified = _portal_verified(uow.tx)
     return {
@@ -268,4 +273,4 @@ def _unverified(uow: UnitOfWork, inst, sid: uuid.UUID) -> list[str]:
             text("select distinct section from filing.snapshot_lines where snapshot_id = :s"), {"s": sid}
         )
     }
-    return [t for t in UNVERIFIED if t in sections]
+    return [t for t in UNVERIFIED if t in sections] + ([QUARTERLY] if quarterly_file(inst) else [])

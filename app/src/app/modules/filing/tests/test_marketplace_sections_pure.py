@@ -1,5 +1,6 @@
-"""Marketplace sales in the return (D-127, issue #544, slice D3): Table 7 type E per operator, returns netted into the row
-of their own operator, the file's `typ` and `etin`, and the check for a missing operator GSTIN. Pure; synthetic values."""
+"""Marketplace sales in the return (D-127, issue #544, slice D3): Table 7 rows per operator on the screen, returns netted into
+the row of their own operator, the file's one OE row per place and rate (#876), and the check for a missing operator GSTIN.
+Pure; synthetic values."""
 
 import uuid
 from dataclasses import replace
@@ -39,12 +40,33 @@ def test_a_marketplace_return_nets_into_the_row_of_its_own_operator_only():
     assert by[ECO] == Amounts(D("70"), D("12.60")) and by[ECO2].taxable_value == D("100")
 
 
-def test_the_file_writes_type_e_with_the_operators_gstin_and_own_sales_stay_type_oe():
-    s = build_sections([sale(1), sale(2, marketplace=False)], kind="GSTR1")
-    model = em.ExportModel(gstin=SELLER, period="102026", b2cs=tuple(
-        em.SmallRow(r.pos_state_code, r.rate, False, r.amounts, r.operator_gstin) for r in s.b2cs))
-    typs = {r.get("etin", "-"): r["typ"] for r in (rj._small(r, rj.Options()) for r in model.b2cs)}
-    assert typs == {"-": "OE", ECO: "E"}
+def test_the_file_writes_one_type_oe_row_per_place_and_rate_with_own_and_marketplace_sales_together():  # #876
+    # Both of the seller's real files (October sample, filed November GSTR-1) have every Table 7 row as OE, unique per place,
+    # rate and supply type; the operator is named only in Table 14.
+    s = build_sections([sale(1), sale(2, operator=ECO2), sale(3, marketplace=False), sale(4, pos="19", marketplace=False)],
+                       kind="GSTR1")
+    rows = [rj._small(r, rj.Options()) for r in em._small_rows(s.b2cs, "19")]
+    assert [(r["pos"], r["typ"], r["sply_ty"], r["txval"], r["iamt"]) for r in rows] == [
+        ("19", "OE", "INTRA", D("100"), D("18")), ("29", "OE", "INTER", D("300"), D("54"))]
+    assert all("etin" not in r for r in rows)
+
+
+def test_a_return_before_table_14_with_marketplace_sales_gets_no_file_and_own_sales_still_do():  # #876
+    from app.modules.filing.build import ReturnBuild
+    from app.modules.filing.periods import ReturnInstance
+
+    def build(lines):
+        inst = ReturnInstance(uuid.UUID(int=1), SELLER, "GSTR1", "2023-10", date(2023, 10, 1), date(2023, 10, 31), None, "open")
+        return ReturnBuild(instance=inst, sections=build_sections(lines, kind="GSTR1"), liability=Amounts(),
+                           hsn_total=Amounts(), gap=Amounts(), members=(), line_items=0, fingerprint="a" * 64,
+                           refdata_as_of={}, ca_flags=(), debit_notes=0, draft=True, lines=tuple(lines))  # fmt: skip
+
+    try:
+        em.export_model(build([sale(1)]), marketplace_b2cs_type="E")
+        raise AssertionError("a file was made")
+    except em.NotRenderable as e:
+        assert "January 2024" in str(e)
+    assert em.export_model(build([sale(2, marketplace=False)]), marketplace_b2cs_type="E").b2cs
 
 
 def test_a_marketplace_row_without_an_operator_gstin_blocks_the_file_and_nothing_is_guessed():
