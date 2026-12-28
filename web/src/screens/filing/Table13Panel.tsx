@@ -5,7 +5,7 @@ import { MembersOnly, useSupportView } from "../../kit/SupportView";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Code, Panel } from "./ledger";
-import { NATURES, problem, toBody, toDraft, useConfirmTable13, useTable13, type Draft, type Table13 } from "./table13";
+import { NATURES, gaps, overlaps, problem, toBody, toDraft, useConfirmTable13, useTable13, type Draft, type Table13 } from "./table13";
 import { TEXT_MAX } from "../../kit/limits";
 
 const SOURCE: Record<string, string> = { own_live: "Your invoices here", uploaded_own: "Your uploaded invoices", marketplace: "Marketplace", manual: "Added by you" };
@@ -16,7 +16,9 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
   const [next, setNext] = useState(initial.length);
   const confirm = useConfirmTable13(businessId, instanceId);
   const edit = (key: number, patch: Partial<Draft>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const problems = rows.map(problem);
+  const between = overlaps(rows);
+  const problems = rows.map((r, i) => problem(r) ?? between[i]);
+  const warnings = gaps(rows);
   const bad = problems.find((p) => p !== null) ?? null;
   const unchanged = JSON.stringify(rows.map(toBody)) === JSON.stringify(initial.map(toBody));
   const counted = rows.filter((r) => r.counted).length;
@@ -70,6 +72,7 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
                       </div>
                       {r.missing > 0 && <p className="hint">{r.missing === 1 ? "1 number in this range is" : `${r.missing} numbers in this range are`} not in your files. Enter them as cancelled, or lower the total.</p>}
                       {problems[i] && <p className="error" role="alert">{problems[i]}</p>}
+                      {!problems[i] && warnings[i] && <p className="hint warn">{warnings[i]}</p>}
                     </td>
                     <td data-label="From">
                       {r.manual ? <input className="t13-no" aria-label={`From, ${name}`} value={r.from_no} maxLength={16} onChange={(e) => edit(r.key, { from_no: e.target.value })} /> : r.from_no}

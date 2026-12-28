@@ -117,6 +117,60 @@ describe("Documents issued (Table 13)", () => {
     await waitFor(() => expect(server.sent.find((s) => s.method === "PUT")?.body).toEqual({ rows: [{ nature: 1, from_no: "A001", to_no: "A005", total_issued: 5, cancelled: 0, counted: true, manual: true }] }));
   });
 
+  const typeRow = (n: number, from: string, to: string, total: string) => {
+    fireEvent.change(screen.getAllByLabelText(/^From, /)[n], { target: { value: from } });
+    fireEvent.change(screen.getAllByLabelText(/^To, /)[n], { target: { value: to } });
+    fireEvent.change(screen.getAllByLabelText(/^Total issued, /)[n], { target: { value: total } });
+  };
+
+  it("catches the slip of a range that cannot hold its total before Confirm, like C39 to C39 with 2 issued (#904)", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ rows: [] }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a series" }));
+    typeRow(0, "rqxdz27C39", "rqxdz27C39", "2");
+    expect(screen.getByRole("alert")).toHaveTextContent("From rqxdz27C39 to rqxdz27C39 holds 1 number, but Total issued says 2.");
+    expect(screen.getByRole("button", { name: "Confirm these rows" })).toBeDisabled();
+    typeRow(0, "rqxdz27C39", "rqxdz27C40", "2");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm these rows" })).toBeEnabled();
+    expect(server.sent.some((s) => s.method === "PUT")).toBe(false);
+  });
+
+  it("blocks a reversed range, a mixed series and two rows that share numbers (#904)", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ rows: [] }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a series" }));
+    typeRow(0, "C40", "C39", "1");
+    expect(screen.getByRole("alert")).toHaveTextContent("The to number C39 is before the from number C40.");
+    typeRow(0, "C39", "D40", "1");
+    expect(screen.getByRole("alert")).toHaveTextContent("C39 and D40 aren't one series");
+    typeRow(0, "C01", "C05", "5");
+    fireEvent.click(screen.getByRole("button", { name: "Add a series" }));
+    typeRow(1, "C05", "C06", "2");
+    expect(screen.getByRole("alert")).toHaveTextContent("This row and row 1 share numbers.");
+    expect(screen.getByRole("button", { name: "Confirm these rows" })).toBeDisabled();
+  });
+
+  it("warns on a gap between rows and inside a typed range, but still lets a real gap be confirmed (#904)", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ rows: [] }));
+    server.reply(`PUT ${T13}`, t13());
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a series" }));
+    typeRow(0, "VE0017", "VE0017", "1");
+    fireEvent.click(screen.getByRole("button", { name: "Add a series" }));
+    typeRow(1, "VE0019", "VE0031", "13");
+    expect(screen.getByText(/No row holds VE0018\. That's fine if it was never issued or not a GST invoice/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add a series" }));
+    typeRow(2, "X01", "X05", "3");
+    expect(screen.getByText(/From X01 to X05 holds 5 numbers, but Total issued says 3\. That's fine if the others were never issued/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm these rows" }));
+    await waitFor(() => expect(server.sent.some((s) => s.method === "PUT")).toBe(true));
+  });
+
   it("says which row the server refused and why, not just that it didn't work (#886)", async () => {
     server.reply(DETAIL, detail());
     server.reply(T13, t13({ rows: [] }));
