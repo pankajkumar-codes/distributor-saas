@@ -1,6 +1,7 @@
 """The GSTR-1 file as JSON for the GST portal's upload, from the export model (R1-M8 slice 3).
 
-The layout follows one real file written by the Returns Offline Tool (research `gstr1-offline-json-structure.md`): top-level
+The layout follows the seller's real files written by the Returns Offline Tool: the October 2026 sample (research
+`gstr1-offline-json-structure.md`) and the filed November 2026 GSTR-1, which agree key for key (#876). Top-level
 keys, system flags, number style (a whole number is written without decimals, others with at most two, never an exponent,
 never a float), empty tables left out, B2CS rows always with all four tax keys, B2B items and HSN rows with a tax key only when
 it is not zero. Output is minified UTF-8 and the same model always gives the same bytes.
@@ -14,11 +15,16 @@ What is NOT verified against the portal, and what the test upload (T1 to T4) is 
   screen and not offer the file as ready to upload while one is present (S4).
 - Table 13 (documents issued) is written from the rows the person confirmed (`table13.py`) in the real file's layout, without `chksum`.
   Table 14 (supplies through e-commerce operators, u/s 52) is written as `supeco.clttx`, in the real file's layout and place
-  (after `b2b`), with the tax of the supplies the GSTR-1 manual asks for (the real file had zeros there) (#860).
+  (after `b2b`), with the tax of the supplies, as both real files have it (#860, #876).
 - Table 8 (nil-rated supplies, #860) has no sample either: `nil.inv` with `sply_ty`, `nil_amt`, `expt_amt`, `ngsup_amt` is
   our recollection of the GSTN names, so it is in `UNVERIFIED` and the screen says so.
 - HSN rows carry no `desc`: we hold no official description text.
-- A monthly return only: `filing_typ` is "M" and a quarterly or IFF file raises `NotRenderable` in the model.
+- Table 7 rows are all type OE, one per place, rate and supply type, as in both real files; the operator is named only in
+  Table 14. The real files carry `desc` and `user_desc` on HSN rows, `chksum`, `fil_dt` and print zeros as `0.0`; we leave the
+  first four out (whether the portal needs them is what the test upload checks) and `0` is the same JSON number.
+- A marketplace's B2B invoice carries `etin` (D-127); no real file has one, so the test upload checks it too.
+- A quarterly GSTR-1 or an IFF is written with `filing_typ` "Q" and the last month of its period as `fp` (#870); no real
+  file shows either, so the export lists `QUARTERLY` as unverified (`export_job._unverified`).
 """
 
 import json
@@ -32,9 +38,9 @@ from platform_common.money import PAISE
 from . import table13
 from .export_model import ExportModel, HsnLine, Invoice, Item, Note
 
-FILING_TYPE = "M"
 PLACEHOLDER_CHKSUM = "0000000000000000000000000000000000000000000000000000000000000000"  # a wrong value, for test T2 only: never written by a real export
 UNVERIFIED = ("b2cl", "cdnr", "cdnur", "nil")  # no sample of the tool's own JSON for these tables
+QUARTERLY = "quarterly"  # the "Q" file type of a quarterly GSTR-1 or an IFF: no sample either (#870)
 
 
 class FigureError(ValueError):
@@ -50,7 +56,7 @@ class Options:
 
 
 def unverified_tables(model: ExportModel) -> tuple[str, ...]:
-    return tuple(name for name in UNVERIFIED if getattr(model, name))
+    return tuple(name for name in UNVERIFIED if getattr(model, name)) + ((QUARTERLY,) if model.filing_type == "Q" else ())
 
 
 def render_json(model: ExportModel, options: Options = Options()) -> bytes:
@@ -61,7 +67,7 @@ def render_json(model: ExportModel, options: Options = Options()) -> bytes:
 
 
 def _document(m: ExportModel, o: Options) -> dict:
-    doc: dict = {"gstin": m.gstin, "fp": m.period, "filing_typ": FILING_TYPE, "gt": o.gross_turnover,
+    doc: dict = {"gstin": m.gstin, "fp": m.period, "filing_typ": m.filing_type, "gt": o.gross_turnover,
                  "cur_gt": o.gross_turnover}  # fmt: skip
     if m.b2b:
         doc["b2b"] = [
@@ -168,9 +174,6 @@ def _small(r, o: Options) -> dict:
     out = {"samt": a.sgst, "csamt": a.cess, "rt": r.rate, **_flag(o, "flag", "N"), "pos": r.pos,
            "txval": a.taxable_value, "typ": "OE", "camt": a.cgst, **_chk(o), "iamt": a.igst,
            "sply_ty": "INTRA" if r.intra else "INTER"}  # fmt: skip
-    if r.operator_gstin:  # a marketplace's supplies: type E with the operator's GSTIN (D-127; our recollection of the GSTN
-        out["typ"] = "E"  # names, not yet checked against a file the portal accepted)
-        out["etin"] = r.operator_gstin
     return out
 
 
