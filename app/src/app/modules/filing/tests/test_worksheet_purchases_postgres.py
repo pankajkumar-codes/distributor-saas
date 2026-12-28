@@ -190,3 +190,35 @@ def test_without_a_2b_the_total_stays_the_bills_total(ws):  # noqa: F811
     bill(pg, "IN-1", date(2026, 10, 3), biz=b)
     out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
     assert out["source"] == "bills" and out["gstr2b"] is None and out["total"]["cgst"] == "18.00"
+
+
+def own_note(pg, number, on, *, kind="credit", supplier=AWAY, igst="9.18", biz, rc=False):
+    """A supplier note with no bill in Kartaa (#890), like Amazon's fee credit notes."""
+    seed(pg, "insert into imports.purchase_notes (id, business_id, review_id, kind, supplier_gstin, note_number, note_key,"
+             " fy, note_date, taxable_value, igst, created_by, purpose, reverse_charge) values (:i, :b, null, :k, :g, :n,"
+             " :n, '2026-27', :on, 51, :ig, :u, 'business_use', :rc)", i=uuid.uuid4(), b=biz, k=kind, g=supplier,
+         n=number, on=on, ig=D(igst), u=uuid.uuid4(), rc=rc)
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_a_note_without_a_bill_nets_the_bills_total_like_a_note_on_a_bill(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "FEE-1", date(2026, 10, 3), supplier=AWAY, igst="22.48", cgst="0", sgst="0", biz=b)
+    own_note(pg, "KA-C-1", date(2026, 10, 9), biz=b)
+    own_note(pg, "KA-C-RC", date(2026, 10, 9), biz=b, rc=True)  # its own reverse-charge tick keeps it out
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["source"] == "bills" and out["total"]["igst"] == "13.30"  # 22.48 - 9.18
+    assert [(n["key"], n["refs"]) for n in out["notes"]] == [("credit", [f"KA-C-1 (on {AWAY})"])]
+    assert [(e["key"], e["notes"]) for e in out["excluded"]] == [("reverse_charge", 1)]
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_with_the_2b_uploaded_a_recorded_note_is_not_taken_off_twice(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    g2b(pg, "2026-10", [("FEE-1", AWAY, "invoice", "22.48", "0", True), ("KA-C-1", AWAY, "credit", "9.18", "0", True)],
+        biz=b)
+    before = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    own_note(pg, "KA-C-1", date(2026, 10, 10), biz=b)
+    after = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert before["source"] == after["source"] == "gstr2b"
+    assert before["total"]["igst"] == after["total"]["igst"] == "13.30"  # the 2B's credit note, once

@@ -163,7 +163,7 @@ class PurchaseDraftOut(BaseModel):
     invoice_total: str | None
     unclear: list[str]
     lines: list[PurchaseDraftLineOut]
-    decision: Literal["confirmed", "discarded"] | None
+    decision: Literal["confirmed", "discarded", "noted"] | None  # "noted": recorded as a supplier note (#890)
     purpose: Purpose  # the section the file was uploaded under
     # Why the AI reader did not fill this in (#851), a fixed code: "switched_off", "not_configured", "file_kind_not_read"
     # (HEIC), "too_many_pages", a cap ("monthly_reads_used", "daily_reads_used", "platform_reads_used"), "nothing_read",
@@ -371,7 +371,7 @@ class PurchaseNoteIn(BaseModel):
 
 class PurchaseNoteOut(BaseModel):
     id: str
-    review_id: str
+    review_id: str | None  # the bill it is on; None when its bill is not in Kartaa (#890)
     kind: NoteKind
     note_number: str
     note_date: date
@@ -382,6 +382,39 @@ class PurchaseNoteOut(BaseModel):
     cess: str
     tax_total: str  # IGST + CGST + SGST + cess on the note
     created_at: datetime
+    supplier_gstin: str
+    supplier_name: str | None
+    doc_number: str | None  # the bill's number, or the original invoice the note names
+    doc_date: date | None
+    purpose: Purpose | None
+    reverse_charge: bool | None
+    draft_id: str | None  # the uploaded file's draft it was recorded from
+
+
+class PurchaseNoteWithoutBillIn(BaseModel):
+    """A supplier's credit or debit note whose bill is not in Kartaa (#890), or an uploaded note file recorded as one.
+    If `original_number` is one confirmed bill from this supplier, the note goes on that bill instead."""
+    model_config = ConfigDict(extra="forbid")
+
+    kind: NoteKind
+    supplier_gstin: Annotated[str, Field(max_length=40)]
+    supplier_name: Annotated[str | None, Field(max_length=120)] = None
+    note_number: Annotated[str, Field(max_length=40)]
+    note_date: date
+    original_number: Annotated[str | None, Field(max_length=40)] = None
+    original_date: date | None = None
+    purpose: Purpose
+    reverse_charge: bool = False
+    taxable_value: Amount = "0"
+    igst: Amount = "0"
+    cgst: Amount = "0"
+    sgst: Amount = "0"
+    cess: Amount = "0"
+
+
+class PurchaseNotesPageOut(BaseModel):
+    notes: list[PurchaseNoteOut]
+    has_more: bool
 
 
 class PurchaseNotesOut(BaseModel):
@@ -389,10 +422,56 @@ class PurchaseNotesOut(BaseModel):
 
 
 def _note_out(n: purchase_notes.Note) -> PurchaseNoteOut:
-    return PurchaseNoteOut(id=str(n.id), review_id=str(n.review_id), kind=n.kind, note_number=n.note_number,
+    return PurchaseNoteOut(id=str(n.id), review_id=None if n.review_id is None else str(n.review_id), kind=n.kind,
+                           note_number=n.note_number,
                            note_date=n.note_date, taxable_value=str(n.taxable_value), igst=str(n.igst), cgst=str(n.cgst),
                            sgst=str(n.sgst), cess=str(n.cess), tax_total=str(n.igst + n.cgst + n.sgst + n.cess),
-                           created_at=n.created_at)
+                           created_at=n.created_at, supplier_gstin=n.supplier_gstin, supplier_name=n.supplier_name,
+                           doc_number=n.doc_number, doc_date=n.doc_date, purpose=n.purpose,
+                           reverse_charge=n.reverse_charge, draft_id=None if n.draft_id is None else str(n.draft_id))
+
+
+def _note_fields(body: PurchaseNoteWithoutBillIn, today: date) -> dict:
+    return {"kind": body.kind, "supplier_gstin": body.supplier_gstin, "supplier_name": body.supplier_name,
+            "note_number": body.note_number, "note_date": body.note_date, "original_number": body.original_number,
+            "original_date": body.original_date, "purpose": body.purpose, "reverse_charge": body.reverse_charge,
+            "amounts": {name: to_decimal(getattr(body, name), name) for name in purchase_notes.AMOUNTS}, "today": today}
+
+
+def _once(uow, request: Request, key: str | None, payload: dict, make):
+    if key is None:
+        return make()
+    return run_once(uow.tx, uow.principal.business_id, key, method=request.method, route=request.scope["route"].path,
+                    payload=payload, operation=lambda: make().model_dump(mode="json"))
+
+
+@router.get("/b/{business_id}/purchase-notes", response_model=PurchaseNotesPageOut, dependencies=VIEW)
+def list_all_purchase_notes(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)]):
+    """Every supplier credit and debit note, on a bill or not (#890), latest note date first."""
+    found, more = purchase_notes.list_all(uow, page.limit, page.offset)
+    return PurchaseNotesPageOut(notes=[_note_out(n) for n in found], has_more=more)
+
+
+@router.post("/b/{business_id}/purchase-notes", status_code=http.HTTP_201_CREATED, response_model=PurchaseNoteOut,
+             dependencies=CREATE)
+def add_purchase_note_without_bill(body: PurchaseNoteWithoutBillIn, uow: BusinessUoW, request: Request,
+                                   clock: Annotated[Clock, Depends(get_clock)],
+                                   idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None):
+    """Records a supplier's note whose bill is not in Kartaa (#890). It changes no stock."""
+    fields = _note_fields(body, clock.today())
+    return _once(uow, request, idempotency_key, body.model_dump(mode="json"),
+                 lambda: _note_out(purchase_notes.add_without_bill(uow, **fields)))
+
+
+@router.post("/b/{business_id}/purchase-drafts/{draft_id}/note", status_code=http.HTTP_201_CREATED,
+             response_model=PurchaseNoteOut, dependencies=CREATE)
+def record_draft_as_note(draft_id: str, body: PurchaseNoteWithoutBillIn, uow: BusinessUoW, request: Request,
+                         clock: Annotated[Clock, Depends(get_clock)],
+                         idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None):
+    """Records an uploaded credit- or debit-note file as a supplier note (#890), instead of confirming it as a bill."""
+    fields = _note_fields(body, clock.today())
+    return _once(uow, request, idempotency_key, {"draft": draft_id, **body.model_dump(mode="json")},
+                 lambda: _note_out(purchase_notes.from_draft(uow, parse_id(draft_id), **fields)))
 
 
 @router.get("/b/{business_id}/purchase-invoices/{review_id}/notes", response_model=PurchaseNotesOut, dependencies=VIEW)

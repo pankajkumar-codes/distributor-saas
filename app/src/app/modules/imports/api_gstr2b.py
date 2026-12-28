@@ -87,7 +87,7 @@ class Gstr2bAmountsOut(BaseModel):
 
 class Gstr2bBillOut(BaseModel):
     kind: Literal["bill", "credit", "debit"]
-    review_id: str  # the confirmed bill (for a note, the bill it is recorded on)
+    review_id: str | None  # the confirmed bill (for a note, the bill it is recorded on; None if it has none, #890)
     supplier_gstin: str
     supplier_name: str | None
     number: str
@@ -155,7 +155,7 @@ def _amounts(x) -> Gstr2bAmountsOut:
 
 
 def _bill_out(b: gstr2b.Bill) -> Gstr2bBillOut:
-    return Gstr2bBillOut(kind=b.kind, review_id=str(b.review_id), supplier_gstin=b.supplier_gstin,
+    return Gstr2bBillOut(kind=b.kind, review_id=None if b.review_id is None else str(b.review_id), supplier_gstin=b.supplier_gstin,
                          supplier_name=b.supplier_name, number=b.number, doc_date=b.doc_date,
                          reverse_charge=b.reverse_charge, amounts=_amounts(b))
 

@@ -27,8 +27,12 @@ GSTIN = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]\b")
 TOKEN = r"([A-Za-z0-9][A-Za-z0-9/\-]{0,19})"
 ORIGINAL = re.compile(r"(?:original|against|ref(?:erence)?)\s*(?:tax\s*)?invoice\s*(?:no|number|num|#)\.?\s*[:\-]?\s*"
                       + TOKEN, re.I)
-NUMBER = re.compile(r"(?:invoice|inv|bill|credit\s*note|debit\s*note|document)\s*(?:no|number|num|#)\.?\s*[:\-]?\s*"
+# The label word ends where it ends: "Number:" with its value on the next row is not "Num" plus "ber" (#890).
+NUMBER = re.compile(r"(?:invoice|inv|bill|credit\s*note|debit\s*note|document)\s*(?:no|number|num|#)(?![A-Za-z])\.?\s*[:\-]?\s*"
                     + TOKEN, re.I)
+# A number label alone on its row, its value on the row below (Amazon's credit notes, #890).
+NUMBER_LABEL = re.compile(r"^(?:invoice|inv|bill|credit\s*note|debit\s*note|document)\s*(?:no|number|num|#)\.?\s*[:\-]?$",
+                          re.I)
 DATE_TOKENS = (
     (re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b"), "{0}-{1}-{2}", "%d-%m-%Y"),
     (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "{0}-{1}-{2}", "%Y-%m-%d"),
@@ -212,8 +216,8 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
     rows = join_stacked_labels(rows)
     texts = [text_of(r) for r in rows]
     for t in texts[:TITLE_ROWS]:
-        if ":" in t:
-            continue  # "Invoice Date: ..." is a field, not the document's title
+        if ":" in t or re.search(r"\btotal\b|amount", t, re.I):
+            continue  # "Invoice Date: ..." is a field and "Total Invoice amount" a figure, not the document's title
         low = t.casefold()
         for needle, kind in DOC_TYPES:
             if needle in low:
@@ -243,6 +247,10 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern) -> PageFacts:
         number = NUMBER.search(rest)
         if number and number.group(1).casefold() not in LABEL_WORDS:
             f.numbers.add(number.group(1))
+        elif NUMBER_LABEL.match(t.strip()) and n + 1 < len(texts):
+            below = re.fullmatch(TOKEN, texts[n + 1].strip())
+            if below and below.group(1).casefold() not in LABEL_WORDS and not parse_date(below.group(1)):
+                f.numbers.add(below.group(1))
         low = rest.casefold()
         if "date" in low and "due" not in low and not original:
             d = _invoice_date(rest)

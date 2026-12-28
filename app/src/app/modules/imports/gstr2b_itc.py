@@ -152,7 +152,7 @@ def itc_from_2b(uow: UnitOfWork, start: date, end: date, today: date) -> ItcFrom
         records = gstr2b._records(uow, current[p])
         months[p] = gstr2b.match(records, bills, tolerance, period_end=pend, seen=gstr2b._seen(uow, others),
                                  earliest=fy_start(add_months(fy_start(pend), -1)))
-    ids = list({b.review_id for b in bills})
+    ids = list({b.review_id for b in bills if b.review_id is not None})  # a note may have no bill (#890)
     received = dict(uow.tx.execute(text(
         "select id, received_on from imports.purchase_reviews where business_id = :b and id = any(:i)"
         " and received_on is not null"), {"b": uow.principal.business_id, "i": ids}).all()) if ids else {}

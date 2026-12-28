@@ -14,6 +14,7 @@ import { ReturnPage } from "./screens/filing/ReturnPage";
 import { PurchasesPage } from "./screens/purchases/PurchasesPage";
 import { ReviewPage } from "./screens/purchases/ReviewPage";
 import { PurchaseInvoicePage } from "./screens/purchases/PurchaseInvoicePage";
+import { SupplierNotesPage } from "./screens/purchases/SupplierNotesPage";
 import { OwnAiReviewPage } from "./screens/ownai/OwnAiReviewPage";
 import { AnnualReturnsPage } from "./screens/annual/AnnualReturnsPage";
 import { AnnualYearPage } from "./screens/annual/AnnualYearPage";
@@ -120,6 +121,7 @@ export const routes: RouteObject[] = [
         { path: "/b/:businessId/gstr2b", element: <PageTitle title="Match with GSTR-2B"><RequireAuth><Gstr2bPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/file-period", element: <PageTitle title="File from your own invoices"><RequireAuth><FilePeriodPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/period-files", element: <PageTitle title="Monthly and quarterly files"><RequireAuth><PeriodFilesPage /></RequireAuth></PageTitle> },
+        { path: "/b/:businessId/purchase-notes", element: <PageTitle title="Supplier notes"><RequireAuth><SupplierNotesPage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchase-invoices/:reviewId", element: <PageTitle title="Purchase invoice"><RequireAuth><PurchaseInvoicePage /></RequireAuth></PageTitle> },
         { path: "/b/:businessId/purchases/:draftId", element: <PageTitle title="Check a purchase invoice"><RequireAuth><ReviewPage /></RequireAuth></PageTitle> },
       ]

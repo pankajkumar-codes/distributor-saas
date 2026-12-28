@@ -13,11 +13,13 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
-import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../../kit/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
 import { useStockOn } from "../stock/useStock";
+import { addAmounts } from "../../format/money";
+import { KIND_NAME, NoteForm, blankNote, noteWithoutBillBody } from "./NoteForm";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -205,13 +207,76 @@ export function ReviewPage() {
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}
         </span>
-        {draft.data && <Review key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} />}
+        {draft.data && <BillOrNote key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} />}
       </main>
     </>
   );
 }
 
-function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
+/** A note file the reader saw as one (#890) opens as a note; any file can be switched between bill and note before it is recorded. */
+const looksLikeNote = (d: Draft) => /credit|debit/i.test(d.doc_type ?? "");
+
+function BillOrNote(props: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void }) {
+  const { draft } = props;
+  const [asNote, setAsNote] = useState(draft.decision === "noted" || (draft.decision === null && looksLikeNote(draft)));
+  if (asNote) return <DraftNote {...props} onBill={() => setAsNote(false)} />;
+  return <Review {...props} onNote={draft.decision === null && props.mayEdit ? () => setAsNote(true) : undefined} />;
+}
+
+/** The amounts of a draft's lines added up, for the note's own figures. Only a starting point: the business checks them. */
+function draftTotals(d: Draft) {
+  const sum = (pick: (l: Draft["lines"][number]) => string | null) => {
+    const got = d.lines.map(pick).filter((x): x is string => Boolean(x && x.trim()));
+    try {
+      return got.length ? addAmounts(got) : "";
+    } catch {
+      return ""; // something unreadable: leave the box for the business to fill
+    }
+  };
+  return { taxable_value: sum((l) => l.taxable_value), igst: sum((l) => l.igst), cgst: sum((l) => l.cgst), sgst: sum((l) => l.sgst), cess: sum((l) => l.cess) };
+}
+
+function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onBill: () => void }) {
+  const record = useAddNoteWithoutBill(businessId, draft.id);
+  const head = startingState(draft).head;
+  const kind = /debit/i.test(draft.doc_type ?? "") ? "debit" : "credit";
+  const [done, setDone] = useState<string | null>(null);
+  const decided = draft.decision !== null || done !== null;
+  return (
+    <section className="panel" aria-label="Supplier note">
+      {draft.decision === "noted" && <Banner>This file was recorded as a supplier note. It can't be changed.</Banner>}
+      {done && (
+        <Banner>
+          {done} <Link to={`/b/${businessId}/purchase-notes`}>See your supplier notes</Link>
+        </Banner>
+      )}
+      {!decided && (
+        <p className="pad">
+          A credit note takes its tax off your GSTR-3B input tax, and a debit note adds to it. It never changes your stock.{" "}
+          {mayEdit && (
+            <Button type="button" variant="link" onClick={onBill}>
+              It's a bill, not a note
+            </Button>
+          )}
+        </p>
+      )}
+      <NoteForm
+        initial={blankNote({ kind, gstin: head.gstin, name: head.supplierName, number: head.number, date: head.date, purpose, amounts: draftTotals(draft) })}
+        pending={record.isPending}
+        error={record.error}
+        disabled={decided || !mayEdit}
+        submitLabel={(v) => `Record this ${v.kind} note`}
+        onSubmit={(v) =>
+          record.mutate(noteWithoutBillBody(v), {
+            onSuccess: (n) => setDone(`${KIND_NAME[n.kind]} ${n.note_number} recorded${n.review_id ? ` on bill ${n.doc_number}` : ""}.`),
+          })
+        }
+      />
+    </section>
+  );
+}
+
+function Review({ businessId, draft, mayEdit, purpose, onPurpose, onNote }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void; onNote?: () => void }) {
   const stock = purpose === "resale";
   const stockOn = useStockOn(businessId); // #800: a bill adds to stock only while the business tracks it
   const [reverseCharge, setReverseCharge] = useState(false);
@@ -515,6 +580,11 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           <Button type="button" variant="secondary" busy={discard.isPending} onClick={() => discard.mutate(undefined, { onSuccess: () => { leaving.current = true; navigate(`/b/${businessId}/purchases`); } })}>
             Set this invoice aside
           </Button>
+          {onNote && (
+            <Button type="button" variant="link" onClick={onNote}>
+              It's a note
+            </Button>
+          )}
         </div>
       )}
       {leaveQuestion}

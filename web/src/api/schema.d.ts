@@ -2358,6 +2358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/purchase-drafts/{draft_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Draft As Note
+         * @description Records an uploaded credit- or debit-note file as a supplier note (#890), instead of confirming it as a bill.
+         */
+        post: operations["record_draft_as_note_api_v1_b__business_id__purchase_drafts__draft_id__note_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/purchase-duplicate-check": {
         parameters: {
             query?: never;
@@ -2489,6 +2509,30 @@ export interface paths {
          * @description Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.
          */
         post: operations["add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/purchase-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List All Purchase Notes
+         * @description Every supplier credit and debit note, on a bill or not (#890), latest note date first.
+         */
+        get: operations["list_all_purchase_notes_api_v1_b__business_id__purchase_notes_get"];
+        put?: never;
+        /**
+         * Add Purchase Note Without Bill
+         * @description Records a supplier's note whose bill is not in Kartaa (#890). It changes no stock.
+         */
+        post: operations["add_purchase_note_without_bill_api_v1_b__business_id__purchase_notes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6905,7 +6949,7 @@ export interface components {
             /** Reverse Charge */
             reverse_charge: boolean;
             /** Review Id */
-            review_id: string;
+            review_id: string | null;
             /** Supplier Gstin */
             supplier_gstin: string;
             /** Supplier Name */
@@ -9350,7 +9394,7 @@ export interface components {
             /** Ai Outcome */
             ai_outcome?: string | null;
             /** Decision */
-            decision: ("confirmed" | "discarded") | null;
+            decision: ("confirmed" | "discarded" | "noted") | null;
             /** Doc Date */
             doc_date: string | null;
             /** Doc Number */
@@ -9652,6 +9696,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Doc Date */
+            doc_date: string | null;
+            /** Doc Number */
+            doc_number: string | null;
+            /** Draft Id */
+            draft_id: string | null;
             /** Id */
             id: string;
             /** Igst */
@@ -9668,17 +9718,94 @@ export interface components {
             note_date: string;
             /** Note Number */
             note_number: string;
+            /** Purpose */
+            purpose: ("resale" | "business_use") | null;
+            /** Reverse Charge */
+            reverse_charge: boolean | null;
             /** Review Id */
-            review_id: string;
+            review_id: string | null;
             /** Sgst */
             sgst: string;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name: string | null;
             /** Tax Total */
             tax_total: string;
             /** Taxable Value */
             taxable_value: string;
         };
+        /**
+         * PurchaseNoteWithoutBillIn
+         * @description A supplier's credit or debit note whose bill is not in Kartaa (#890), or an uploaded note file recorded as one.
+         *     If `original_number` is one confirmed bill from this supplier, the note goes on that bill instead.
+         */
+        PurchaseNoteWithoutBillIn: {
+            /**
+             * Cess
+             * @default 0
+             */
+            cess: string;
+            /**
+             * Cgst
+             * @default 0
+             */
+            cgst: string;
+            /**
+             * Igst
+             * @default 0
+             */
+            igst: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "credit" | "debit";
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Note Number */
+            note_number: string;
+            /** Original Date */
+            original_date?: string | null;
+            /** Original Number */
+            original_number?: string | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+            /**
+             * Reverse Charge
+             * @default false
+             */
+            reverse_charge: boolean;
+            /**
+             * Sgst
+             * @default 0
+             */
+            sgst: string;
+            /** Supplier Gstin */
+            supplier_gstin: string;
+            /** Supplier Name */
+            supplier_name?: string | null;
+            /**
+             * Taxable Value
+             * @default 0
+             */
+            taxable_value: string;
+        };
         /** PurchaseNotesOut */
         PurchaseNotesOut: {
+            /** Notes */
+            notes: components["schemas"]["PurchaseNoteOut"][];
+        };
+        /** PurchaseNotesPageOut */
+        PurchaseNotesPageOut: {
+            /** Has More */
+            has_more: boolean;
             /** Notes */
             notes: components["schemas"]["PurchaseNoteOut"][];
         };
@@ -16029,6 +16156,44 @@ export interface operations {
             };
         };
     };
+    record_draft_as_note_api_v1_b__business_id__purchase_drafts__draft_id__note_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                draft_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNoteWithoutBillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_duplicate_api_v1_b__business_id__purchase_duplicate_check_get: {
         parameters: {
             query: {
@@ -16315,6 +16480,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PurchaseNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_purchase_notes_api_v1_b__business_id__purchase_notes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseNotesPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_purchase_note_without_bill_api_v1_b__business_id__purchase_notes_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNoteWithoutBillIn"];
             };
         };
         responses: {
