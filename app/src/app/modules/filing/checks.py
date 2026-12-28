@@ -12,6 +12,7 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy.orm import Session
@@ -19,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.modules.business.interface import check_gstin, fy_of, gstin_state, hsn_min_digits
 from platform_common.money import PAISE
 
-from app.modules.refdata import RefdataMissing, provenance_on, state_name, uqc_codes, value_on
+from app.modules.refdata import RefdataMissing, gst_rates, provenance_on, state_name, uqc_codes, value_on
 
 from . import table13
 from .build import ReturnBuild
@@ -71,6 +72,49 @@ def _unit(ln: SupplyLine) -> str:
 def c01_missing_hsn(tx: Session, b: ReturnBuild) -> list[Finding]:
     bad = [ln for ln in b.lines if not (ln.hsn or "").strip()]
     return _per_line("C-01", "block", bad, lambda ln: f"{_unit(ln)} ({ln.source_ref}): HSN is missing.")
+
+
+A_YEAR = timedelta(days=365)  # how far back a note with no original may reach for its sale's rate (#871)
+
+
+def c22_rate_not_a_gst_rate(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """#871: a line's rate must be a GST rate in force on the sale's day (refdata gst.allowed_rates), so a typo (17, 1.8) or
+    a rate that has ended (28% from 1 Feb 2026) is caught here, not at the portal. A credit or debit note takes the rate of
+    the sale it changes: its original's day when known, otherwise its own day or a year before it (a note can follow a
+    rate change). 0% lines are nil-rated (Table 8) and not checked here."""
+    cache: dict = {}
+
+    def rates(day) -> frozenset:
+        if day not in cache:
+            cache[day] = frozenset(gst_rates(tx, day))
+        return cache[day]
+
+    def ok(ln: SupplyLine) -> bool:
+        if ln.rate == 0:
+            return True
+        if ln.doc_kind == "invoice":
+            return ln.rate in rates(ln.doc_date)
+        days = [ln.original_doc_date] if ln.original_doc_date else [ln.doc_date, ln.doc_date - A_YEAR]
+        return any(ln.rate in rates(d) for d in days)
+
+    bad = [ln for ln in b.lines if not ok(ln)]
+    return _per_line("C-22", "block", bad,
+                     lambda ln: f"{_unit(ln)} ({ln.source_ref}): {ln.rate.normalize():f}% is not a GST rate on "
+                                f"{(ln.original_doc_date or ln.doc_date).strftime('%d-%m-%Y')}. Check the rate on the "
+                                "document and correct the file.")
+
+
+def c23_zero_rate_kind(tx: Session, b: ReturnBuild) -> list[Finding]:
+    """#873: every 0% line goes to Table 8's nil-rated column (#865), but a line carries only its rate, so an exempt or a
+    non-GST supply at 0% lands there too. One warning per return, naming the 0% HSNs, until a kind per product exists."""
+    zero = sorted({(ln.hsn or "?") for ln in b.lines if ln.rate == 0})
+    if not zero:
+        return []
+    refs = tuple(sorted({ln.source_ref for ln in b.lines if ln.rate == 0}))
+    return [Finding("C-23", "warn", f"Sales at 0% (HSN {', '.join(zero)}) are reported as nil-rated in Table 8. Kartaa can't"
+                    " tell nil-rated from exempt or non-GST supplies: if any of these are exempt or non-GST, move them to"
+                    " that column of Table 8 on the portal (non-GST also goes in GSTR-3B 3.1(e)).", refs,
+                    _fp("C-23", *zero, *refs))]
 
 
 def c02_customer_gstin(tx: Session, b: ReturnBuild) -> list[Finding]:
@@ -392,7 +436,7 @@ def a4_number_in_two_years(tx: Session, b: ReturnBuild) -> list[Finding]:
 
 CHECKS: tuple[Callable[[Session, ReturnBuild], list[Finding]], ...] = (
     c01_missing_hsn, c02_customer_gstin, c03_document_number, c04_duplicate_number, c05_place_of_supply,
-    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator,
+    c07_b2b_without_hsn_summary, c08_documents_issued, c09_reconciliation, c10_hsn_digits, c11_iff_cap, c12_negative_b2cs, c13_line_items, c21_marketplace_operator, c22_rate_not_a_gst_rate, c23_zero_rate_kind,
     c16_provisional_values, c17_tool_recompute, c18_unit_not_listed, c19_unfiled_iff, c20_submitted_iff,
     a1_tax_arithmetic, a2_heads_vs_place_of_supply, a3_cgst_sgst_differ, a4_number_in_two_years,
 )  # fmt: skip

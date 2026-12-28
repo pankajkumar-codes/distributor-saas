@@ -100,6 +100,18 @@ def test_a_price_adjustment_is_set_aside_at_confirm_and_the_sales_become_marketp
     assert res.kind == "set_aside" and res.note.startswith("Set aside when confirming")
 
 
+def test_from_28_dec_a_price_adjustment_says_why_it_stays_out_and_asks_nothing(shop):  # noqa: F811
+    """#866: no report says who paid a Meesho price adjustment, so the seller is told the sale stays at full value; the
+    only action is set aside, with that reason in its words."""
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 28))
+    run_id = stage_meesho(shop, [fx.sale("1", gstin=GSTIN, hsn=FULL), fx.adjustment("2", gstin=GSTIN, hsn=FULL)])
+    rows = get(pg, f"/api/v1/b/{biz}/runs/{run_id}/rows").json()["rows"]
+    (held,) = [r for r in rows if r["hold_reason"] == "price_adjustment"]
+    (only,) = held["allowed_actions"]
+    assert only["action"] == "set_aside" and "full value" in only["effect_note"] and "Nothing to do" in only["effect_note"]
+
+
 def test_before_the_decision_applies_a_price_adjustment_still_blocks_as_undecided(shop, monkeypatch):  # noqa: F811
     on_day(shop, (2026, 11, 13))
     switch_on(monkeypatch)
