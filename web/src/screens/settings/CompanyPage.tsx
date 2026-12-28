@@ -205,7 +205,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
     },
     onError: (e) => {
       // A field error on the other tab opens that tab, so the message is never hidden.
-      if (/^(einvoice_history|this_band|last_band)$/.test(e.field ?? "")) setTab(1);
+      if (/^(einvoice_history|this_band|last_band|taxpayer_type)$/.test(e.field ?? "")) setTab(1);
       else if (/^(legal_name|trade_name|business_types|address(\..+)?)$/.test(e.field ?? "")) setTab(0);
       // Part of the save landed: what we wrote is now what the edits are against, so it is
       // neither "someone else's change" nor sent again. The unsaved edits stay in the form.
@@ -350,12 +350,6 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               onChange={(v) => edit({ ...values, business_types: v })}
               error={errorFor("business_types")}
             />
-            <TaxpayerTypeField
-              value={values.taxpayer_type}
-              onChange={(v) => edit({ ...values, taxpayer_type: v })}
-              hint={theirHint("taxpayer_type")}
-              error={errorFor("taxpayer_type")}
-            />
             <AddressFields
               legend="Principal place of business"
               value={values.address}
@@ -371,6 +365,15 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
                 label: "Turnover and e-invoicing",
                 panel: (
                   <fieldset disabled={!canEdit} className="plain turnover">
+            {/* #869: beside the e-invoicing question, so the tab still fits one laptop screen. */}
+            <div className="taxpayer">
+            <TaxpayerTypeField
+              value={values.taxpayer_type}
+              onChange={(v) => edit({ ...values, taxpayer_type: v })}
+              hint={theirHint("taxpayer_type")}
+              error={errorFor("taxpayer_type")}
+            />
+            </div>
             <RadioGroup<Einvoice>
               legend="Has your business's total turnover (all GSTINs on your PAN) been above the e-invoicing limit in any financial year since 2017-18?"
               name="einvoice_history"

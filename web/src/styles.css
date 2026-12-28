@@ -887,7 +887,8 @@ table.items td.empty { color: var(--muted); padding: 14px 12px; }
   .setup-edit .card p { margin: 0; }
 }
 @media (min-width: 761px) {
-  .setup-edit fieldset.plain.turnover > fieldset:first-child { grid-column: 1 / -1; }
+  .setup-edit fieldset.plain.turnover > .taxpayer { grid-column: 2; grid-row: 1; }
+  .setup-edit fieldset.plain.turnover > .taxpayer .banner { margin: 4px 0 0; }
 }
 
 /* Adjust invoice (mocks v17, R.adjust; #456) */

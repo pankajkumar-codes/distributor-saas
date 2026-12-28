@@ -34,6 +34,7 @@ export function TaxpayerTypeField({
   hint?: string;
   required?: boolean;
 }) {
+  const unsupported = Boolean(value) && value !== "regular";
   return (
     <>
       <SelectField
@@ -42,11 +43,11 @@ export function TaxpayerTypeField({
         options={OPTIONS}
         value={value}
         onChange={(e) => isType(e.target.value) && onChange(e.target.value)}
-        hint={hint ?? "As on your GST registration certificate."}
+        hint={hint ?? (unsupported ? undefined : "As on your GST registration certificate.")} // the warning replaces it, to keep the screen short
         error={error}
         required={required}
       />
-      {value && value !== "regular" && (
+      {unsupported && (
         <Banner tone="warn">{NOT_SUPPORTED}</Banner>
       )}
     </>
