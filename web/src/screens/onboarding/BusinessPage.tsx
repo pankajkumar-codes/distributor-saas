@@ -16,6 +16,7 @@ import { Button } from "../../kit/Button";
 import { CheckboxGroup } from "../../kit/CheckboxGroup";
 import { Field } from "../../kit/Field";
 import { RadioGroup } from "../../kit/RadioGroup";
+import { TaxpayerTypeField, type TaxpayerType } from "../../kit/TaxpayerTypeField";
 import { SelectField } from "../../kit/SelectField";
 import { TopBar } from "../../kit/TopBar";
 import { warningText } from "./warnings";
@@ -134,6 +135,7 @@ export function BusinessPage() {
   const [band, setBand] = useState<Band | "">("");
   const [lastBand, setLastBand] = useState<Band | "not_sure" | "">("");
   const [einvoice, setEinvoice] = useState<Einvoice | "">("");
+  const [taxpayerType, setTaxpayerType] = useState<TaxpayerType | "">(""); // #869
   const [businessType, setBusinessType] = useState<BusinessType[]>([]);
   const [frequency, setFrequency] = useState<Frequency | "">("");
   const [line1, setLine1] = useState("");
@@ -281,6 +283,7 @@ export function BusinessPage() {
   const step5Errors = (): Errors => ({
     turnover_band: band ? undefined : "Choose one.",
     einvoice_history: einvoice ? undefined : "Choose one.",
+    taxpayer_type: taxpayerType ? undefined : "Choose your GST registration type.",
   });
 
   // Steps 3 and 4 only check what they ask; nothing is sent until the last step.
@@ -298,7 +301,7 @@ export function BusinessPage() {
     const found = step5Errors();
     setMissing(found);
     setTries((n) => n + 1);
-    if (Object.values(found).some(Boolean) || !band || !einvoice) return;
+    if (Object.values(found).some(Boolean) || !band || !einvoice || !taxpayerType) return;
     create.mutate({
       body: {
         registration:
@@ -309,6 +312,7 @@ export function BusinessPage() {
         trade_name: blank(tradeName),
         turnover_band: band,
         einvoice_history: einvoice,
+        taxpayer_type: taxpayerType,
         invoicing_enabled: need !== "gst",
         ...(businessType.length ? { business_types: businessType } : {}),
         address: {
@@ -331,7 +335,7 @@ export function BusinessPage() {
   const shown = new Set([
     ...(kind === "gstin" ? ["registration.gstin", "frequency"] : ["registration.enrolment_number", "registration.state_code"]),
     "platforms",
-    ...["legal_name", "trade_name", "business_types", "turnover_band", "einvoice_history"],
+    ...["legal_name", "trade_name", "business_types", "turnover_band", "einvoice_history", "taxpayer_type"],
     ...["address.line1", "address.line2", "address.city", "address.pin", "address.state_code"],
   ]);
   const bannerError = create.error && !(server && shown.has(server.field)) ? create.error : null;
@@ -579,6 +583,7 @@ export function BusinessPage() {
             onChange={setLastBand}
             hint="This decides whether 4-digit HSN codes are enough on your invoices. You can change it later in Business setup."
           />
+          <TaxpayerTypeField value={taxpayerType} onChange={setTaxpayerType} error={err("taxpayer_type")} required />
           <RadioGroup<Einvoice>
             legend="Has your business's total turnover (all GSTINs on your PAN) been above the e-invoicing limit in any financial year since 2017-18?"
             name="einvoice_history"

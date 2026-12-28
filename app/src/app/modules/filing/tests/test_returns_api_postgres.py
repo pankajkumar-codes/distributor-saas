@@ -179,3 +179,28 @@ def test_each_return_says_whether_it_holds_the_sellers_work(api):
         )
     rows = get(pg, b).json()["returns"]
     assert {x["instance_id"] for x in rows if x["has_work"]} == {first}
+
+
+def set_taxpayer(pg, b, kind, sub="alice"):
+    url, who = f"/api/v1/b/{b}/profile", as_user(sub)
+    seen = pg.client.get(url, headers=who).json()
+    return pg.client.patch(url, json={"taxpayer_type": kind}, headers={**who, "If-Match": str(seen["version"])})
+
+
+def test_a_composition_taxpayer_gets_no_return_built_but_keeps_the_list(api):  # #869
+    pg, b = api
+    choose(pg, b, "monthly")
+    gstr1 = next(x for x in get(pg, b).json()["returns"] if (x["form"], x["period"]) == ("GSTR1", "2026-10"))
+    page = f"/api/v1/b/{b}/returns/{gstr1['instance_id']}"
+    assert pg.client.get(page, headers=as_user("alice")).status_code == 200  # not asked yet: works as before
+    r = set_taxpayer(pg, b, "composition")
+    assert r.status_code == 200 and r.json()["profile"]["taxpayer_type"] == "composition", r.text
+    refused = pg.client.get(page, headers=as_user("alice"))
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "taxpayer_type_not_supported"
+    assert "regular GST taxpayers only" in refused.json()["error"]["message"]
+    worksheet = pg.client.get(f"{page}/worksheet", headers=as_user("alice"))
+    assert worksheet.status_code == 409
+    assert get(pg, b).status_code == 200  # the due-date list stays
+    assert pg.client.get(f"/api/v1/b/{b}/plan", headers=as_user("alice")).status_code == 200
+    assert set_taxpayer(pg, b, "regular").status_code == 200
+    assert pg.client.get(page, headers=as_user("alice")).status_code == 200

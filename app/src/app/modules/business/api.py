@@ -89,6 +89,8 @@ class ProfileOut(BaseModel):
     round_off_total: bool  # D-174: new invoices round their total to the nearest rupee
     stock_tracking: bool  # #800: stock is tracked; off for every business until it turns it on
     stock_since: datetime | None  # #800: when it was last turned on; entries from before don't count
+    # #869: the GST registration type; null = not asked yet. Only "regular" can make invoices and prepare returns here.
+    taxpayer_type: Literal["regular", "composition", "casual", "non_resident", "other"] | None
     version: int  # send it back as If-Match on PATCH; also the ETag
 
 
@@ -162,6 +164,7 @@ def _profile_out(uow, today: date) -> ProfileOut:
         round_off_total=p.round_off_total,
         stock_tracking=p.stock_since is not None,
         stock_since=p.stock_since,
+        taxpayer_type=p.taxpayer_type,
         version=p.version,
     )
 

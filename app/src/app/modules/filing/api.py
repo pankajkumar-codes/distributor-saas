@@ -42,6 +42,7 @@ from platform_common.idempotency import run_once
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import acceptance, export_job, lock, period_gate, periods, plans
 from .build import build_return
 from .checks import run_checks
@@ -200,7 +201,7 @@ def post_frequency(
 
 # -- A built return (R1-M7 slice 5) ---------------------------------------------------------------------------------
 
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c", "eco", "nil")
 PAGE = 100
 BANNER = "Draft: not filed. Check every figure against your own records before you use it."
@@ -561,10 +562,10 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
     def _acc(f) -> bool:
         return f.level == "warn" and accepted_key(f) in accepted
 
-    groups: dict[str, FindingGroupOut] = {}
+    groups: dict[tuple[str, str], FindingGroupOut] = {}  # one group per check and level: its level is every item's (#885)
     for f in findings:
-        g = groups.get(f.code)
-        groups[f.code] = FindingGroupOut(
+        g = groups.get((f.code, f.level))
+        groups[(f.code, f.level)] = FindingGroupOut(
             code=f.code, level=f.level, count=1 if g is None else g.count + 1,
             needs_ca_check=f.needs_ca_check or (g is not None and g.needs_ca_check),
             accepted=(0 if g is None else g.accepted) + _acc(f),
@@ -662,7 +663,7 @@ class PlanOut(BaseModel):
     free_for_now: bool  # true while payments are a placeholder: nothing is charged
 
 
-@router.get("/plan", dependencies=PREPARE)
+@router.get("/plan", dependencies=[Depends(require(Permission.RETURNS_PREPARE))])  # prices: no return built
 def get_plan() -> PlanOut:
     """The GST-filing plan and its prices, and whether it is free for now (`plans.FREE_FOR_NOW`). Read-only; nothing is charged."""
     return PlanOut(
