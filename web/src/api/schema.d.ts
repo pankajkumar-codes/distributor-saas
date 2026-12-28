@@ -3611,6 +3611,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/uploads/{upload_id}/to-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload To Purchases
+         * @description A bill uploaded on the sales screen (#905), added to Purchases under Setup and business use and queued to read.
+         *     Calling it again returns the same purchase file and job.
+         */
+        post: operations["upload_to_purchases_api_v1_b__business_id__uploads__upload_id__to_purchases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gstin-lookup": {
         parameters: {
             query?: never;
@@ -9440,6 +9461,13 @@ export interface components {
         PurchaseDuplicateCheckOut: {
             /** Duplicate */
             duplicate: boolean;
+        };
+        /** PurchaseFileMovedOut */
+        PurchaseFileMovedOut: {
+            /** File Id */
+            file_id: string;
+            /** Job Id */
+            job_id: string;
         };
         /** PurchaseFileOut */
         PurchaseFileOut: {
@@ -18736,6 +18764,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_to_purchases_api_v1_b__business_id__uploads__upload_id__to_purchases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseFileMovedOut"];
                 };
             };
             /** @description Validation Error */

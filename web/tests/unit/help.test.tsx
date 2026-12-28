@@ -158,6 +158,12 @@ describe("visibleGroups", () => {
     expect(answer?.a.join(" ")).toContain("Keep your own copy");
   });
 
+  it("says GSTR-3B sales tax is fixed through GSTR-1A and the Tax Liability Breakup is saved before filing (#912)", () => {
+    const step = FILING_STEPS.find((s) => s.title === "Do your GSTR-3B");
+    expect(step?.text).toMatch(/correct it through GSTR-1A before you file GSTR-3B/);
+    expect(step?.text).toMatch(/save the Tax Liability Breakup/);
+  });
+
   it("gives every answer a unique id", () => {
     const ids = HELP_GROUPS.flatMap((g) => g.answers.map((a) => a.id));
     expect(new Set(ids).size).toBe(ids.length);

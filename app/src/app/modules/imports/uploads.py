@@ -39,9 +39,9 @@ CONTENT_TYPES = {
 # Which extensions each section takes. Platform reports may come zipped (Amazon, Meesho);
 # the own-invoice Excel sheet and the PDF invoices may not.
 ALLOWED = {
-    "amazon": (".csv", ".xlsx", ".zip"),
-    "flipkart": (".csv", ".xlsx", ".zip"),
-    "meesho": (".csv", ".xlsx", ".zip"),
+    "amazon": (".csv", ".xlsx", ".zip", ".pdf"),  # a PDF only to say what it is (#905)
+    "flipkart": (".csv", ".xlsx", ".zip", ".pdf"),  # a PDF only to say what it is (#905)
+    "meesho": (".csv", ".xlsx", ".zip", ".pdf"),  # a PDF only to say what it is (#905)
     "own_invoices_excel": (".csv", ".xlsx"),
     "own_invoices_pdf": (".pdf",),
 }
@@ -49,6 +49,9 @@ ALLOWED = {
 REJECT_MESSAGES = {
     "no_reader": "We can't read this kind of report yet.",
     "not_a_pdf": "This file isn't a PDF.",
+    "pdf_not_a_report": "This PDF isn't the marketplace's report or a bill made out to you. Upload the monthly report here"
+                        " (CSV, Excel or zip). An invoice you issued goes under Your own sales invoices, and a supplier's"
+                        " bill under Purchases.",
     "pdf_encrypted": "This PDF is password protected. Save an unprotected copy and upload it again.",
     "pdf_ambiguous": "We couldn't tell where one invoice ends and the next begins. Upload each invoice as its own PDF.",
     "pdf_too_big": "This PDF has more pages or invoices than we can read at once. Split it and upload the parts.",
@@ -66,7 +69,7 @@ REJECT_MESSAGES = {
     "not_allowed": "Whoever started this upload can no longer upload files.",
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
-                   " sales. Add purchase bills under Purchases. A marketplace's fee invoice shows in your GSTR-2B.",
+                   " sales. Its GST is input tax credit you can claim: add it to Purchases.",
     "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"
                                  " the marketplace's sales report, so it isn't added here: adding it would count it twice."
                                  " If you bought this, add it under Purchases.",

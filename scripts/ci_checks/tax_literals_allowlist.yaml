@@ -189,6 +189,9 @@
 - path: app/src/app/modules/imports/pdf/extract.py
   value: "3"
   reason: "a line number printed against an item has at most 3 digits, and a third of the column slack (#851); at most three heading rows are joined into one heading row (#852); page layout, not a tax rule"
+- path: app/src/app/modules/imports/pdf/extract.py
+  value: "12"
+  reason: "end of the PAN inside a GSTIN (characters 3 to 12), to match a GSTIN to the PAN printed on a bill (#905); the GSTIN's printed form, not a tax rule"
 - path: app/src/app/modules/imports/pdf/layout.py
   value: "0.6"
   reason: "page geometry: a gap of this many font sizes starts a new cell; not a tax rule"

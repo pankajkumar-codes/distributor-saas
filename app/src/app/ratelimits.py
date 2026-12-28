@@ -66,6 +66,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/upload-bundles/{{bundle_id}}/complete"): "upload",
     ("POST", f"{P}/purchase-files"): "upload",
     ("POST", f"{P}/purchase-files/{{file_id}}/complete"): "upload",
+    ("POST", f"{P}/uploads/{{upload_id}}/to-purchases"): "upload",  # #905: a bill from the sales screen into Purchases
     ("POST", f"{P}/own-ai-files"): "upload",  # #732
     ("POST", f"{P}/own-ai-files/{{file_id}}/complete"): "upload",
     ("POST", f"{P}/gstr2b/files"): "upload",
