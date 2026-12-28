@@ -254,7 +254,7 @@ describe("upload card status chip", () => {
     expect(sectionChip([f("rejected", "2", "fee_report"), f("parsed", "1")])).toEqual({ label: "Read", tone: "chip-ok" });
     expect(sectionChip([f("rejected", "3", "invoice_pdfs_zip"), f("rejected", "2", "unknown_layout"), f("parsed", "1")]))
       .toEqual({ label: "1 of 2 read", tone: "chip-warn" });
-    expect(sectionChip([f("rejected", "1", "bill_to_you")])).toEqual({ label: "Not needed", tone: "chip-info" });
+    expect(sectionChip([f("rejected", "1", "bill_to_you")])).toEqual({ label: "A purchase bill", tone: "chip-info" });
   });
 
   it("says nothing uploaded only once the list has loaded empty", async () => {
@@ -275,6 +275,24 @@ describe("upload card status chip", () => {
     const amazon = await card("Amazon");
     expect(await within(amazon).findByText("Read")).toBeInTheDocument();
     expect(within(amazon).queryByText("Nothing uploaded yet")).toBeNull();
+  });
+
+  it("offers a fee invoice uploaded with the sales reports to Purchases in one press (#905)", async () => {
+    resetSessionForTests();
+    server = fakeApi();
+    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply(ME, me("owner"));
+    server.reply(CHANNELS, channels());
+    const bill = upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." });
+    server.reply(BASE, ...Array.from({ length: 8 }, () => ({ status: 200, body: { uploads: [bill] } })));
+    server.reply("/api/v1/b/b-1/uploads/u-9/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
+    window.history.replaceState(null, "", "/b/b-1/uploads");
+    render(<App />);
+    const meesho = await card("Meesho");
+    expect(await within(meesho).findByText("A purchase bill")).toBeInTheDocument();
+    fireEvent.click(within(meesho).getByRole("button", { name: "Add to Purchases" }));
+    expect(await within(meesho).findByRole("link", { name: "Check it in Setup and business use" })).toHaveAttribute("href", "/b/b-1/purchases?section=business_use");
+    expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(1);
   });
 
   it("shows how many Amazon files were read when the newest one was refused", async () => {

@@ -77,6 +77,7 @@ export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.ha
 
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {
+  if (notNeeded(u) && u.reject_reason === "bill_to_you") return { label: "A purchase bill", tone: "chip-info" }; // #905
   if (notNeeded(u)) return { label: "Not needed", tone: "chip-info" };
   switch (u.status) {
     case "pending":
