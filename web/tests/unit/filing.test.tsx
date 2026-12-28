@@ -114,21 +114,27 @@ describe("filing frequency", () => {
     server.reply(PROFILE, profile({ earlier_starts: ["2026-04-01", "2026-07-01"], current: { frequency: "quarterly", effective_from: "2026-10-01" } }), profile());
     server.reply(CHANGE, { status: 201, body: { row: row({ id: "f-2", effective_from: "2026-07-01" }), warnings: [], superseded_instances: [] } });
     open();
-    const add = await screen.findByRole("button", { name: "Add earlier quarters" });
+    const more = await screen.findByRole("button", { name: "Start from an earlier quarter" });
+    expect(screen.queryByRole("group", { name: "First quarter to add" })).toBeNull();
+    fireEvent.click(more);
+    const first = within(screen.getByRole("group", { name: "First quarter to add" }));
+    // How they filed then is asked only once a quarter is picked.
+    expect(screen.queryByRole("group", { name: "How did you file GSTR-1 then?" })).toBeNull();
+    fireEvent.click(first.getByRole("radio", { name: "01-Jul-2026" }));
+    const add = screen.getByRole("button", { name: "Add earlier quarters" });
     expect(add).toBeDisabled();
-    fireEvent.click(within(screen.getByRole("group", { name: "First quarter to add" })).getByRole("radio", { name: "01-Jul-2026" }));
     fireEvent.click(within(screen.getByRole("group", { name: "How did you file GSTR-1 then?" })).getByRole("radio", { name: "Every quarter (QRMP)" }));
     fireEvent.click(add);
     expect(await screen.findByText(/Saved: Every quarter \(QRMP\), from 01-Jul-2026\./)).toBeInTheDocument();
     expect(sent()[0].body).toEqual({ frequency: "quarterly", effective_from: "2026-07-01" });
-    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Add earlier quarters" })).toBeNull()); // none left
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Start from an earlier quarter" })).toBeNull()); // none left
   });
 
   it("offers no earlier quarter to a role that can't change the frequency", async () => {
     server.reply(PROFILE, profile({ earlier_starts: ["2026-04-01"] }));
     open("accountant");
     await screen.findByText(/Every quarter \(QRMP\), from/);
-    expect(screen.queryByRole("button", { name: "Add earlier quarters" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start from an earlier quarter" })).toBeNull();
   });
 
   it("uses a new key for a new choice", async () => {
