@@ -474,3 +474,36 @@ def test_another_business_never_sees_these_report_gaps(shop):  # noqa: F811
     with pg.app_rw.begin() as c:
         c.execute(text("select set_config('app.tenant_id', :b, true)"), {"b": str(uuid.uuid4())})
         assert platform_report_gaps(Session(bind=c), [], [date(2026, 7, 1)]) == []
+
+
+def test_amazon_numbers_on_zero_value_rows_count_in_documents_issued(shop, monkeypatch):  # noqa: F811  # #916, D-217
+    from datetime import date
+
+    from .conftest import ctx, new_business, user_id
+
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 8))
+    switch_on(monkeypatch)
+    monthly(shop)
+    zero = {"amount": "0.00", "taxable": "0.00", "tax": "0.00"}
+    rows = [
+        fxa.sale("1", gstin=GSTIN, hsn=FULL, inv="IN-1", intra=False, state="MAHARASHTRA"),
+        fxa.sale("2", gstin=GSTIN, hsn="", inv="IN-2", kind="Cancel", **zero),
+        fxa.sale("3", gstin=GSTIN, hsn=FULL, inv="IN-3", intra=False, state="MAHARASHTRA"),
+        fxa.sale("4", gstin=GSTIN, hsn=FULL, inv="IN-4", kind="FreeReplacement", **zero),
+        fxa.sale("5", gstin=GSTIN, hsn="", inv="", kind="Cancel", **zero),  # no number: nothing to count
+    ]
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, rows))
+    assert confirm(shop, run_id).status_code == 200
+    build, _ = returns_for(pg, biz, date(2026, 7, 1), date(2026, 7, 31))
+    assert sorted(ln.doc_number for ln in build.lines) == ["IN-1", "IN-3"]  # the zero rows stay out of the tables (A1)
+    out = get(pg, f"/api/v1/b/{biz}/returns/{build.instance.id}/table13").json()
+    assert [(r["from_no"], r["to_no"], r["total_issued"], r["cancelled"]) for r in out["rows"]] == [("IN-1", "IN-4", 4, 1)]
+    assert not [w for w in out["warnings"] if "add up to" in w]
+    assert len(out["checks"]) == 1 and "IN-4" in out["checks"][0] and "IN-2" in out["checks"][0], out["checks"]
+    assert out["fingerprint"] != build.fingerprint  # a confirmation stands for the zero rows too
+    other = new_business(pg, "olga")
+    for sub, b, seen in (("olga", other, 0), ("alice", biz, 2)):  # another business sees none of them
+        with pg.app_rw.begin() as c:
+            ctx(c, user_id(pg.owner, sub), b)
+            assert c.execute(text("select count(*) from imports.v_marketplace_zero_numbers")).scalar() == seen
