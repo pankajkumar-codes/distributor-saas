@@ -14,6 +14,7 @@ import logging
 import uuid
 
 from app.modules.business.interface import business_card
+from app.modules.catalog.interface import special_buyer_gstins
 from app.modules.refdata import first_valid_from, state_codes, value_on
 from platform_common.uow import UnitOfWork
 
@@ -116,6 +117,7 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
            for res, (_, reader) in zip(results, parsed, strict=True)]
     shared = sorted({m for months in own for m in months})
 
+    special = special_buyer_gstins(uow.tx)  # #868: SEZ and deemed-export buyers, held whatever the reader says
     runs: list[ImportRun] = []
     for (table, reader), profile, result, months in zip(parsed, profiles, results, own, strict=True):
         run, created = staging.stage(
@@ -126,7 +128,7 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
             profile=profile,
             upload_id=upload_id,
             gstin=own_gstin,
-            classify=_classifier(reader, _context(uow, reader, today)),
+            classify=_classifier(reader, _context(uow, reader, today), special),
             flag_live_overlap=True,
             result=result,
             months=months or shared,
@@ -196,9 +198,15 @@ def _context(uow, reader: Reader, today) -> dict | None:
     return {"states": set(by_text), "state_codes": by_text, **{key: value_on(uow.tx, key, today) for key in keys}}
 
 
-def _classifier(reader: Reader, context: dict | None = None):
+def _classifier(reader: Reader, context: dict | None = None, special: frozenset[str] = frozenset()):
+    """`special`: the GSTINs of customers marked as SEZ or deemed-export buyers (#868). A sale to one is held as
+    `sez_buyer` before any other reason, since no fix in Kartaa makes it fileable: it belongs in GSTR-1 Table 6B or 6C,
+    which Kartaa does not build yet."""
     def classify(parsed):
         verdict = reader.classify(parsed) if context is None else reader.classify(parsed, context)
+        buyer = str((parsed.normalized or {}).get("buyer_gstin") or "").strip().upper()
+        if buyer and buyer in special and (verdict is None or verdict[0] != StagedRowStatus.skipped_zero):
+            return StagedRowStatus.held, "sez_buyer"
         if verdict is None:
             return None
         status, reason = verdict

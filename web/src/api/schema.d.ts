@@ -5675,6 +5675,12 @@ export interface components {
             /** @default {} */
             billing: components["schemas"]["AddressIn"];
             /**
+             * Buyer Kind
+             * @default regular
+             * @enum {string}
+             */
+            buyer_kind: "regular" | "sez" | "deemed_export";
+            /**
              * Credit Days
              * @default 0
              */
@@ -5693,6 +5699,8 @@ export interface components {
         /** CustomerOut */
         CustomerOut: {
             billing: components["schemas"]["AddressOut"];
+            /** Buyer Kind */
+            buyer_kind: string;
             /** Credit Days */
             credit_days: number;
             delivery: components["schemas"]["AddressOut"] | null;
@@ -5746,6 +5754,8 @@ export interface components {
         /** CustomerPatch */
         CustomerPatch: {
             billing?: components["schemas"]["AddressIn"] | null;
+            /** Buyer Kind */
+            buyer_kind?: ("regular" | "sez" | "deemed_export") | null;
             /** Credit Days */
             credit_days?: number | null;
             delivery?: components["schemas"]["AddressIn"] | null;

@@ -86,6 +86,7 @@ class Buyer:
     ship_to_third_party: bool = False
     customer_collects: bool = False
     has_billing_address: bool = True  # a street line on the Bill to address (Rule 46(d), #453)
+    kind: str = "regular"  # the customer's buyer kind (#868): sez and deemed_export can't be invoiced yet
 
 
 @dataclass(frozen=True)

@@ -419,6 +419,13 @@ def _classify(inp: ComputeInput, inter: bool | None, doc_total: Decimal):
     return "B2CL" if inter and doc_total > inp.rules.b2cl_threshold else "B2CS"
 
 
+BUYER_KIND_BLOCKS = {
+    "sez": "This customer is marked as an SEZ unit or developer. Kartaa can't invoice SEZ supplies yet, because they are "
+           "zero-rated and filed in their own GSTR-1 table. Make this invoice outside Kartaa for now.",
+    "deemed_export": "This customer is marked as a buyer of deemed exports. Kartaa can't invoice deemed exports yet, "
+                     "because they are filed in their own GSTR-1 table. Make this invoice outside Kartaa for now.",
+}
+
 _BUSINESS_PART = {"legal_name": "legal name", "address": "address", "gstin": "GSTIN"}
 
 
@@ -445,6 +452,10 @@ def _document_checks(inp: ComputeInput, checks: _Checks, doc_total: Decimal, sup
             "Add the buyer's address. A tax invoice must show a registered buyer's address.",
             field="bill_to",
         )
+    # #868: a supply to an SEZ is inter-state and zero-rated (IGST Act s.7(5)(b), s.16) and goes in GSTR-1 Table 6B;
+    # deemed exports go in Table 6C. Neither is built, so the invoice is stopped rather than filed as ordinary B2B.
+    if b.kind in BUYER_KIND_BLOCKS:
+        checks.block("buyer_kind_not_supported", BUYER_KIND_BLOCKS[b.kind], field="customer")
     if inp.seller.ready_missing:
         checks.block("business_not_ready", _business_not_ready_words(inp.seller.ready_missing), field="business")
     if supply_class == "B2B" and inp.seller.einvoice_status == "applies":  # L4-4
