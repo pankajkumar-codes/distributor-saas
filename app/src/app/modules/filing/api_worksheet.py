@@ -196,6 +196,9 @@ class PurchaseItcOut(BaseModel):
     copy_to: dict[str, str]  # head -> entries field, e.g. "igst" -> "t4a.other.igst"
     excluded: list[PurchaseGroupOut]
     notes: list[PurchaseGroupOut] = []  # supplier notes counted: "credit" taken off the total, "debit" added (#551)
+    bills_total: PurchaseTaxOut | None = None  # the bills' own total, the check against the GSTR-2B (#889)
+    source: str = "bills"  # "gstr2b" when `total` is built from the period's GSTR-2B (#889), else the bills' total
+    gstr2b: "Gstr2bItcOut | None" = None  # present once a GSTR-2B for any month of the period is uploaded
     warning: str = purchase_tax.GSTR2B_WARNING
     credit_note_note: str = purchase_tax.CREDIT_NOTE_NOTE
     blocked_note: str = purchase_tax.BLOCKED_NOTE
@@ -203,12 +206,50 @@ class PurchaseItcOut(BaseModel):
     exempt_note: str = purchase_tax.EXEMPT_NOTE
 
 
+class Gstr2bGroupOut(BaseModel):
+    key: str  # counted: matched, no_bill, debit, credit; listed only: not_received, not_in_2b, not_available, ...
+    count: int
+    taxes: PurchaseTaxOut  # a credit note's tax is positive here and taken off the total
+    refs: list[str]  # document numbers with the supplier, at most 20
+    text: str
+
+
+class Gstr2bItcOut(BaseModel):
+    """4(A)(5) from the period's GSTR-2B (#889): what the 2B makes available, the bills as the check."""
+
+    periods: list[str]  # the GSTR-2B months used
+    missing: list[str]  # months of the period with no GSTR-2B; when any, the total stays the bills' total
+    counted: list[Gstr2bGroupOut]
+    listed: list[Gstr2bGroupOut]
+    total: PurchaseTaxOut
+
+
+PurchaseItcOut.model_rebuild()
+
+G2B_TEXT = {
+    "matched": "In your GSTR-2B, and you have the bill.",
+    "no_bill": ("In your GSTR-2B, but there is no bill in Kartaa. You can claim it: keep a copy of the invoice (ask the"
+                " supplier, or download the e-invoice) and add it on Purchase invoices when you can."),
+    "debit": "Debit notes from suppliers in your GSTR-2B: added.",
+    "credit": "Credit notes from suppliers in your GSTR-2B: taken off.",
+    "not_received": ("In your GSTR-2B, but the goods arrived after this period (date received on the bill). Left out:"
+                     " claim it in the month the goods arrive."),
+    "not_in_2b": ("Your bills that are not in your GSTR-2B: no credit until the supplier reports them and they show in"
+                  " your GSTR-2B. Ask the supplier to file them."),
+    "not_available": ("Marked \"ITC not available\" in your GSTR-2B: not claimed. The GST portal shows these in"
+                      " 4(D)(2)."),
+    "reverse_charge": "Reverse charge: you pay this tax in 3.1(d) and claim it in 4(A)(3), not here.",
+    "amendment": ("Amended invoices or notes: not added here. Check the change in your GSTR-2B summary on the GST portal"
+                  " and correct 4(A)(5) there if needed."),
+}
+
+
 def _taxes(t: dict) -> PurchaseTaxOut:
     return PurchaseTaxOut(**{h: str(t[h]) for h in purchase_tax.HEADS})
 
 
 @router.get("/returns/{instance_id}/worksheet/purchases", dependencies=PREPARE)
-def worksheet_purchases(instance_id: str, uow: BusinessUoW) -> PurchaseItcOut:
+def worksheet_purchases(instance_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]) -> PurchaseItcOut:
     """Tax on the purchase bills confirmed for this return's period, by the date the goods arrived (else the bill date,
     #550), for 4(A)(5). 409 when the plan does not allow the worksheet."""
     inst = _instance_or_404(uow, instance_id)
@@ -220,11 +261,23 @@ def worksheet_purchases(instance_id: str, uow: BusinessUoW) -> PurchaseItcOut:
                                 refs=g.refs if is_reason or refs else [],
                                 text=purchase_tax.REASON_TEXT[g.key] if is_reason else None)
 
+    from app.modules.imports.interface import itc_from_2b  # here: imports.interface imports filing at load
+
+    g2b = itc_from_2b(uow, inst.period_start, inst.period_end, clock.today())
+
+    def g2b_group(g) -> Gstr2bGroupOut:
+        return Gstr2bGroupOut(key=g.key, count=g.count, taxes=_taxes(g.taxes), refs=g.refs, text=G2B_TEXT[g.key])
+
+    built = g2b is not None and not g2b.missing
     return PurchaseItcOut(
         period_start=inst.period_start.isoformat(), period_end=inst.period_end.isoformat(),
-        sections=[group(g, False) for g in got.sections], total=_taxes(got.total),
+        sections=[group(g, False) for g in got.sections], total=_taxes(g2b.total if built else got.total),
         copy_to={h: f"t4a.other.{h}" for h in purchase_tax.HEADS}, excluded=[group(g, True) for g in got.excluded],
-        notes=[group(g, False, refs=True) for g in got.notes],
+        notes=[group(g, False, refs=True) for g in got.notes], source="gstr2b" if built else "bills",
+        bills_total=_taxes(got.total),
+        gstr2b=None if g2b is None else Gstr2bItcOut(
+            periods=list(g2b.periods), missing=list(g2b.missing), counted=[g2b_group(g) for g in g2b.counted],
+            listed=[g2b_group(g) for g in g2b.listed], total=_taxes(g2b.total)),
     )  # fmt: skip
 
 

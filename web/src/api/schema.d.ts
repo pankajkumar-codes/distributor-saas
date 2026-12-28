@@ -6966,6 +6966,33 @@ export interface components {
             file_id: string;
             upload: components["schemas"]["Gstr2bPresignedPostOut"];
         };
+        /** Gstr2bGroupOut */
+        Gstr2bGroupOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Refs */
+            refs: string[];
+            taxes: components["schemas"]["PurchaseTaxOut"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * Gstr2bItcOut
+         * @description 4(A)(5) from the period's GSTR-2B (#889): what the 2B makes available, the bills as the check.
+         */
+        Gstr2bItcOut: {
+            /** Counted */
+            counted: components["schemas"]["Gstr2bGroupOut"][];
+            /** Listed */
+            listed: components["schemas"]["Gstr2bGroupOut"][];
+            /** Missing */
+            missing: string[];
+            /** Periods */
+            periods: string[];
+            total: components["schemas"]["PurchaseTaxOut"];
+        };
         /** Gstr2bJobRef */
         Gstr2bJobRef: {
             /** Job Id */
@@ -9445,6 +9472,7 @@ export interface components {
          * @description The period's confirmed purchase bills, totalled for Table 4(A)(5) (D-129). For reference: nothing is saved.
          */
         PurchaseItcOut: {
+            bills_total?: components["schemas"]["PurchaseTaxOut"] | null;
             /**
              * Blocked Note
              * @default Some purchases never get input tax credit (Section 17(5)), for example: motor vehicles for carrying people (with some exceptions), food and drinks, outdoor catering, beauty and health services, club or gym membership, travel benefits for staff, building or civil works on your premises (other than plant and machinery), goods for personal use, and goods lost, stolen, destroyed, written off or given away as gifts or free samples. If a bill here is one of these, its tax goes in Table 4(B)(1) as a reversal, not as a claim.
@@ -9471,6 +9499,7 @@ export interface components {
              * @default If you also sell exempt goods, part of this credit may need reversing (Rule 43).
              */
             exempt_note: string;
+            gstr2b?: components["schemas"]["Gstr2bItcOut"] | null;
             /**
              * Notes
              * @default []
@@ -9482,6 +9511,11 @@ export interface components {
             period_start: string;
             /** Sections */
             sections: components["schemas"]["PurchaseGroupOut"][];
+            /**
+             * Source
+             * @default bills
+             */
+            source: string;
             total: components["schemas"]["PurchaseTaxOut"];
             /**
              * Warning
