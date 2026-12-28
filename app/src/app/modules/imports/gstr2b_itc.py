@@ -2,7 +2,7 @@
 
 The figure is what GSTR-2B makes available, with the seller's confirmed bills as the check, not the source. Where a
 citation is the rule's own text it says so; where the choice is Kartaa's reading it says "judgement" (GST CA expert
-answer, 2026-12-28):
+answer of 28 December 2026):
 
 - Credit only for invoices and debit notes in GSTR-2B: s.16(2)(aa); rule 36(4) (rule text). A confirmed bill in no
   current GSTR-2B is listed as "no credit until it is in your GSTR-2B", not counted.
