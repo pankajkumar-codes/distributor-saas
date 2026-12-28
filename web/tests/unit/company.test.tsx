@@ -132,6 +132,12 @@ describe("business details", () => {
       await screen.findByLabelText("Legal name");
       fireEvent.click(screen.getByRole("tab", { name: "Turnover and e-invoicing" }));
       expect(screen.getByText(`Not set yet. This decides whether 4-digit HSN codes are enough on your invoices.`)).toBeInTheDocument();
+      // #899: the hint says what counts as turnover (s.2(6)), not "ask your CA"
+      expect(group(/^Turnover this financial year/).getByText(/All GSTINs on your PAN, before GST/)).toBeInTheDocument();
+      expect(screen.queryByText(/Ask your CA if you're not sure which applies/)).toBeNull();
+      // #899: the e-invoicing question cites the rule that sets its limit, not "ask your CA"
+      expect(screen.getByText(/Rule 48\(4\) and Notification 13\/2020-CT \(as amended\) set the limit/)).toBeInTheDocument();
+      expect(screen.queryByText(/ask your CA/i)).toBeNull();
       fireEvent.click(group(/^Turnover this financial year/).getByRole("radio", { name: "Above that limit" }));
       fireEvent.click(group(/^Turnover last financial year/).getByRole("radio", { name: "Up to the limit for quarterly filing (QRMP)" }));
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));

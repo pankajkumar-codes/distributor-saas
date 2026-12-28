@@ -21,7 +21,7 @@ class TextLayerReader:
 
     def read(self, pdf: bytes, limits: Limits) -> ReadResult:
         pages = read_rows(pdf, limits)
-        facts = [read_page(n, rows, self._hsn) for n, rows in enumerate(pages, start=1) if rows is not None]
+        facts = [read_page(n, rows, self._hsn, self._supplier_bill) for n, rows in enumerate(pages, start=1) if rows is not None]
         unreadable = tuple(n for n, rows in enumerate(pages, start=1) if rows is None)
         try:
             docs = tuple(assemble(facts, limits.max_documents, repeated_title_ok=self._supplier_bill))

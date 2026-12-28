@@ -98,6 +98,9 @@ describe("GSTR-2B matching", () => {
     const tiles = await screen.findByRole("list", { name: "Summary for Jul 2026" });
     expect(within(tiles).getByText("₹60.00")).toBeInTheDocument();
     expect(screen.getByText(/1 import record in this file is not matched yet/)).toBeInTheDocument();
+    // #899: what Reject does, from the IMS rules, not "check with your CA"
+    expect(screen.getByText(/a rejected record drops out of your recomputed GSTR-2B and gives no credit/)).toBeInTheDocument();
+    expect(screen.queryByText(/your CA/)).toBeNull();
     // Need a look is the default: the matched record is not listed
     const table = screen.getByRole("region", { name: "Supplier records" });
     expect(within(table).queryByText("SUP-1")).toBeNull();
