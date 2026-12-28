@@ -9,7 +9,7 @@ kept, and the clock is checked between pages.
 import io
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pdfminer.layout import LAParams, LTChar, LTContainer
 from pdfminer.pdfdocument import PDFDocument
@@ -32,6 +32,17 @@ class Cell:
     text: str
     x0: float  # float-ok: page geometry in points, never money
     x1: float  # float-ok: page geometry in points, never money
+    # Where each character of `text` starts (#901): lets a reader cut a cell whose characters run from one column into
+    # the next with no gap (an HSN code printed against the MRP beside it). Empty for a cell built by hand.
+    edges: tuple[float, ...] = field(default=(), compare=False, repr=False)  # float-ok: page geometry
+
+
+def cut(cell: Cell, x: float) -> tuple[str, str]:  # float-ok: page geometry
+    """The cell's text left of `x` and from `x` on. A cell without edges is all on one side, by where it starts."""
+    if not cell.edges:
+        return (cell.text, "") if cell.x0 < x else ("", cell.text)
+    n = sum(1 for e in cell.edges if e < x)
+    return cell.text[:n].strip(), cell.text[n:].strip()
 
 
 Row = list[Cell]
@@ -99,21 +110,29 @@ def _rows(layout, cap: int) -> list[Row] | None:
         line.sort(key=lambda c: c.x0)
         cells: list[Cell] = []
         text, x0, x1, size = "", None, 0.0, 1.0  # float-ok: page geometry in points, never money
+        edges: list[float] = []  # float-ok: page geometry
         for c in line:
             ch = c.get_text()
             if x0 is not None and c.x0 - x1 > CELL_GAP * max(size, 1):
-                cells.append(Cell(text.strip(), x0, x1))
-                text, x0 = "", None
+                cells.append(_cell(text, x0, x1, edges))
+                text, x0, edges = "", None, []
             if x0 is None:
                 x0 = c.x0
             text += ch
+            edges.extend([c.x0] * len(ch))
             x1, size = c.x1, c.size
         if x0 is not None and text.strip():
-            cells.append(Cell(text.strip(), x0, x1))
+            cells.append(_cell(text, x0, x1, edges))
         cells = [c for c in cells if c.text]
         if cells:
             rows.append(cells)
     return rows
+
+
+def _cell(text: str, x0: float, x1: float, edges: list[float]) -> Cell:  # float-ok: page geometry
+    lead = len(text) - len(text.lstrip())
+    kept = text.strip()
+    return Cell(kept, x0, x1, tuple(edges[lead:lead + len(kept)]))
 
 
 def _mid(c: LTChar) -> float:  # float-ok: page geometry in points, never money
