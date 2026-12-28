@@ -272,6 +272,9 @@ def test_a_price_cut_is_dated_in_the_month_meesho_reported_it():
     assert m.price_cut_date(cut()) == date(2026, 7, 31)  # not the order date
     assert m.price_cut_date(cut(month_number="8")) == date(2026, 8, 31)  # an August note on a July order
     assert m.price_cut_date(cut(order_date="2026-12-20T00:00:00", month_number="1")) == date(2027, 1, 31)
+    printed = date(2026, 7, 16)  # the note's own PDF says the day, when it is in the reported month
+    assert m.price_cut_date(cut(), printed) == printed
+    assert m.price_cut_date(cut(month_number="8"), printed) == date(2026, 8, 31)
     assert m.price_cut_date(cut(month_number="")) is None and m.price_cut_date(cut(month_number="13")) is None
 
 

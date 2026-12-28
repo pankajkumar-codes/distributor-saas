@@ -250,6 +250,37 @@ def test_c23_zero_rate_sales_get_one_warning_naming_their_hsns():
     assert checks.c23_zero_rate_kind(None, build(ln(3))) == []
 
 
+# -- C-25 (#910): a marketplace's own GSTR-1 summary ------------------------------------------------------------------
+
+def summary(taxable="1000.00", amended_rows=0, operator="19AAAAA0000A1C5"):
+    return SimpleNamespace(marketplace="flipkart", taxable_value=Decimal(taxable), igst=Decimal("180.00"), cgst=Decimal(0),
+                           sgst=Decimal(0), amended_rows=amended_rows, amended_periods="June 2026" if amended_rows else None,
+                           operator_gstin=operator)
+
+
+def c25(s, *ours, entered=None):
+    return checks.c25_findings(s, tuple(map(Decimal, ours or ("1000.40", "180.07", "0", "0"))), Decimal("1.00"), "July 2026",
+                               entered)
+
+
+def test_c25_rounding_is_quiet_and_a_real_difference_names_each_figure():
+    assert c25(summary()) == []
+    (f,) = c25(summary(), "913.54", "164.44", "0", "0")
+    assert (f.code, f.level) == ("C-25", "warn")
+    assert "sales before tax 1000.00 in the summary, 913.54 in Kartaa; IGST 180.00 in the summary, 164.44 in Kartaa." in f.message
+    assert "CGST" not in f.message
+    (later,) = c25(summary(), "950.00", "171.00", "0", "0")
+    assert later.subject_fp != f.subject_fp  # an acceptance covers these figures only
+
+
+def test_c25_names_corrected_sales_and_another_operator_gstin():
+    (f,) = c25(summary(amended_rows=2))
+    assert "lists 2 corrected sales of an earlier month (June 2026)" in f.message
+    (g,) = c25(summary(), entered="27AAAAA0000A1C6")
+    assert "is not the one in Flipkart's own summary" in g.message and "27AAAAA" not in g.message
+    assert c25(summary(), entered="19AAAAA0000A1C5") == []
+
+
 # -- C-24 (#909): a marketplace report the period lacks ----------------------------------------------------------------
 
 def gap(platform, *reports, not_added=False, month="2026-11"):

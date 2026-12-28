@@ -12,8 +12,8 @@ const PLATFORM_TYPES = [".csv", ".xlsx", ".zip", ".pdf"]; // a PDF only to say w
  * (R1-M6, decision D2).
  */
 export const SECTIONS: { id: Section; label: string; hint: string; types: string[]; typeWords: string }[] = [
-  { id: "amazon", label: "Amazon", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
-  { id: "flipkart", label: "Flipkart", hint: "Your Sales Report workbook for the month (Excel).", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "amazon", label: "Amazon", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them). Its Ready-to-File GSTR-1 workbook is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "flipkart", label: "Flipkart", hint: "Your Sales Report workbook for the month (Excel). Its GSTR Return Report is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
   { id: "meesho", label: "Meesho", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it), and the TAX_INVOICE zip: its invoice numbers fill Documents issued.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
   { id: "own_invoices_excel", label: "Your own sales invoices", hint: "An Excel sheet of the invoices you issued, the invoice PDFs, or both. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
 ];
@@ -57,6 +57,7 @@ export function statusText(u: Upload): string {
       return "Reading your file. You can leave this page; it keeps going.";
     case "parsed":
       // #903: Meesho's invoice list is read for its document numbers only, so it makes no run.
+      if (u.note) return u.note; // #910: a marketplace's own GSTR-1 summary, compared and never added
       return u.doc_numbers ? `Read ${u.doc_numbers} invoice and credit-note ${u.doc_numbers === 1 ? "number" : "numbers"}. They fill Documents issued (Table 13) in GSTR-1; the sales themselves come from the sales report, so nothing is counted twice.` : "Read.";
     case "stored":
       return "Saved, not read yet.";

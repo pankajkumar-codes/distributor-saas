@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import asdict, fields
+from datetime import date, datetime
 
 from .interface import ExtractedInvoice, ExtractedLine, Limits, PdfRefused, ReadResult
 
@@ -34,6 +35,30 @@ def read_sandboxed(pdf: bytes, limits: Limits, hsn_pattern: str, *, max_memory_b
     `TextLayerReader` (#851)."""
     header = json.dumps({"limits": asdict(limits), "hsn": hsn_pattern, "memory": max_memory_bytes,
                          "supplier_bill": bool(supplier_bill)}).encode()
+    answer = _child(header, pdf, limits)
+    try:
+        return _result(answer, limits)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise PdfRefused("unreadable") from None  # an answer of the wrong shape is not a result
+
+
+def read_note_dates(pdfs: list[bytes], limits: Limits, *, max_memory_bytes: int) -> dict[str, date]:
+    """The date printed on each credit note, by its number (#907), read in one child for all of them. Never fails: a note
+    that can't be read, or every note when the child runs out of time or memory, is simply not in the answer."""
+    if not pdfs:
+        return {}
+    header = json.dumps({"limits": asdict(limits), "memory": max_memory_bytes, "note_sizes": [len(p) for p in pdfs]}).encode()
+    try:
+        found = _child(header, b"".join(pdfs), limits).get("notes")
+        pairs = [(str(n)[:MAX_TEXT], datetime.strptime(day, "%d-%m-%Y").date()) for n, day in (x for x in found if x)]
+    except (PdfRefused, SandboxUnavailable, TypeError, ValueError):
+        return {}
+    seen = [n for n, _ in pairs]
+    return {n: day for n, day in pairs if seen.count(n) == 1}
+
+
+def _child(header: bytes, pdf: bytes, limits: Limits) -> dict:
+    """Runs the worker on `pdf` and returns its answer, checked to be an object that is not a refusal."""
     with tempfile.TemporaryDirectory() as scratch:
         try:
             done = subprocess.run(
@@ -65,10 +90,7 @@ def read_sandboxed(pdf: bytes, limits: Limits, hsn_pattern: str, *, max_memory_b
     if "refused" in answer:
         code = answer["refused"]
         raise PdfRefused(code if isinstance(code, str) and code in CODES else "unreadable")
-    try:
-        return _result(answer, limits)
-    except (KeyError, TypeError, ValueError, AttributeError):
-        raise PdfRefused("unreadable") from None  # an answer of the wrong shape is not a result
+    return answer
 
 
 # The child's answer is untrusted (it ran on the file): every field is checked for type, length and count here.

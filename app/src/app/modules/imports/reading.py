@@ -22,13 +22,14 @@ from platform_common.uow import UnitOfWork
 
 from . import staging
 from .side_files import recognise
+from .summaries import months_in
 from .states import codes_by_text
 from .pdf import Limits, PdfRefused, to_table
 from .pdf.derive import derive
-from .pdf.sandbox import read_sandboxed
+from .pdf.sandbox import read_note_dates, read_sandboxed
 from .models import ImportRun, StagedRowStatus
 from .parsing import FileRejected, open_zip, parse, read_table, sheet_names
-from .readers import HOLD_REASONS, Reader, readers_for
+from .readers import HOLD_REASONS, PLATFORM_SECTIONS, Reader, readers_for
 from .readers.base import MIXED_GSTINS
 
 log = logging.getLogger(__name__)
@@ -52,7 +53,8 @@ def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_nam
     try:
         files = _files(uow, file_name, content, readers, today)
         tables = [table for name, data in files for table in _tables(name, data, readers)]
-        return stage_tables(uow, upload_id=upload_id, readers=readers, tables=tables, today=today)
+        return stage_tables(uow, upload_id=upload_id, readers=readers, tables=tables, today=today,
+                            file_name=file_name)
     except Refused as refused:
         # A file the card can't read may be one a marketplace gives beside its sales report: say what it is (#853).
         if refused.code in ("unknown_layout", "unreadable_file", "bad_zip") and (code := recognise(file_name, content)):
@@ -138,6 +140,14 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
                         today=today)
 
 
+def note_dates(uow: UnitOfWork, pdfs: list[bytes], today) -> dict:
+    """The date printed on each of these credit-note PDFs, by note number, read in the sandbox (#907)."""
+    if not pdfs:
+        return {}
+    memory = int(value_on(uow.tx, "imports.pdf.max_memory_mb", today)) * MB
+    return read_note_dates(pdfs, pdf_limits(uow.tx, today), max_memory_bytes=memory)
+
+
 def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin: str | None) -> str | None:
     """Why a PDF the own-invoice reader could not split is not a sale, if it is a bill: read again as a supplier's bill
     (a page that only repeats the title continues it, #851). Only the refusal's code comes from this read; nothing from
@@ -167,7 +177,7 @@ def not_a_sale(invoices, own_gstin: str | None) -> str | None:
 
 
 def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader], tables: list,
-                 today) -> list[ImportRun]:
+                 today, file_name: str = "") -> list[ImportRun]:
     """Checks each table against the section's readers and the business's own GSTIN, then stages them. Shared by
     the files read from a spreadsheet and the table made from a PDF's extraction (R1-M6)."""
     business_id = uow.principal.business_id
@@ -202,8 +212,8 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
     # other sheets of its file when its run is inserted: the app role cannot update a run afterwards.
     profiles = [_profile(uow, reader, today) for _, reader, _ in parsed]
     results = [parse(table, profile) for (table, _, _), profile in zip(parsed, profiles, strict=True)]
-    own = [staging.coverage_months(res, getattr(reader, "coverage_field", None))
-           for res, (_, reader, _) in zip(results, parsed, strict=True)]
+    own = [_months(profile.marketplace, getattr(reader, "coverage_field", None), res, table.filename, file_name)
+           for res, profile, (table, reader, _) in zip(results, profiles, parsed, strict=True)]
     shared = sorted({m for months in own for m in months})
 
     special = special_buyer_gstins(uow.tx)  # #868: SEZ and deemed-export buyers, held whatever the reader says
@@ -226,6 +236,15 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
         log.info("upload %s staged run %s (created=%s)", upload_id, run.id, created)
         runs.append(run)
     return runs
+
+
+def _months(marketplace: str, field: str | None, result, *names: str) -> list[str]:
+    """The months a file covers. A marketplace names its month in the file's name, which holds for a month with no rows
+    and isn't moved by an order placed in the month before. A name that shares no month with the rows' own dates is not
+    believed, and a file of the business's own can be called anything."""
+    dated = staging.coverage_months(result, field)
+    named = months_in(*names) if marketplace in PLATFORM_SECTIONS else []
+    return named if named and (not dated or set(named) & set(dated)) else dated
 
 
 def _own_rows_only(reader, table, own_gstin: str):

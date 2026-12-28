@@ -24,10 +24,10 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import doc_numbers
+from . import doc_numbers, summaries
 from .parsing import FileRejected
 from .readers import SECTIONS
-from .reading import Refused, read_pdf, read_upload
+from .reading import Refused, note_dates, read_pdf, read_upload
 
 MAX_FILE_NAME = 255
 CONTENT_TYPES = {
@@ -73,8 +73,13 @@ REJECT_MESSAGES = {
     "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"
                                  " the marketplace's sales report, so it isn't added here: adding it would count it twice."
                                  " If you bought this, add it under Purchases.",
-    "gstr1_summary": "This is a GSTR-1 summary the marketplace made. You don't need it: Kartaa makes your GSTR-1 from the"
-                     " marketplace's sales report itself (for Amazon, the MTR report).",
+    "gstr1_summary": "This is a GSTR-1 summary a marketplace made. Upload it on its own under that marketplace: Kartaa"
+                     " compares it with your sales there. Your sales themselves come from the marketplace's sales report (for"
+                     " Amazon, the MTR report).",
+    "stock_transfer_report": "This is a stock transfer report: goods moved between your own GSTINs. Each transfer is a taxable"
+                             " supply, so its invoice belongs in GSTR-1 as a sale to your other GSTIN (Table 4), with IGST."
+                             " Kartaa can't read this file yet. Before you file, add each transfer invoice under Your own"
+                             " sales invoices, with your other GSTIN as the buyer.",
     "fee_report": "This file lists the marketplace's fees and commission. Fees are a purchase from the marketplace, not your"
                   " sales, so they don't go into GSTR-1. Their GST shows in your GSTR-2B.",
     "order_invoices_list": "This lists the invoices the marketplace made for each order. Those sales are already in its sales"
@@ -227,6 +232,22 @@ def read_object(uow: UnitOfWork, up: Upload) -> bytes:
     return storage.get_store().get_bytes(_business(uow), storage.check_key(_business(uow), up.s3_key))
 
 
+def _keep_summary(uow: UnitOfWork, up: Upload, found: summaries.Found) -> str | None:
+    """Stores a marketplace's own GSTR-1 summary (#910). Returns the reject code when it can't be used."""
+    from app.modules.business.interface import business_card
+
+    if found.marketplace != up.section:
+        return "gstr1_summary"
+    card = business_card(uow.tx, [uow.principal.business_id])
+    try:
+        summaries.store(uow, up.id, summaries.parse(found, (card[0].gstin if card else None) or ""))
+    except summaries.OtherGstin:
+        return "wrong_gstin"
+    except FileRejected:
+        return "unknown_layout"
+    return None
+
+
 def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
     """The parse job's body. Moves a received upload to parsed (or stored, for a PDF), or rejected, in the job's
     transaction, so a crash leaves it received and the retry starts again."""
@@ -248,11 +269,21 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
         # #903: Meesho's list of the invoice and credit-note numbers it issued (Tax_invoice_details, on its own or in the
         # TAX_INVOICE zip). Kept for Table 13 only; it is never a sale, so the upload makes no run.
         try:
-            doc_numbers.store(uow, upload_id, doc_numbers.parse(workbook))
+            parsed = doc_numbers.parse(workbook)
+            dates = note_dates(uow, doc_numbers.note_pdfs(up.file_name, content, parsed), get_clock().today())
+            doc_numbers.store(uow, upload_id, doc_numbers.with_note_dates(parsed, dates))
         except FileRejected:
             reject(uow, upload_id, "unknown_layout")
             return get(uow, upload_id)
         _set(uow, upload_id, status="parsed")
+        return get(uow, upload_id)
+    if up.section in summaries.SECTIONS and (found := summaries.find(up.file_name, content)) is not None:
+        # #910: the marketplace's own GSTR-1 summary. Compared with the sales on the return, never added to them: no run.
+        code = _keep_summary(uow, up, found)
+        if code:
+            reject(uow, upload_id, code)
+        else:
+            _set(uow, upload_id, status="parsed")
         return get(uow, upload_id)
     if not readers_for(up.section):
         reject(uow, upload_id, "no_reader")

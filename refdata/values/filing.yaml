@@ -48,6 +48,16 @@
   last_checked: 2026-11-18
   status: provisional
 
+- key: filing.marketplace_summary_tolerance
+  value: "1.00"
+  type: decimal
+  kind: product
+  valid_from: 2017-07-01
+  source_url: team/marketplace-files/marketplace-gst-files-audit-v1.md
+  source_title: "D-215 (#910): how many rupees a marketplace's own GSTR-1 summary may differ from its reports before check C-25 warns (rounding of each row to the paisa; not a tax rule)"
+  last_checked: 2026-12-28
+  status: provisional
+
 # Due-date reminder emails (issue #616, D-143, docs/DUE_REMINDERS.md). Built behind a switch that is off until Pankaj
 # has tested it and SES production access exists; turn it on with a later row (value "true"), never by editing this one.
 - key: filing.due_reminders.enabled

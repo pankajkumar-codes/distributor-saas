@@ -359,6 +359,8 @@ def test_flipkart_bank_offer_notes_are_listed_under_the_name_printed_on_them(): 
     def note(kind, note_type, number):
         return SimpleNamespace(doc_kind=kind, doc_number=number, source_kind="marketplace_row", marketplace="flipkart",
                                source_ref="f row 1", note_type=note_type)
-    out = table13.suggest([note("debit_note", "bank_offer_credit_note", "LY1"), note("debit_note", "bank_offer_credit_note", "LY2"),
-                           note("credit_note", "bank_offer_debit_note", "LZ1")])
+    lines = [note("debit_note", "bank_offer_credit_note", "LY1"), note("debit_note", "bank_offer_credit_note", "LY2"),
+             note("credit_note", "bank_offer_debit_note", "LZ1")]
+    out = table13.suggest(lines)
     assert [(r.nature, r.from_no, r.to_no, r.total) for r in out] == [(4, "LZ1", "LZ1", 1), (5, "LY1", "LY2", 2)]
+    assert table13.warnings(out, lines) == []  # counted under the same name, so the counts agree (#926)

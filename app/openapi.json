@@ -20313,6 +20313,17 @@
             "title": "Id",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "raw_available": {
             "title": "Raw Available",
             "type": "boolean"

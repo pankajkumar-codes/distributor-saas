@@ -41,7 +41,7 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import documents, marketplace_documents, runs, staging
+from . import doc_numbers, documents, marketplace_documents, runs, staging
 from .readers import reader_for_run
 from .readers.meesho import is_price_cut
 from .states import codes_by_text
@@ -326,7 +326,9 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
         return marketplace_documents.flipkart_cashback_documents(items, fy_of, codes_by_text(uow, today))
     states = codes_by_text(uow, today)
     if reader.section == "meesho":
-        return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)
+        cuts = {str(r.values.get("sub_order_num") or "").strip() for r in rows if _included(r) and is_price_cut(r.values)}
+        return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind,
+                                                      doc_numbers.price_cut_dates(uow, cuts) if reader.kind == "sales" else {})
     if reader.id == "flipkart_sales_v1":
         return marketplace_documents.flipkart_documents(items, fy_of, states)
     if reader.section == "amazon":

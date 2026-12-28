@@ -129,7 +129,7 @@ class FlipkartSalesReader(HeaderReader):
     section = "flipkart"
     maps_documents = True  # confirm turns its rows into documents (marketplace_documents.flipkart_documents)
     report_type = "orders"
-    coverage_field = "order_approval_date"  # for the coverage view only; not the return period (CA item 1)
+    coverage_field = "buyer_invoice_date"  # the months this file covers (C-24 and the coverage view)
     refdata_keys = (RETURN_CANCELLATION_KEY,)  # the upload pipeline reads it (and the state list) for `classify`
 
     def __init__(self):
