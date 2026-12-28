@@ -6956,6 +6956,14 @@
               }
             ]
           },
+          "earlier_starts": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Earlier Starts",
+            "type": "array"
+          },
           "gstin": {
             "anyOf": [
               {
@@ -6990,7 +6998,8 @@
           "current",
           "history",
           "window",
-          "warnings"
+          "warnings",
+          "earlier_starts"
         ],
         "title": "FilingProfileOut",
         "type": "object"

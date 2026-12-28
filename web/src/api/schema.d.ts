@@ -6691,6 +6691,8 @@ export interface components {
         /** FilingProfileOut */
         FilingProfileOut: {
             current: components["schemas"]["CurrentFrequencyOut"] | null;
+            /** Earlier Starts */
+            earlier_starts: string[];
             /** Gstin */
             gstin: string | null;
             /** History */
