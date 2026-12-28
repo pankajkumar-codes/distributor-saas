@@ -20,8 +20,9 @@ export function AddAllReady({ businessId, uploads }: { businessId: string; uploa
   const keys = useRef(new Map<string, string>()); // one idempotency key per run, kept across a retry
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const runs = uploads.flatMap((u) => (u.status === "parsed" ? (u.run_ids ?? (u.run_id ? [u.run_id] : [])).map((id) => ({ id, name: u.file_name })) : []));
-  if (runs.length < 2) return null;
+  // Only runs still waiting to be added (#893): once every file is in the returns, the button goes away.
+  const runs = uploads.flatMap((u) => (u.status === "parsed" ? (u.staged_run_ids ?? []).map((id) => ({ id, name: u.file_name })) : []));
+  if (runs.length < 2 && outcome === null) return null;
 
   const addAll = async () => {
     setBusy(true);
@@ -56,9 +57,11 @@ export function AddAllReady({ businessId, uploads }: { businessId: string; uploa
 
   return (
     <div className="pad-x add-all">
-      <Button type="button" variant="primary" className="btn-sm" busy={busy} onClick={() => void addAll()}>
-        {busy ? "Adding…" : "Add every ready file to my returns"}
-      </Button>
+      {(runs.length >= 2 || busy) && (
+        <Button type="button" variant="primary" className="btn-sm" busy={busy} onClick={() => void addAll()}>
+          {busy ? "Adding…" : "Add every ready file to my returns"}
+        </Button>
+      )}
       {outcome && (
         <Banner tone={outcome.failed.length ? "error" : undefined}>
           {outcome.added === 0 ? "No file was ready to add." : `${outcome.added} ${outcome.added === 1 ? "file was" : "files were"} added to your returns.`}

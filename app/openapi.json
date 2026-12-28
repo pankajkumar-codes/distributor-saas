@@ -20065,6 +20065,14 @@
             "title": "Size Bytes",
             "type": "integer"
           },
+          "staged_run_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Staged Run Ids",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "pending",

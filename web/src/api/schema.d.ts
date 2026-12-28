@@ -11123,6 +11123,11 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
             /**
+             * Staged Run Ids
+             * @default []
+             */
+            staged_run_ids: string[];
+            /**
              * Status
              * @enum {string}
              */
