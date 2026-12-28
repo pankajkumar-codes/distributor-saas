@@ -1,5 +1,5 @@
-import { Fragment, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import { formatDate, previousFy, todayIst } from "../../format/dates";
@@ -158,6 +158,16 @@ export function FilingHomePage() {
   const links = useReturnLinks(businessId, may);
   const [page, setPage] = useState<number | null>(null);
   const [completing, setCompleting] = useState<string | null>(null); // the past-due row whose "Mark as completed" form is open
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const open = params.get("open"); // the left menu's GSTR-1 or worksheet link before any list was loaded (#863)
+  useEffect(() => {
+    if (!now.data || (open !== "gstr1" && open !== "w3b")) return;
+    const form = open === "gstr1" ? "GSTR1" : "GSTR3B";
+    const pick = currentReturn(now.data.returns, form, todayIst());
+    const base = `/b/${businessId}/filing`;
+    navigate(pick ? `${base}/${pick.instance_id}${open === "w3b" ? "/worksheet" : ""}` : base, { replace: true });
+  }, [now.data, open, businessId, navigate]);
 
   const channels = useChannels(businessId, Boolean(business && !isSupport(business)));
 

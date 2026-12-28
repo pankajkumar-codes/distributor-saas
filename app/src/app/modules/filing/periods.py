@@ -239,7 +239,7 @@ class Mismatch:
     blocked: bool  # not open, or holds documents or saved work: it can't be superseded
 
 
-def _has_work(tx: Session, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+def has_work(tx: Session, ids: list[uuid.UUID]) -> set[uuid.UUID]:
     """The instances among `ids` that hold an assigned document (current or cancelled), an IFF running total, a
     GSTR-3B worksheet entry or a Table 13 confirmation: superseding them would hide what the user did."""
     if not ids:
@@ -278,7 +278,7 @@ def mismatched(tx: Session, gstin: str, start: date, end: date | None = None) ->
             filers[q] = None if row is None else ("qrmp" if row.frequency == "quarterly" else "monthly")
         if filers[q] is not None and r.filer_frequency != filers[q]:
             out.append(_instance(r))
-    work = _has_work(tx, [i.id for i in out])
+    work = has_work(tx, [i.id for i in out])
     return [Mismatch(i, i.status != "open" or i.id in work) for i in out]
 
 
@@ -294,7 +294,7 @@ def supersede(tx: Session, instances: list[ReturnInstance], actor: uuid.UUID | N
             {"i": inst.id},
         ).first() is not None
     ]
-    work = _has_work(tx, [i.id for i in locked])
+    work = has_work(tx, [i.id for i in locked])
     blocked = [i for i in instances if i not in locked or i.id in work]
     done = []
     for inst in locked:
