@@ -56,7 +56,7 @@ describe("GSTR-3B portal guide", () => {
     open(G3);
     await screen.findByRole("heading", { name: "Enter GSTR-3B on the GST portal" });
     const steps = within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent ?? "");
-    expect(steps[2]).toMatch(/cannot change them in GSTR-3B: correct them through GSTR-1A for this month before you file GSTR-3B/);
+    expect(steps[2]).toMatch(/tax there can't be changed in GSTR-3B: if they differ, correct them through GSTR-1A for this month before you file GSTR-3B/);
     const breakup = steps.findIndex((t) => /Tax Liability Breakup/.test(t));
     expect(breakup).toBeGreaterThan(steps.findIndex((t) => /tax the portal shows for payment/.test(t)));
     expect(breakup).toBeLessThan(steps.findIndex((t) => /submit the return there yourself/.test(t)));
