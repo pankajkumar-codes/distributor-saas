@@ -86,7 +86,8 @@ describe("Documents issued (Table 13)", () => {
     expect(await screen.findByText("Marketplace")).toBeInTheDocument();
     expect(screen.queryByText("Needs CA check")).toBeNull();
     expect(screen.queryByText(/your CA/)).toBeNull();
-    expect(screen.getByText(/Amazon and Flipkart issue in your name are your documents/)).toBeInTheDocument();
+    expect(screen.getByText(/Amazon, Flipkart and Meesho issue in your name are your documents/)).toBeInTheDocument();
+    expect(screen.getByText(/Meesho's numbers come from its invoice list \(Tax_invoice_details.xlsx/)).toBeInTheDocument();
     const box = screen.getByLabelText(/Count Invoices for outward supply AMZ0001/) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(screen.getByText(/at least one series below is counted/)).toBeInTheDocument();
@@ -205,5 +206,12 @@ describe("Documents issued (Table 13)", () => {
       expect(server.paths()).not.toContain(T13);
       document.body.innerHTML = "";
     }
+  });
+
+  it("shows the server's Meesho cross-checks, such as asking for the TAX_INVOICE zip (#903)", async () => {
+    server.reply(DETAIL, detail());
+    server.reply(T13, t13({ checks: ["Meesho's invoice and credit-note numbers aren't in Kartaa yet. Upload Meesho's TAX_INVOICE zip."] }));
+    open();
+    expect(await screen.findByText(/Upload Meesho's TAX_INVOICE zip/)).toBeInTheDocument();
   });
 });

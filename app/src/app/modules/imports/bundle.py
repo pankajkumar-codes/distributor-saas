@@ -274,6 +274,8 @@ def _section_of(data: bytes) -> tuple[str | None, str | None]:
     if data.startswith(OLE_MAGIC):
         return None, "old_excel"
     xlsx = _is_xlsx(data)
+    if xlsx and _is_meesho_list(data):
+        return "meesho", None  # #903: Meesho's Tax_invoice_details list, read for its document numbers only
     if data.startswith(ZIP_MAGICS) and not xlsx:
         return None, "not_a_report"  # another Office file or a zip we did not open
     if not xlsx and (data.startswith(b"\xfe\xff") or data.startswith(b"\xff\xfe") and not data.startswith(UTF32_LE_BOM)):
@@ -312,6 +314,13 @@ def _tables(data: bytes, readers: list, xlsx: bool):
 
 def _same(a: str | None, b: str | None) -> bool:
     return a is not None and b is not None and a.strip().lower() == b.strip().lower()
+
+
+def _is_meesho_list(data: bytes) -> bool:
+    try:
+        return "invoice_info" in {s.strip().casefold() for s in sheet_names(data)}
+    except FileRejected:
+        return False
 
 
 def _sheet_ok(reader, table) -> bool:

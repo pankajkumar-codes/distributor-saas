@@ -75,7 +75,7 @@ When live numbering is on (D-010 confirmed, `sales.finalize.live` true), own ser
 
 ## 5. Screen
 
-5.1 A "Documents issued (Table 13)" step on the return page, before the export button, listing rows: nature, from, to, total, cancelled, net issued, source, a "Count this series" toggle (Amazon and Flipkart series start counted, D-207; Meesho's report has no invoice numbers, so its series are added by hand), and the gap warning.
+5.1 A "Documents issued (Table 13)" step on the return page, before the export button, listing rows: nature, from, to, total, cancelled, net issued, source, a "Count this series" toggle (Amazon and Flipkart series start counted, D-207; Meesho's series are suggested, counted, from Meesho's invoice list Tax_invoice_details.xlsx, D-211, and can still be added by hand), and the gap warning.
 5.2 Editing cancelled and total is allowed on suggested rows; from and to are editable only on manual rows. Net issued is read-only.
 5.3 "Add a series" creates a manual row; validation as in section 6.
 5.4 Export button stays disabled with the C-08 reason until confirmed. Words stay plain, no GST jargon beyond "documents issued".
@@ -128,3 +128,7 @@ No decision here needs Pankaj before the build starts. The test upload (T13-2, T
 ## 10. Files expected to change (build thread)
 
 `filing/render_json.py`, `filing/export_model.py` (remove the Table 13 entry from `NOT_IN_FILE`), `filing/checks.py` (C-08), `filing/snapshots.py` (write `docs`), a new filing migration (insert-only Table 13 store), filing routes and `app/openapi.json` plus `web/src/api/schema.d.ts` (`make openapi`), the web return page, tests as in section 8, `docs/OPEN_QUESTIONS.md` and `docs/DECISIONS.md`.
+
+## Meesho's numbers (#903, D-211)
+
+Meesho's sales report has sub-order numbers only. Meesho's invoice list, `Tax_invoice_details.xlsx` (sheet `Invoice_Info`: Type, Order Date, Suborder No., Product Description, HSN, Invoice No.), comes inside its monthly TAX_INVOICE zip or on its own. Uploaded on the Meesho card (or found in a zip of reports), it is read for its numbers only (`imports/doc_numbers.py`, table `imports.marketplace_doc_numbers`, view `imports.v_marketplace_doc_numbers`). It makes no run and is never a sale. Table 13 gives each of the return's Meesho sales and returns the one number the list gives its sub-order, and cuts the series at gaps like any other. The panel names what doesn't fit: no list yet (it asks for the TAX_INVOICE zip), a sale or return with no number, a sub-order with two numbers (left out, never guessed), invoices ordered in the period whose sale isn't in the return, and CREDIT_DISCOUNT numbers with no price-cut line in the return. A Meesho price cut (#907, `note_type` "price_cut") takes its CREDIT_DISCOUNT number and is a Credit Note row in its own CM series, never mixed into the C series of returns. A confirmation stands for the build and the numbers its Meesho lines have, so a list uploaded later asks for the rows to be confirmed again.

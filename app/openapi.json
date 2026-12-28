@@ -19003,6 +19003,14 @@
             "title": "Applies",
             "type": "boolean"
           },
+          "checks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
           "confirmed": {
             "title": "Confirmed",
             "type": "boolean"
@@ -20291,6 +20299,11 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "doc_numbers": {
+            "default": 0,
+            "title": "Doc Numbers",
+            "type": "integer"
           },
           "file_name": {
             "title": "File Name",

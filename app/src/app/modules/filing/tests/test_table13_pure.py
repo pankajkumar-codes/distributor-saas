@@ -263,6 +263,96 @@ def test_c08_needs_data_in_tables_4_to_10_a_gstr1_and_counted_rows_for_this_buil
     assert c08_documents_issued(None, SimpleNamespace(instance=SimpleNamespace(form="IFF"), sections=b.sections)) == []
 
 
+# -- Meesho's numbers from its invoice list (#903) ------------------------------------------------------------------
+# Made-up sub-orders and numbers in the shape of Meesho's files (prefix, five digits; credit notes with a C).
+
+
+def meesho_numbers(pairs):
+    return {("meesho", kind, sub): frozenset([n]) for kind, sub, n in pairs}
+
+
+SUBS = [f"90000000000000{n:04d}_1" for n in range(10)]
+NOV = ([("invoice", s, f"abcde{27115 + i}") for i, s in enumerate(SUBS)]
+       + [("credit_note", SUBS[0], "abcde27C39"), ("credit_note", SUBS[4], "abcde27C40")])
+
+
+def test_meesho_series_come_from_its_invoice_list_with_nothing_typed():
+    lines = market("meesho", "invoice", *SUBS) + market("meesho", "credit_note", SUBS[0], SUBS[4])
+    out = table13.suggest(lines, (), meesho_numbers(NOV))
+    assert [(r.nature, r.source, r.from_no, r.to_no, r.total, r.counted) for r in out] == [
+        (1, "marketplace", "abcde27115", "abcde27124", 10, True),
+        (5, "marketplace", "abcde27C39", "abcde27C40", 2, True),
+    ]
+
+
+def build_with(lines, start="2026-11-01", end="2026-11-30"):
+    from datetime import date
+    inst = SimpleNamespace(period_start=date.fromisoformat(start), period_end=date.fromisoformat(end))
+    return SimpleNamespace(lines=tuple(lines), fingerprint="f" * 64, instance=inst)
+
+
+def test_without_the_list_the_screen_asks_for_meeshos_tax_invoice_zip_and_typing_stays():
+    lines = market("meesho", "invoice", *SUBS[:2])
+    assert table13.suggest(lines, (), {}) == []
+    (msg,) = table13.checks(build_with(lines), {}, ())
+    assert "TAX_INVOICE zip" in msg and "Add a series" in msg
+
+
+def test_a_sub_order_with_two_numbers_is_named_and_left_out_never_guessed():
+    lines = market("meesho", "invoice", SUBS[0], SUBS[1])
+    numbers = {("meesho", "invoice", SUBS[0]): frozenset({"abcde27115"}),
+               ("meesho", "invoice", SUBS[1]): frozenset({"abcde27116", "abcde27999"})}
+    out = table13.suggest(lines, (), numbers)
+    assert [(r.from_no, r.to_no, r.total) for r in out] == [("abcde27115", "abcde27115", 1)]
+    (msg,) = table13.checks(build_with(lines), numbers, ())
+    assert SUBS[1] in msg and "abcde27116, abcde27999" in msg
+
+
+def test_a_sale_with_no_number_and_a_listed_invoice_with_no_sale_are_both_named():
+    from datetime import date
+    lines = market("meesho", "invoice", SUBS[0], SUBS[1])
+    numbers = meesho_numbers([("invoice", SUBS[0], "abcde27115"), ("invoice", SUBS[2], "abcde27117")])
+    listed = (table13.Listed("meesho", "invoice", SUBS[0], "abcde27115", date(2026, 11, 2)),
+              table13.Listed("meesho", "invoice", SUBS[2], "abcde27117", date(2026, 11, 5)),
+              table13.Listed("meesho", "invoice", SUBS[3], "abcde27100", date(2026, 10, 30)))  # another month: not named
+    a, b = table13.checks(build_with(lines), numbers, listed)
+    assert "1 Meesho sale or return has no number" in a and SUBS[1] in a
+    assert "abcde27117" in b and "abcde27100" not in b
+
+
+def test_a_confirmation_stands_for_the_numbers_too_and_a_return_without_meesho_keeps_its_fingerprint():
+    lines = market("meesho", "invoice", *SUBS[:2])
+    b = build_with(lines)
+    assert table13.fingerprint(b, {}) == b.fingerprint
+    assert table13.fingerprint(b, meesho_numbers(NOV)) != b.fingerprint
+    own = build_with(docs_of("A-1"))
+    assert table13.fingerprint(own, meesho_numbers(NOV)) == own.fingerprint
+
+
+
+def test_a_meesho_price_cut_takes_its_cm_number_in_its_own_credit_note_series():  # D-211, #907's price-cut lines
+    cut = SimpleNamespace(source_kind="marketplace_row", doc_kind="credit_note", doc_number=f"{SUBS[1]} PC 2026-07-17",
+                          source_ref="m.csv row 9", marketplace="meesho", note_type="price_cut")
+    lines = market("meesho", "credit_note", SUBS[0]) + [cut]
+    numbers = {**meesho_numbers([("credit_note", SUBS[0], "abcde27C1")]),
+               ("meesho", "credit_discount", SUBS[1]): frozenset({"abcde27CM1"})}
+    out = table13.suggest(lines, (), numbers)
+    assert [(r.nature, r.from_no, r.to_no, r.total) for r in out] == [(5, "abcde27C1", "abcde27C1", 1),
+                                                                       (5, "abcde27CM1", "abcde27CM1", 1)]
+    assert table13.checks(build_with(lines, "2026-07-01", "2026-07-31"), numbers, ()) == []
+
+
+def test_meesho_series_from_its_list_raise_no_warning_even_where_the_serial_grows_a_digit():  # #903 with #904
+    subs = SUBS[:4]
+    numbers = meesho_numbers([("invoice", subs[0], "abcde278"), ("invoice", subs[1], "abcde279"),
+                              ("invoice", subs[2], "abcde2710"), ("invoice", subs[3], "abcde2711"),
+                              ("credit_note", subs[1], "abcde27C1")])  # fmt: skip
+    lines = market("meesho", "invoice", *subs) + market("meesho", "credit_note", subs[1])
+    rows = table13.suggest(lines, (), numbers)
+    assert sorted((r.from_no, r.to_no, r.total) for r in rows) == [("abcde2710", "abcde2711", 2), ("abcde278", "abcde279", 2),
+                                                                  ("abcde27C1", "abcde27C1", 1)]  # fmt: skip
+    table13.validate(rows)
+    assert table13.warnings(rows, lines) == []
 def test_flipkart_bank_offer_notes_are_listed_under_the_name_printed_on_them():  # D-213
     from types import SimpleNamespace
 

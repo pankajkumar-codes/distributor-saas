@@ -7,8 +7,10 @@ confirmation as a new insert-only version, and hands the counted rows to the fil
 What is decided here, and what is not (spec sections 3 and 9):
 - The seller's own series are suggested (own live documents and own invoices uploaded from other software), and so are
   the invoice and credit-note series Amazon and Flipkart issue in the seller's name, counted (D-207, Kartaa's reading:
-  the seller is named as supplier, s.31 and rule 46(a)). Meesho's report carries sub-order numbers, not invoice numbers,
-  so the person adds Meesho's series by hand. Any row can be left uncounted. A practice document is never in the view,
+  the seller is named as supplier, s.31 and rule 46(a)). Meesho's report carries sub-order numbers, not invoice numbers;
+  Meesho's own invoice list (Tax_invoice_details, read by imports, #903) gives the number of each sub-order, so Meesho's
+  series are suggested from the numbers of the return's own Meesho sales and returns. A Meesho line with no number, or
+  with two, is named and left out, never guessed. Any row can be left uncounted, and any series can still be typed. A practice document is never in the view,
   so never here (A3).
 - Cancelled counts of a suggested series come from the app's own cancellations (#456, sales.v_cancelled_documents): a
   cancelled live invoice is counted in Total and Cancelled, never in Tables 4 to 12. Cancellations made outside the app
@@ -94,8 +96,121 @@ def has_data(build: ReturnBuild) -> bool:
 
 
 # Marketplaces whose report gives the seller's invoice and credit-note numbers, which Amazon and Flipkart issue in the
-# seller's name (D-207). Meesho's report has only sub-order numbers; its invoice numbers are only in its PDFs.
+# seller's name (D-207). Meesho's report has only sub-order numbers; its numbers come from its invoice list (#903).
 SERIES_MARKETPLACES = ("amazon", "flipkart")
+NUMBERED_MARKETPLACES = ("meesho",)  # numbers by (doc kind, sub-order) from the marketplace's own list
+Numbers = dict[tuple[str, str, str], frozenset[str]]  # (marketplace, doc kind, sub-order) -> the numbers its lists give
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A number a marketplace's list gives, with its order date: what Table 13's cross-check needs."""
+
+    marketplace: str
+    doc_kind: str
+    sub_order: str
+    doc_number: str
+    order_date: object
+
+
+def _numbered(ln) -> bool:
+    return ln.source_kind == "marketplace_row" and getattr(ln, "marketplace", None) in NUMBERED_MARKETPLACES
+
+
+def load_numbers(tx, lines) -> tuple[Numbers, tuple[Listed, ...]]:
+    """The numbers the business's marketplace lists give for the return's own lines, and every listed row of those
+    marketplaces (for the cross-check). Nothing is read when the return has no such line."""
+    markets = sorted({ln.marketplace for ln in lines if _numbered(ln)})
+    if not markets:
+        return {}, ()
+    rows = tx.execute(
+        text("select marketplace, doc_kind, sub_order, doc_number, order_date from imports.v_marketplace_doc_numbers"
+             " where marketplace = any(:m) order by marketplace, doc_kind, sub_order, doc_number"),
+        {"m": markets},
+    ).all()
+    found: dict[tuple[str, str, str], set[str]] = {}
+    for r in rows:
+        found.setdefault((r.marketplace, r.doc_kind, r.sub_order), set()).add(r.doc_number)
+    listed = tuple(Listed(r.marketplace, r.doc_kind, r.sub_order, r.doc_number, r.order_date) for r in rows)
+    return {k: frozenset(v) for k, v in found.items()}, listed
+
+
+PRICE_CUT = "price_cut"  # #907: a Meesho price cut, a credit note whose number is in the list's CREDIT_DISCOUNT (CM) rows
+PRICE_CUT_SEP = " PC "  # #907 writes its document number as "<sub-order> PC <date>"
+
+
+def _key(ln) -> tuple[str, str]:
+    """The (list kind, sub-order) a numbered marketplace line is looked up by. A price cut is a credit note whose number
+    is in the list's CREDIT_DISCOUNT rows, in its own CM series, apart from a return's C series (D-211)."""
+    if getattr(ln, "note_type", None) == PRICE_CUT:
+        return "credit_discount", ln.doc_number.split(PRICE_CUT_SEP)[0].strip()
+    return ln.doc_kind, ln.doc_number.strip()
+
+
+def number_of(ln, numbers: Numbers) -> str | None:
+    """The document number of a numbered marketplace line: the one number its list gives, else None."""
+    kind, sub = _key(ln)
+    got = numbers.get((ln.marketplace, kind, sub), frozenset())
+    return next(iter(got)) if len(got) == 1 else None
+
+
+def fingerprint(build: ReturnBuild, numbers: Numbers) -> str:
+    """What a confirmation stands for: the return as it is now, and the marketplace numbers its lines have. A list
+    uploaded after a confirmation changes the suggested rows, so the confirmation must be made again. A return with no
+    numbered marketplace line keeps the build's own fingerprint, so earlier confirmations still stand."""
+    used = sorted({(*_key(ln), number_of(ln, numbers) or "") for ln in build.lines if _numbered(ln)})
+    if not any(n for _, _, n in used):
+        return build.fingerprint
+    h = hashlib.sha256(build.fingerprint.encode())
+    for kind, sub, n in used:
+        h.update(f"|{kind}:{sub}:{n}".encode())
+    return h.hexdigest()
+
+
+def checks(build: ReturnBuild, numbers: Numbers, listed: tuple[Listed, ...]) -> list[str]:
+    """Plain cross-checks of a numbered marketplace's lines against its list (#903): what is missing, what is
+    ambiguous, and listed invoices of the period that the return doesn't hold. Warnings only; nothing is blocked."""
+    out: list[str] = []
+    lines = [ln for ln in build.lines if _numbered(ln)]
+    for market in sorted({ln.marketplace for ln in lines}):
+        name = market.capitalize()
+        mine = {_key(ln) for ln in lines if ln.marketplace == market}
+        if not any(m == market for m, _, _ in numbers):
+            out.append(f"{name}'s invoice and credit-note numbers aren't in Kartaa yet. Upload {name}'s TAX_INVOICE zip"
+                       f" (it holds Tax_invoice_details.xlsx), or that file on its own, on the {name} card, and the"
+                       f" {name} rows fill in here. Until then you can add them with Add a series.")
+            continue
+        none = sorted(sub for kind, sub in mine if not numbers.get((market, kind, sub)))
+        two = sorted(sub for kind, sub in mine if len(numbers.get((market, kind, sub), ())) > 1)
+        if none:
+            some = ", ".join(none[:3]) + (" and more" if len(none) > 3 else "")
+            out.append(f"{len(none)} {name} {'sale or return has' if len(none) == 1 else 'sales or returns have'} no"
+                       f" number in {name}'s invoice list (sub-order {some}), so {'it is' if len(none) == 1 else 'they are'}"
+                       f" not in the rows below. Upload the {name} invoice list that covers {'it' if len(none) == 1 else 'them'},"
+                       " or add the number with Add a series.")
+        for sub in two:
+            kind = next(k for k, s in mine if s == sub and len(numbers.get((market, k, s), ())) > 1)
+            both = ", ".join(sorted(numbers[(market, kind, sub)]))
+            out.append(f"{name}'s files give sub-order {sub} more than one number ({both}). It is left out of the rows"
+                       f" below: check the right one on {name}'s Supplier Panel and add it with Add a series.")
+        start, end = build.instance.period_start, build.instance.period_end
+        extra = sorted({x.doc_number for x in listed if x.marketplace == market and x.doc_kind == "invoice"
+                        and x.order_date is not None and start <= x.order_date <= end
+                        and ("invoice", x.sub_order) not in mine})  # fmt: skip
+        cut = sorted({x.doc_number for x in listed if x.marketplace == market and x.doc_kind == "credit_discount"
+                      and x.order_date is not None and start <= x.order_date <= end
+                      and ("credit_discount", x.sub_order) not in mine})  # fmt: skip
+        if cut:
+            some = ", ".join(cut[:3]) + (" and more" if len(cut) > 3 else "")
+            out.append(f"{name}'s invoice list has {len(cut)} price-cut credit {'note' if len(cut) == 1 else 'notes'}"
+                       f" for orders in this period whose price cut isn't in this return ({some}). That's fine if it is"
+                       f" dated in another month; otherwise check {name}'s sales report for this month is added.")
+        if extra:
+            some = ", ".join(extra[:3]) + (" and more" if len(extra) > 3 else "")
+            out.append(f"{name}'s invoice list has {len(extra)} {'invoice' if len(extra) == 1 else 'invoices'} ordered in"
+                       f" this period whose sale isn't in this return ({some}). That's fine if the sale is dated in"
+                       f" another month; otherwise check {name}'s sales report for this month is added.")
+    return out
 
 
 def _runs(numbers: list[str], width: int) -> list[list[str]]:
@@ -112,20 +227,26 @@ def _runs(numbers: list[str], width: int) -> list[list[str]]:
     return runs
 
 
-def suggest(lines, cancelled=()) -> list[DocRow]:
+def suggest(lines, cancelled=(), numbers: Numbers | None = None) -> list[DocRow]:
     """Rows per (nature, series) among the documents of the return. A series is the number without its final digits plus the
     number of those digits, so `INV/001` and `INV/0001` are two series (spec 4.3); a series is cut into one row per run
     of consecutive numbers, so a missing number (a non-GST bill, a number never used) is never inside a range (#891).
     Lines of one document count once. `cancelled` (own live documents cancelled in the app, #456) count in the
     series' total and in its cancelled count. Amazon's and Flipkart's invoice and credit-note numbers are suggested as
-    marketplace rows, counted (D-207); Meesho's report has no invoice numbers, so none of its rows are."""
+    marketplace rows, counted (D-207). Meesho's lines carry sub-order numbers; each takes the one number Meesho's list
+    gives for it (`numbers`, #903), and a line with none, or with two, is left out (`checks` names it)."""
+    numbers = numbers or {}
     found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
     for ln in lines:
         nature = NOTE_TYPE_NATURE.get(getattr(ln, "note_type", None)) or DOC_KIND_NATURE.get(ln.doc_kind)
         number = ln.doc_number.strip()
         market = ln.source_kind == "marketplace_row"
-        if nature is None or not number or (market and getattr(ln, "marketplace", None) not in SERIES_MARKETPLACES):
+        if market and _numbered(ln):
+            number = number_of(ln, numbers) or ""
+        elif market and getattr(ln, "marketplace", None) not in SERIES_MARKETPLACES:
+            continue
+        if nature is None or not number:
             continue
         prefix, digits = split_number(number)
         live = not market and ln.source_ref == ln.doc_number  # sales publishes the number as its reference
@@ -284,9 +405,9 @@ def latest(tx, instance_id: uuid.UUID) -> Confirmation | None:
 
 
 def current(tx, build: ReturnBuild) -> Confirmation | None:
-    """The latest confirmation, only if it was made for this build as it is now."""
+    """The latest confirmation, only if it was made for this build, and its marketplace numbers, as they are now."""
     c = latest(tx, build.instance.id)
-    return c if c is not None and c.fingerprint == build.fingerprint else None
+    return c if c is not None and c.fingerprint == fingerprint(build, load_numbers(tx, build.lines)[0]) else None
 
 
 def counted_rows(tx, build: ReturnBuild) -> tuple[DocRow, ...]:
@@ -318,7 +439,9 @@ def confirm(uow: BusinessUoW, inst: ReturnInstance, build: ReturnBuild, sent: li
         raise Conflict("return_not_open", "This return is not open, so its documents issued cannot be changed.")
     tx, p = uow.tx, uow.principal
     lock_instance(tx, inst.id)
-    suggested = {s.key: s for s in suggest(build.lines, build.cancelled)}
+    numbers, _ = load_numbers(tx, build.lines)
+    stands_for = fingerprint(build, numbers)
+    suggested = {s.key: s for s in suggest(build.lines, build.cancelled, numbers)}
     rows: list[DocRow] = []
     for r, manual in sent:
         if manual:
@@ -332,7 +455,7 @@ def confirm(uow: BusinessUoW, inst: ReturnInstance, build: ReturnBuild, sent: li
         validate(rows)
     except RowInvalid as exc:
         raise Invalid("table13_row_invalid", str(exc), field="rows") from exc
-    digest = _hash(build.fingerprint, rows)
+    digest = _hash(stands_for, rows)
     prior = latest(tx, inst.id)
     if prior is not None and _hash(prior.fingerprint, list(prior.rows)) == digest:
         return prior, False
@@ -341,7 +464,7 @@ def confirm(uow: BusinessUoW, inst: ReturnInstance, build: ReturnBuild, sent: li
     tx.execute(
         text("insert into filing.table13_confirmations (id, business_id, instance_id, version, build_fingerprint,"
              " created_by) values (:i, :b, :n, :v, :f, :u)"),
-        {"i": cid, "b": p.business_id, "n": inst.id, "v": version, "f": build.fingerprint, "u": p.user_id},
+        {"i": cid, "b": p.business_id, "n": inst.id, "v": version, "f": stands_for, "u": p.user_id},
     )  # fmt: skip
     if rows:
         tx.execute(

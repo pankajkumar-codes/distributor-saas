@@ -28,6 +28,11 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
     <div className="stack">
       {data.stale && <Banner tone="error">The documents in this period have changed since you confirmed these rows. Check them and confirm again.</Banner>}
       {data.required && !standing && counted === 0 && <Banner tone="error">The GST portal will not let you generate the summary until at least one series below is counted. Tick a series, or add your own.</Banner>}
+      {(data.checks ?? []).map((c) => (
+        <Banner key={c} tone="warn">
+          {c}
+        </Banner>
+      ))}
       {unchanged && (data.warnings ?? []).length > 0 && (
         <Banner tone="warn">
           <ul className="plain">
@@ -125,7 +130,7 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
       </Button>
       </MembersOnly>
       <p className="hint">
-        Invoices and credit notes Amazon and Flipkart issue in your name are your documents, so they are counted here. Meesho's report has no invoice numbers: add Meesho's series from its invoice PDFs with Add a series. Untick Count to leave a row out.
+        Invoices and credit notes Amazon, Flipkart and Meesho issue in your name are your documents, so they are counted here. Meesho's numbers come from its invoice list (Tax_invoice_details.xlsx, in Meesho's TAX_INVOICE zip). Untick Count to leave a row out, or add a series by hand.
       </p>
       {standing ? (
         <p>
