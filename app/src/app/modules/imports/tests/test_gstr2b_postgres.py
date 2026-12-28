@@ -59,7 +59,7 @@ def upload(shop_, content: bytes, name="gstr2b.json", sub="alice"):
 
 def test_every_route_is_a_404_while_the_switch_is_off(shop):  # noqa: F811
     pg, biz, _ = shop
-    assert scalar(pg.owner, "select value from refdata.values where key = 'purchases.gstr2b.enabled'") == "false"
+    assert scalar(pg.owner, "select value from refdata.values where key = 'purchases.gstr2b.enabled' order by valid_from limit 1") == "false"
     assert get(pg, f"/api/v1/b/{biz}/gstr2b").status_code == 404
     assert post(pg, f"/api/v1/b/{biz}/gstr2b/files", {"file_name": "a.json", "size_bytes": 10}).status_code == 404
     assert get(pg, f"/api/v1/b/{biz}/gstr2b/periods/2026-07").status_code == 404
