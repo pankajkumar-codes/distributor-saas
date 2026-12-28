@@ -10476,6 +10476,24 @@
           "registration": {
             "$ref": "#/components/schemas/Registration"
           },
+          "taxpayer_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "regular",
+                  "composition",
+                  "casual",
+                  "non_resident",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxpayer Type"
+          },
           "trade_name": {
             "anyOf": [
               {
@@ -14294,6 +14312,24 @@
             "title": "Stock Tracking",
             "type": "boolean"
           },
+          "taxpayer_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "regular",
+                  "composition",
+                  "casual",
+                  "non_resident",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxpayer Type"
+          },
           "trade_name": {
             "anyOf": [
               {
@@ -14336,6 +14372,7 @@
           "round_off_total",
           "stock_tracking",
           "stock_since",
+          "taxpayer_type",
           "version"
         ],
         "title": "ProfileOut",
@@ -14464,6 +14501,24 @@
               }
             ],
             "title": "Stock Tracking"
+          },
+          "taxpayer_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "regular",
+                  "composition",
+                  "casual",
+                  "non_resident",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxpayer Type"
           },
           "trade_name": {
             "anyOf": [

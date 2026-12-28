@@ -7805,6 +7805,8 @@ export interface components {
             /** Legal Name */
             legal_name?: string | null;
             registration: components["schemas"]["Registration"];
+            /** Taxpayer Type */
+            taxpayer_type?: ("regular" | "composition" | "casual" | "non_resident" | "other") | null;
             /** Trade Name */
             trade_name?: string | null;
             /**
@@ -9029,6 +9031,8 @@ export interface components {
             stock_since: string | null;
             /** Stock Tracking */
             stock_tracking: boolean;
+            /** Taxpayer Type */
+            taxpayer_type: ("regular" | "composition" | "casual" | "non_resident" | "other") | null;
             /** Trade Name */
             trade_name: string | null;
             turnover_band: components["schemas"]["TurnoverBandOut"] | null;
@@ -9057,6 +9061,8 @@ export interface components {
             round_off_total?: boolean | null;
             /** Stock Tracking */
             stock_tracking?: boolean | null;
+            /** Taxpayer Type */
+            taxpayer_type?: ("regular" | "composition" | "casual" | "non_resident" | "other") | null;
             /** Trade Name */
             trade_name?: string | null;
         };

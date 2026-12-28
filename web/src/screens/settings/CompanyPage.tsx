@@ -16,6 +16,7 @@ import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
 import { NotFound } from "../../kit/NotFound";
 import { RadioGroup } from "../../kit/RadioGroup";
+import { TaxpayerTypeField, type TaxpayerType } from "../../kit/TaxpayerTypeField";
 import { Tabs } from "../../kit/Tabs";
 import { SetupFrame, SetupTitle } from "./SetupFrame";
 import { PlatformsSection } from "./PlatformsSection";
@@ -34,6 +35,7 @@ export type Values = {
   address: Address;
   einvoice_history: Einvoice | "";
   business_types: BusinessType[];
+  taxpayer_type: TaxpayerType | ""; // #869: "" = not asked yet; once answered it can't be cleared
   this_band: Band | "";
   last_band: Band | "";
 };
@@ -55,6 +57,7 @@ export const valuesOf = (p: Profile): Values => ({
   address: addressOf(p.address),
   einvoice_history: p.einvoice_history ?? "",
   business_types: orderedTypes(p.business_types ?? []),
+  taxpayer_type: p.taxpayer_type ?? "",
   this_band: p.turnover_band?.band ?? "",
   last_band: p.previous_turnover_band?.band ?? "",
 });
@@ -78,6 +81,7 @@ export function patchBody(from: Values, to: Values): components["schemas"]["Prof
     if (k === "address") out.address = addressIn(to.address);
     else if (k === "einvoice_history") out.einvoice_history = to.einvoice_history || null;
     else if (k === "business_types") out.business_types = to.business_types;
+    else if (k === "taxpayer_type") { if (to.taxpayer_type) out.taxpayer_type = to.taxpayer_type; }
     else out[k] = to[k].trim() || null;
   }
   return out;
@@ -249,7 +253,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
   const error = save.error && !["stale_record", "if_match_required"].includes(save.error.code ?? "") ? save.error : null;
   const words = (e: ApiError) => e.fix ?? (e.message || errorText(e));
   const errorFor = (field: string) => (error && error.field === field ? words(error) : undefined);
-  const onField = error && /^(legal_name|trade_name|einvoice_history|business_types|address(\..+)?)$/.test(error.field ?? "");
+  const onField = error && /^(legal_name|trade_name|einvoice_history|business_types|taxpayer_type|address(\..+)?)$/.test(error.field ?? "");
   const theirHint = (k: Key) => {
     if (!stale || !theirs.includes(k)) return undefined;
     const now = valuesOf(opened)[k];
@@ -345,6 +349,12 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               value={values.business_types}
               onChange={(v) => edit({ ...values, business_types: v })}
               error={errorFor("business_types")}
+            />
+            <TaxpayerTypeField
+              value={values.taxpayer_type}
+              onChange={(v) => edit({ ...values, taxpayer_type: v })}
+              hint={theirHint("taxpayer_type")}
+              error={errorFor("taxpayer_type")}
             />
             <AddressFields
               legend="Principal place of business"

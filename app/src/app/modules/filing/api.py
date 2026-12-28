@@ -42,6 +42,7 @@ from platform_common.idempotency import run_once
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
+from .taxpayer import REGULAR
 from . import acceptance, export_job, lock, period_gate, periods, plans
 from .build import build_return
 from .checks import run_checks
@@ -200,7 +201,7 @@ def post_frequency(
 
 # -- A built return (R1-M7 slice 5) ---------------------------------------------------------------------------------
 
-PREPARE = [Depends(require(Permission.RETURNS_PREPARE))]
+PREPARE = [Depends(require(Permission.RETURNS_PREPARE)), REGULAR]  # #869: regular taxpayers only
 SECTIONS = ("b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c")
 PAGE = 100
 BANNER = "Draft: not filed. Check every figure against your own records before you use it."
@@ -643,7 +644,7 @@ class PlanOut(BaseModel):
     free_for_now: bool  # true while payments are a placeholder: nothing is charged
 
 
-@router.get("/plan", dependencies=PREPARE)
+@router.get("/plan", dependencies=[Depends(require(Permission.RETURNS_PREPARE))])  # prices: no return built
 def get_plan() -> PlanOut:
     """The GST-filing plan and its prices, and whether it is free for now (`plans.FREE_FOR_NOW`). Read-only; nothing is charged."""
     return PlanOut(
