@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
 import { resetFormKeysForTests } from "../../src/kit/formKey";
+import { NO_ADDRESS } from "../../src/kit/AddressFields";
 import { changedKeys, patchBody, rebase, type Values } from "../../src/screens/customers/CustomerPage";
 import { fakeApi } from "./fakeApi";
 
@@ -25,6 +26,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   delivery_same_as_billing: true,
   delivery: null,
   credit_days: 30,
+  buyer_kind: "regular",
   status: "active",
   version: 3,
   in_use: false,
@@ -54,6 +56,27 @@ const sent = (path: string, method: string) => server.sent.filter((s) => s.path 
 
 const billingState = () => type("State", "19", group("Billing address"));
 
+describe("an SEZ or deemed-export buyer (#868)", () => {
+  it("can be marked, says invoices to them are stopped, and sends only that change", async () => {
+    server.reply(`GET ${ONE}`, { status: 200, body: detail() });
+    open("/b/b-1/customers/c-1");
+    const kind = await screen.findByLabelText("Type of buyer");
+    expect(kind).toHaveValue("");
+    expect(screen.queryByText(/Kartaa can't invoice this buyer yet/)).toBeNull();
+    fireEvent.change(kind, { target: { value: "sez" } });
+    expect(screen.getByText(/Kartaa can't invoice this buyer yet/)).toBeInTheDocument();
+    server.reply(`PATCH ${ONE}`, { status: 200, body: detail({ buyer_kind: "sez", version: 4 }) });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await vi.waitFor(() => expect(sent(ONE, "PATCH")).toHaveLength(1));
+    expect(sent(ONE, "PATCH")[0].body).toEqual({ buyer_kind: "sez" });
+  });
+
+  it("goes back to a regular buyer as regular", () => {
+    const from: Values = { name: "S", gstin: "19AAAAA0000A1Z5", credit_days: "0", buyer_kind: "deemed_export", same: true, billing: NO_ADDRESS, delivery: NO_ADDRESS };
+    expect(patchBody(from, { ...from, buyer_kind: "" })).toEqual({ buyer_kind: "regular" });
+  });
+});
+
 describe("a new customer", () => {
   it("is created once per form, with delivery null when it's the billing address", async () => {
     open("/b/b-1/customers/new");
@@ -81,6 +104,7 @@ describe("a new customer", () => {
       delivery_same_as_billing: true,
       delivery: null,
       credit_days: 30,
+      buyer_kind: "regular",
     });
   });
 
@@ -338,7 +362,7 @@ describe("editing a customer", () => {
 
 describe("helpers", () => {
   const a = { line1: "4 Park Street", line2: "", city: "Kolkata", pin: "700016", state_code: "19" };
-  const v: Values = { name: "S", gstin: "", credit_days: "30", same: true, billing: a, delivery: { ...a, line1: "" } };
+  const v: Values = { name: "S", gstin: "", credit_days: "30", buyer_kind: "", same: true, billing: a, delivery: { ...a, line1: "" } };
 
   it("treats an address as one field, and ignores the delivery address while it's the billing one", () => {
     expect(changedKeys(v, { ...v, name: " S " })).toEqual([]);
