@@ -342,6 +342,9 @@
 - path: app/src/app/modules/imports/purchases.py
   value: "40"
   reason: "longest invoice number or unit on a purchase invoice (matches the column check)"
+- path: app/src/app/modules/imports/purchase_notes.py
+  value: "120"
+  reason: "longest supplier name on a supplier note without a bill (matches the column check)"
 - path: app/src/app/modules/imports/api_purchases.py
   value: "120"
   reason: "input length caps that match the purchase column checks"

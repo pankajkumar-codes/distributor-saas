@@ -279,7 +279,7 @@ class Bill:
 
     kind: str  # bill | credit | debit
     id: uuid.UUID  # the review, or the note
-    review_id: uuid.UUID  # the bill the screen links to
+    review_id: uuid.UUID | None  # the bill the screen links to; None for a note without a bill in Kartaa (#890)
     supplier_gstin: str
     supplier_name: str | None
     number: str
@@ -589,10 +589,11 @@ def _bills(uow: UnitOfWork) -> list[Bill]:
         " on l.review_id = r.id and l.business_id = r.business_id"
         " where r.business_id = :b and r.decision = 'confirmed' group by r.id"), b).all()
     notes = uow.tx.execute(text(
-        "select n.kind, n.id, n.review_id, n.supplier_gstin, r.supplier_name, n.note_number, n.note_key, n.fy,"
-        " n.note_date, r.reverse_charge, n.taxable_value, n.igst, n.cgst, n.sgst, n.cess"
-        " from imports.purchase_notes n join imports.purchase_reviews r on r.id = n.review_id"
-        " and r.business_id = n.business_id where n.business_id = :b and r.decision = 'confirmed'"), b).all()
+        "select n.kind, n.id, n.review_id, n.supplier_gstin, coalesce(r.supplier_name, n.supplier_name), n.note_number,"
+        " n.note_key, n.fy, n.note_date, coalesce(r.reverse_charge, n.reverse_charge), n.taxable_value, n.igst, n.cgst,"
+        " n.sgst, n.cess from imports.purchase_notes n left join imports.purchase_reviews r on r.id = n.review_id"
+        " and r.business_id = n.business_id"  # #890: a note may have no bill in Kartaa
+        " where n.business_id = :b and (n.review_id is null or r.decision = 'confirmed')"), b).all()
     return [Bill(*row) for row in [*reviews, *notes]]
 
 
