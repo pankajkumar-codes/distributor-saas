@@ -25,6 +25,7 @@ CONTRACT_V1 = [
     "hsn", "uqc", "quantity", "taxable_value", "igst", "cgst", "sgst", "cess", "operator_gstin", "marketplace",
     "original_doc_number", "original_doc_date", "doc_value", "business_id",
 ]  # fmt: skip
+CONTRACT_V1 = [*CONTRACT_V1, "note_type"]  # appended by D-213; every v1 column is unchanged
 
 
 def built(shop, sub="alice", period=date(2026, 10, 1)):  # noqa: F811

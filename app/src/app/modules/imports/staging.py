@@ -121,7 +121,7 @@ def stage(
             status = StagedRowStatus.duplicate
             extra_errors = [{"field": None, "code": "duplicate_in_other_file",
                              "message": "already in another uploaded file", "related_rows": []}]
-        elif classify is not None and parsed.status == RowStatus.valid:
+        elif classify is not None and parsed.status == RowStatus.valid and status != StagedRowStatus.already_imported:
             verdict = classify(parsed)
             if verdict is not None:
                 status, hold_reason = verdict
@@ -354,7 +354,24 @@ def _latest_confirmed_hashes(session, business_id, marketplace, report_type, key
         )
         for key, content_hash in found:
             latest[key] = content_hash  # later confirmations overwrite earlier ones
+        for key, content_hash in _used_after_hold(session, business_id, marketplace, report_type, batch):
+            latest.setdefault(key, content_hash)
     return latest
+
+
+def _used_after_hold(session, business_id, marketplace, report_type, batch):
+    """(key, hash) of confirmed rows that were held and then used: the seller fixed or accepted them, or refdata counts
+    their kind (D-213). They have a document line, so the same row in a later file is already imported, like any other."""
+    if session.get_bind().dialect.name != "postgresql":
+        return []  # SQLite unit tests have no document tables
+    return session.execute(
+        text("select w.dedup_key, w.content_hash from imports.import_rows w"
+             " join imports.import_runs r on r.id = w.run_id and r.business_id = w.business_id"
+             " where w.business_id = :b and r.marketplace = :m and r.report_type = :t and r.status = 'confirmed'"
+             " and w.status = 'held' and w.dedup_key = any(:keys) and exists (select 1 from imports.document_lines l"
+             " where l.source_row_id = w.id and l.business_id = w.business_id)"
+             " order by r.confirmed_at desc, w.row_number desc"),
+        {"b": business_id, "m": marketplace, "t": report_type, "keys": batch}).all()
 
 
 def _staged_status(parsed: RowStatus, previous_hash: str | None, content_hash: str | None) -> StagedRowStatus:

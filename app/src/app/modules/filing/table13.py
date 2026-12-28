@@ -50,6 +50,8 @@ NATURES = dict(enumerate((
     "Delivery challan in other cases",
 ), 1))  # fmt: skip
 DOC_KIND_NATURE = {"invoice": 1, "debit_note": 4, "credit_note": 5}
+# Flipkart's bank-offer notes are listed under the name printed on them, which is the opposite of their effect (D-213).
+NOTE_TYPE_NATURE = {"bank_offer_credit_note": 5, "bank_offer_debit_note": 4}
 SOURCES = ("own_live", "uploaded_own", "marketplace", "manual")
 MAX_LEN = 16
 _CHARS = re.compile(r"^[A-Za-z0-9/-]+$")
@@ -120,7 +122,7 @@ def suggest(lines, cancelled=()) -> list[DocRow]:
     found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
     for ln in lines:
-        nature = DOC_KIND_NATURE.get(ln.doc_kind)
+        nature = NOTE_TYPE_NATURE.get(getattr(ln, "note_type", None)) or DOC_KIND_NATURE.get(ln.doc_kind)
         number = ln.doc_number.strip()
         market = ln.source_kind == "marketplace_row"
         if nature is None or not number or (market and getattr(ln, "marketplace", None) not in SERIES_MARKETPLACES):

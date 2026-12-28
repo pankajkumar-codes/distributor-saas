@@ -57,6 +57,13 @@ def test_an_adjustment_row_is_kept_and_held_for_the_ca_not_dropped_or_counted_as
     assert v[2][1] == (StagedRowStatus.held, "price_adjustment")
 
 
+def test_a_price_cut_is_used_as_a_credit_note_once_counted_and_a_price_rise_is_still_held():  # #907
+    rise = fx.sale("3", qty="0", taxable="8.47", tax="1.53", invoice="10.0", manifest="null")
+    rows = parsed(SALES, fx.workbook([fx.adjustment("2"), rise]))
+    on = {"imports.meesho_price_cut_treatment": "credit_note"}
+    assert [SALES.classify(r, on) for r in rows] == [None, (StagedRowStatus.held, "price_adjustment")]
+
+
 def test_a_quantity_zero_row_with_no_value_is_zero_value():
     content = fx.workbook([fx.sale("1", qty="0", taxable="0.0", tax="0.0", invoice="0.0")])
     assert verdicts(content)[0][1] == (StagedRowStatus.skipped_zero, None)
