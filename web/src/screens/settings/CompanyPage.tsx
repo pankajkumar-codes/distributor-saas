@@ -380,7 +380,7 @@ export function CompanyPage({ embedded = false }: { embedded?: boolean } = {}) {
               options={EINVOICE}
               value={values.einvoice_history}
               onChange={(v) => edit({ ...values, einvoice_history: v })}
-              hint={theirHint("einvoice_history") ?? "Any one year since 2017-18 counts. Rule 48(4) and Notification 13/2020-CT (as amended) set the limit."}
+              hint={theirHint("einvoice_history") ?? "Rule 48(4) and Notification 13/2020-CT (as amended) set the limit."}
               error={errorFor("einvoice_history")}
             />
             <RadioGroup<Band>
