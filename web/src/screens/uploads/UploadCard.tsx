@@ -4,7 +4,7 @@ import { errorText } from "../../api/errors";
 import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
-import { acceptFor, settled, sectionChip, statusText, SECTIONS, type Section, type Upload } from "./sections";
+import { acceptFor, notNeeded, settled, sectionChip, statusText, SECTIONS, type Section, type Upload } from "./sections";
 import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { ToPurchases } from "./ToPurchases";
@@ -142,7 +142,7 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
 }
 
 function Result({ upload }: { upload: Upload }) {
-  const failed = upload.status === "rejected";
+  const failed = upload.status === "rejected" && !notNeeded(upload); // a file not needed here is no failure (#905)
   const text = statusText(upload);
   return (
     <div role={failed ? "alert" : "status"} className={failed ? "kv bad" : "kv"} aria-busy={!settled(upload) || undefined}>
