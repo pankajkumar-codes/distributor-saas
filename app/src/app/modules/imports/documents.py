@@ -48,6 +48,7 @@ class Doc:
     stated_total: Decimal | None  # "Invoice total" as typed, if it was
     lines: list[Line] = field(default_factory=list)
     operator_gstin: str | None = None  # the e-commerce operator's GSTIN on a marketplace document (D-127)
+    note_type: str | None = None  # a marketplace note its kind or number doesn't explain (imports.documents.note_type)
 
     @property
     def taxable(self) -> Decimal:

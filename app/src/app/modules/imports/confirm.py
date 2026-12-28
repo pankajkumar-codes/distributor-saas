@@ -33,7 +33,7 @@ from app.modules.filing.interface import (
     instances_between,
     target_return_instance,
 )
-from app.modules.refdata import first_valid_from, state_codes, value_on
+from app.modules.refdata import first_valid_from, value_on
 from platform_common import audit
 from platform_common.auth import debug_env
 from platform_common.clock import Clock
@@ -43,6 +43,8 @@ from platform_common.uow import UnitOfWork
 
 from . import documents, marketplace_documents, runs, staging
 from .readers import reader_for_run
+from .readers.meesho import is_price_cut
+from .states import codes_by_text
 
 ROW_LIST_LIMIT = 20
 LEFT_OUT_STATUSES = ("already_imported", "duplicate", "skipped_zero")
@@ -87,7 +89,7 @@ class _Row:
     fix_field: str | None
     fix_value: str | None
     dedup_key: str | None = None
-    auto_set_aside: bool = False  # set aside by refdata at confirm, not by the seller (D-127)
+    auto: bool = False  # set aside or taken in by refdata at confirm, not by the seller (D-127, D-213)
 
 
 def demo_verified() -> bool:
@@ -115,7 +117,10 @@ def _load(uow: UnitOfWork, run_id: uuid.UUID) -> list[_Row]:
 def _auto_set_aside(uow: UnitOfWork, rows: list[_Row], today: date) -> list[_Row]:
     """A held row whose reason is set aside when the file is confirmed (refdata `imports.held.<reason>.set_aside_at_confirm`:
     Flipkart cash back, Meesho price adjustments; D-127) counts as decided and is left out, unless the seller chose
-    something for it. Returned as rows with that resolution; `confirm` records it."""
+    something for it. Returned as rows with that resolution; `confirm` records it.
+
+    Once those notes are counted (D-213) a row held before that, in a file not yet confirmed, is taken in the same way, so
+    the day a file was uploaded never decides whether its notes are counted."""
     reasons: dict[str, bool] = {}
 
     def on(reason: str) -> bool:
@@ -125,9 +130,61 @@ def _auto_set_aside(uow: UnitOfWork, rows: list[_Row], today: date) -> list[_Row
             reasons[reason] = first is not None and first <= today and bool(value_on(uow.tx, key, today))
         return reasons[reason]
 
-    return [replace(r, resolution="set_aside", auto_set_aside=True)
+    return [replace(r, resolution="accepted" if _counted(uow, r, today) else "set_aside", auto=True)
             if r.status == "held" and r.resolution is None and r.hold_reason and on(r.hold_reason) else r
             for r in rows]
+
+
+def _counted(uow: UnitOfWork, row: _Row, today: date) -> bool:
+    """Is a row held as Flipkart cash back or a Meesho price adjustment one the return now counts (#906, #907)?"""
+    if row.hold_reason == "cashback_adjustment":
+        return value_on(uow.tx, "imports.cashback_treatment", today) == "count_with_sale"
+    return (row.hold_reason == "price_adjustment" and documents.dec(row.values.get("taxable_value")) < 0
+            and value_on(uow.tx, "imports.meesho_price_cut_treatment", today) == "credit_note")
+
+
+def _with_sales(uow: UnitOfWork, reader, rows: list[_Row]) -> list[_Row]:
+    """Flipkart's Cash Back sheet names the order item but not its HSN, so each row takes the HSN (as the seller fixed it,
+    if they did), and the delivery state when it has none, from the order's row in any live Sales Report of the business.
+    The sale's own invoice is named only when it is confirmed, so the note is placed by it (a large inter-state one)."""
+    if not getattr(reader, "needs_sale", False):
+        return rows
+    items = sorted({str(r.values.get("order_item_id") or "") for r in rows} - {""})
+    if not items:
+        return rows
+    found = uow.tx.execute(
+        text(f"with latest as ({runs.LATEST})"
+             " select w.normalized ->> 'seller_gstin' as gstin, w.normalized ->> 'order_item_id' as item,"
+             " coalesce(case when l.fix_field = 'hsn' then l.fix_value end, w.normalized ->> 'hsn') as hsn,"
+             " coalesce(case when l.fix_field = 'state' then l.fix_value end, w.normalized ->> 'ship_to_state') as state,"
+             " d.doc_number, d.doc_date from imports.import_rows w"
+             " join imports.import_runs r on r.id = w.run_id and r.business_id = w.business_id"
+             " left join latest l on l.row_id = w.id"
+             " left join imports.document_lines dl on dl.source_row_id = w.id and dl.business_id = w.business_id"
+             " left join imports.documents d on d.id = dl.document_id and d.business_id = w.business_id"
+             "   and d.doc_kind = 'invoice'"
+             " where w.business_id = :b and r.marketplace = 'flipkart' and r.report_type = 'orders'"
+             " and r.status in ('staged', 'confirmed') and w.normalized ->> 'order_item_id' = any(:items)"
+             # the sale itself before its return, and a confirmed row before a staged one
+             " order by (w.normalized ->> 'event_type' = 'Sale') desc, (d.id is not null) desc, r.uploaded_at, w.row_number"),
+        {"b": uow.principal.business_id, "items": items}).all()
+    sales: dict[tuple[str, str], object] = {}
+    for s in found:
+        if s.hsn:
+            sales.setdefault((_folded(s.gstin), s.item), s)
+
+    def completed(r: _Row) -> _Row:
+        s = sales.get((_folded(r.values.get("seller_gstin")), str(r.values.get("order_item_id") or "")))
+        if s is None:
+            return r
+        return replace(r, values={**r.values, "hsn": s.hsn, "ship_to_state": r.values.get("ship_to_state") or s.state,
+                                  "sale_number": s.doc_number, "sale_date": s.doc_date.isoformat() if s.doc_date else None})
+
+    return [completed(r) for r in rows]
+
+
+def _rows(uow: UnitOfWork, run_id: uuid.UUID, reader, today: date) -> list[_Row]:
+    return _with_sales(uow, reader, _auto_set_aside(uow, _load(uow, run_id), today))
 
 
 def _in_force(uow: UnitOfWork, key: str, today: date) -> bool:
@@ -183,6 +240,8 @@ def _meesho_dates(included: list[_Row], period: tuple[str, ...]):
     """(month_number as Meesho wrote it, date that places the row) for each included row that has both, where the
     month number reads as a number; a value that does not is left alone, never guessed (D-127, issue #543)."""
     for r in included:
+        if is_price_cut(r.values):
+            continue  # placed by the file's month itself (marketplace_documents.price_cut_date)
         d = _date_of(r.values, period)
         try:
             month = int(str(r.values.get("month_number") or "").strip())
@@ -253,14 +312,6 @@ def _open_ca_items(uow: UnitOfWork, reader, today: date) -> tuple[str, ...]:
     return tuple(i.strip() for i in str(value_on(uow.tx, key, today)).split(",") if i.strip() and i.strip() != "none")
 
 
-def _states(uow: UnitOfWork, today: date) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for code, name in state_codes(uow.tx, today):
-        out[code.casefold()] = code
-        out[" ".join(name.split()).casefold()] = code
-    return out
-
-
 def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
     """(documents, problems) from the included rows, or None where the report's treatment is not confirmed."""
     if reader is None or not getattr(reader, "maps_documents", False):
@@ -270,8 +321,10 @@ def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
               r.fix_value if r.resolution == "fixed" and r.fix_field == "state" else None)
              for r in rows if _included(r)]
     if reader.id == "flipkart_cashback_v1":
-        return [], []  # never a document (#854): see FlipkartCashbackReader.maps_documents
-    states = _states(uow, today)
+        if value_on(uow.tx, "imports.cashback_treatment", today) != "count_with_sale":
+            return [], []  # before D-213 cash back never became a document (#854)
+        return marketplace_documents.flipkart_cashback_documents(items, fy_of, codes_by_text(uow, today))
+    states = codes_by_text(uow, today)
     if reader.section == "meesho":
         return marketplace_documents.meesho_documents(items, fy_of, states, reader.kind)
     if reader.id == "flipkart_sales_v1":
@@ -295,6 +348,19 @@ def _existing(uow: UnitOfWork, docs: list[documents.Doc]) -> dict[tuple, object]
          "f": [fy_of(d.date) for d in docs], "n": [d.key for d in docs]},
     ).all()
     return {(e.gstin, e.doc_kind, e.fy, e.doc_key): e for e in found}
+
+
+def _already_on_document(uow: UnitOfWork, docs: list[documents.Doc], existing: dict, changed_ids: set) -> list[int]:
+    """Row numbers whose line a confirmed document has already, though the row doesn't replace it: a held row used once and
+    held again in a later file with other values. Adding it would count it twice (#919)."""
+    ids = [e.id for e in existing.values()]
+    if not ids:
+        return []
+    has = {(r.document_id, r.line_key) for r in uow.tx.execute(
+        text("select document_id, line_key from imports.document_lines where business_id = :b and document_id = any(:d)"),
+        {"b": uow.principal.business_id, "d": ids})}
+    return [ln.row_number for d in docs if (e := existing.get(_identity(d))) is not None
+            for ln in d.lines if ln.row_id not in changed_ids and (e.id, ln.line_key) in has]
 
 
 def _identity(doc: documents.Doc) -> tuple:
@@ -369,11 +435,14 @@ def conflicting_rows(uow: UnitOfWork, run, reader, rows: list[_Row]) -> dict[uui
     another file but differ in values. The older file's row is not offered a decision here: a staged file is
     discarded, and a confirmed row stays."""
     key = getattr(reader, "cross_run_key", None)
-    mine = [r for r in rows if _included(r) and r.content_hash]
+    outside = getattr(reader, "outside_cross_run", lambda values: False)
+    mine = [r for r in rows if _included(r) and r.content_hash and not outside(r.values)]
     if not key or not mine:
         return {}
     theirs: dict[tuple, set[str]] = {}
     for other in _other_rows(uow, run, key, mine):
+        if outside(other.normalized or {}):
+            continue
         theirs.setdefault(tuple(_kv(other.normalized.get(k)) for k in key), set()).add(other.content_hash)
     return {r.id: r.number for r in mine
             if (hashes := theirs.get(tuple(_kv(r.values.get(k)) for k in key))) and not hashes <= {r.content_hash}}
@@ -393,7 +462,7 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
     if run.status != "staged":
         raise Conflict("run_not_staged", "This file has already been used, so it can't be confirmed.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _auto_set_aside(uow, _load(uow, run_id), today)
+    rows = _rows(uow, run_id, reader, today)
     blockers: list[Blocker] = []
 
     def block(code: str, numbers: list[int] | None = None, ca_items: tuple[str, ...] = ()) -> None:
@@ -436,6 +505,7 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
         differs = sorted(ln.row_number for d in docs if (e := existing.get(_identity(d))) is not None
                          and not _same_document(d, e) and any(ln.row_id not in changed_ids for ln in d.lines)
                          for ln in d.lines)
+        differs = sorted({*differs, *_already_on_document(uow, docs, existing, changed_ids)})
         if differs:
             block("document_differs_from_confirmed", differs)
         late = _late_invoices(uow, [d for d in docs if existing.get(_identity(d)) is None], today)
@@ -497,12 +567,14 @@ class Confirmed:
 _ACCEPT_NOTE = "Accepted the changed values when confirming."
 _SKIP_NOTE = "Kept the earlier file's values when confirming."
 _AUTO_NOTE = "Set aside when confirming: this kind of row is left out of the return unless the seller says otherwise."
+_AUTO_COUNTED_NOTE = "Counted when confirming: this kind of note is part of the return."
 _INSERT_DOC = text(
     "insert into imports.documents (id, business_id, gstin, source, marketplace, doc_kind, doc_number, doc_key, fy, doc_date,"
     " original_doc_number, original_doc_date, original_not_in_app, supply_class, counterparty_gstin, pos_state_code,"
-    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by, operator_gstin)"
+    " is_inter_state, doc_total, return_instance_id, return_period, first_run_id, created_by, operator_gstin,"
+    " note_type)"
     " values (:id, :b, :gstin, :source, :mp, :kind, :number, :key, :fy, :date, :on, :od, :nia, :cls, :buyer, :pos,"
-    " :inter, :total, :inst, :period, :run, :by, :eco)")
+    " :inter, :total, :inst, :period, :run, :by, :eco, :nt)")
 _INSERT_LINE = text(
     "insert into imports.document_lines (id, business_id, document_id, source_row_id, line_key, line_pos, hsn, hsn_from,"
     " unit, quantity, rate, taxable_value, igst, cgst, sgst, cess, supersedes, created_by)"
@@ -550,13 +622,14 @@ def confirm(uow: UnitOfWork, run_id: uuid.UUID, choices: dict[uuid.UUID, str], c
     if not chk.can_confirm:
         raise Conflict("confirm_blocked", "This file can't be confirmed yet. See what is in the way and try again.")
     reader = reader_for_run(run.section, run.report_type)
-    rows = _auto_set_aside(uow, _load(uow, run_id), today)
+    rows = _rows(uow, run_id, reader, today)
     for r in rows:
-        if r.auto_set_aside:  # recorded like the seller's own set-aside: insert-only, with a note
+        if r.auto:  # recorded like the seller's own set-aside: insert-only, with a note
             uow.tx.execute(
                 text("insert into imports.row_resolutions (id, business_id, row_id, kind, note, created_by)"
-                     " values (:i, :b, :r, 'set_aside', :n, :u) on conflict (row_id) do nothing"),
-                {"i": uuid7(), "b": business, "r": r.id, "n": _AUTO_NOTE, "u": by})
+                     " values (:i, :b, :r, :k, :n, :u) on conflict (row_id) do nothing"),
+                {"i": uuid7(), "b": business, "r": r.id, "k": r.resolution,
+                 "n": _AUTO_NOTE if r.resolution == "set_aside" else _AUTO_COUNTED_NOTE, "u": by})
     kept, accepted, skipped = _resolve_changed(uow, rows, choices)
     docs, _ = _mapped(uow, reader, kept, today) or ([], [])  # check() has refused any report without a mapper
     existing = _existing(uow, docs)
@@ -628,7 +701,7 @@ def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, tod
         "cls": cls, "buyer": doc.buyer_gstin, "pos": doc.pos, "inter": doc.inter_state, "total": doc.total,
         "inst": inst.id, "period": inst.period,
         "run": run_id, "by": by, "source": "own_upload" if marketplace is None else "marketplace", "mp": marketplace,
-        "eco": doc.operator_gstin})
+        "eco": doc.operator_gstin, "nt": doc.note_type})
     return doc_id
 
 

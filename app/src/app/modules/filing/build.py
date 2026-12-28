@@ -34,7 +34,7 @@ _LINE_COLUMNS = (
     "source_kind, source_id, source_ref, gstin, doc_date, doc_number, doc_kind, supply_class, pos_state_code,"
     " rate, hsn, uqc, quantity, taxable_value, igst, cgst, sgst, cess, doc_value, counterparty_gstin,"
     " counterparty_name, return_instance_id, return_period, original_doc_number, original_doc_date,"
-    " operator_gstin, marketplace"
+    " operator_gstin, marketplace, note_type"
 )
 
 # What every build of uploaded invoices leaves to the seller (#858; team/program-lead/ca-filing-points-settled-v1.md,
@@ -49,7 +49,8 @@ M7_OMISSIONS = (
 )
 
 
-MARKETPLACE_LEFT_OUT = ("Flipkart cash back and Meesho price adjustments are left out at the full sale value. Table 14"
+MARKETPLACE_LEFT_OUT = ("Flipkart cash back and Meesho price cuts are counted. If you added such a file before Kartaa counted"
+                        " them, download the report again and upload the new copy. Table 14"
                         " (supplies through e-commerce operators) is built from your Amazon, Flipkart and Meesho rows,"
                         " one row per operator GSTIN.")
 
