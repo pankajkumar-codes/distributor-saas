@@ -85,7 +85,7 @@ def _out(uow: BusinessUoW, inst, build, rows, last, numbers=None, listed=()) -> 
                         total_issued=r.total, cancelled=r.cancelled, net_issue=r.net_issue, source=r.source, counted=r.counted,
                         manual=r.source == "manual", missing=r.missing, needs_ca_check=False)
               for r in rows],
-        warnings=table13.warnings(list(rows), build.lines, build.cancelled) if inst.form == "GSTR1" else [],
+        warnings=table13.warnings(list(rows), build.lines, build.cancelled, numbers) if inst.form == "GSTR1" else [],
     )  # fmt: skip
 
 
