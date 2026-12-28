@@ -11,7 +11,7 @@ export const SUPPORT_SECTIONS: { value: SupportSection; label: string; what: str
   { value: "customers", label: "Customers", what: "Names, GSTINs, addresses and credit days", path: "/customers" },
   { value: "products", label: "Products and stock", what: "Products, prices, GST rates and stock", path: "/products" },
   { value: "invoices", label: "Sales invoices", what: "Issued invoices and notes, drafts, payments and money owed", path: "/documents" },
-  { value: "purchases", label: "Purchase invoices", what: "Bills from your suppliers and GSTR-2B matching", path: "/purchases" },
+  { value: "purchases", label: "Purchase invoices", what: "Bills and notes from your suppliers, and GSTR-2B matching", path: "/purchases" },
   { value: "uploads", label: "Uploaded reports", what: "Marketplace reports and sales invoices you uploaded", path: "/uploads" },
   { value: "returns", label: "GST filing", what: "Due dates, GSTR-1, the GSTR-3B worksheet and period files", path: "/filing" },
   { value: "settings", label: "Business settings", what: "Business details, filing frequency, marketplaces and invoice settings", path: "/settings" },

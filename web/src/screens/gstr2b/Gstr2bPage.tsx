@@ -302,7 +302,8 @@ function Tile({ tone, label, value }: { tone: string; label: string; value: stri
 
 function BillLink({ businessId, bill, text }: { businessId: string; bill: Bill; text?: string }) {
   return (
-    <Link className="num" to={`/b/${businessId}/purchase-invoices/${bill.review_id}`}>
+    // A note without a bill in Kartaa (#890) has no bill page: it is listed on Supplier notes.
+    <Link className="num" to={bill.review_id ? `/b/${businessId}/purchase-invoices/${bill.review_id}` : `/b/${businessId}/purchase-notes`}>
       {text ?? bill.number}
     </Link>
   );

@@ -54,3 +54,8 @@ def fy_quarter_label(first_day: date) -> str:
 def gstin_state(gstin: str) -> str:
     """The GST state code: a GSTIN's first two characters."""
     return gstin[:2]
+
+
+def gstin_pan(gstin: str) -> str:
+    """The PAN inside a GSTIN: characters 3 to 12. One business registered in several states has one PAN (#875)."""
+    return gstin[2:12]

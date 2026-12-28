@@ -128,7 +128,7 @@ class Draft:
     unclear: list[str]
     lines: list[DraftLine]
     supplier_name: str | None  # as read (the AI bill reader #595, or the "for <supplier>" line #851), to check
-    decision: str | None  # None until the business has confirmed or discarded it
+    decision: str | None  # None until the business has confirmed, discarded or recorded it as a note ("noted", #890)
     purpose: str = "resale"  # the section the file was uploaded under
     ai_outcome: str | None = None  # why the AI reader did not fill this in (#851): a fixed code, or None
 
@@ -495,8 +495,9 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
 
 _DRAFT_COLUMNS = ("d.id, d.file_id, f.file_name, d.ordinal, d.reader_id, d.pages, d.doc_type, d.supplier_gstin,"
                   " d.doc_number, d.doc_date, d.invoice_total, d.unclear,"
-                  " (select r.decision from imports.purchase_reviews r where r.draft_id = d.id and r.business_id = d.business_id)"
-                  " as decision, f.purpose, d.supplier_name, f.ai_outcome")
+                  " coalesce((select r.decision from imports.purchase_reviews r where r.draft_id = d.id"
+                  " and r.business_id = d.business_id), (select 'noted' from imports.purchase_notes n"  # #890: recorded as a note
+                  " where n.draft_id = d.id and n.business_id = d.business_id)) as decision, f.purpose, d.supplier_name, f.ai_outcome")
 
 
 def _draft(uow: UnitOfWork, row) -> Draft:
@@ -533,7 +534,9 @@ def list_drafts(uow: UnitOfWork, *, file_id: uuid.UUID | None, open_only: bool, 
              " and (cast(:f as uuid) is null or d.file_id = :f)"
              " and (cast(:p as text) is null or f.purpose = :p)"
              " and (not :o or not exists (select 1 from imports.purchase_reviews r where r.draft_id = d.id"
-             "                            and r.business_id = d.business_id))"
+             "                            and r.business_id = d.business_id)"
+             "              and not exists (select 1 from imports.purchase_notes n where n.draft_id = d.id"
+             "                              and n.business_id = d.business_id))"
              " order by d.created_at desc, d.id desc limit :n offset :off"),
         {"b": _business(uow), "f": file_id, "p": _purpose(purpose), "o": open_only, "n": limit + 1, "off": offset}).all()
     return [_draft(uow, r) for r in rows[:limit]], len(rows) > limit

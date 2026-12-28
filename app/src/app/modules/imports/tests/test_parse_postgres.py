@@ -329,6 +329,12 @@ def test_a_zip_lists_every_run_it_made(shop):  # noqa: F811
     out = state(shop, upload_id)
     assert len(out["run_ids"]) == 2 and out["run_id"] == out["run_ids"][0]
     assert {get(pg, f"/api/v1/b/{biz}/runs/{r}").json()["upload_id"] for r in out["run_ids"]} == {upload_id}
+    assert out["staged_run_ids"] == out["run_ids"]  # both wait to be added (#893)
+    post(pg, f"/api/v1/b/{biz}/runs/{out['run_ids'][0]}/discard")
+    again = state(shop, upload_id)
+    assert again["run_ids"] == out["run_ids"] and again["staged_run_ids"] == out["run_ids"][1:]
+    listed = get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]
+    assert [u["staged_run_ids"] for u in listed if u["id"] == upload_id] == [out["run_ids"][1:]]
 
 
 def test_discarding_only_the_first_file_makes_the_second_stale_at_confirm(shop):  # noqa: F811

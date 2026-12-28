@@ -112,7 +112,9 @@ function Rows({ businessId, instanceId, data }: { businessId: string; instanceId
         Add a series
       </Button>
       </MembersOnly>
-      <p className="hint">Marketplace series are off until you count them. Whether they belong in your own list is a question for your CA.</p>
+      <p className="hint">
+        Invoices and credit notes Amazon and Flipkart issue in your name are your documents, so they are counted here. Meesho's report has no invoice numbers: add Meesho's series from its invoice PDFs with Add a series. Untick Count to leave a row out.
+      </p>
       {standing ? (
         <p>
           <span className="chip chip-ok">Confirmed</span> Version {data.version}.<MembersOnly> Change a row to confirm again.</MembersOnly>

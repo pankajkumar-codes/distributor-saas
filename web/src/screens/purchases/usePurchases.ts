@@ -195,6 +195,48 @@ export function useAddPurchaseNote(businessId: string, reviewId: string) {
   });
 }
 
+export type NoteWithoutBillIn = components["schemas"]["PurchaseNoteWithoutBillIn"];
+
+/** Every supplier note, on a bill or not (#890), latest note date first. */
+export function useSupplierNotes(businessId: string) {
+  return useQuery<components["schemas"]["PurchaseNotesPageOut"], ApiError>({
+    queryKey: [...purchasesKey(businessId), "all-notes"],
+    queryFn: () =>
+      call(() => api.GET("/api/v1/b/{business_id}/purchase-notes", { params: { path: { business_id: businessId }, query: { limit: 100, offset: 0 } } })),
+    enabled: Boolean(businessId),
+  });
+}
+
+/**
+ * Records a supplier note whose bill isn't in Kartaa (#890), or, with a draft, an uploaded note file as a note. One
+ * Idempotency-Key per attempt, as the confirm does.
+ */
+export function useAddNoteWithoutBill(businessId: string, draftId?: string) {
+  const queryClient = useQueryClient();
+  const key = useRef(crypto.randomUUID());
+  return useMutation<PurchaseNote, ApiError, NoteWithoutBillIn>({
+    mutationFn: (body) =>
+      call(() =>
+        draftId
+          ? api.POST("/api/v1/b/{business_id}/purchase-drafts/{draft_id}/note", {
+              params: { path: { business_id: businessId, draft_id: draftId }, header: { "Idempotency-Key": key.current } },
+              body,
+            })
+          : api.POST("/api/v1/b/{business_id}/purchase-notes", {
+              params: { path: { business_id: businessId }, header: { "Idempotency-Key": key.current } },
+              body,
+            }),
+      ),
+    onSuccess: () => {
+      key.current = crypto.randomUUID();
+      queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) });
+    },
+    onError: (e) => {
+      if (e.status !== 0) key.current = crypto.randomUUID();
+    },
+  });
+}
+
 /** #595: a draft read by the AI bill reader, or by the local demo's practice stand-in for it. */
 export const readByAi = (reader: string) => reader.startsWith("ai_");
 export const PRACTICE_READER = "ai_practice_v1";

@@ -13,11 +13,13 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
-import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../../kit/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
 import { useStockOn } from "../stock/useStock";
+import { addAmounts } from "../../format/money";
+import { KIND_NAME, NoteForm, blankNote, noteWithoutBillBody } from "./NoteForm";
 
 type Category = "taxable" | "exempt" | "nil_rated" | "non_gst";
 const CATEGORIES: { value: Category; label: string }[] = [
@@ -156,6 +158,8 @@ export function ReviewPage() {
   const draft = useDraft(businessId, draftId);
   const [purpose, setPurpose] = useState<Purpose | null>(null); // null: the section the bill was uploaded under
   const shown: Purpose = purpose ?? draft.data?.purpose ?? "resale";
+  // Bill or note (#890): a file the reader saw as a note opens as one; it can be switched before it is recorded.
+  const [noteChoice, setNoteChoice] = useState<{ id: string; note: boolean } | null>(null);
 
   if (businesses.isPending || (business && draft.isPending)) {
     return (
@@ -167,6 +171,9 @@ export function ReviewPage() {
   if (!business) return <NotFound />;
   if (!canViewPurchases(business)) return <NoAccess businessId={businessId} />;
   if (draft.error?.status === 404) return <NotFound />;
+  const d = draft.data;
+  const asNote = d ? (noteChoice?.id === d.id ? noteChoice.note : d.decision === "noted" || (d.decision === null && looksLikeNote(d))) : false;
+  const mayNote = Boolean(d && d.decision === null && canUpload(business.role));
   return (
     <>
       <TopBar title={business.display_name} gstin={business.gstin} />
@@ -179,7 +186,7 @@ export function ReviewPage() {
             { label: "Check" },
           ]}
           title="Check this invoice"
-          sub={`${
+          sub={<>{`${
             draft.data?.reader === "none" && aiOutcomeText(draft.data.ai_outcome)
               ? `${aiOutcomeText(draft.data.ai_outcome)} Please type it in from the paper. Nothing counts until you confirm.`
               : draft.data?.reader === "none"
@@ -188,6 +195,15 @@ export function ReviewPage() {
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
           }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
+          {/* In the line under the title, not the save bar, so the check screen still fits one laptop screen. */}
+          {mayNote && !asNote && (
+            <>
+              {" "}
+              <Button type="button" variant="link" onClick={() => setNoteChoice({ id: d!.id, note: true })}>
+                It's a credit or debit note
+              </Button>
+            </>
+          )}</>}
         />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         {draft.data && readByAi(draft.data.reader) && !draft.data.decision && (
@@ -205,9 +221,71 @@ export function ReviewPage() {
         <span id="unclear-note" className="visually-hidden">
           {UNCLEAR_NOTE}
         </span>
-        {draft.data && <Review key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} />}
+        {draft.data && <BillOrNote key={draft.data.id} businessId={businessId} draft={draft.data} mayEdit={canUpload(business.role)} purpose={shown} onPurpose={setPurpose} asNote={asNote} onAsNote={(note) => setNoteChoice({ id: draft.data!.id, note })} />}
       </main>
     </>
+  );
+}
+
+/** A note file the reader saw as one (#890) opens as a note; any file can be switched between bill and note before it is recorded. */
+const looksLikeNote = (d: Draft) => /credit|debit/i.test(d.doc_type ?? "");
+
+function BillOrNote(props: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onPurpose: (p: Purpose) => void; asNote: boolean; onAsNote: (note: boolean) => void }) {
+  const { asNote, onAsNote, ...rest } = props;
+  if (asNote) return <DraftNote {...rest} onBill={() => onAsNote(false)} />;
+  return <Review {...rest} />;
+}
+
+/** The amounts of a draft's lines added up, for the note's own figures. Only a starting point: the business checks them. */
+function draftTotals(d: Draft) {
+  const sum = (pick: (l: Draft["lines"][number]) => string | null) => {
+    const got = d.lines.map(pick).filter((x): x is string => Boolean(x && x.trim()));
+    try {
+      return got.length ? addAmounts(got) : "";
+    } catch {
+      return ""; // something unreadable: leave the box for the business to fill
+    }
+  };
+  return { taxable_value: sum((l) => l.taxable_value), igst: sum((l) => l.igst), cgst: sum((l) => l.cgst), sgst: sum((l) => l.sgst), cess: sum((l) => l.cess) };
+}
+
+function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onBill: () => void }) {
+  const record = useAddNoteWithoutBill(businessId, draft.id);
+  const head = startingState(draft).head;
+  const kind = /debit/i.test(draft.doc_type ?? "") ? "debit" : "credit";
+  const [done, setDone] = useState<string | null>(null);
+  const decided = draft.decision !== null || done !== null;
+  return (
+    <section className="panel" aria-label="Supplier note">
+      {draft.decision === "noted" && <Banner>This file was recorded as a supplier note. It can't be changed.</Banner>}
+      {done && (
+        <Banner>
+          {done} <Link to={`/b/${businessId}/purchase-notes`}>See your supplier notes</Link>
+        </Banner>
+      )}
+      {!decided && (
+        <p className="pad">
+          A credit note takes its tax off your GSTR-3B input tax, and a debit note adds to it. It never changes your stock.{" "}
+          {mayEdit && (
+            <Button type="button" variant="link" onClick={onBill}>
+              It's a bill, not a note
+            </Button>
+          )}
+        </p>
+      )}
+      <NoteForm
+        initial={blankNote({ kind, gstin: head.gstin, name: head.supplierName, number: head.number, date: head.date, purpose, amounts: draftTotals(draft) })}
+        pending={record.isPending}
+        error={record.error}
+        disabled={decided || !mayEdit}
+        submitLabel={(v) => `Record this ${v.kind} note`}
+        onSubmit={(v) =>
+          record.mutate(noteWithoutBillBody(v), {
+            onSuccess: (n) => setDone(`${KIND_NAME[n.kind]} ${n.note_number} recorded${n.review_id ? ` on bill ${n.doc_number}` : ""}.`),
+          })
+        }
+      />
+    </section>
   );
 }
 
@@ -290,6 +368,12 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
     }
   };
   const setHeadKey = (patch: Partial<typeof head>) => {
+    // A line's "GST rate applies from" follows the invoice date while it is empty or still the old date (#894): a blank
+    // draft (a scan nothing could read) otherwise leaves every line's date empty and the confirm refuses it.
+    if (patch.date !== undefined && patch.date !== head.date) {
+      const was = head.date;
+      setLines((ls) => ls.map((l) => (!l.rateFrom || l.rateFrom === was ? { ...l, rateFrom: patch.date as string } : l)));
+    }
     setHead({ ...head, ...patch });
     setDuplicate(false); // asked again when the field is left
   };

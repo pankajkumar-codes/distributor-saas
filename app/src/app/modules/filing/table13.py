@@ -5,10 +5,11 @@ series the person probably issued from the documents of a return, checks the row
 confirmation as a new insert-only version, and hands the counted rows to the file and the snapshot.
 
 What is decided here, and what is not (spec sections 3 and 9):
-- Only the seller's own series are suggested: own live documents and the seller's own invoices uploaded from other software.
-  Marketplace documents are supply lines (D-127) but their numbers are never suggested (the sub order or invoice id is the
-  marketplace's, not a series of the seller's); the person adds them as a manual
-  row if the CA says they count (T13-1). A practice document is never in the view, so never here (A3).
+- The seller's own series are suggested (own live documents and own invoices uploaded from other software), and so are
+  the invoice and credit-note series Amazon and Flipkart issue in the seller's name, counted (D-207, Kartaa's reading:
+  the seller is named as supplier, s.31 and rule 46(a)). Meesho's report carries sub-order numbers, not invoice numbers,
+  so the person adds Meesho's series by hand. Any row can be left uncounted. A practice document is never in the view,
+  so never here (A3).
 - Cancelled counts of a suggested series come from the app's own cancellations (#456, sales.v_cancelled_documents): a
   cancelled live invoice is counted in Total and Cancelled, never in Tables 4 to 12. Cancellations made outside the app
   are the person's to enter (A4).
@@ -90,38 +91,59 @@ def has_data(build: ReturnBuild) -> bool:
 # -- Suggestions ------------------------------------------------------------------------------------------------
 
 
+# Marketplaces whose report gives the seller's invoice and credit-note numbers, which Amazon and Flipkart issue in the
+# seller's name (D-207). Meesho's report has only sub-order numbers; its invoice numbers are only in its PDFs.
+SERIES_MARKETPLACES = ("amazon", "flipkart")
+
+
+def _runs(numbers: list[str], width: int) -> list[list[str]]:
+    """Sorted numbers of one series cut where a number is missing, so a range never hides a gap (#891)."""
+    ordered = sorted(numbers, key=lambda n: (int(split_number(n)[1] or 0), n))
+    if not width:
+        return [[n] for n in ordered]
+    runs: list[list[str]] = []
+    for n in ordered:
+        if runs and int(split_number(n)[1]) == int(split_number(runs[-1][-1])[1]) + 1:
+            runs[-1].append(n)
+        else:
+            runs.append([n])
+    return runs
+
+
 def suggest(lines, cancelled=()) -> list[DocRow]:
-    """One row per (nature, series) among the documents of the return. A series is the number without its final digits plus the
-    number of those digits, so `INV/001` and `INV/0001` are two series (spec 4.3). `total` counts distinct numbers, not the
-    range. Lines of one document count once. `cancelled` (own live documents cancelled in the app, #456) count in the
-    series' total and in its cancelled count."""
-    found: dict[tuple, dict[str, bool]] = {}  # (nature, prefix, width) -> number -> was it an own live document
+    """Rows per (nature, series) among the documents of the return. A series is the number without its final digits plus the
+    number of those digits, so `INV/001` and `INV/0001` are two series (spec 4.3); a series is cut into one row per run
+    of consecutive numbers, so a missing number (a non-GST bill, a number never used) is never inside a range (#891).
+    Lines of one document count once. `cancelled` (own live documents cancelled in the app, #456) count in the
+    series' total and in its cancelled count. Amazon's and Flipkart's invoice and credit-note numbers are suggested as
+    marketplace rows, counted (D-207); Meesho's report has no invoice numbers, so none of its rows are."""
+    found: dict[tuple, dict[str, bool]] = {}  # (nature, source group, prefix, width) -> number -> own live document
     gone: dict[tuple, set[str]] = {}
     for ln in lines:
         nature = DOC_KIND_NATURE.get(ln.doc_kind)
         number = ln.doc_number.strip()
-        if nature is None or not number or ln.source_kind == "marketplace_row":
-            continue  # a marketplace's numbers are not the seller's own series (D-127: own series by default)
+        market = ln.source_kind == "marketplace_row"
+        if nature is None or not number or (market and getattr(ln, "marketplace", None) not in SERIES_MARKETPLACES):
+            continue
         prefix, digits = split_number(number)
-        live = ln.source_ref == ln.doc_number  # sales publishes the number as its reference; an upload gives file and row
-        found.setdefault((nature, prefix, len(digits)), {})[number] = live
+        live = not market and ln.source_ref == ln.doc_number  # sales publishes the number as its reference
+        found.setdefault((nature, "marketplace" if market else "own", prefix, len(digits)), {})[number] = live
     for c in cancelled:
         nature = DOC_KIND_NATURE.get(c.doc_kind)
         number = c.doc_number.strip()
         if nature is None or not number:
             continue
         prefix, digits = split_number(number)
-        found.setdefault((nature, prefix, len(digits)), {})[number] = True
-        gone.setdefault((nature, prefix, len(digits)), set()).add(number)
+        found.setdefault((nature, "own", prefix, len(digits)), {})[number] = True
+        gone.setdefault((nature, "own", prefix, len(digits)), set()).add(number)
     out = []
-    for (nature, prefix, width), numbers in found.items():
-        ordered = sorted(numbers, key=lambda n: (int(split_number(n)[1] or 0), n))
-        lo, hi = ordered[0], ordered[-1]
-        span = int(split_number(hi)[1] or 0) - int(split_number(lo)[1] or 0) + 1 if width else 1
-        out.append(DocRow(nature, lo, hi, len(ordered), len(gone.get((nature, prefix, width), ())),
-                          "own_live" if all(numbers.values()) else "uploaded_own",
-                          True, max(span - len(ordered), 0)))  # fmt: skip
-    return sorted(out, key=lambda r: (r.nature, r.from_no, r.to_no))
+    for (nature, group, prefix, width), numbers in found.items():
+        for run in _runs(list(numbers), width):
+            source = "marketplace" if group == "marketplace" else (
+                "own_live" if all(numbers[n] for n in run) else "uploaded_own")
+            cancelled_here = len(gone.get((nature, group, prefix, width), set()) & set(run))
+            out.append(DocRow(nature, run[0], run[-1], len(run), cancelled_here, source, True, 0))
+    return sorted(out, key=lambda r: (r.nature, SOURCES.index(r.source), r.from_no, r.to_no))
 
 
 # -- Checks of a row (ours, spec section 6) ---------------------------------------------------------------------

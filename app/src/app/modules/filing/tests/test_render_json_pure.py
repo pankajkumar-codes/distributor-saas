@@ -234,14 +234,23 @@ def test_the_generation_date_is_written_only_when_asked_for_and_last():
 # -- what is not rendered ------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "instance",
-    [inst("IFF"), inst(start=date(2026, 10, 1), end=date(2026, 12, 31))],
-    ids=["an IFF", "a quarterly GSTR-1"],
-)
-def test_an_iff_and_a_quarterly_return_are_not_rendered_with_a_plain_reason(instance):
+def test_a_quarterly_gstr1_is_a_q_file_for_the_last_month_of_the_quarter_and_lists_itself_unverified():  # #870
+    q = inst(start=date(2026, 10, 1), end=date(2026, 12, 31))
+    d = doc(instance=q)
+    assert (d["fp"], d["filing_typ"]) == ("122026", "Q")
+    assert {"b2b", "b2cs", "hsn"} <= set(d)
+    assert rj.unverified_tables(em.export_model(build_of(LINES, q)))[-1] == rj.QUARTERLY
+
+
+def test_an_iff_is_a_q_file_for_its_month_with_only_b2b_and_registered_notes():  # #870
+    d = doc(lines=[ln for ln in LINES if ln.supply_class == "B2B"], instance=inst("IFF"))
+    assert (d["fp"], d["filing_typ"]) == ("102026", "Q")
+    assert set(d) - {"gstin", "fp", "filing_typ", "gt", "cur_gt"} <= {"b2b", "cdnr"} and "b2b" in d
+
+
+def test_other_forms_are_not_rendered_with_a_plain_reason():
     with pytest.raises(em.NotRenderable) as e:
-        em.export_model(build_of([], instance))
+        em.export_model(build_of([], inst("GSTR3B")))
     assert str(e.value).endswith(".") and "available" in str(e.value)
 
 

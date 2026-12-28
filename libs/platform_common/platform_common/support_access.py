@@ -42,6 +42,7 @@ _INVOICE = _r("a sales invoice", "invoices")
 _PURCHASES = _r("Purchase invoices", "purchases")
 _PURCHASE = _r("a purchase invoice", "purchases")
 _GSTR2B = _r("GSTR-2B matching", "purchases")
+_NOTES = _r("Supplier notes", "purchases")
 _UPLOADS = _r("Uploaded reports", "uploads")
 _RUN = _r("an uploaded report", "uploads")
 _OWN_AI = _r("sales invoices read by AI", "uploads")
@@ -77,6 +78,7 @@ ROUTES: dict[str, Readable] = {
         "/purchase-files/{file_id}": _PURCHASES,
         "/purchase-drafts/{draft_id}": _PURCHASE,
         "/purchase-invoices/{review_id}": _PURCHASE,
+        "/purchase-notes": _NOTES,
         "/purchase-invoices/{review_id}/notes": _PURCHASE,
         "/purchase-code-check": _r(None, "purchases"),
         "/purchase-duplicate-check": _r(None, "purchases"),

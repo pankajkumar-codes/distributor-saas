@@ -117,6 +117,15 @@ describe("Making the file", () => {
     expect(screen.queryByText(/ready to upload/i)).toBeNull();
   });
 
+  it("names the quarterly file type in words when a quarterly file is unverified (#870)", async () => {
+    server.reply(DETAIL, detail({ export: ready, findings: [], finding_groups: [] }));
+    server.reply(`${DETAIL}/exports`, { status: 202, body: { job_id: "job-1" } });
+    server.reply(`${DETAIL}/exports/job-1`, fileOut({ unverified_tables: ["cdnr", "quarterly"] }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Make my GSTR-1 file" }));
+    expect(await screen.findByText(/We are least sure of these tables: CDNR, the quarterly file type\./, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
   it("links to the upload guide only once there is a file", async () => {
     server.reply(DETAIL, detail({ export: ready, findings: [], finding_groups: [] }));
     server.reply(`${DETAIL}/exports`, { status: 202, body: { job_id: "job-1" } });

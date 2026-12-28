@@ -299,4 +299,41 @@ describe("GSTR-3B worksheet", () => {
     expect(screen.getByRole("button", { name: "Copy into 4(A)(5)" })).toBeDisabled();
     expect(screen.getByText(/so nothing is copied/)).toBeInTheDocument();
   });
+
+  it("builds 4(A)(5) from the GSTR-2B once it is uploaded, lists what is left out, and keeps the bills as the check (#889)", async () => {
+    server.reply(WS, sheet({ entries: {}, entries_seq: null }));
+    const taxes = (igst: string, cgst: string) => ({ igst, cgst, sgst: cgst, cess: "0" });
+    const grp = (key: string, count: number, t: ReturnType<typeof taxes>, refs: string[]) => ({ key, count, taxes: t, refs, text: `Why ${key}.` });
+    server.reply(`${WS}/purchases`, {
+      status: 200,
+      body: {
+        period_start: "2026-10-01", period_end: "2026-10-31",
+        sections: [{ key: "resale", bills: 0, notes: 0, taxes: taxes("0", "0"), refs: [], text: null }, { key: "business_use", bills: 4, notes: 0, taxes: taxes("165.33", "106.70"), refs: [], text: null }],
+        notes: [], excluded: [],
+        total: taxes("112.83", "106.70"), bills_total: taxes("165.33", "106.70"), source: "gstr2b",
+        gstr2b: {
+          periods: ["2026-10"], missing: [],
+          counted: [grp("matched", 4, taxes("99.89", "106.70"), ["KA-1 (Amazon)"]), grp("no_bill", 1, taxes("22.48", "0"), ["MLI/1026 (Meesho)"]), grp("credit", 2, taxes("9.54", "0"), ["KA-C-1 (Amazon)", "KA-C-2 (Amazon)"])],
+          listed: [grp("not_in_2b", 1, taxes("65.44", "0"), ["IN-5564 (Supplier)"])],
+          total: taxes("112.83", "106.70"),
+        },
+        copy_to: { igst: "t4a.other.igst", cgst: "t4a.other.cgst", sgst: "t4a.other.sgst", cess: "t4a.other.cess" },
+        warning: "GSTR-2B.", credit_note_note: "Credit notes.", blocked_note: "17(5).", depreciation_note: "16(3).", exempt_note: "Rule 43.",
+      },
+    });
+    open();
+    fireEvent.click(await screen.findByRole("tab", { name: "4 From purchase bills" }));
+    expect(await screen.findByText("From your GSTR-2B, checked against your purchase bills")).toBeInTheDocument();
+    expect(screen.getByText(/MLI\/1026/).closest("tr")).toHaveTextContent("In GSTR-2B, no bill in Kartaa (keep a copy)");
+    expect(within(screen.getByText(/KA-C-1/).closest("tr") as HTMLElement).getByText("−₹9.54")).toBeInTheDocument();
+    expect(screen.getByText(/IN-5564/).closest("tr")).toHaveTextContent("Not in 4(A)(5): your bills not in GSTR-2B");
+    const g2b = screen.getByRole("region", { name: "From your GSTR-2B for 4(A)(5)" });
+    expect(within(g2b).getByText("₹112.83")).toBeInTheDocument();
+    const bills = screen.getByRole("region", { name: "Purchase bills for 4(A)(5)" });
+    expect(within(bills).getByText("Your bills' total (for checking)").closest("tr")).toHaveTextContent("₹165.33");
+    fireEvent.click(screen.getByRole("button", { name: "Copy into 4(A)(5)" }));
+    expect(await screen.findByText(/4\(A\)\(5\) now shows the credit from your GSTR-2B/)).toBeInTheDocument();
+    const other = screen.getByText("(5) All other ITC").closest("tr") as HTMLElement;
+    expect(within(other).getByLabelText("Integrated Tax, (5) All other ITC")).toHaveValue("112.83");
+  });
 });

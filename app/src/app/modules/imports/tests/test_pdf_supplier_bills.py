@@ -186,3 +186,35 @@ def partly_read_page():
 def test_a_row_of_a_different_item_with_no_value_is_not_joined():
     (inv,) = read([partly_read_page()]).invoices
     assert [ln.quantity for ln in inv.lines] == ["1", "1", "24"] and inv.lines[1].taxable_value is None
+
+
+def marketplace_credit_note_pages():
+    """A marketplace fee credit note (#890), like Amazon's: the title alone at the top right, "Credit Note Number:" with
+    its value on the row below, the supplier's GSTIN in its address block, and a second page whose "Total Invoice
+    amount" row is a figure, not a second title."""
+    first = [
+        (468, 800, "Credit Note"),
+        (423, 788, "(Original for Recipient)"),
+        (386, 770, "Credit Note Date: 31/10/2026"),
+        (386, 758, "Credit Note Number:"),
+        (386, 746, "XX-C-27-0000042"),
+        (44, 730, "Demo Marketplace Services Private Limited"),
+        (44, 718, f"GST Tax Registration No: {OTHER}"),
+        (44, 700, "Bill to"),
+        (44, 688, f"GSTIN: {OWN}"),
+        (42, 670, "Reason for Credit: Fee Adjustment"),
+    ]
+    second = [
+        (468, 800, "Credit Note"),
+        (423, 788, "(Original for Recipient)"),
+        (219, 770, "Subtotal of fees amount-INR 51.00"),
+        (234, 758, "Total Invoice amount-INR 60.18"),
+    ]
+    return [first, second]
+
+
+def test_a_marketplace_credit_note_gives_its_kind_and_the_number_printed_under_its_label():
+    (inv,) = read(marketplace_credit_note_pages()).invoices
+    assert (inv.doc_type, inv.doc_number, inv.doc_date, inv.seller_gstin) == (
+        "Credit note", "XX-C-27-0000042", "31-10-2026", OTHER)
+    assert "doc_type" not in inv.unclear and "doc_number" not in inv.unclear

@@ -98,3 +98,37 @@ def test_a_report_with_a_second_seller_gstin_on_a_later_row_is_rejected_whole(sh
     out = state(shop, upload_id)
     assert (out["status"], out["reject_reason"]) == ("rejected", "wrong_gstin")
     assert scalar(pg.owner, "select count(*) from imports.import_rows") == 0
+
+
+SAME_PAN = "27AAPFU0939F1ZV"  # the fixture business's PAN, registered in Maharashtra too (#875)
+
+
+def test_a_report_with_the_sellers_other_state_gstin_keeps_this_business_rows_and_lists_the_rest(shop):  # noqa: F811
+    """#875: one Amazon account, two state registrations. This business's rows are staged with their own row numbers;
+    the other GSTIN's rows are not staged here and are named, with their count, on the run and in the confirm check."""
+    from .test_uploads_postgres import get
+    pg, biz, _ = shop
+    content = fxa.csv_bytes(fxa.B2C_HEADERS, [fxa.sale("1", gstin=SAME_PAN), fxa.sale("2", gstin=GSTIN),
+                                              fxa.sale("3", gstin=SAME_PAN)])
+    upload_id, _ = upload(shop, "amazon", "july.zip", mtr(content), "application/zip")
+    run_jobs(shop)
+    out = state(shop, upload_id)
+    assert out["status"] != "rejected", out
+    rows = pg.owner.connect().execute(text("select row_number from imports.import_rows")).scalars().all()
+    assert rows == [3]  # the header is row 1, so this business's sale keeps source row 3
+    run = get(pg, f"/api/v1/b/{biz}/runs/{out['run_id']}").json()
+    (warning,) = [w for w in run["warnings"] if w["code"] == "other_gstin_rows"]
+    assert warning["message"].endswith(f"{SAME_PAN} (2).")
+    summary = pg.owner.connect().execute(text("select summary from imports.import_runs")).scalar_one()
+    assert summary["other_gstins"] == {SAME_PAN: 2} and summary["skipped_blank"] == 0
+    notes = get(pg, f"/api/v1/b/{biz}/runs/{out['run_id']}/confirm-check").json()["notes"]
+    assert [n for n in notes if n["code"] == "other_gstin_rows"][0]["label"].endswith(f"{SAME_PAN} (2).")
+
+
+def test_a_report_whose_only_gstins_are_other_registrations_is_still_rejected_whole(shop):  # noqa: F811
+    pg, _, _ = shop
+    content = fxa.csv_bytes(fxa.B2C_HEADERS, [fxa.sale("1", gstin=SAME_PAN), fxa.sale("2", gstin=fxa.OTHER)])
+    upload_id, _ = upload(shop, "amazon", "july.zip", mtr(content), "application/zip")
+    run_jobs(shop)
+    assert (state(shop, upload_id)["status"], state(shop, upload_id)["reject_reason"]) == ("rejected", "wrong_gstin")
+    assert scalar(pg.owner, "select count(*) from imports.import_rows") == 0

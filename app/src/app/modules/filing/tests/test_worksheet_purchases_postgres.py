@@ -145,3 +145,80 @@ def test_a_bill_is_kept_out_for_the_first_reason_that_applies():
     assert [g.key for g in got.excluded] == ["reverse_charge"] and got.excluded[0].refs == ["X"]
     many = pt.totals([b(reverse_charge=True, doc_number=str(n)) for n in range(25)], "19")
     assert (many.excluded[0].bills, len(many.excluded[0].refs)) == (25, pt.MAX_REFS)
+
+
+def g2b(pg, period, rows, *, biz):
+    """A read GSTR-2B file for `period` with `rows` of (number, supplier, doc_type, igst, cgst, itc_available)."""
+    f = uuid.uuid4()
+    seed(pg, "insert into imports.gstr2b_files (id, business_id, s3_key, file_name, size_bytes, status, checksum_sha256,"
+             " period, record_count, created_by) values (:f, :b, 'k', '2b.json', 5, 'read', :c, :p, :n, :u)",
+         f=f, b=biz, c=uuid.uuid4().hex * 2, p=period, n=len(rows), u=uuid.uuid4())
+    for pos, (number, supplier, kind, igst, cgst, itc) in enumerate(rows, 1):
+        seed(pg, "insert into imports.gstr2b_records (id, business_id, file_id, position, section, doc_type, supplier_gstin,"
+                 " doc_number, doc_key, doc_date, fy, reverse_charge, itc_available, taxable_value, igst, cgst, sgst)"
+                 " values (:i, :b, :f, :pos, :s, :k, :g, :n, :n, '2026-10-10', '2026-27', false, :itc, 100, :ig, :cg, :cg)",
+             i=uuid.uuid4(), b=biz, f=f, pos=pos, s="cdnr" if kind == "credit" else "b2b", k=kind, g=supplier, n=number,
+             itc=itc, ig=D(igst), cg=D(cgst))
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_with_the_periods_2b_uploaded_4a5_follows_the_2b_and_the_bills_are_the_check(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "IN-1", date(2026, 10, 3), cgst="18.00", sgst="18.00", biz=b)  # in the 2B
+    bill(pg, "NOT-1", date(2026, 10, 4), supplier=AWAY, igst="65.44", cgst="0", sgst="0", biz=b)  # not in the 2B
+    g2b(pg, "2026-10", [("IN-1", HERE, "invoice", "0", "18.00", True),
+                        ("FEE-1", AWAY, "invoice", "22.48", "0", True),  # no bill in Kartaa: still counted
+                        ("CN-9", AWAY, "credit", "9.54", "0", True),  # supplier credit note: taken off
+                        ("BLK-1", AWAY, "invoice", "50.00", "0", False)], biz=b)  # ITC not available
+    other = new_business(pg, "bob")
+    g2b(pg, "2026-10", [("THEIRS", HERE, "invoice", "0", "99.00", True)], biz=other)
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["source"] == "gstr2b"
+    assert out["total"] == {"igst": "12.94", "cgst": "18.00", "sgst": "18.00", "cess": "0"}
+    got = out["gstr2b"]
+    assert got["periods"] == ["2026-10"] and got["missing"] == []
+    assert [(g["key"], g["count"]) for g in got["counted"]] == [("matched", 1), ("no_bill", 1), ("credit", 1)]
+    assert [(g["key"], g["refs"]) for g in got["listed"]] == [
+        ("not_in_2b", [f"NOT-1 ({AWAY})"]), ("not_available", [f"BLK-1 ({AWAY})"])]
+    assert all(g["text"] for g in got["counted"] + got["listed"])
+    assert out["sections"][0]["bills"] == 2  # the bills' own totals are still shown, as the check
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_without_a_2b_the_total_stays_the_bills_total(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "IN-1", date(2026, 10, 3), biz=b)
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["source"] == "bills" and out["gstr2b"] is None and out["total"]["cgst"] == "18.00"
+
+
+def own_note(pg, number, on, *, kind="credit", supplier=AWAY, igst="9.18", biz, rc=False):
+    """A supplier note with no bill in Kartaa (#890), like Amazon's fee credit notes."""
+    seed(pg, "insert into imports.purchase_notes (id, business_id, review_id, kind, supplier_gstin, note_number, note_key,"
+             " fy, note_date, taxable_value, igst, created_by, purpose, reverse_charge) values (:i, :b, null, :k, :g, :n,"
+             " :n, '2026-27', :on, 51, :ig, :u, 'business_use', :rc)", i=uuid.uuid4(), b=biz, k=kind, g=supplier,
+         n=number, on=on, ig=D(igst), u=uuid.uuid4(), rc=rc)
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_a_note_without_a_bill_nets_the_bills_total_like_a_note_on_a_bill(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    bill(pg, "FEE-1", date(2026, 10, 3), supplier=AWAY, igst="22.48", cgst="0", sgst="0", biz=b)
+    own_note(pg, "KA-C-1", date(2026, 10, 9), biz=b)
+    own_note(pg, "KA-C-RC", date(2026, 10, 9), biz=b, rc=True)  # its own reverse-charge tick keeps it out
+    out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert out["source"] == "bills" and out["total"]["igst"] == "13.30"  # 22.48 - 9.18
+    assert [(n["key"], n["refs"]) for n in out["notes"]] == [("credit", [f"KA-C-1 (on {AWAY})"])]
+    assert [(e["key"], e["notes"]) for e in out["excluded"]] == [("reverse_charge", 1)]
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_with_the_2b_uploaded_a_recorded_note_is_not_taken_off_twice(ws):  # noqa: F811
+    pg, b, g3, _, _ = ws
+    g2b(pg, "2026-10", [("FEE-1", AWAY, "invoice", "22.48", "0", True), ("KA-C-1", AWAY, "credit", "9.18", "0", True)],
+        biz=b)
+    before = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    own_note(pg, "KA-C-1", date(2026, 10, 10), biz=b)
+    after = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+    assert before["source"] == after["source"] == "gstr2b"
+    assert before["total"]["igst"] == after["total"]["igst"] == "13.30"  # the 2B's credit note, once

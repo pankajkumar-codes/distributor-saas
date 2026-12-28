@@ -27,7 +27,12 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import text
 
 from app.modules.business.interface import fy_of, hsn_band_missing, hsn_min_digits
-from app.modules.filing.interface import assert_period_open, gstr1_period_month, target_return_instance
+from app.modules.filing.interface import (
+    assert_period_open,
+    gstr1_period_month,
+    instances_between,
+    target_return_instance,
+)
 from app.modules.refdata import first_valid_from, state_codes, value_on
 from platform_common import audit
 from platform_common.auth import debug_env
@@ -215,6 +220,18 @@ def _amazon_notes(reader, included: list[_Row], period: tuple[str, ...]) -> list
         if any(r.values.get("txn_type") == "Refund" for r in included):
             out.append("amazon_b2b_refund_itc")
     return out
+
+
+def _late_invoices(uow: UnitOfWork, docs, today: date) -> int:
+    """How many new invoices are dated in a period whose GSTR-1 (or IFF) is no longer open (#874). Read only: the
+    return each one goes to is decided at confirm by target_return_instance."""
+    key = "filing.uploaded_invoice_locked_treatment"
+    if not docs or not _in_force(uow, key, today) or value_on(uow.tx, key, today) != "roll_forward":
+        return 0
+    closed = [(i.gstin, i.period_start, i.period_end) for i in instances_between(uow.tx, None, date.min, today)
+              if i.form in ("GSTR1", "IFF") and i.status != "open"]
+    return sum(1 for d in docs if d.kind == "invoice"
+               and any(g == d.gstin and s <= d.date <= e for g, s, e in closed))
 
 
 def _treatment_confirmed(uow: UnitOfWork, reader, today: date) -> bool:
@@ -407,6 +424,7 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
             block("rows_conflict_across_runs", sorted(clash.values()))
 
     mapped = _mapped(uow, reader, rows, today) if _treatment_confirmed(uow, reader, today) else None
+    late = 0
     if reader is not None and mapped is None:
         block("treatment_unconfirmed", ca_items=_open_ca_items(uow, reader, today))
     elif mapped is not None:
@@ -420,8 +438,11 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
                          for ln in d.lines)
         if differs:
             block("document_differs_from_confirmed", differs)
+        late = _late_invoices(uow, [d for d in docs if existing.get(_identity(d)) is None], today)
 
     notes: list[Note] = []
+    if late:  # #874: invoices dated in a month whose GSTR-1 is filed roll forward to the open one, with their own dates
+        notes.append(Note("late_invoices", f"{_label(uow, 'late_invoices', today)} Invoices like this: {late}."))
     if period is not None:
         short: list[int] = []
         digits: dict[date, int] = {}
@@ -448,6 +469,9 @@ def check(uow: UnitOfWork, run_id: uuid.UUID, today: date) -> ConfirmCheck:
     if period is not None and reader is not None and getattr(reader, "section", None) == "amazon":
         for code in _amazon_notes(reader, included, period):
             notes.append(Note(code, _label(uow, code, today)))
+    if run.summary.get("other_gstins"):  # #875: rows of the business's other GSTINs were left out of this file
+        listed = ", ".join(f"{g} ({n})" for g, n in run.summary["other_gstins"].items())
+        notes.append(Note("other_gstin_rows", f"{_label(uow, 'other_gstin_rows', today)} {listed}."))
     if _cgst_sgst_paisa(uow, included, today):
         notes.append(Note("cgst_sgst_paisa", _label(uow, "cgst_sgst_paisa", today)))
 
@@ -595,7 +619,7 @@ def _insert_document(uow: UnitOfWork, doc: documents.Doc, run_id: uuid.UUID, tod
                                  value_on(uow.tx, "gstr1.b2cl_threshold", gstr1_period_month(uow.tx, doc.gstin, doc.date)),
                                  original_class)
     inst = target_return_instance(uow.tx, doc.gstin, doc.kind, doc.date, cls, None, taxable_value=doc.taxable,
-                                  today=today)
+                                  today=today, uploaded=True)
     doc_id = uuid7()
     uow.tx.execute(_INSERT_DOC, {
         "id": doc_id, "b": uow.principal.business_id, "gstin": doc.gstin, "kind": doc.kind, "number": doc.number,

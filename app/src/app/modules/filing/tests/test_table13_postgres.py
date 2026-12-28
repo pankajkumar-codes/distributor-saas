@@ -68,10 +68,11 @@ def test_the_rows_come_from_live_documents_only_and_c08_blocks_until_they_are_co
     pg, biz, _, inst_id = seeded(real, "INV-1", "INV-2", "INV-4")
     t = get(pg, biz, inst_id).json()
     assert t["applies"] and t["required"] and not t["confirmed"] and not t["stale"] and t["version"] is None
-    (r,) = t["rows"]
+    r, gap = t["rows"]  # INV-3 is missing, so the series is cut there (#891)
     assert (r["nature"], r["from_no"], r["to_no"], r["total_issued"], r["cancelled"], r["missing"], r["source"]) == (
-        1, "INV-1", "INV-4", 3, 0, 1, "own_live")  # fmt: skip
-    assert r["net_issue"] == 3 and not r["manual"] and not r["needs_ca_check"]  # the practice invoice is nowhere
+        1, "INV-1", "INV-2", 2, 0, 0, "own_live")  # fmt: skip
+    assert (gap["from_no"], gap["to_no"], gap["total_issued"]) == ("INV-4", "INV-4", 1)
+    assert r["net_issue"] + gap["net_issue"] == 3 and not r["manual"] and not r["needs_ca_check"]  # the practice invoice is nowhere
     (f,) = findings(pg, biz, inst_id)
     assert f["level"] == "block" and not f["needs_ca_check"]
     assert put(pg, biz, inst_id, echo(t["rows"])).json()["confirmed"]
