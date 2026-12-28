@@ -14,6 +14,7 @@ const outward = () => ({
   taxable: { taxable_value: "10000.00", igst: "0.00", cgst: "900.00", sgst: "900.00", cess: "0.00" }, taxable_refs: ["a.xlsx row 2", "a.xlsx row 3"],
   inter_state: [{ pos_state_code: "29", unregistered_taxable: "5000.00", unregistered_igst: "900.00", source_refs: ["a.xlsx row 4"] }],
   inter_state_taxable: "5000.00", inter_state_igst: "900.00", zero_rate_rows: 0,
+  nil_exempt: "0", nil_refs: [],
   flags: [{ code: "note_netting", text: "Credit notes are taken off the outward supplies here. Your CA should confirm this." }],
 });
 const sheet = (over: Record<string, unknown> = {}) => ({
@@ -51,6 +52,14 @@ describe("GSTR-3B worksheet", () => {
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/net payable|ready to file/i);
     expect(text).not.toMatch(/\bfiled\b/i);
+  });
+
+  it("shows 0% sales in 3.1(c), apart from the taxable row", async () => {
+    server.reply(WS, sheet({ outward: { ...outward(), nil_exempt: "750.00", nil_refs: ["a.xlsx row 7"], zero_rate_rows: 1 } }));
+    open();
+    const row = (await screen.findByText(/\(c\) Other outward supplies \(nil rated, exempted\)/)).closest("tr") as HTMLElement;
+    expect(within(row).getByText("₹750.00")).toBeInTheDocument();
+    expect(within(row).getByText(/Exempt sales are not built yet/)).toBeInTheDocument();
   });
 
   it("asks for the build, then shows the figures; a blocked build is off and says why", async () => {

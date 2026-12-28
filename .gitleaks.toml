@@ -25,5 +25,7 @@ regexes = [
     # Code, SQL and demo scripts that switch a refdata row on or off (D-135 client view, GSTR-2B), whole line only: the
     # value is :v, 'true' or 'false' and the key a lowercase dotted refdata name, so no secret fits.
     '''^\+?\s*(c\.execute\(text\(")?update refdata\.values set value = (:v|'true'|'false') where key = '[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+'("\),|;)?\s*$''',
+    # The GSTR-2B switch test reading the row in force on its frozen day (#884), whole line only.
+    '''^\+?\s*assert scalar\(pg\.owner, "select value from refdata\.values where key = 'purchases\.gstr2b\.enabled' and valid_from <= :d"\s*$''',
     '''^\+?#   key:   due\.extension\.<form>\.p<yyyy>_<mm>              all states, e\.g\. due\.extension\.gstr3b\.p2026_10\s*$''',
 ]

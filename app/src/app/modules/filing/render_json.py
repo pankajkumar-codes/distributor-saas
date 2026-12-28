@@ -13,7 +13,10 @@ What is NOT verified against the portal, and what the test upload (T1 to T4) is 
   the system flags on notes), with the same flags as B2B. `unverified_tables` names them; the export must carry that to the
   screen and not offer the file as ready to upload while one is present (S4).
 - Table 13 (documents issued) is written from the rows the person confirmed (`table13.py`) in the real file's layout, without `chksum`.
-  Table 14 (tax collected by e-commerce operators) is not written: see `export_model.NOT_IN_FILE`.
+  Table 14 (supplies through e-commerce operators, u/s 52) is written as `supeco.clttx`, in the real file's layout and place
+  (after `b2b`), with the tax of the supplies the GSTR-1 manual asks for (the real file had zeros there) (#860).
+- Table 8 (nil-rated supplies, #860) has no sample either: `nil.inv` with `sply_ty`, `nil_amt`, `expt_amt`, `ngsup_amt` is
+  our recollection of the GSTN names, so it is in `UNVERIFIED` and the screen says so.
 - HSN rows carry no `desc`: we hold no official description text.
 - A monthly return only: `filing_typ` is "M" and a quarterly or IFF file raises `NotRenderable` in the model.
 """
@@ -31,7 +34,7 @@ from .export_model import ExportModel, HsnLine, Invoice, Item, Note
 
 FILING_TYPE = "M"
 PLACEHOLDER_CHKSUM = "0000000000000000000000000000000000000000000000000000000000000000"  # a wrong value, for test T2 only: never written by a real export
-UNVERIFIED = ("b2cl", "cdnr", "cdnur")  # no sample of the tool's own JSON for these tables
+UNVERIFIED = ("b2cl", "cdnr", "cdnur", "nil")  # no sample of the tool's own JSON for these tables
 
 
 class FigureError(ValueError):
@@ -65,6 +68,10 @@ def _document(m: ExportModel, o: Options) -> dict:
             {**_flag(o, "cfs", "N"), "ctin": p.gstin, "inv": [_invoice(i, o, regular=True) for i in p.invoices]}
             for p in m.b2b
         ]
+    if m.eco:
+        doc["supeco"] = {"clttx": [{"etin": e.operator_gstin, "suppval": e.amounts.taxable_value, "igst": e.amounts.igst,
+                                    "cgst": e.amounts.cgst, "sgst": e.amounts.sgst, "cess": e.amounts.cess,
+                                    **_flag(o, "flag", "N")} for e in m.eco]}  # fmt: skip
     if m.b2cl:
         doc["b2cl"] = [{"pos": g.pos, "inv": [_invoice(i, o) for i in g.invoices]} for g in m.b2cl]
     if m.b2cs:
@@ -76,6 +83,9 @@ def _document(m: ExportModel, o: Options) -> dict:
         ]
     if m.cdnur:
         doc["cdnur"] = [_note(n, o, registered=False) for n in m.cdnur]
+    if m.nil:
+        doc["nil"] = {**_flag(o, "flag", "N"), "inv": [{"sply_ty": n.supply_type, "nil_amt": n.nil_rated, "expt_amt": Decimal(),
+                                                       "ngsup_amt": Decimal()} for n in m.nil], **_chk(o)}  # fmt: skip
     if m.hsn_b2b or m.hsn_b2c:
         hsn: dict = {**_flag(o, "flag", "N")}
         if m.hsn_b2b:
