@@ -1388,3 +1388,6 @@ button.side-link { width: 100%; border: 0; background: none; font-family: inheri
 .issue.tips-ask { flex-wrap: wrap; row-gap: 8px; }
 .issue.tips-ask .tx { flex-basis: calc(100% - 36px); }
 .issue.tips-ask .tx + button { margin-left: 36px; }
+
+/* Table 13 series numbers: wide enough to read a 16-character number while typing it (#886); never wider than the cell on a phone. */
+input.t13-no { width: 17ch; max-width: 100%; }
