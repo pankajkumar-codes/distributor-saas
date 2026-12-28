@@ -7,7 +7,10 @@ from sqlalchemy import text
 
 from .conftest import PG_ADMIN_URL, ctx, new_business, scalar, user_id
 from .test_doc_numbers import ROWS, workbook, zipped
-from .test_uploads_postgres import get, run_jobs, shop, upload  # noqa: F401 - the fixture is used by name
+from .test_uploads_postgres import get, run_jobs, upload
+from .test_uploads_postgres import shop as _shop
+
+shop = _shop  # the fixture, used by name
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
