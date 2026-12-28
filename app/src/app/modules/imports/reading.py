@@ -13,7 +13,7 @@ import dataclasses
 import logging
 import uuid
 
-from app.modules.business.interface import business_card
+from app.modules.business.interface import business_card, gstin_pan
 from app.modules.catalog.interface import special_buyer_gstins
 from app.modules.refdata import first_valid_from, state_codes, value_on
 from platform_common.uow import UnitOfWork
@@ -26,6 +26,7 @@ from .pdf.sandbox import read_sandboxed
 from .models import ImportRun, StagedRowStatus
 from .parsing import FileRejected, open_zip, parse, read_table, sheet_names
 from .readers import HOLD_REASONS, Reader, readers_for
+from .readers.base import MIXED_GSTINS
 
 log = logging.getLogger(__name__)
 
@@ -145,24 +146,28 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
         if not file_gstin:
             has_rows = getattr(reader, "has_rows", None)
             if has_rows is not None and not has_rows(table):
-                parsed.append((table, reader))  # a header and no rows: an empty run, nothing to check
+                parsed.append((table, reader, {}))  # a header and no rows: an empty run, nothing to check
                 continue
             raise Refused("gstin_missing")
+        others: dict[str, int] = {}
+        if file_gstin == MIXED_GSTINS and own_gstin is not None and hasattr(reader, "keep_gstin"):
+            table, others = _own_rows_only(reader, table, own_gstin)
+            file_gstin = own_gstin if others else file_gstin
         if own_gstin is None or file_gstin.strip().upper() != own_gstin:
             raise Refused("wrong_gstin")
-        parsed.append((table, reader))
+        parsed.append((table, reader, others))
 
     # Parse every table first, so a sheet with no rows (a month with no cash-back) can take the months of the
     # other sheets of its file when its run is inserted: the app role cannot update a run afterwards.
-    profiles = [_profile(uow, reader, today) for _, reader in parsed]
-    results = [parse(table, profile) for (table, _), profile in zip(parsed, profiles, strict=True)]
+    profiles = [_profile(uow, reader, today) for _, reader, _ in parsed]
+    results = [parse(table, profile) for (table, _, _), profile in zip(parsed, profiles, strict=True)]
     own = [staging.coverage_months(res, getattr(reader, "coverage_field", None))
-           for res, (_, reader) in zip(results, parsed, strict=True)]
+           for res, (_, reader, _) in zip(results, parsed, strict=True)]
     shared = sorted({m for months in own for m in months})
 
     special = special_buyer_gstins(uow.tx)  # #868: SEZ and deemed-export buyers, held whatever the reader says
     runs: list[ImportRun] = []
-    for (table, reader), profile, result, months in zip(parsed, profiles, results, own, strict=True):
+    for (table, reader, others), profile, result, months in zip(parsed, profiles, results, own, strict=True):
         run, created = staging.stage(
             uow.tx,
             business_id=business_id,
@@ -175,10 +180,22 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
             flag_live_overlap=True,
             result=result,
             months=months or shared,
+            other_gstins=others,
         )
         log.info("upload %s staged run %s (created=%s)", upload_id, run.id, created)
         runs.append(run)
     return runs
+
+
+def _own_rows_only(reader, table, own_gstin: str):
+    """#875: a marketplace report lists every GSTIN of the seller's account, so a seller registered in two states gets
+    one file for both. Only when this business's GSTIN is in it and every other GSTIN has this business's PAN (the same
+    business, another state) are this business's rows kept and the others blanked and counted; any other mix is still
+    refused whole as wrong_gstin. Returns the table and the other GSTINs' row counts, or the table unchanged and {}."""
+    _, every = reader.keep_gstin(table, "")  # no GSTIN is "", so this counts the rows of each one
+    if own_gstin not in every or any(gstin_pan(g) != gstin_pan(own_gstin) for g in every):
+        return table, {}
+    return reader.keep_gstin(table, own_gstin)
 
 
 def _same_sheet(a: str | None, b: str | None) -> bool:

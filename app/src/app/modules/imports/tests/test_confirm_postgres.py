@@ -305,3 +305,60 @@ def test_a_document_number_longer_than_the_column_is_refused_cleanly_not_a_500(s
     out = confirm(shop, run_id)
     assert out.status_code in (409, 422), out.text
     assert q(shop[0], "select count(*) from imports.documents")[0][0] == 0
+
+
+# -- #874: a missed invoice dated in a month whose GSTR-1 is filed ----------------------------------------------------
+
+def _on(day):
+    from datetime import datetime
+
+    from app import api as app_api
+    from platform_common.clock import IST, FrozenClock, get_clock
+    app_api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(*day, 12, tzinfo=IST))
+
+
+def _file_october(shop):  # noqa: F811
+    from datetime import date
+    pg, biz, _ = shop
+    monthly(shop)
+    assert confirm(shop, stage(shop, [line("INV-1")])).status_code == 200
+    # The status guard needs the filed event in the same transaction (as filing's own tests do).
+    with pg.owner.execution_options(isolation_level="READ COMMITTED").begin() as c:
+        c.execute(text("select set_config('app.tenant_id', :b, true)"), {"b": str(biz)})
+        inst = c.execute(text("select id from filing.return_instances where form = 'GSTR1'"
+                              " and period_start = '2026-10-01' and status = 'open'")).scalar_one()
+        c.execute(text("insert into filing.instance_events (id, business_id, instance_id, kind, filed_on)"
+                       " values (:i, :b, :n, 'filed', :d)"), {"i": uuid.uuid4(), "b": biz, "n": inst, "d": date(2026, 11, 10)})
+        c.execute(text("update filing.return_instances set status = 'filed_locked', status_changed_at = now()"
+                       " where id = :n"), {"n": inst})
+
+
+def test_from_28_dec_a_missed_uploaded_invoice_goes_into_the_open_gstr1_with_its_own_date(shop):  # noqa: F811
+    pg, biz, _ = shop
+    _on((2026, 12, 28))
+    _file_october(shop)
+    run_id = stage(shop, [line("INV-9")], name="missed.xlsx")
+    notes = get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()["notes"]
+    (late,) = [n for n in notes if n["code"] == "late_invoices"]
+    assert late["label"].startswith("Some invoices in this file are dated in a month whose GSTR-1 is already filed")
+    assert "s.50" in late["label"] and late["label"].endswith("Invoices like this: 1.")
+    assert confirm(shop, run_id).status_code == 200
+    doc = q(pg, "select doc_date, return_period from imports.documents where doc_number = 'INV-9'")[0]
+    assert (str(doc.doc_date), doc.return_period) == ("2026-10-05", "2026-12")
+
+
+def test_before_28_dec_a_missed_invoice_is_still_refused(shop):  # noqa: F811
+    pg, _, _ = shop
+    _on((2026, 12, 27))
+    _file_october(shop)
+    out = confirm(shop, stage(shop, [line("INV-9")], name="missed.xlsx"))
+    assert out.status_code == 409 and out.json()["error"]["code"] == "period_locked"
+
+
+def test_after_the_s37_3_last_date_a_missed_invoice_is_refused(shop):  # noqa: F811
+    pg, _, _ = shop
+    _on((2026, 12, 28))
+    _file_october(shop)
+    _on((2027, 12, 1))  # FY 2026-27's last date is 30 Nov 2027
+    out = confirm(shop, stage(shop, [line("INV-9")], name="missed.xlsx"))
+    assert out.status_code == 409 and out.json()["error"]["code"] == "period_locked"
