@@ -67,7 +67,8 @@ PURCHASE_HEADERS = ("Supplier GSTIN", "Supplier name", "Invoice number", "Date",
                     "Line read from", "Line", "Product or item", "HSN", "Unit", "Quantity", "Taxable value", "Rate %", "IGST",
                     "CGST", "SGST/UTGST", "Cess", "Invoice total", "Section", "Reverse charge",
                     "Goods received on")
-SECTION_NAMES = {"resale": "Goods I'll sell", "business_use": "Setup and business use"}  # D-129
+SECTION_NAMES = {"resale": "Goods I'll sell", "business_use": "Setup and business use",  # D-129
+                 "marketplace_fees": "Marketplace fees"}  # D-226
 PRACTICE_HEADERS = ("Kind", "Number", "Date", "Buyer GSTIN", "Taxable value", "IGST", "CGST", "SGST/UTGST", "Cess", "Total")
 REVIEW_AT = len(PURCHASE_COLUMNS)  # review_id follows the view's own columns in each purchase row
 HEADER_ROW = len("ab")  # a note on row 1, the headers on row 2

@@ -112,6 +112,21 @@ describe("purchase invoices", () => {
     expect(sent).toEqual([{ file_ids: ["f-1", "f-2"], purpose: "resale" }, { file_ids: ["f-1"], purpose: "resale" }]);
   });
 
+  it("suggests moving marketplace fee bills to their own section in one press, and opens that tab (#962)", async () => {
+    const fees = { status: 200, body: { drafts: [draft({ purpose: "business_use", suggested_purpose: "marketplace_fees" }), draft({ id: "d-2", file_id: "f-2", doc_number: "SUP-2", purpose: "business_use" })], has_more: false } };
+    server.reply(`GET ${B}/purchase-files`, noFiles, noFiles, noFiles, noFiles, noFiles, noFiles);
+    server.reply(`GET ${B}/purchase-drafts`, fees, fees, fees, fees, fees, fees);
+    server.reply(`GET ${B}/purchase-invoices`, noInvoices, noInvoices, noInvoices, noInvoices, noInvoices, noInvoices);
+    server.reply(`POST ${B}/purchase-files/move`, { status: 200, body: { files: [], has_more: false } });
+    open("/b/b-1/purchases?section=business_use");
+    expect(await screen.findByText(/1 bill looks like a marketplace's fee invoice/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Move it to Marketplace fees" }));
+    await vi.waitFor(() => expect(server.sent.filter((x) => x.path === `${B}/purchase-files/move`).map((x) => x.body)).toEqual([{ file_ids: ["f-1"], purpose: "marketplace_fees" }]));
+    fireEvent.click(screen.getByRole("tab", { name: /Marketplace fees/ }));
+    expect(await screen.findByLabelText(/Choose a marketplace's fee invoice/)).toBeInTheDocument();
+    expect(query(`${B}/purchase-invoices`)).toContain("marketplace_fees");
+  });
+
   it("offers no ticking to a member who can't upload (#954)", async () => {
     resetSessionForTests();
     server = fakeApi();

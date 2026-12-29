@@ -11,9 +11,16 @@ export type PurchaseFile = components["schemas"]["PurchaseFileOut"];
 export type Draft = components["schemas"]["PurchaseDraftOut"];
 export type ConfirmIn = components["schemas"]["PurchaseConfirmIn"];
 export type Confirmed = components["schemas"]["PurchaseConfirmedOut"];
-/** D-129: the two sections of Purchase invoices. */
-export type Purpose = "resale" | "business_use";
-export const PURPOSE_NAME: Record<Purpose, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
+/** D-129, D-226: the three sections of Purchase invoices. */
+export type Purpose = "resale" | "business_use" | "marketplace_fees";
+export const PURPOSES: Purpose[] = ["resale", "business_use", "marketplace_fees"];
+export const PURPOSE_NAME: Record<Purpose, string> = {
+  resale: "Goods I'll sell",
+  business_use: "Setup and business use",
+  marketplace_fees: "Marketplace fees",
+};
+/** The Purchase invoices page opened at a section (the first one needs no `?section=`). */
+export const sectionPath = (businessId: string, p: Purpose) => `/b/${businessId}/purchases${p === "resale" ? "" : `?section=${p}`}`;
 
 export const purchasesKey = (businessId: string) => ["b", businessId, "purchases"];
 const POLL_GIVE_UP_MS = 10 * 60 * 1000;

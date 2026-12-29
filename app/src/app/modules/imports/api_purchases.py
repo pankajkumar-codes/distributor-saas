@@ -33,7 +33,8 @@ router = APIRouter(tags=["purchases"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
 VIEW = [Depends(require(Permission.UPLOADS_VIEW))]
 Amount = Annotated[str, Field(max_length=24)]  # a decimal string, parsed and checked by purchases.to_decimal
-Purpose = Literal["resale", "business_use"]  # D-129: goods the business will sell, or setup and business use
+# D-129: goods the business will sell, or setup and business use; D-226: a marketplace's own fee invoices
+Purpose = Literal["resale", "business_use", "marketplace_fees"]
 
 
 class PurchaseFileStartIn(BaseModel):
@@ -209,6 +210,9 @@ class PurchaseDraftOut(BaseModel):
     # or a "pdf_paid_reader_*" code (denied, model_refused, throttled, unavailable, reply_unusable, failed). None when
     # the AI read it or was not needed.
     ai_outcome: str | None = None
+    # D-226: in the list only: "marketplace_fees" when the supplier is a marketplace on the fee list and the file is in
+    # another section, so the page can suggest moving it. Never set for a decided bill. A suggestion only.
+    suggested_purpose: Literal["marketplace_fees"] | None = None
 
 
 class PurchaseDraftsOut(BaseModel):
@@ -216,8 +220,9 @@ class PurchaseDraftsOut(BaseModel):
     has_more: bool
 
 
-def _draft_out(d: purchases.Draft, already_confirmed: bool = False) -> PurchaseDraftOut:
+def _draft_out(d: purchases.Draft, already_confirmed: bool = False, fee: bool = False) -> PurchaseDraftOut:
     return PurchaseDraftOut(
+        suggested_purpose="marketplace_fees" if fee and d.decision is None and d.purpose != "marketplace_fees" else None,
         id=str(d.id), file_id=str(d.file_id), file_name=d.file_name, ordinal=d.ordinal, reader=d.reader_id,
         pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, supplier_name=d.supplier_name,
         doc_number=d.doc_number,
@@ -229,12 +234,15 @@ def _draft_out(d: purchases.Draft, already_confirmed: bool = False) -> PurchaseD
 
 
 @router.get("/b/{business_id}/purchase-drafts", response_model=PurchaseDraftsOut, dependencies=VIEW)
-def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], file_id: Annotated[str | None, Query(max_length=64)] = None,
+def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)],
+                clock: Annotated[Clock, Depends(get_clock)], file_id: Annotated[str | None, Query(max_length=64)] = None,
                 open_only: bool = False, purpose: Purpose | None = None):
     found, more = purchases.list_drafts(uow, file_id=None if file_id is None else parse_id(file_id),
                                         open_only=open_only, limit=page.limit, offset=page.offset, purpose=purpose)
     again = purchases.duplicates(uow, found)
-    return PurchaseDraftsOut(drafts=[_draft_out(d, d.id in again) for d in found], has_more=more)
+    pans = purchases.fee_pans(uow.tx, clock.today())
+    return PurchaseDraftsOut(drafts=[_draft_out(d, d.id in again, purchases.is_marketplace_fee(d.supplier_gstin, pans))
+                                     for d in found], has_more=more)
 
 
 @router.get("/b/{business_id}/purchase-drafts/{draft_id}", response_model=PurchaseDraftOut, dependencies=VIEW)

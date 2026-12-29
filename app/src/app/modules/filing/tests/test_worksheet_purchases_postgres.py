@@ -84,6 +84,40 @@ def test_the_periods_bills_are_totalled_for_4a5_with_the_kept_out_ones_named(ws)
 
 
 @pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+def test_marketplace_fee_bills_count_for_4a5_exactly_as_business_use_bills_do(ws):  # noqa: F811
+    """D-226: the same bills under Marketplace fees give the same 4(A)(5) figures, kept-out lists and note totals as under
+    Setup and business use; only the section row they are listed in differs."""
+    pg, b, g3, _, _ = ws
+
+    def figures():
+        out = pg.client.get(route(b, g3), headers=as_user("alice")).json()
+        return out, (out["total"], out["excluded"], out["notes"])
+
+    bill(pg, "G-1", date(2026, 10, 3), biz=b)  # 18 + 18, goods
+    empty, _ = figures()
+    assert [s["key"] for s in empty["sections"]] == ["resale", "business_use"]  # no fee bills: no fee row
+    ids = []
+    for purpose in ("business_use", "marketplace_fees"):
+        bill(pg, f"FEE-{purpose}", date(2026, 10, 9), purpose=purpose, supplier=AWAY, igst="9.18", cgst="0", sgst="0",
+             biz=b)
+        ids.append(pg.last_review)
+        bill(pg, f"RC-{purpose}", date(2026, 10, 10), purpose=purpose, rc=True, biz=b)
+        supplier_note(pg, ids[-1], f"CN-{purpose}", date(2026, 10, 12), supplier=AWAY, igst="1.00", cgst="0", sgst="0",
+                      biz=b)
+        if purpose == "business_use":
+            _, as_setup = figures()
+            seed(pg, "update imports.purchase_reviews set purpose = 'marketplace_fees' where id = :r", r=ids[0])
+            seed(pg, "update imports.purchase_review_lines set purpose = 'marketplace_fees' where review_id = :r", r=ids[0])
+            out, as_fees = figures()
+            assert as_fees == as_setup  # the very same bills, read under the other section: not a paisa changes
+            assert [(s["key"], s["bills"], s["taxes"]["igst"]) for s in out["sections"]] == [
+                ("resale", 1, "0"), ("business_use", 0, "0"), ("marketplace_fees", 1, "9.18")]
+    out, _ = figures()
+    assert out["total"] == {"igst": "16.36", "cgst": "18.00", "sgst": "18.00", "cess": "0"}  # 9.18 x 2 - 1 x 2
+    assert [(e["key"], e["bills"]) for e in out["excluded"]] == [("reverse_charge", 2)]
+
+
+@pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 def test_a_bill_counts_in_the_month_its_goods_arrived(ws):  # noqa: F811
     pg, b, g3, _, _ = ws
     bill(pg, "LATE-1", date(2026, 9, 28), received=date(2026, 10, 5), biz=b)  # billed last period, arrived in this one

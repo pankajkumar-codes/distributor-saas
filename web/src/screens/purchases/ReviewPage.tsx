@@ -13,7 +13,7 @@ import { NotFound } from "../../kit/NotFound";
 import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
-import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PURPOSES, PURPOSE_NAME, sectionPath, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
 import { PreviewButton } from "../preview/PreviewButton";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../../kit/Dialog";
@@ -183,7 +183,7 @@ export function ReviewPage() {
           crumbs={[
             { label: "Sell" },
             { label: "Purchase invoices", to: `/b/${businessId}/purchases` },
-            { label: PURPOSE_NAME[shown], to: `/b/${businessId}/purchases${shown === "business_use" ? "?section=business_use" : ""}` },
+            { label: PURPOSE_NAME[shown], to: sectionPath(businessId, shown) },
             { label: "Check" },
           ]}
           title="Check this invoice"
@@ -195,7 +195,8 @@ export function ReviewPage() {
               : draft.data && anyUnclear(draft.data)
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
-          }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
+          }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}${
+            shown === "marketplace_fees" ? " A marketplace fee bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
           {draft.data && <>{" "}<PreviewButton businessId={businessId} source={{ of: "purchase-file", id: draft.data.file_id }} name={draft.data.file_name} inRow />{mayNote && !asNote && " ·"}</>}
           {/* In the line under the title, not the save bar, so the check screen still fits one laptop screen. */}
           {mayNote && !asNote && (
@@ -390,7 +391,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
     }
   };
 
-  if (done && done.purpose === "business_use") {
+  if (done && (done.purpose === "business_use" || done.purpose === "marketplace_fees")) {
     return (
       <>
         <Banner>
@@ -404,7 +405,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           </Banner>
         )}
         <p>
-          <Link to={`/b/${businessId}/purchases?section=business_use`}>More setup and business-use bills</Link>
+          <Link to={sectionPath(businessId, done.purpose)}>More {done.purpose === "marketplace_fees" ? "marketplace fee bills" : "setup and business-use bills"}</Link>
         </p>
       </>
     );
@@ -581,7 +582,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           <fieldset className="seg2-field">
             <legend className="visually-hidden">This bill is for</legend>
             <div className="seg2">
-              {(["resale", "business_use"] as const).map((p) => (
+              {PURPOSES.map((p) => (
                 <label key={p}>
                   <input type="radio" name="purpose" value={p} checked={purpose === p} onChange={() => onPurpose(p)} />
                   <span>{PURPOSE_NAME[p]}</span>

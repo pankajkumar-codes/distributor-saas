@@ -7570,7 +7570,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /**
              * State
              * @enum {string}
@@ -9531,7 +9531,7 @@ export interface components {
              * @default resale
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /** Received On */
             received_on?: string | null;
             /**
@@ -9576,7 +9576,7 @@ export interface components {
              * @default resale
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /**
              * Received
              * @default []
@@ -9673,9 +9673,11 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /** Reader */
             reader: string;
+            /** Suggested Purpose */
+            suggested_purpose?: "marketplace_fees" | null;
             /** Supplier Gstin */
             supplier_gstin: string | null;
             /** Supplier Name */
@@ -9722,7 +9724,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /** Reject Message */
             reject_message: string | null;
             /** Reject Reason */
@@ -9744,7 +9746,7 @@ export interface components {
              * @default resale
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /** Size Bytes */
             size_bytes: number;
         };
@@ -9762,7 +9764,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
         };
         /** PurchaseFilesOut */
         PurchaseFilesOut: {
@@ -9778,7 +9780,7 @@ export interface components {
              * @default business_use
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
         };
         /** PurchaseGroupOut */
         PurchaseGroupOut: {
@@ -9999,7 +10001,7 @@ export interface components {
             /** Note Number */
             note_number: string;
             /** Purpose */
-            purpose: ("resale" | "business_use") | null;
+            purpose: ("resale" | "business_use" | "marketplace_fees") | null;
             /** Reverse Charge */
             reverse_charge: boolean | null;
             /** Review Id */
@@ -10056,7 +10058,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "resale" | "business_use";
+            purpose: "resale" | "business_use" | "marketplace_fees";
             /**
              * Reverse Charge
              * @default false
@@ -16416,7 +16418,7 @@ export interface operations {
             query?: {
                 file_id?: string | null;
                 open_only?: boolean;
-                purpose?: ("resale" | "business_use") | null;
+                purpose?: ("resale" | "business_use" | "marketplace_fees") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -16628,7 +16630,7 @@ export interface operations {
     list_files_api_v1_b__business_id__purchase_files_get: {
         parameters: {
             query?: {
-                purpose?: ("resale" | "business_use") | null;
+                purpose?: ("resale" | "business_use" | "marketplace_fees") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -16831,7 +16833,7 @@ export interface operations {
     list_purchase_invoices_api_v1_b__business_id__purchase_invoices_get: {
         parameters: {
             query?: {
-                purpose?: ("resale" | "business_use") | null;
+                purpose?: ("resale" | "business_use" | "marketplace_fees") | null;
                 sort?: ("number" | "-number" | "date" | "-date" | "tax" | "-tax") | null;
                 limit?: number;
                 offset?: number;

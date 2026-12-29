@@ -15,7 +15,7 @@ import { PageHead } from "../../kit/PageHead";
 import { TopBar } from "../../kit/TopBar";
 import { formatDate } from "../../format/dates";
 import { formatRupees } from "../../format/money";
-import { PURPOSE_NAME, useAddPurchaseNote, usePurchaseInvoice, usePurchaseNotes, type Purpose, type PurchaseNoteIn } from "./usePurchases";
+import { PURPOSE_NAME, sectionPath, useAddPurchaseNote, usePurchaseInvoice, usePurchaseNotes, type Purpose, type PurchaseNoteIn } from "./usePurchases";
 import { TEXT_MAX } from "../../kit/limits";
 
 type Kind = PurchaseNoteIn["kind"];
@@ -89,7 +89,7 @@ export function PurchaseInvoicePage() {
       <TopBar title={business.display_name} gstin={business.gstin} />
       <main className="page page-wide">
         <PageHead
-          crumbs={[{ label: "Sell" }, { label: "Purchase invoices", to: `/b/${businessId}/purchases${purpose === "business_use" ? "?section=business_use" : ""}` }, { label: PURPOSE_NAME[purpose] }, { label: b ? b.doc_number : "Invoice" }]}
+          crumbs={[{ label: "Sell" }, { label: "Purchase invoices", to: sectionPath(businessId, purpose) }, { label: PURPOSE_NAME[purpose] }, { label: b ? b.doc_number : "Invoice" }]}
           title={b ? `Invoice ${b.doc_number}` : "Purchase invoice"}
           sub="Add a credit or debit note your supplier sent against this bill. It changes the input tax on your GSTR-3B worksheet in the month of the note. It never changes your stock: goods you sent back are adjusted on the Stock page."
         >
