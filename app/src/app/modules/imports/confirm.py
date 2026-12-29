@@ -319,11 +319,17 @@ def _open_ca_items(uow: UnitOfWork, reader, today: date) -> tuple[str, ...]:
     return tuple(i.strip() for i in str(value_on(uow.tx, key, today)).split(",") if i.strip() and i.strip() != "none")
 
 
+def _with_quantity(r: _Row) -> dict:
+    """The row's values, with the quantity the seller typed for a line whose file prints none (#955)."""
+    fixed = r.resolution == "fixed" and r.fix_field == "quantity"
+    return {**r.values, "quantity": r.fix_value} if fixed else r.values
+
+
 def _mapped(uow: UnitOfWork, reader, rows: list[_Row], today: date):
     """(documents, problems) from the included rows, or None where the report's treatment is not confirmed."""
     if reader is None or not getattr(reader, "maps_documents", False):
         return None
-    items = [(r.number, r.id, r.values, r.dedup_key or "",
+    items = [(r.number, r.id, _with_quantity(r), r.dedup_key or "",
               r.fix_value if r.resolution == "fixed" and r.fix_field == "hsn" else None,
               r.fix_value if r.resolution == "fixed" and r.fix_field == "state" else None)
              for r in rows if _included(r)]

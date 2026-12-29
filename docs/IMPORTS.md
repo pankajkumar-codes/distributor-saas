@@ -165,7 +165,10 @@ invoices). `UploadOut.from_zip` names the zip and `GET /upload-bundles` lists th
 `GET .../preview` on an upload, a purchase file, a confirmed purchase invoice or an own-invoice AI file answers `kind`
 (`pdf`, `image`, `rows`, `other`, `gone`), the name, and a link to the stored file that works for 60 seconds. The file is
 looked up by the caller's business, so another business gets 404; the support view has none of the four routes. `gone`
-means the content was deleted. `rows` (a sheet or a zip) has no link: the screen shows the rows Kartaa read.
+means the content was deleted. `rows` (a sheet or a zip) has no link: the screen shows the rows Kartaa read. A zip holding one
+purchase bill answers with that bill (D-225, #956): reading the zip stores the bill as a file of its own and keeps its key,
+name and checksum on the upload (`inner_key`, `inner_name`, `inner_sha256`); `UploadOut.inside` is its name. A zip read before
+D-225 gets this when it is read again after the update.
 
 The browser fetches the file from the link and pdf.js draws its pages on a canvas (`web/src/screens/preview/`). Nothing in
 the PDF runs: no script sandbox, form or link layer is loaded. The site's security policy has no WebAssembly, so the
@@ -175,7 +178,8 @@ site (`pdfFiles` in `web/vite.config.ts`).
 A bill found among the uploads goes to Purchase invoices with `POST /uploads/{id}/to-purchases`, one by one or several at
 once. `UploadOut.can_add_to_purchases` is true for a recognised bill, and for one of the seller's own photos or scans, which
 the seller may say is a bill (reason `bill_by_seller`, audited, not read again). `UploadOut.purchase` says how the bill
-stands there; the very same file already in Purchase invoices is found by its checksum and never added again. A read bill
+stands there; the very same file already in Purchase invoices is found by its checksum
+(for a zip, the checksum of the bill inside) and never added again. A read bill
 whose supplier, number and year are already confirmed has `already_confirmed` in the list. A bill counts only once
 confirmed.
 
@@ -338,6 +342,10 @@ blank (`FieldSpec.blank_tokens`, applied to the mapped fields of this profile). 
   decision per row, the same fix twice is one decision, a different value or another action is refused. **The row as the
   file said it is never changed**; the build (R1-M7) reads the decision to use the value. Runs count them as `counts.fixed`.
   The audit event `imports.row_fixed` names the field, never the value.
+- **`enter_quantity`** (D-225, #955, migration `202612292020`) is offered on the seller's own invoices only, on a `blank_qty` or
+  `pdf_unclear` row whose one unclear field is the quantity, and only when the reader's other hold rules pass with a quantity
+  there (`runs.quantity_missing`). Such a row is labelled "Quantity missing". It takes a number above zero with up to 9 digits
+  and 3 decimals, kept in `row_resolutions` like the other fixes, and `confirm` uses it for the document line.
 - **`scripts/check_reader.py <file>`** (local only): prints which reader claims each file or sheet, which headers were found
   or missing, and row counts (new, held by reason, skipped, invalid by code). Never a cell value, GSTIN, order number, path or
   a sheet name a reader does not name. Writes nothing and uses no database or network. The reader `verified` flags stay false

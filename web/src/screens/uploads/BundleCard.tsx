@@ -10,6 +10,7 @@ import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseF
 import { PreviewButton } from "../preview/PreviewButton";
 import { ToPurchases } from "./ToPurchases";
 import { uploadsPath } from "./sections";
+import { useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { Loading } from "../../kit/Loading";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
@@ -322,13 +323,21 @@ function FileList({
                 </>
               )}
               {locked && f.upload_id && <PreviewButton businessId={businessId} source={{ of: "upload", id: f.upload_id }} name={f.file_name} />}
-              {isBill(f) && f.upload_id && <ToPurchases businessId={businessId} upload={{ id: f.upload_id, file_name: shownName(f.file_name), reject_reason: "bill_to_you", can_add_to_purchases: true }} canUpload />}
+              {isBill(f) && f.upload_id && <BillOf businessId={businessId} uploadId={f.upload_id} file={f} />}
             </td>
           </tr>
         ))}
       </tbody>
     </table>
   );
+}
+
+/** A bill's own line in the uploads says whether it is in Purchase invoices already (#956), so it is never offered twice. */
+function BillOf({ businessId, uploadId, file }: { businessId: string; uploadId: string; file: BundleFile }) {
+  const list = useUploads(businessId, file.listed_in ?? null, Boolean(file.listed_in));
+  if (file.listed_in && list.isPending) return null;
+  const mine = list.data?.find((u) => u.id === uploadId);
+  return <ToPurchases businessId={businessId} upload={mine ?? { id: uploadId, file_name: file.file_name, reject_reason: "bill_to_you", can_add_to_purchases: true }} canUpload />;
 }
 
 function FileOutcome({ file }: { file: BundleFile }) {

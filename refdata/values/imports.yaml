@@ -664,6 +664,26 @@
   last_checked: 2026-11-13
   status: provisional
 
+- key: imports.action.enter_quantity.label
+  value: "Enter the quantity"
+  type: text
+  kind: product
+  valid_from: 2026-12-30
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/955
+  source_title: "#955: a held line of the seller's own invoice whose only gap is the quantity"
+  last_checked: 2026-12-29
+  status: provisional
+
+- key: imports.action.enter_quantity.effect_note
+  value: "The quantity you type is used for this line, and everything else stays as the invoice shows it. Your note is kept."
+  type: text
+  kind: product
+  valid_from: 2026-12-30
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/955
+  source_title: "#955: a held line of the seller's own invoice whose only gap is the quantity"
+  last_checked: 2026-12-29
+  status: provisional
+
 - key: imports.held.missing_original.label
   value: "Original invoice number missing"
   type: text

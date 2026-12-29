@@ -43,6 +43,8 @@ export const TEXT_MAX = {
   /** A GSTIN the server cleans itself (spaces, lower case) before checking it. */
   gstinTyped: 40,
   hsn: 8,
+  /** The quantity of a held invoice line: 9 digits, a point and 3 more (#955). */
+  quantity: 13,
   /** A unit code (UQC) typed for a new product. */
   uqc: 8,
   /** A purchase line or bill unit as printed. */

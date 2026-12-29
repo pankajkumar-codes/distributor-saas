@@ -303,10 +303,19 @@ describe("upload card status chip", () => {
   });
 
   it("offers a fee invoice uploaded with the sales reports to Purchases in one press (#905)", async () => {
-    openWith([upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business.", can_add_to_purchases: true })], "/meesho");
+    openWith([upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", inside: "fee_Nov.pdf", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business.", can_add_to_purchases: true })], "/meesho");
     server.reply("/api/v1/b/b-1/uploads/u-9/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
     const meesho = within(await file());
     expect(await meesho.findByText("A purchase bill")).toBeInTheDocument();
+    expect(meesho.getByText(/holds fee_Nov\.pdf/)).toBeInTheDocument(); // #956: the bill in the zip, and its own preview
+    expect(meesho.getByRole("button", { name: "Preview invoice: fee_Nov.pdf" })).toBeInTheDocument();
+    const section = meesho.getByLabelText("What fee.zip was bought for");
+    expect(section).toHaveValue(""); // nothing is chosen for the seller
+    fireEvent.click(meesho.getByRole("button", { name: "Add to Purchases" }));
+    expect(meesho.getByRole("alert")).toHaveTextContent("Choose what it is for first.");
+    expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(0);
+    fireEvent.change(section, { target: { value: "business_use" } });
+    expect(meesho.queryByRole("alert")).toBeNull();
     fireEvent.click(meesho.getByRole("button", { name: "Add to Purchases" }));
     expect(await meesho.findByRole("link", { name: "Check it in Setup and business use" })).toHaveAttribute("href", "/b/b-1/purchases?section=business_use");
     expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(1);
@@ -355,6 +364,9 @@ describe("upload card status chip", () => {
     server.reply("/api/v1/b/b-1/uploads/u-3/to-purchases", { status: 202, body: { file_id: "f-3", job_id: "j-3" } });
     expect(screen.getByRole("button", { name: "Add 2 to Purchases" })).toBeInTheDocument();
     fireEvent.click(found.getByLabelText("photo.jpg"));
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 to Purchases" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose what it is for first.");
+    expect(sent("/api/v1/b/b-1/uploads/u-1/to-purchases")).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("What these bills were for"), { target: { value: "resale" } });
     fireEvent.click(screen.getByRole("button", { name: "Add 3 to Purchases" }));
     expect(await screen.findByText(/2 bills added to Purchase invoices/)).toBeInTheDocument();

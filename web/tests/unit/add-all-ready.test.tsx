@@ -92,9 +92,9 @@ describe("Upload your reports: what to do next", () => {
 
   it("offers no adding to a role that cannot upload", async () => {
     open([file("a")], {}, "ca", "/b/b-1/uploads/amazon");
-    await next();
     await screen.findAllByText("a.csv");
     expect(screen.queryByRole("button", { name: /my returns$/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "What to do next" })).toBeNull(); // nothing to say, so no empty panel
     expect(server.paths().some((p) => p.endsWith("/confirm-check"))).toBe(false);
   });
 });
@@ -108,8 +108,8 @@ describe("files an earlier version read (#935)", () => {
   });
 
   it("are not asked for by a role that cannot upload", async () => {
-    open([file("a", { read_again: true })], {}, "ca");
-    await next();
+    open([file("a", { read_again: true })], {}, "ca", "/b/b-1/uploads/amazon");
+    await screen.findAllByText("a.csv");
     expect(posts(`${B}/uploads/read-again`)).toHaveLength(0);
   });
 });

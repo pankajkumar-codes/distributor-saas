@@ -4582,7 +4582,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "set_aside" | "accept" | "enter_hsn" | "pick_state";
+            action: "set_aside" | "accept" | "enter_hsn" | "pick_state" | "enter_quantity";
             /** Effect Note */
             effect_note: string;
             /** Label */
@@ -10310,7 +10310,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "set_aside" | "accept" | "enter_hsn" | "pick_state";
+            action: "set_aside" | "accept" | "enter_hsn" | "pick_state" | "enter_quantity";
             /**
              * At
              * Format: date-time
@@ -10327,7 +10327,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "set_aside" | "accept" | "enter_hsn" | "pick_state";
+            action: "set_aside" | "accept" | "enter_hsn" | "pick_state" | "enter_quantity";
             /** Note */
             note: string;
             /** Value */
@@ -11583,6 +11583,8 @@ export interface components {
             from_zip?: components["schemas"]["FromZipOut"] | null;
             /** Id */
             id: string;
+            /** Inside */
+            inside?: string | null;
             /** Note */
             note?: string | null;
             purchase?: components["schemas"]["InPurchasesOut"] | null;

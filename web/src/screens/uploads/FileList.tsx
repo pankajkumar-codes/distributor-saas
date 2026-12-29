@@ -149,10 +149,10 @@ function LineWhy({ businessId, upload: u }: { businessId: string; upload: Upload
   return leftOut(u) || !(u.status === "parsed") || u.note ? statusText(u) : null;
 }
 
-/** Opens the file itself: the invoice, or the rows read from a sheet (#950). */
+/** Opens the file itself: the invoice (for a zip holding one bill, that bill, #956), or the rows read from a sheet (#950). */
 function Look({ businessId, upload: u, className }: { businessId: string; upload: Upload; className?: string }) {
   if (u.status === "pending") return null;
-  return <PreviewButton businessId={businessId} source={{ of: "upload", id: u.id }} name={u.file_name} runIds={u.run_ids} className={className} />;
+  return <PreviewButton businessId={businessId} source={{ of: "upload", id: u.id }} name={u.inside ?? u.file_name} runIds={u.run_ids} className={className} />;
 }
 
 function Added({ upload: u }: { upload: Upload }) {
@@ -160,6 +160,7 @@ function Added({ upload: u }: { upload: Upload }) {
     <span className="sub2">
       {formatDateTimeIst(u.created_at)}
       {u.from_zip && <> · from {shownName(u.from_zip.file_name)}</>}
+      {u.inside && <> · holds {shownName(u.inside)}</>}
     </span>
   );
 }
