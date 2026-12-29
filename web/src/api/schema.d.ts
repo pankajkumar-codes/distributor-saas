@@ -9667,6 +9667,8 @@ export interface components {
             lines: components["schemas"]["PurchaseDraftLineOut"][];
             /** Ordinal */
             ordinal: number;
+            /** Original Number */
+            original_number?: string | null;
             /** Pages */
             pages: number[];
             /**

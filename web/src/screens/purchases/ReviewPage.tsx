@@ -277,7 +277,7 @@ function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId
         </p>
       )}
       <NoteForm
-        initial={blankNote({ kind, gstin: head.gstin, name: head.supplierName, number: head.number, date: head.date, purpose, amounts: draftTotals(draft) })}
+        initial={blankNote({ kind, gstin: head.gstin, name: head.supplierName, number: head.number, date: head.date, original: draft.original_number ?? "", purpose, amounts: draftTotals(draft) })}
         pending={record.isPending}
         error={record.error}
         disabled={decided || !mayEdit}

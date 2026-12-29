@@ -70,17 +70,18 @@ describe("supplier notes without a bill in Kartaa (#890)", () => {
   });
 
   it("opens an uploaded credit note as a note, filled in from what was read, and records it", async () => {
-    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft() });
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ original_number: "XX-R-7" }) });
     server.reply(`${B}/purchase-drafts/d-1/note`, { status: 201, body: note({ draft_id: "d-1" }) });
     open("/b/b-1/purchases/d-1");
     expect(await screen.findByLabelText("Note number")).toHaveValue("XX-C-1");
     expect(screen.getByLabelText("Note date")).toHaveValue("2026-10-31");
     expect(screen.getByLabelText("Taxable value")).toHaveValue("51.00");
     expect(screen.getByLabelText("IGST")).toHaveValue("9.18");
+    expect(screen.getByLabelText("Original invoice number (optional)")).toHaveValue("XX-R-7"); // #965: as the note prints it
     fireEvent.click(screen.getByRole("button", { name: "Record this credit note" }));
     expect(await screen.findByText(/Credit note XX-C-1 recorded\./)).toBeInTheDocument();
     const posted = server.sent.find((s) => s.path === `${B}/purchase-drafts/d-1/note`);
-    expect(posted?.body).toMatchObject({ kind: "credit", supplier_gstin: AMAZON, note_number: "XX-C-1", purpose: "business_use", taxable_value: "51.00", igst: "9.18" });
+    expect(posted?.body).toMatchObject({ kind: "credit", supplier_gstin: AMAZON, note_number: "XX-C-1", original_number: "XX-R-7", purpose: "business_use", taxable_value: "51.00", igst: "9.18" });
     expect(screen.getByRole("button", { name: "Record this credit note" })).toBeDisabled();
   });
 
