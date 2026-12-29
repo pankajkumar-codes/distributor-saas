@@ -254,6 +254,42 @@ def may_move(up: uploads.Upload) -> bool:
                  or up.reject_reason in SELLER_MAY_SAY and up.section.startswith("own_invoices")))
 
 
+def move(uow: UnitOfWork, file_ids: list[uuid.UUID], purpose: str) -> list[PurchaseFile]:
+    """Moves bills that are not confirmed yet to the other section (#954, D-224): goods the business will sell, or setup
+    and business use. All or none: if one of them is already confirmed or recorded as a supplier note, nothing moves
+    and the refusal names it, since its products, stock and GSTR-2B record were made under its section. A file already
+    in that section is left as it is. Each file row is locked, in id order, so a confirm of the same bill (which locks
+    it too) happens wholly before or after the move. Only the file's section changes; its drafts are read again under
+    the new section when opened."""
+    purpose = _purpose(purpose)
+    ids = sorted(set(file_ids))
+    rows = uow.tx.execute(
+        text(f"select {_FILE_COLUMNS} from imports.purchase_files where business_id = :b and id = any(:ids)"
+             " order by id for update"), {"b": _business(uow), "ids": ids}).all()
+    if len(rows) != len(ids):
+        raise Deny("not_found")  # unknown, or another business's file
+    files = [PurchaseFile(*r) for r in rows]
+    decided = uow.tx.execute(
+        text("select distinct f.file_name from imports.purchase_files f join imports.purchase_drafts d"
+             " on d.file_id = f.id and d.business_id = f.business_id"
+             " where f.business_id = :b and f.id = any(:ids) and (exists (select 1 from imports.purchase_reviews r"
+             "   where r.draft_id = d.id and r.business_id = d.business_id and r.decision = 'confirmed')"
+             " or exists (select 1 from imports.purchase_notes n where n.draft_id = d.id and n.business_id = d.business_id))"
+             " order by f.file_name"), {"b": _business(uow), "ids": ids}).scalars().all()
+    if decided:
+        why = (f"Nothing was moved: already confirmed, so it stays in its section: {', '.join(decided)}."
+               " Its products, stock and GSTR-2B check were made under that section.")
+        raise Conflict("purchase_file_confirmed", why, fix=why)
+    moved = []
+    for f in files:
+        if f.purpose != purpose:
+            _set(uow, f.id, purpose=purpose)
+            audit.record(uow, "imports.purchase_file_moved", "purchase_file", f.id,
+                         data={"file_id": str(f.id), "purpose": purpose})
+        moved.append(replace(f, purpose=purpose))
+    return moved
+
+
 def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str = "business_use") -> PurchaseFile:
     """A bill uploaded on the sales screen (#905), added to Purchases under the section the seller says (#946; Setup and
     business use unless told): the stored file is copied into a new purchase file, received and ready to read. Pressing it
