@@ -63,11 +63,9 @@ const CHECKS: Record<string, string> = {
   "A-03": "CGST and SGST are not equal",
   "A-04": "Invoice number also used in another financial year",
 };
-/** The same check when it found only rounding: nothing is wrong, so it must not read as an error (#944). */
-const ROUNDING: Record<string, string> = {
-  "A-01": "Tax rounded to the paisa on a line",
-  "C-17": "Tax rounded to the paisa, added up",
-};
+/** Checks that only found rounding when they are for information: all of them are one line on the page (#944, #958). */
+const ROUNDING = ["A-01", "C-17"];
+const isRounding = (x: { code: string; level: string }) => x.level === "info" && ROUNDING.includes(x.code);
 /** Reasons to pick instead of typing. Nothing is chosen for the seller. */
 const READY_REASON: Record<string, string> = {
   "A-01": "This is the tax printed on the invoice.",
@@ -194,7 +192,7 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept, canF
         </span>
         <span className="tx">
           <b>
-            {(group.level === "info" && ROUNDING[group.code]) || (CHECKS[group.code] ?? "Check")} <Code>{group.code}</Code>
+            {CHECKS[group.code] ?? "Check"} <Code>{group.code}</Code>
           </b>
           <span className="chips">
             <span className={done ? "chip chip-ok" : level.chip}>{done ? "Accepted" : level.label}</span> <span className="sub2">{group.count === 1 ? "1 item" : `${group.count} items`}</span>
@@ -251,13 +249,34 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept, canF
   );
 }
 
+/** Tax rounded to the paisa: nothing is wrong and nothing is asked, so it is one closed line, not a check to go through. */
+function RoundingNote({ findings }: { findings: Finding[] }) {
+  if (findings.length === 0) return null;
+  return (
+    <details className="earlier rest rounding">
+      <summary>
+        <span className="tick" aria-hidden="true">
+          ✓
+        </span>{" "}
+        {findings.length === 1 ? "1 tax amount is" : `${findings.length} tax amounts are`} rounded to the paisa. Nothing to do.
+      </summary>
+      <p>Tax is charged in whole paise, so it can be a tiny bit more or less than the exact percentage. Your return has the tax shown on your invoices and reports.</p>
+      <ul tabIndex={0} aria-label="Tax amounts rounded to the paisa">
+        {findings.map((f) => (
+          <li key={f.subject_fp}>{f.message}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** Everything still to fix, all of it at once, with the first one open; what needs nothing is folded away under it. */
 function ChecksPanel({ d, businessId, instanceId, canAccept, canFix, left, table13IsAStep }: { d: ReturnDetail; businessId: string; instanceId: string; canAccept: boolean; canFix: boolean; left: number; table13IsAStep: boolean }) {
   const groups = d.finding_groups
     .filter((g) => !(table13IsAStep && g.code === TABLE13_CHECK))
     .sort((a, b) => (LEVEL[a.level]?.order ?? 9) - (LEVEL[b.level]?.order ?? 9) || a.code.localeCompare(b.code));
   const open = groups.filter((g) => g.level === "block" || (g.level === "warn" && g.count > (g.accepted ?? 0)));
-  const rest = groups.filter((g) => !open.includes(g));
+  const rest = groups.filter((g) => !open.includes(g) && !isRounding(g));
   const row = (g: Group, first = false) => (
     <FindingGroup key={`${g.code}-${g.level}`} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} canFix={canFix} fill={d.to_fill} first={first} />
   );
@@ -280,6 +299,7 @@ function ChecksPanel({ d, businessId, instanceId, canAccept, canFix, left, table
           {rest.map((g) => row(g))}
         </details>
       )}
+      <RoundingNote findings={d.findings.filter(isRounding)} />
     </Panel>
   );
 }
