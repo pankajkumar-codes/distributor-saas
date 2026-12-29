@@ -87,13 +87,12 @@ describe("A return (read-only)", () => {
     open();
     await screen.findByText(/Draft: not filed/);
     const warn = screen.getByText("Tax does not equal taxable value times rate").closest("details")!;
-    const info = screen.getByText("Tax rounded to the paisa on a line").closest("details")!; // rounding is not an error (#944)
+    const info = screen.getByText(/1 tax amount is rounded to the paisa\. Nothing to do\./).closest("details")!; // not a check (#958)
     expect(within(warn).getByText("Check and accept")).toBeInTheDocument();
     expect(within(warn).getByText("2 items")).toBeInTheDocument();
     expect(within(warn).getByText(/A-01 message 2/)).toBeInTheDocument();
     expect(within(warn).queryByText(/A-01 message 4/)).toBeNull();
     expect(within(warn).getByRole("button", { name: "Accept as shown" })).toBeInTheDocument();
-    expect(within(info).getByText("1 item")).toBeInTheDocument();
     expect(within(info).getByText(/A-01 message 4/)).toBeInTheDocument();
     expect(within(info).queryByRole("button", { name: "Accept as shown" })).toBeNull();
     expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveTextContent("1 thing to fix");
@@ -343,7 +342,7 @@ describe("Filling in a check where it is shown (#934)", () => {
     expect(screen.queryByRole("button", { name: "Use for all these sales" })).toBeNull();
   });
 
-  it("gives rounding its own title under the checks that need nothing, and a reason to pick for a real difference", async () => {
+  it("keeps all rounding in one closed line, and offers a reason to pick for a real difference", async () => {
     server.reply(DETAIL, detail({
       findings: [finding("A-01", "warn", 1), finding("A-01", "info", 2), finding("C-17", "info", 3)],
       finding_groups: [
@@ -354,9 +353,12 @@ describe("Filling in a check where it is shown (#934)", () => {
     }));
     open();
     expect(await screen.findByText("Tax does not equal taxable value times rate")).toBeInTheDocument();
-    expect(screen.getByText("Tax rounded to the paisa on a line")).toBeInTheDocument();
-    expect(screen.getByText("Tax rounded to the paisa, added up")).toBeInTheDocument();
-    expect(screen.getByText("2 more checks that need nothing from you")).toBeInTheDocument();
+    const note = screen.getByText(/2 tax amounts are rounded to the paisa\. Nothing to do\./).closest("details")!; // both checks, one line (#958)
+    expect(note).not.toHaveAttribute("open");
+    expect(within(note).getByText("A-01 message 2")).toBeInTheDocument();
+    expect(within(note).getByText("C-17 message 3")).toBeInTheDocument();
+    expect(within(note).queryByText("A-01")).toBeNull(); // no codes or counts to go through
+    expect(screen.queryByText(/more checks? that needs? nothing/)).toBeNull();
     const reason = screen.getByLabelText("Why is this fine to file as it is?"); // only the real one asks
     expect(reason).toHaveValue(""); // nothing is chosen for the seller
     expect(screen.getByRole("button", { name: "Accept as shown" })).toBeDisabled();
