@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -28,7 +28,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
       { name: "b2b", rows_count: 1, totals: heads("200.00") }, { name: "b2cl", rows_count: 0, totals: heads() }, { name: "b2cs", rows_count: 0, totals: heads() },
       { name: "cdnr", rows_count: 0, totals: heads() }, { name: "cdnur", rows_count: 0, totals: heads() }, { name: "hsn_b2b", rows_count: 0, totals: heads() }, { name: "hsn_b2c", rows_count: 0, totals: heads() },
     ],
-    debit_notes: { count: 0, notice: null }, ca_flags: [],
+    debit_notes: { count: 0, notice: null }, ca_flags: [], to_fill: { units: [], operator_gstins: [], unit_hint: null },
     findings: [finding("A-01", "warn", 2, { needs_ca_check: true }), finding("A-01", "warn", 3, { needs_ca_check: true }), finding("C-01", "block", 4)],
     finding_groups: [{ code: "A-01", level: "warn", count: 2, needs_ca_check: true }, { code: "C-01", level: "block", count: 1, needs_ca_check: false }],
     ...over,
@@ -63,17 +63,16 @@ describe("A return (read-only)", () => {
     open();
     expect(await screen.findByText(/Draft: not filed/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "GSTR-1, October 2026" })).toBeInTheDocument();
-    const summaries = screen.getAllByText(/Look at this first|Please check/).map((e) => e.textContent);
-    expect(summaries[0]).toBe("Look at this first"); // blocking group first
+    const summaries = screen.getAllByText(/^(Fix this|Check and accept)$/).map((e) => e.textContent);
+    expect(summaries[0]).toBe("Fix this"); // blocking group first
     expect(screen.getByText("HSN code missing")).toBeInTheDocument();
     const tax = screen.getByText("Tax does not equal taxable value times rate").closest("details")!;
     expect(within(tax).getByText("2 items")).toBeInTheDocument();
     expect(within(tax).queryByText(/CA check/)).not.toBeInTheDocument(); // no CA chips (#858)
     expect(within(tax).getByText(/A-01 message 2/)).toBeInTheDocument();
-    // 1 blocking item and 2 warnings not yet accepted: 3 to fix, on the tab and the step.
-    expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveTextContent("3 to fix");
-    expect(screen.getByRole("button", { name: /Fix the checks/ })).toHaveTextContent("3 to fix");
-    expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveAttribute("aria-selected", "true"); // opens where the work is
+    // One check that blocks and one with two warnings: 2 things to fix, not 3 (#933).
+    expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveTextContent("2 things to fix");
+    expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveAttribute("aria-selected", "true"); // opens where the work is
     expect(screen.queryByRole("link", { name: /download/i })).toBeNull(); // nothing to download until a file is made
   });
 
@@ -90,7 +89,7 @@ describe("A return (read-only)", () => {
     const groups = screen.getAllByText("Tax does not equal taxable value times rate").map((e) => e.closest("details")!);
     expect(groups).toHaveLength(2);
     const [warn, info] = groups;
-    expect(within(warn).getByText("Please check")).toBeInTheDocument();
+    expect(within(warn).getByText("Check and accept")).toBeInTheDocument();
     expect(within(warn).getByText("2 items")).toBeInTheDocument();
     expect(within(warn).getByText(/A-01 message 2/)).toBeInTheDocument();
     expect(within(warn).queryByText(/A-01 message 4/)).toBeNull();
@@ -98,12 +97,12 @@ describe("A return (read-only)", () => {
     expect(within(info).getByText("1 item")).toBeInTheDocument();
     expect(within(info).getByText(/A-01 message 4/)).toBeInTheDocument();
     expect(within(info).queryByRole("button", { name: "Accept as shown" })).toBeNull();
-    expect(screen.getByRole("tab", { name: /Checks and totals/ })).toHaveTextContent("2 to fix");
+    expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveTextContent("1 thing to fix");
   });
 
   it("shows a nil amount as a dash, never ₹0.00, and the totals match when the HSN summary agrees", async () => {
     server.reply(DETAIL, detail());
-    open();
+    open("owner", "file");
     await screen.findByText(/Draft: not filed/);
     const totals = screen.getByRole("region", { name: "Totals" });
     expect(within(totals).getByText("Matches")).toBeInTheDocument();
@@ -223,5 +222,133 @@ describe("A quarter with an IFF month that can still be filed (#507)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /See the rows of Sales to businesses/ }));
     await screen.findByText("INV-3");
     expect(screen.queryByText(/unless you file the IFF/)).toBeNull();
+  });
+});
+
+describe("One row of steps (#933)", () => {
+  const T13 = `${DETAIL}/table13`;
+  const t13 = (confirmed: boolean) => ({ status: 200, body: { applies: true, required: true, confirmed, stale: false, version: confirmed ? 1 : null, fingerprint: "t", rows: [], warnings: [], checks: [], number_total: 0 } });
+  const names = () => screen.getAllByRole("tab").map((t) => t.querySelector("b")!.textContent);
+  const selected = () => screen.getAllByRole("tab").filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.querySelector("b")!.textContent);
+
+  it("has no second row, highlights only the step on screen, and leaves Documents issued out of the things to fix", async () => {
+    server.reply(DETAIL, detail({ findings: [finding("C-08", "block", 1), finding("C-01", "block", 2)], finding_groups: [{ code: "C-08", level: "block", count: 1, needs_ca_check: false }, { code: "C-01", level: "block", count: 1, needs_ca_check: false }] }));
+    server.reply(T13, t13(false));
+    open();
+    await screen.findByText(/Draft: not filed/);
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    expect(screen.queryByRole("list", { name: "Steps for this return" })).toBeNull();
+    expect(names()).toEqual(["Your sales", "Fix the checks", "Documents issued", "Make the file", "Mark as filed"]);
+    expect(selected()).toEqual(["Fix the checks"]);
+    expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveTextContent("1 thing to fix");
+    expect(screen.queryByText(/Table 13\) not confirmed/)).toBeNull(); // it is the next step, not a check to fix here
+    expect(screen.getByText("Fix 1 thing, confirm documents issued, then make the file.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Your sales/ }));
+    expect(selected()).toEqual(["Your sales"]);
+    fireEvent.click(screen.getByRole("button", { name: "Next: Fix the checks" }));
+    expect(selected()).toEqual(["Fix the checks"]);
+    expect(screen.queryByRole("button", { name: /^Next: Documents/ })).toBeNull(); // not until this step is done
+  });
+
+  it("shows every check to fix at once and folds away the ones that need nothing", async () => {
+    const codes = ["C-01", "C-02", "C-03", "C-05", "C-10"];
+    server.reply(DETAIL, detail({ findings: [...codes.map((c, i) => finding(c, "block", i)), finding("A-04", "info", 9)], finding_groups: [...codes.map((code) => ({ code, level: "block", count: 1, needs_ca_check: false })), { code: "A-04", level: "info", count: 1, needs_ca_check: false }] }));
+    open();
+    await screen.findByText(/Draft: not filed/);
+    const panel = screen.getByRole("region", { name: "Fix the checks" });
+    expect(within(panel).getAllByText("Fix this")).toHaveLength(5);
+    expect(within(panel).queryByRole("button", { name: "Next" })).toBeNull(); // no pages
+    expect(within(panel).getByText("HSN code missing").closest("details")).toHaveAttribute("open"); // the first is open
+    expect(within(panel).getByText("Invoice number also used in another financial year").closest("details.rest")).not.toHaveAttribute("open");
+  });
+
+  it("lists what is not built on the step that makes the file, and a note apart from it", async () => {
+    server.reply(DETAIL, detail({ findings: [], finding_groups: [], ca_flags: [{ code: "exports_sez_rcm", text: "Exports go in Table 6A.", kind: "portal" }, { code: "marketplace_reports", text: "Cash back is counted.", kind: "note" }] }));
+    open("owner", "file");
+    const box = await screen.findByRole("region", { name: "Not in this file" });
+    expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Exports go in Table 6A."]);
+    expect(within(box).getByText("Cash back is counted.")).toHaveClass("hint");
+    expect(screen.queryByText(/does not build yet/)).toBeNull();
+  });
+
+  it("ticks Make the file and opens on Mark as filed when a file was made on an earlier visit", async () => {
+    server.reply(DETAIL, detail({ findings: [], finding_groups: [], export: { ready: true, reasons: [], to_accept: 0 } }));
+    server.reply(T13, t13(true));
+    server.reply(`${DETAIL}/changes`, { status: 200, body: { reference: { purpose: "export", version: 1 }, same: true, difference: { added: [], removed: [], changed: [], summaries: [] } } });
+    open();
+    await screen.findByText(/Draft: not filed/);
+    expect(selected()).toEqual(["Mark as filed"]);
+    expect(screen.getByRole("tab", { name: /Make the file/ })).toHaveTextContent("File made");
+  });
+});
+
+describe("Filling in a check where it is shown (#934)", () => {
+  const SETTINGS = "/api/v1/b/b-1/marketplace-settings";
+  const units = { status: 200, body: [{ code: "NOS", name: "Numbers" }, { code: "PCS", name: "Pieces" }] };
+  const block = (code: string, n: number) => ({ findings: Array.from({ length: n }, (_, i) => finding(code, "block", i)), finding_groups: [{ code, level: "block", count: n, needs_ca_check: false }] });
+  const clear = detail({ findings: [], finding_groups: [] });
+
+  it("saves one unit for every marketplace that has none, and the check goes", async () => {
+    server.reply("/api/v1/b/b-1/units", units);
+    server.reply(DETAIL, detail({ ...block("C-18", 16), to_fill: { units: ["flipkart", "meesho"], operator_gstins: [], unit_hint: null } }), clear);
+    for (const m of ["flipkart", "meesho"]) server.reply(`${SETTINGS}/default-unit/${m}`, { status: 200, body: { marketplace: m, value: "PCS" } });
+    open();
+    expect(await screen.findByText(/The sales files from Flipkart and Meesho don't say/)).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Use for all these sales" });
+    expect(save).toBeDisabled(); // nothing is chosen for the seller
+    expect(screen.getByText("See the 16 items")).toBeInTheDocument();
+    await screen.findByRole("option", { name: "Pieces (PCS)" });
+    fireEvent.change(screen.getByLabelText("How are these goods counted?"), { target: { value: "PCS" } });
+    fireEvent.click(save);
+    expect(await screen.findByText("The checks found nothing to look at.")).toBeInTheDocument();
+    expect(server.sent.filter((s) => s.path.includes("default-unit")).map((s) => [s.path.split("/").pop(), s.body])).toEqual([["flipkart", { value: "PCS" }], ["meesho", { value: "PCS" }]]);
+  });
+
+  it("offers the unit of the seller's other sales and saves it only on the button", async () => {
+    server.reply("/api/v1/b/b-1/units", units);
+    server.reply(DETAIL, detail({ ...block("C-18", 1), to_fill: { units: ["meesho"], operator_gstins: [], unit_hint: "PCS" } }));
+    open();
+    await screen.findByRole("option", { name: "Pieces (PCS)" });
+    expect(screen.getByLabelText("How are these goods counted?")).toHaveValue("PCS");
+    expect(screen.getByText(/Your other sales use PCS/)).toBeInTheDocument();
+    expect(server.sent.some((s) => s.path.includes("default-unit"))).toBe(false);
+  });
+
+  it("asks for the GSTIN of the marketplace that is missing, with the server's own refusal under the box", async () => {
+    server.reply(DETAIL, detail({ ...block("C-21", 4), to_fill: { units: [], operator_gstins: ["amazon"], unit_hint: null } }));
+    server.reply(`${SETTINGS}/amazon-gstin`, { status: 422, body: { error: { code: "gstin_checksum", message: "Check this GSTIN.", field: "value" } } });
+    open();
+    const box = await screen.findByLabelText("Amazon's GSTIN for your state");
+    expect(screen.queryByLabelText("Flipkart's GSTIN for your state")).toBeNull();
+    fireEvent.change(box, { target: { value: "19ccccc0000c1c5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Amazon's GSTIN" }));
+    await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));
+    expect(server.sent.find((s) => s.path === `${SETTINGS}/amazon-gstin`)!.body).toEqual({ value: "19CCCCC0000C1C5" });
+  });
+
+  it("keeps a warning about the GSTIN on screen until the seller says it is right", async () => {
+    server.reply(DETAIL, detail({ ...block("C-21", 1), to_fill: { units: [], operator_gstins: ["flipkart"], unit_hint: null } }), clear);
+    server.reply(`${SETTINGS}/flipkart-gstin`, { status: 200, body: { marketplace: "flipkart", value: "19ABCDE1234F1Z5", warnings: ["This is your own GSTIN."] } });
+    open();
+    fireEvent.change(await screen.findByLabelText("Flipkart's GSTIN for your state"), { target: { value: "19ABCDE1234F1Z5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Flipkart's GSTIN" }));
+    expect(await screen.findByText("This is your own GSTIN.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "It is right, keep it" }));
+    expect(await screen.findByText("The checks found nothing to look at.")).toBeInTheDocument();
+  });
+
+  it("tells a CA who can fill it in, and shows no form", async () => {
+    server.reply(DETAIL, detail({ ...block("C-18", 2), to_fill: { units: ["flipkart"], operator_gstins: [], unit_hint: null } }));
+    open("ca");
+    expect(await screen.findByText(/The owner or an admin can fill this in/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use for all these sales" })).toBeNull();
+  });
+
+  it("fills in the reason for a paisa from rounding, and only for that", async () => {
+    const paisa = { ...finding("C-17", "warn", 1), message: "Table 7: IGST. This is a paisa from rounding. The tool works tax out again." };
+    server.reply(DETAIL, detail({ findings: [paisa], finding_groups: [{ code: "C-17", level: "warn", count: 1, accepted: 0, needs_ca_check: false }] }));
+    open();
+    expect(await screen.findByLabelText("Why is this fine to file as it is?")).toHaveValue("A paisa from rounding. I am filing the tax on my invoices.");
+    expect(screen.getByRole("button", { name: "Accept as shown" })).toBeEnabled();
   });
 });

@@ -15,7 +15,7 @@ const detail = (form = "GSTR1", status = "open") => ({
     instance: { instance_id: INST, form, period: "2026-10", period_label: "October 2026", period_start: "2026-10-01", period_end: "2026-10-31", due_date: null, due_date_confirmed: false, due_date_source_url: null, status },
     draft: true, banner: "Draft", fingerprint: "fp-1", line_items: 1, members_count: 1, report_only: true,
     totals: { liability: heads(), table_12: heads(), gap: heads() },
-    sections: [], debit_notes: { count: 0, notice: null }, ca_flags: [], findings: [], finding_groups: [],
+    sections: [], debit_notes: { count: 0, notice: null }, ca_flags: [], to_fill: { units: [], operator_gstins: [], unit_hint: null }, findings: [], finding_groups: [],
     export: { ready: false, to_accept: 0, reasons: [{ code: "C-08", message: "Table 13 is not confirmed." }] },
   },
 });

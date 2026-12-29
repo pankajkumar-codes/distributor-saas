@@ -39,7 +39,8 @@ def test_a_confirmed_month_shows_totals_findings_flags_and_a_draft_banner(shop):
     assert {s["name"]: s["rows_count"] for s in d["sections"]}["b2b"] == 1
     assert d["debit_notes"]["count"] == 0 and d["debit_notes"]["notice"] is None  # #462: the debit note is in it
     flags = {f["code"] for f in d["ca_flags"]}
-    assert "uqc_mapping" in flags and "debit_notes_unsummed" not in flags
+    assert flags == {"exports_sez_rcm"}  # units are check C-18's, not something left out (#933)
+    assert d["to_fill"] == {"units": [], "operator_gstins": [], "unit_hint": None}
     assert "marketplace_reports" not in flags  # only when the month has marketplace rows (#860)
     assert "C-16" not in {g["code"] for g in d["finding_groups"]}  # every rule value confirmed (#858)
     assert not {"C-07", "C-09", "C-11"} & {g["code"] for g in d["finding_groups"]}  # the invariants hold on real data

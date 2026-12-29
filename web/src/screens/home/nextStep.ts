@@ -4,6 +4,7 @@
 // here invents a date or a count; a step it cannot judge is shown as not done.
 
 import { formatDate } from "../../format/dates";
+import { thingsToFix, things, TABLE13_CHECK } from "../filing/toDo";
 import { screenPath } from "./links";
 
 export type StepState = "done" | "cur" | "todo";
@@ -38,9 +39,6 @@ export const SETUP: Record<string, { label: string; action: string; optional?: b
   first_customer: { label: "Add your first customer", action: "Add your first customer" },
   invite_ca_or_teammate: { label: "Invite your CA or a teammate", action: "Invite your CA or a teammate", optional: true },
 };
-
-/** The check that asks for Table 13; it is its own step on the path, not one of the things to fix. */
-export const TABLE13_CHECK = "C-08";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -86,12 +84,12 @@ function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: bool
   if (!build) {
     return { ...base, steps: labels.map((label) => ({ label, state: "todo" })), current: -1, action: { label: "Open the return", to: ret } };
   }
-  const toFix = build.findings.filter((f) => f.level === "block" && f.code !== TABLE13_CHECK).length + build.export.to_accept;
+  const toFix = thingsToFix(build.findings);
   const table13 = !build.findings.some((f) => f.code === TABLE13_CHECK);
   const done = [build.members_count > 0, toFix === 0, table13, fileTaken === true, false];
   const subs = [
     build.members_count > 0 ? plural(build.members_count, "invoice or note", "invoices and notes") : "None found yet",
-    toFix > 0 ? `${toFix} to fix` : "Nothing to fix",
+    toFix > 0 ? `${things(toFix)} to fix` : "Nothing to fix",
     "Table 13",
     "JSON for the portal",
     "You file it yourself",
@@ -104,10 +102,10 @@ function gstr1Path(row: Gstr1Row, build: Gstr1Build | undefined, fileTaken: bool
   if (gate) subs[3] = gateWaits ? "After the period ends" : "Two checks first";
   const actions = [
     canUpload ? { label: "Upload your reports", to: `/b/${businessId}/uploads` } : canInvoice ? { label: "New invoice", to: `/b/${businessId}/invoices/new` } : { label: "Open the return", to: ret },
-    { label: toFix === 1 ? "Fix 1 thing" : `Fix ${toFix} things`, to: ret },
+    { label: `Fix ${things(toFix)}`, to: ret },
     { label: "Confirm documents issued", to: ret },
     gate ? { label: gateWaits ? "See when you can file" : "Confirm the two checks", to: gate } : { label: "Make the file", to: ret },
-    { label: "Mark it filed", to: ret },
+    { label: "Mark it filed", to: `${ret}?tab=filed` },
   ];
   return {
     ...base,

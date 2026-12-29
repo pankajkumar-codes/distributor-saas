@@ -2,13 +2,14 @@
 Skipped unless PG_ADMIN_URL is set."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import Session
 
 from app.modules.filing.interface import build_return, instances_between
+from platform_common.clock import IST, FrozenClock
 
 from .conftest import PG_ADMIN_URL, as_user, ctx, user_id
 from .fixtures import amazon as fxa
@@ -151,6 +152,22 @@ def test_a_meesho_price_cut_and_a_return_of_the_same_order_both_come_off(shop): 
     assert {(ln.doc_number, ln.note_type) for ln in b.lines if ln.doc_kind == "credit_note"} == {
         ("SO-2_1", None), ("SO-2_1 PC 2026-07", "price_cut")}
     assert b.gap.is_zero()
+
+
+def test_from_29_dec_the_upload_job_itself_takes_cash_back_and_price_cuts_as_sales_rows(shop, monkeypatch):  # noqa: F811
+    """The other tests' files are read on 28 Dec (conftest `job_day`) and counted when added; here the job reads on 29 Dec."""
+    pg, _, _ = shop
+    on_day(shop, FROM)
+    monkeypatch.setattr("app.modules.imports.uploads.get_clock", lambda: FrozenClock(datetime(*FROM, 12, tzinfo=IST)))
+    monthly(shop)
+    runs = flipkart(shop, [fxf.sale("1", gstin=GSTIN, hsn=FULL)], [fxf.note("LY1", gstin=GSTIN)])
+    cuts = stage_meesho(shop, [fx.sale("1", gstin=GSTIN, hsn=FULL), fx.adjustment("1", gstin=GSTIN, hsn=FULL)])
+    assert {(r.status, r.hold_reason) for r in q(pg, "select status, hold_reason from imports.import_rows")} == {("new", None)}
+    for run_id in (*runs.values(), cuts):
+        ok(shop, run_id)
+    assert {r.note_type for r in q(pg, "select note_type from imports.documents where doc_kind <> 'invoice'")} == {
+        "bank_offer_credit_note", "price_cut"}
+    assert july(shop).liability.taxable_value == Decimal("270.34")  # 100 + 8.47 cash back, 170.34 less an 8.47 price cut
 
 
 def test_an_august_price_cut_on_a_july_order_never_clashes_with_the_july_sale(shop):  # noqa: F811

@@ -75,7 +75,7 @@ function MarkFiled({ businessId, instance }: { businessId: string; instance: Ins
       {differs && (
         <>
           <Banner tone="error">
-            This return is not the same as the file you took. If you filed something different on the portal, say why and we will lock the return with that written down. Otherwise make the file again above.
+            This return is not the same as the file you took. If you filed something different on the portal, say why and we will lock the return with that written down. Otherwise make the file again first.
           </Banner>
           <Difference businessId={businessId} instanceId={instance.instance_id} />
           <Field maxLength={TEXT_MAX.reason} label="Why is what you filed different?" value={reason} onChange={(e) => setReason(e.target.value)} error={fieldError("accept_changed")} />

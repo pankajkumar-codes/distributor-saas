@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { errorText } from "../../api/errors";
 import type { components } from "../../api/schema";
-import { canPrepareReturns, canViewReturns, isSupport } from "../../auth/roles";
+import { canEditSettings, canPrepareReturns, canViewReturns, isSupport } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { formatDate } from "../../format/dates";
 import { formatRate } from "../../format/money";
@@ -19,12 +19,14 @@ import { Tabs } from "../../kit/Tabs";
 import { useSupportView } from "../../kit/SupportView";
 import { TopBar } from "../../kit/TopBar";
 import { ExportPanel, type ExportJob } from "./ExportPanel";
-import { useAccept, useExportStatus } from "./export";
+import { useAccept, useChanges, useExportStatus } from "./export";
 import { FiledPanel } from "./FiledPanel";
+import { OperatorFix, UnitFix } from "./FixHere";
 import { Code, LedgerHead, Panel, amountOrDash, useTab } from "./ledger";
 import { Table13Panel } from "./Table13Panel";
 import { useTable13 } from "./table13";
 import { returnKey, useReturnDetail, useSectionRows, type ReturnDetail, type SectionName } from "./returns";
+import { TABLE13_CHECK, things, thingsToFix } from "./toDo";
 import { TEXT_MAX } from "../../kit/limits";
 
 type Group = components["schemas"]["FindingGroupOut"];
@@ -47,11 +49,11 @@ const CHECKS: Record<string, string> = {
   "C-12": "Net sales to consumers in one state came out negative",
   "C-13": "More rows than one portal file holds",
   "C-16": "Rules still marked provisional",
-  "C-17": "The offline tool may work the tax out differently",
-  "C-18": "Unit code (UQC) the portal does not know",
+  "C-17": "Tax differs from what the GST offline tool works out",
+  "C-18": "Unit missing or not on the GST list",
   "C-19": "IFF not marked filed: its invoices are in this quarter",
   "C-20": "IFF submitted but not filed: file it first",
-  "C-21": "Marketplace sales have no e-commerce operator GSTIN",
+  "C-21": "The marketplace's GSTIN is missing",
   "C-22": "A rate that is not a GST rate on the date",
   "C-23": "0% sales are reported as nil-rated",
   "C-24": "A marketplace report is missing",
@@ -64,14 +66,14 @@ const CHECKS: Record<string, string> = {
 /** Blocks that are not fixed in the uploads or invoices (#527). */
 const BLOCK_NOTE: Record<string, string> = {
   "C-07": "This is on our side, not in your data. Don't use this return; we have been told.",
-  "C-08": "Check the rows on the Documents issued tab and confirm them. It can't be accepted.",
+  "C-08": "Check the rows on the Documents issued step and confirm them. It can't be accepted.",
   "C-09": "This is on our side, not in your data. Don't use this return; we have been told.",
 };
 export const CHECK_CODES = () => Object.keys(CHECKS);
 
 const LEVEL: Record<string, { label: string; chip: string; order: number }> = {
-  block: { label: "Look at this first", chip: "chip chip-bad", order: 0 },
-  warn: { label: "Please check", chip: "chip chip-warn", order: 1 },
+  block: { label: "Fix this", chip: "chip chip-bad", order: 0 },
+  warn: { label: "Check and accept", chip: "chip chip-warn", order: 1 },
   info: { label: "For your information", chip: "chip chip-info", order: 2 },
 };
 
@@ -147,16 +149,35 @@ function TotalsPanel({ totals, banner }: { totals: ReturnDetail["totals"]; banne
   );
 }
 
-function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean }) {
+const PAISA = /\ba paisa from rounding\b/;
+
+/** One check: what is wrong, how to fix it here, and the invoices or rows it is about. */
+function FindingGroup({ group, findings, businessId, instanceId, canAccept, canFix, fill, first }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean; canFix: boolean; fill: ReturnDetail["to_fill"]; first: boolean }) {
   const level = LEVEL[group.level] ?? LEVEL.info;
-  const support = useSupportView() !== undefined; // the links below are for whoever can change the settings
+  const support = useSupportView() !== undefined; // the forms below are for whoever can change the settings
   const mine = findings.filter((f) => f.code === group.code && f.level === group.level); // a check has a group per level (#885)
   const accept = useAccept(businessId, instanceId);
-  const [note, setNote] = useState("");
-  const waiting = group.level === "warn" ? group.count - group.accepted : 0;
+  // A paisa from rounding is settled: the return carries the invoice's tax (D-124). The reason is filled in, to accept or change.
+  const [note, setNote] = useState(() => (group.code === "C-17" && mine.length > 0 && mine.every((f) => PAISA.test(f.message)) ? "A paisa from rounding. I am filing the tax on my invoices." : ""));
+  const waiting = group.level === "warn" ? group.count - (group.accepted ?? 0) : 0;
   const done = group.level === "warn" && waiting === 0;
+  const units = group.code === "C-18" ? fill.units : [];
+  const operators = group.code === "C-21" ? fill.operator_gstins : [];
+  const here = units.length + operators.length > 0; // it can be fixed on this page
+  const items = (
+    // A long list scrolls in its own box, so the box takes keyboard focus (axe scrollable-region-focusable).
+    <ul tabIndex={0} aria-label="What this check found">
+      {mine.map((f) => (
+        <li key={f.subject_fp}>
+          {f.message}
+          {f.source_refs.length > 0 && <span className="hint"> From {f.source_refs.join(", ")}.</span>}
+          {f.level === "warn" && f.accepted && <span className="chip chip-ok">Accepted</span>}
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <details className={`issue ${group.level === "block" ? "bad" : done ? "ok" : ""}`.trim()}>
+    <details className={`issue ${group.level === "block" ? "bad" : done ? "ok" : ""}`.trim()} open={first}>
       <summary>
         <span className="ic" aria-hidden="true">
           {done ? "✓" : group.level === "info" ? "i" : "!"}
@@ -166,33 +187,33 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
             {CHECKS[group.code] ?? "Check"} <Code>{group.code}</Code>
           </b>
           <span className="chips">
-            <span className={level.chip}>{level.label}</span> <span className="chip">{group.count === 1 ? "1 item" : `${group.count} items`}</span>
-            {done && <span className="chip chip-ok">Accepted</span>}
+            <span className={done ? "chip chip-ok" : level.chip}>{done ? "Accepted" : level.label}</span> <span className="sub2">{group.count === 1 ? "1 item" : `${group.count} items`}</span>
           </span>
         </span>
         <span className="more">Details</span>
       </summary>
       <div className="issue-body">
-        <ul>
-          {mine.map((f) => (
-            <li key={f.subject_fp}>
-              {f.message}
-              {f.source_refs.length > 0 && <span className="hint"> From {f.source_refs.join(", ")}.</span>}
-              {f.level === "warn" && f.accepted && <span className="chip chip-ok">Accepted</span>}
-            </li>
-          ))}
-        </ul>
-        {!support && group.code === "C-21" && (
-          <p className="hint">
-            <Link to={`/b/${businessId}/onboarding/marketplaces`}>Enter Flipkart's GSTIN for your state</Link>, then this check clears by itself.
-          </p>
+        {here && !support && (
+          canFix ? (
+            <>
+              {units.length > 0 && <UnitFix businessId={businessId} sources={units} hint={fill.unit_hint} />}
+              {operators.map((m) => (
+                <OperatorFix key={m} businessId={businessId} market={m} />
+              ))}
+            </>
+          ) : (
+            <p>The owner or an admin can fill this in, here or in Settings, Marketplaces you sell on.</p>
+          )
         )}
-        {!support && group.code === "C-18" && mine.some((f) => f.message.includes("Marketplaces you sell on")) && (
-          <p className="hint">
-            <Link to={`/b/${businessId}/onboarding/marketplaces`}>Choose the unit for marketplace sales</Link>, then this check clears by itself.
-          </p>
+        {here ? (
+          <details className="affected">
+            <summary>{group.count === 1 ? "See the item" : `See the ${group.count} items`}</summary>
+            {items}
+          </details>
+        ) : (
+          items
         )}
-        {group.level === "block" && group.code !== "C-21" && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
+        {group.level === "block" && !here && <p className="hint">{BLOCK_NOTE[group.code] ?? "This has to be fixed in your uploads or invoices. It can't be accepted."}</p>}
         {canAccept && waiting > 0 && (
           <form
             noValidate
@@ -213,32 +234,61 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept }: { 
   );
 }
 
-const CHECKS_PAGE = 4;
-
-function ChecksPanel({ d, businessId, instanceId, canAccept, left }: { d: ReturnDetail; businessId: string; instanceId: string; canAccept: boolean; left: number }) {
-  const [page, setPage] = useState(0);
-  const groups = [...d.finding_groups].sort((a, b) => (LEVEL[a.level]?.order ?? 9) - (LEVEL[b.level]?.order ?? 9) || a.code.localeCompare(b.code));
-  const at = Math.min(page, Math.max(0, Math.ceil(groups.length / CHECKS_PAGE) - 1));
-  const shown = groups.slice(at * CHECKS_PAGE, at * CHECKS_PAGE + CHECKS_PAGE);
+/** Everything still to fix, all of it at once, with the first one open; what needs nothing is folded away under it. */
+function ChecksPanel({ d, businessId, instanceId, canAccept, canFix, left, table13IsAStep }: { d: ReturnDetail; businessId: string; instanceId: string; canAccept: boolean; canFix: boolean; left: number; table13IsAStep: boolean }) {
+  const groups = d.finding_groups
+    .filter((g) => !(table13IsAStep && g.code === TABLE13_CHECK))
+    .sort((a, b) => (LEVEL[a.level]?.order ?? 9) - (LEVEL[b.level]?.order ?? 9) || a.code.localeCompare(b.code));
+  const open = groups.filter((g) => g.level === "block" || (g.level === "warn" && g.count > (g.accepted ?? 0)));
+  const rest = groups.filter((g) => !open.includes(g));
+  const row = (g: Group, first = false) => (
+    <FindingGroup key={`${g.code}-${g.level}`} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} canFix={canFix} fill={d.to_fill} first={first} />
+  );
   return (
-    <Panel title="Checks" aside={left > 0 ? <span className="chip chip-warn">{left} to fix</span> : <span className="chip chip-ok">All fixed</span>}>
-      {groups.length === 0 ? (
+    <Panel title="Fix the checks" aside={left > 0 ? <span className="chip chip-warn">{things(left)} to fix</span> : <span className="chip chip-ok">Nothing to fix</span>}>
+      {open.length === 0 && left === 0 && (
         <div className="issue ok">
           <span className="ic" aria-hidden="true">
             ✓
           </span>
           <div className="tx">
-            <b>The checks found nothing to look at.</b>
+            <b>{groups.length === 0 ? "The checks found nothing to look at." : "Nothing left to fix here."}</b>
           </div>
         </div>
-      ) : (
-        <>
-          {shown.map((g) => (
-            <FindingGroup key={`${g.code}-${g.level}`} group={g} findings={d.findings} businessId={businessId} instanceId={instanceId} canAccept={canAccept} />
-          ))}
-          {groups.length > CHECKS_PAGE && <Pager page={at} size={CHECKS_PAGE} shown={shown.length} total={groups.length} noun="checks" onPage={setPage} />}
-        </>
       )}
+      {open.map((g, i) => row(g, i === 0))}
+      {rest.length > 0 && (
+        <details className="earlier rest">
+          <summary>{rest.length === 1 ? "1 more check that needs nothing from you" : `${rest.length} more checks that need nothing from you`}</summary>
+          {rest.map((g) => row(g))}
+        </details>
+      )}
+    </Panel>
+  );
+}
+
+/** What the file leaves out, for the person to enter on the portal, on the step where they make it (#933). */
+function LeftOut({ flags }: { flags: ReturnDetail["ca_flags"] }) {
+  const portal = flags.filter((f) => f.kind === "portal");
+  const notes = flags.filter((f) => f.kind === "note");
+  if (flags.length === 0) return null;
+  return (
+    <Panel title={portal.length > 0 ? "Not in this file" : "Good to know"}>
+      <div className="pad left-out">
+        {portal.length > 0 && <p>If you had any of these in this period, add them on the GST portal yourself. If you had none, there is nothing to do.</p>}
+        {portal.length > 0 && (
+          <ul>
+            {portal.map((f) => (
+              <li key={f.code}>{f.text}</li>
+            ))}
+          </ul>
+        )}
+        {notes.map((f) => (
+          <p key={f.code} className="hint">
+            {f.text}
+          </p>
+        ))}
+      </div>
     </Panel>
   );
 }
@@ -402,6 +452,15 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
                 </tr>
               );
             })}
+            <tr className="sum">
+              <td data-label="Section">Total, each sale counted once</td>
+              <td data-label="Rows" className="r num">—</td>
+              <td data-label="Taxable value" className="r num">{amountOrDash(d.totals.liability.taxable_value)}</td>
+              <td data-label="IGST" className="r num">{amountOrDash(d.totals.liability.igst)}</td>
+              <td data-label="CGST" className="r num">{amountOrDash(d.totals.liability.cgst)}</td>
+              <td data-label="SGST" className="r num">{amountOrDash(d.totals.liability.sgst)}</td>
+              <td />
+            </tr>
           </tbody>
         </table>
       </div>
@@ -410,13 +469,29 @@ function Contents({ d, businessId, instanceId }: { d: ReturnDetail; businessId: 
   );
 }
 
-const TAB_KEYS = ["checks", "contents", "documents", "file"];
+const TAB_KEYS = ["contents", "checks", "documents", "file", "filed"];
+
+/** One step's words in the step row: its number (a tick once it is done), its name and where it stands. */
+function StepLabel({ n, title, text, done }: { n: number; title: string; text: string; done: boolean }) {
+  return (
+    <>
+      <span className={done ? "n done" : "n"}>
+        {done ? <span aria-hidden="true">✓</span> : n}
+        {done && <span className="visually-hidden">Done:</span>}
+      </span>
+      <span className="w">
+        <b>{title}</b>
+        <span className="t">{text}</span>
+      </span>
+    </>
+  );
+}
 
 /**
- * /b/:id/filing/:instanceId (R1-M7, R1-M8; mocks v16 "GSTR-1 return"). The return the server builds from the
- * confirmed uploads and invoices, in four tabs so it fits one laptop screen: Checks and totals, What is in the return,
- * Documents issued (Table 13) and File and lock. The five steps above the tabs say where the person is and open the
- * tab for each. Nothing here changes how the return is worked out, the file, or the locking rules.
+ * /b/:id/filing/:instanceId (R1-M7, R1-M8; #933). The return the server builds from the confirmed uploads and invoices, as
+ * one row of steps: Your sales, Fix the checks, Documents issued (Table 13), Make the file and Mark as filed. The steps are
+ * the page's only tabs, so the one that is highlighted is always the one on screen; a tick says a step is done. The page
+ * opens on the first step that isn't. Nothing here changes how the return is worked out, the file, or the locking rules.
  */
 export function ReturnPage() {
   const { businessId = "", instanceId = "" } = useParams();
@@ -431,22 +506,24 @@ export function ReturnPage() {
   const t13 = useTable13(businessId, instanceId, listed);
   const [job, setJob] = useState<ExportJob>(null);
   const made = useExportStatus(businessId, instanceId, job?.id ?? null);
+  // A file made on an earlier visit counts while the return is still what it was made from.
+  const taken = useChanges(businessId, instanceId, Boolean(d?.export?.ready && !filed && canPrepareReturns(role)));
   useEffect(() => {
     if (job && d && job.madeFor !== d.fingerprint) setJob(null); // the return moved on: the old file is not this return's
   }, [d, job]);
+  const top = useRef<HTMLDivElement>(null);
 
-  const groups = d?.finding_groups ?? [];
-  const left = groups.reduce((n, g) => n + (g.level === "block" ? g.count : g.level === "warn" ? g.count - (g.accepted ?? 0) : 0), 0);
   const docsShown = listed && t13.isSuccess && t13.data.applies;
   const docsDone = !listed || (t13.isSuccess && (!t13.data.applies || (t13.data.confirmed && !t13.data.stale)));
-  const fileMade = filed || made.data?.status === "ready";
-  // Without ?tab, the page opens where the work is, chosen once when the return (and Table 13) have loaded, so a tab
+  const left = thingsToFix(d?.finding_groups.map((g) => ({ code: g.code, level: g.level, accepted: (g.accepted ?? 0) >= g.count })) ?? [], docsShown) + (d?.debit_notes.notice ? 1 : 0);
+  const fileMade = filed || made.data?.status === "ready" || Boolean(taken.data?.reference && taken.data.same);
+  // Without ?tab, the page opens where the work is, chosen once when the return (and Table 13) have loaded, so a step
   // never changes under the person while they work.
-  const settled = Boolean(d) && (!listed || !t13.isPending);
+  const settled = Boolean(d) && (!listed || !t13.isPending) && !taken.isLoading;
   const [opening, setOpening] = useState<number | null>(null);
   useEffect(() => {
-    if (opening === null && settled) setOpening(filed ? 3 : left > 0 ? 0 : !docsDone && docsShown ? 2 : 3);
-  }, [opening, settled, filed, left, docsDone, docsShown]);
+    if (opening === null && settled) setOpening(TAB_KEYS.indexOf(filed || (left === 0 && docsDone && fileMade) ? "filed" : left > 0 ? "checks" : !docsDone && docsShown ? "documents" : "file"));
+  }, [opening, settled, filed, left, docsDone, docsShown, fileMade]);
   const [tab, setTab] = useTab(TAB_KEYS, opening ?? 0);
 
   if (businesses.isPending) {
@@ -463,102 +540,114 @@ export function ReturnPage() {
     ? undefined
     : isSupport(business)
       ? left > 0
-        ? `${left === 1 ? "1 thing" : `${left} things`} still to fix before the file can be made.`
+        ? `${things(left)} still to fix before the file can be made.`
         : undefined
-    : filed
-      ? "Filed on the portal and locked here."
-      : left > 0
-        ? `Fix ${left === 1 ? "1 thing" : `${left} things`}${docsShown && !docsDone ? ", confirm documents issued," : ""} then make the file.`
-        : docsShown && !docsDone
-          ? "Confirm documents issued, then make the file."
-          : !fileMade
-            ? "Make the file for the GST portal."
-            : "Upload the file on the portal, then mark it filed.";
-  const steps: { title: string; text: string; done: boolean; tab: number }[] = d
-    ? [
-        { title: "Sales gathered", text: d.members_count === 1 ? "1 invoice or note" : `${d.members_count} invoices and notes`, done: true, tab: 1 },
-        { title: "Fix the checks", text: left > 0 ? `${left} to fix` : "Done", done: left === 0, tab: 0 },
-        { title: "Documents issued", text: "Table 13", done: docsDone, tab: docsShown ? 2 : 3 },
-        { title: "Make the file", text: "JSON for the portal", done: fileMade, tab: 3 },
-        { title: "Mark as filed", text: "After the portal", done: filed, tab: 3 },
-      ]
-    : [];
-  const cur = steps.findIndex((s) => !s.done);
-  const tabIndex = (key: string) => TAB_KEYS.indexOf(key);
-  const tabs = d
+      : filed
+        ? "Filed on the portal and locked here."
+        : left > 0
+          ? `Fix ${things(left)}${docsShown && !docsDone ? ", confirm documents issued," : ""} then make the file.`
+          : docsShown && !docsDone
+            ? "Confirm documents issued, then make the file."
+            : !fileMade
+              ? "Make the file for the GST portal."
+              : "Upload the file on the portal, then mark it filed.";
+  const go = (key: string) => {
+    setTab(TAB_KEYS.indexOf(key));
+    top.current?.scrollIntoView?.({ block: "nearest" }); // on a phone the button is at the foot of a long step
+  };
+  const steps: { key: string; title: string; text: string; done: boolean; panel: ReactNode }[] = d
     ? [
         {
+          key: "contents",
+          title: "Your sales",
+          text: d.members_count === 0 ? "No sales in it" : d.members_count === 1 ? "1 invoice or note" : `${d.members_count} invoices and notes`,
+          done: true,
+          panel: <Contents d={d} businessId={businessId} instanceId={instanceId} />,
+        },
+        {
           key: "checks",
-          label: (
-            <>
-              Checks and totals <span className={`chip ${left > 0 ? "chip-warn" : "chip-ok"}`}>{left > 0 ? `${left} to fix` : "All fixed"}</span>
-            </>
-          ),
+          title: "Fix the checks",
+          text: left > 0 ? `${things(left)} to fix` : "Nothing to fix",
+          done: left === 0,
           panel: (
             <>
               {d.debit_notes.notice && <Banner tone="error">{d.debit_notes.notice}</Banner>}
-              {d.ca_flags.length > 0 && (
-                <Banner tone="warn">
-                  <details className="caflags">
-                    <summary>
-                      <b>Not in this return yet.</b> {d.ca_flags.length === 1 ? "1 thing" : `${d.ca_flags.length} things`} Kartaa does not build yet: enter {d.ca_flags.length === 1 ? "it" : "them"} on the GST portal yourself. <span className="more">Show what</span>
-                    </summary>
-                    <ul>
-                      {d.ca_flags.map((f) => (
-                        <li key={f.code}>{f.text}</li>
-                      ))}
-                    </ul>
-                  </details>
-                </Banner>
-              )}
-              <div className="grid2 checks-grid">
-                <ChecksPanel d={d} businessId={businessId} instanceId={instanceId} canAccept={canPrepareReturns(role) && !filed} left={left} />
-                <TotalsPanel totals={d.totals} banner={d.banner} />
-              </div>
+              <ChecksPanel d={d} businessId={businessId} instanceId={instanceId} canAccept={canPrepareReturns(role) && !filed} canFix={canEditSettings(role) && !filed} left={left} table13IsAStep={docsShown} />
             </>
           ),
         },
-        { key: "contents", label: "What is in the return", panel: <Contents d={d} businessId={businessId} instanceId={instanceId} /> },
         ...(docsShown
           ? [
               {
                 key: "documents",
-                label: (
-                  <>
-                    Documents issued <span className={`chip ${docsDone ? "chip-ok" : "chip-warn"}`}>{docsDone ? "Confirmed" : "To confirm"}</span>
-                  </>
-                ),
+                title: "Documents issued",
+                text: docsDone ? "Confirmed" : "To confirm",
+                done: docsDone,
                 panel: <Table13Panel businessId={businessId} instanceId={instanceId} t={t13} />,
               },
             ]
           : []),
         {
           key: "file",
-          label: (
+          title: "Make the file",
+          text: fileMade ? "File made" : d.export?.ready ? "Ready to make" : "For the GST portal",
+          done: fileMade,
+          panel: (
             <>
-              File and lock {filed ? <span className="chip chip-ok">Filed</span> : fileMade ? <span className="chip chip-info">File made</span> : null}
+              <div className="grid2">
+                {d.export && !filed ? (
+                  <ExportPanel
+                    businessId={businessId}
+                    instanceId={instanceId}
+                    gate={d.export}
+                    fingerprint={d.fingerprint}
+                    job={job}
+                    onJob={setJob}
+                    guideHref={`/b/${businessId}/filing/${instanceId}/portal-guide`}
+                    formLabel={d.instance.form === "IFF" ? "IFF" : "GSTR-1"}
+                    before={[
+                      ...(left > 0 ? [{ label: `Fix ${things(left)}`, go: () => go("checks") }] : []),
+                      ...(docsShown && !docsDone ? [{ label: "Confirm documents issued", go: () => go("documents") }] : []),
+                    ]}
+                  />
+                ) : (
+                  <section className="dl" aria-labelledby="file">
+                    <h2 id="file">Your {form} file</h2>
+                    <p>{filed ? "This return is filed and locked. The file kept when you filed is on the Mark as filed step." : "There is no file to make for this return."}</p>
+                  </section>
+                )}
+                <TotalsPanel totals={d.totals} banner={d.banner} />
+              </div>
+              <LeftOut flags={d.ca_flags} />
             </>
           ),
-          panel: (
-            <div className="grid2">
-              {d.export && !filed ? (
-                <ExportPanel businessId={businessId} instanceId={instanceId} gate={d.export} fingerprint={d.fingerprint} job={job} onJob={setJob} guideHref={`/b/${businessId}/filing/${instanceId}/portal-guide`} formLabel={d.instance.form === "IFF" ? "IFF" : "GSTR-1"} />
-              ) : (
-                <section className="dl" aria-labelledby="file">
-                  <h2 id="file">Your {form} file</h2>
-                  <p>{filed ? "This return is filed and locked. The file kept when you filed is beside this." : "There is no file to make for this return."}</p>
-                </section>
-              )}
-              <FiledPanel businessId={businessId} instance={d.instance} role={role} offerSubmitted />
-            </div>
-          ),
+        },
+        {
+          key: "filed",
+          title: "Mark as filed",
+          text: filed ? "Filed and locked" : "After the portal",
+          done: filed,
+          panel: <FiledPanel businessId={businessId} instance={d.instance} role={role} offerSubmitted />,
         },
       ]
     : [];
-  // A tab that is not offered (Documents issued after filing) opens the file tab instead.
-  const visible = tabs.map((t) => t.key);
-  const wanted = TAB_KEYS[tab];
-  const at = visible.includes(wanted) ? visible.indexOf(wanted) : visible.length - 1;
+  // A step that is not offered (Documents issued after filing) opens Make the file instead.
+  const visible = steps.map((s) => s.key);
+  const at = visible.indexOf(visible.includes(TAB_KEYS[tab]) ? TAB_KEYS[tab] : "file");
+  const tabs = steps.map((s, i) => ({
+    key: s.key,
+    label: <StepLabel n={i + 1} title={s.title} text={s.text} done={s.done} />,
+    panel: (
+      <>
+        {s.panel}
+        {!filed && s.done && i < steps.length - 1 && (
+          <div className="next">
+            <Button onClick={() => go(steps[i + 1].key)}>Next: {steps[i + 1].title}</Button>
+          </div>
+        )}
+      </>
+    ),
+  }));
 
   return (
     <>
@@ -567,7 +656,7 @@ export function ReturnPage() {
         {detail.isPending && <Loading query={detail} />}
         {detail.isError && <Banner tone="error">We couldn't load this return. {errorText(detail.error)}</Banner>}
         {d && (
-          <>
+          <div ref={top}>
             <LedgerHead
               trail={
                 <>
@@ -579,19 +668,8 @@ export function ReturnPage() {
               title={`${form}, ${d.instance.period_label}`}
               lead={lead}
             />
-            <ol className="flow" aria-label="Steps for this return">
-              {steps.map((s, i) => (
-                <li key={s.title} className={s.done ? "done" : i === cur ? "cur" : undefined}>
-                  <button type="button" onClick={() => setTab(s.tab)} aria-current={i === cur ? "step" : undefined}>
-                    <span className="n">{i + 1}</span>
-                    <b>{s.title}</b>
-                    <span className="t">{s.done && i > 0 ? "✓ Done" : s.text}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {settled && <Tabs label={`${form} ${d.instance.period_label}`} tabs={tabs} current={at} onChange={(i) => setTab(tabIndex(visible[i]))} keepMounted />}
-          </>
+            {settled && <Tabs steps label={`Steps for ${form} ${d.instance.period_label}`} tabs={tabs} current={at} onChange={(i) => setTab(TAB_KEYS.indexOf(visible[i]))} keepMounted />}
+          </div>
         )}
       </main>
     </>

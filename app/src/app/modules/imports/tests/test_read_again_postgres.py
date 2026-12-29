@@ -10,7 +10,7 @@ from datetime import datetime
 import pytest
 from sqlalchemy import text
 
-from app.modules.imports import jobs, reading, readers, reread, uploads
+from app.modules.imports import jobs, reading, readers, reread, summaries, uploads
 from app.modules.imports.readers import register_readers
 from platform_common.clock import IST, FrozenClock
 
@@ -190,10 +190,24 @@ def test_amazons_reports_and_its_own_summary_in_one_zip_are_all_used(shop):
     assert (out["status"], len(out["run_ids"]), out["warnings"]) == ("parsed", 1, [])
     assert "MTR_B2C-JULY-2026.csv (sales)" in out["note"] and "GSTR1-JULY-2026-A1.xlsx (compared with your sales)" in out["note"]
     assert "Not needed for your sales: 1 PDF." in out["note"]
-    row = pg.owner.connect().execute(text("select upload_id, operator_gstin, period_start from imports.marketplace_summaries")).one()
-    assert (str(row.upload_id), row.operator_gstin, str(row.period_start)) == (up, "19CCCCC0000C1C5", "2026-07-01")
+    row = pg.owner.connect().execute(text("select upload_id, operator_gstin, period_start, unit from imports.marketplace_summaries")).one()
+    assert (str(row.upload_id), row.operator_gstin, str(row.period_start), row.unit) == (up, "19CCCCC0000C1C5", "2026-07-01", "PCS")
     listed = [u for u in get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"] if u["id"] == up]
     assert listed == [out]
+
+
+def test_an_amazon_summary_kept_before_its_unit_was_read_gives_it_once_read_again(shop, older, monkeypatch):  # #934
+    pg, _, _ = shop
+    with older(), monkeypatch.context() as m:
+        m.setattr(summaries, "_one_unit", lambda *a: None)  # what an earlier version kept: no unit
+        up, _ = upload(shop, "amazon", "GSTR1-JULY-2026-A1.xlsx", amazon_summary(GSTIN), "application/octet-stream")
+        run_jobs(shop)
+    units = lambda: [r[0] for r in pg.owner.connect().execute(  # noqa: E731
+        text("select unit from imports.marketplace_summaries order by created_at, id"))]
+    assert state(shop, up)["status"] == "parsed" and units() == [None]
+    assert again(shop).json() == {"files": 1}
+    run_jobs(shop)
+    assert state(shop, up)["status"] == "parsed" and units() == ["PCS"]  # one summary, its empty unit filled in
 
 
 def test_meeshos_sales_and_its_invoice_list_in_one_zip_are_both_used(shop):

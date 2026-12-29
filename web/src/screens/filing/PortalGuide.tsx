@@ -8,7 +8,7 @@ type Step = { text: string; check?: string };
 
 export const GUIDE_STEPS = (periodLabel: string): Step[] => [
   {
-    text: "Download the file from File and lock on your GSTR-1 and keep it somewhere you can find it. If we made more than one part, upload each part in turn.",
+    text: "Download the file from the Make the file step of your GSTR-1 and keep it somewhere you can find it. If we made more than one part, upload each part in turn.",
   },
   {
     text: "The portal does not take a file of 5 MB or more. If ours would be that large, we stop and tell you instead of making it.",
