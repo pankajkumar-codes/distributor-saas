@@ -135,6 +135,20 @@ def upload_to_purchases(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock
     return PurchaseFileMovedOut(file_id=str(f.id), job_id=str(job))
 
 
+class PurchaseFilesMoveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_ids: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=100)  # one list page at most
+    purpose: Purpose
+
+
+@router.post("/b/{business_id}/purchase-files/move", response_model=PurchaseFilesOut, dependencies=CREATE)
+def move_files(body: PurchaseFilesMoveIn, uow: BusinessUoW):
+    """Moves bills not confirmed yet to the other section (#954): all of them, or none and the reason."""
+    moved = purchases.move(uow, [parse_id(i) for i in body.file_ids], body.purpose)
+    return PurchaseFilesOut(files=[_file_out(f) for f in moved], has_more=False)
+
+
 @router.get("/b/{business_id}/purchase-files", response_model=PurchaseFilesOut, dependencies=VIEW)
 def list_files(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], purpose: Purpose | None = None):
     found, more = purchases.list_files(uow, page.limit, page.offset, purpose)

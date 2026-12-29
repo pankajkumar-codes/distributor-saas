@@ -134,6 +134,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("PATCH", f"{P}/profile"): "write",
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/confirm"): "write",
     ("POST", f"{P}/purchase-drafts/{{draft_id}}/discard"): "write",
+    ("POST", f"{P}/purchase-files/move"): "write",  # #954: bills not confirmed yet, to the other section
     ("POST", f"{P}/own-ai-drafts/{{draft_id}}/check"): "write",  # #732: read-only, but asked as the seller types
     ("POST", f"{P}/own-ai-drafts/{{draft_id}}/confirm"): "write",
     ("POST", f"{P}/own-ai-drafts/{{draft_id}}/set-aside"): "write",

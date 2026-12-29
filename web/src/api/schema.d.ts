@@ -2437,6 +2437,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/purchase-files/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Files
+         * @description Moves bills not confirmed yet to the other section (#954): all of them, or none and the reason.
+         */
+        post: operations["move_files_api_v1_b__business_id__purchase_files_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/purchase-files/{file_id}": {
         parameters: {
             query?: never;
@@ -9734,6 +9754,16 @@ export interface components {
             file_id: string;
             upload: components["schemas"]["PurchasePresignedPostOut"];
         };
+        /** PurchaseFilesMoveIn */
+        PurchaseFilesMoveIn: {
+            /** File Ids */
+            file_ids: string[];
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+        };
         /** PurchaseFilesOut */
         PurchaseFilesOut: {
             /** Files */
@@ -16654,6 +16684,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseFileStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_files_api_v1_b__business_id__purchase_files_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseFilesMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseFilesOut"];
                 };
             };
             /** @description Validation Error */

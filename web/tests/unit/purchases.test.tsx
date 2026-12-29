@@ -90,6 +90,41 @@ describe("purchase invoices", () => {
     expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
   });
 
+  it("moves ticked bills to the other section, and says which one stopped it when one is confirmed (#954)", async () => {
+    const two = { status: 200, body: { drafts: [draft({ purpose: "business_use" }), draft({ id: "d-2", file_id: "f-2", file_name: "b2.pdf", doc_number: "SUP-2", purpose: "business_use" })], has_more: false } };
+    server.reply(`GET ${B}/purchase-files`, noFiles, noFiles, noFiles, noFiles);
+    server.reply(`GET ${B}/purchase-drafts`, two, two, two, two);
+    server.reply(`GET ${B}/purchase-invoices`, noInvoices, noInvoices, noInvoices, noInvoices);
+    server.reply(`POST ${B}/purchase-files/move`, { status: 409, body: { error: { code: "purchase_file_confirmed", message: "Nothing was moved: already confirmed, so it stays in its section: b2.pdf.", fix: "Nothing was moved: already confirmed, so it stays in its section: b2.pdf." } } }, { status: 200, body: { files: [], has_more: false } });
+    open("/b/b-1/purchases?section=business_use");
+    const button = await screen.findByRole("button", { name: "Tick bills to move them to Goods I'll sell" });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tick invoice SUP-1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tick invoice SUP-2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move 2 bills to Goods I'll sell" }));
+    expect(await screen.findByText(/Nothing was moved: already confirmed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tick invoice SUP-2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move 1 bill to Goods I'll sell" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Moved. They are now under Goods I'll sell");
+    fireEvent.click(screen.getByRole("tab", { name: /Goods I'll sell/ }));
+    expect(await screen.findByRole("button", { name: "Tick bills to move them to Setup and business use" })).toBeDisabled(); // each tab offers the other section
+    const sent = server.sent.filter((x) => x.path === `${B}/purchase-files/move`).map((x) => x.body);
+    expect(sent).toEqual([{ file_ids: ["f-1", "f-2"], purpose: "resale" }, { file_ids: ["f-1"], purpose: "resale" }]);
+  });
+
+  it("offers no ticking to a member who can't upload (#954)", async () => {
+    resetSessionForTests();
+    server = fakeApi();
+    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply(ME, me("ca"), me("ca"));
+    server.reply(`GET ${B}/purchase-files`, noFiles, noFiles);
+    server.reply(`GET ${B}/purchase-drafts`, { status: 200, body: { drafts: [draft()], has_more: false } }, noDrafts);
+    server.reply(`GET ${B}/purchase-invoices`, noInvoices, noInvoices);
+    open("/b/b-1/purchases");
+    expect(await screen.findByText("Invoice SUP-1")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
   it("sends several bills one after the other, names the one that failed, and marks a bill already confirmed (#951)", async () => {
     server.reply(`GET ${B}/purchase-files`, noFiles, noFiles);
     server.reply(`GET ${B}/purchase-drafts`, { status: 200, body: { drafts: [draft({ already_confirmed: true })], has_more: false } }, noDrafts);
