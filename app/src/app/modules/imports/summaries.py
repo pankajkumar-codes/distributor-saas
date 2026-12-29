@@ -44,6 +44,7 @@ _DATED = re.compile(rf"(?<![a-z]){_MON}[ _,-]+(?:(\d{{1,2}})[ _,-]+)?(\d{{4}})(?
 _RANGE = re.compile(rf"(?<![a-z]){_MON}[ _-]+(?:to[ _-]+)?{_MON}[ _,-]+(\d{{4}})(?!\d)", re.I)
 _MEESHO_GST = re.compile(r"(?<![a-z])gst_\d+_(\d{1,2})_(\d{4})(?!\d)", re.I)
 _GSTIN = re.compile(r"^[0-9A-Z]{15}$")
+_UNIT = re.compile(r"^[A-Z]{2,8}$")
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class Summary:
     series_numbers: tuple[str, ...] = ()  # the first and last number of each invoice series the file lists
     amended_rows: int = 0
     amended_periods: str | None = None
+    unit: str | None = None  # the one unit (UQC) the file states for its sales (#934)
 
 
 def marketplace_of(workbook: bytes) -> str | None:
@@ -170,6 +172,13 @@ def _one_gstin(values) -> str | None:
     return next(iter(found)) if len(found) == 1 and _GSTIN.match(next(iter(found))) else None
 
 
+def _one_unit(values) -> str | None:
+    """The one unit code in `values` ("PCS", or "PCS-PIECES" as the portal writes it); None when there is none, more than
+    one, or a row without one (never guessed)."""
+    found = {(v or "").split("-", 1)[0].strip().upper() for v in values}
+    return next(iter(found)) if len(found) == 1 and _UNIT.match(next(iter(found))) else None
+
+
 class OtherGstin(Exception):
     """The summary is for another GSTIN than the business's."""
 
@@ -211,7 +220,7 @@ def _amazon(book: bytes, own: str, period) -> Summary:
                  for r in _rows(book, sheet, first)]
     return Summary("amazon", own, period, _total(rows, "taxable value"), _total(rows, "integrated tax amount"),
                    _total(rows, "central tax amount"), _total(rows, "state/ut tax amount"),
-                   operator_gstin=_one_gstin(operators))
+                   operator_gstin=_one_gstin(operators), unit=_one_unit(r.get("uqc") for r in rows))
 
 
 def store(uow: UnitOfWork, upload_id: uuid.UUID, s: Summary) -> None:
@@ -220,11 +229,12 @@ def store(uow: UnitOfWork, upload_id: uuid.UUID, s: Summary) -> None:
     uow.tx.execute(
         text("insert into imports.marketplace_summaries (id, business_id, upload_id, marketplace, gstin, period_start,"
              " period_end, series_numbers, operator_gstin, taxable_value, igst, cgst, sgst, amended_rows,"
-             " amended_periods) values (:i, :b, :u, :m, :g, :ps, :pe, :sn, :o, :t, :ig, :cg, :sg, :ar, :ap)"
+             " amended_periods, unit) values (:i, :b, :u, :m, :g, :ps, :pe, :sn, :o, :t, :ig, :cg, :sg, :ar, :ap, :un)"
              " on conflict (upload_id) do nothing"),
         {"i": uuid7(), "b": uow.principal.business_id, "u": upload_id, "m": s.marketplace, "g": s.gstin, "ps": start,
          "pe": end, "sn": list(s.series_numbers), "o": s.operator_gstin, "t": s.taxable_value, "ig": s.igst,
-         "cg": s.cgst, "sg": s.sgst, "ar": s.amended_rows, "ap": s.amended_periods})
+         "cg": s.cgst, "sg": s.sgst, "ar": s.amended_rows, "ap": s.amended_periods,
+         "un": s.unit})
     audit.record(uow, "imports.marketplace_summary_read", "upload", upload_id,
                  data={"marketplace": s.marketplace, "dated": s.period is not None, "amended_rows": s.amended_rows})
 
@@ -263,6 +273,13 @@ def operator_gstin(tx: Session, marketplace: str) -> str | None:
     return tx.execute(
         text(f"select operator_gstin from imports.marketplace_summaries where {_BOUND} and marketplace = :m"
              " and operator_gstin is not null order by created_at desc, id desc limit 1"), {"m": marketplace}).scalar()
+
+
+def unit(tx: Session, marketplace: str) -> str | None:
+    """The unit the marketplace's newest summary that states one gives for its sales, or None (#934)."""
+    return tx.execute(
+        text(f"select unit from imports.marketplace_summaries where {_BOUND} and marketplace = :m and unit is not null"
+             " order by created_at desc, id desc limit 1"), {"m": marketplace}).scalar()
 
 
 def notes(uow: UnitOfWork, upload_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:

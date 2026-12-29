@@ -45,16 +45,16 @@ def sold(taxable="231.35999999999999", igst="21.650000000000013", cgst="9.99", g
     return [gstin, "x", FLIPKART_GSTIN, taxable, "0.5", igst, cgst, cgst]
 
 
-def amazon(own=OWN) -> bytes:
+def amazon(own=OWN, units=("PCS", "PCS")) -> bytes:
     return workbook(**{
         "GSTIN": [["Merchant GSTIN"], [own], ["This report pools together information"]],
         "B2B": [["Summary For B2B"], ["GSTIN/UIN of Recipient", "Invoice Number", "E-Commerce GSTIN"],
                 ["10AAAAA0000A1Z9", "IN-1", AMAZON_GSTIN]],
         "B2C Small": [["Summary For B2CS"], ["Type", "Place Of Supply", "E-Commerce GSTIN"], ["E", "23-MP", AMAZON_GSTIN]],
-        "HSN Summary": [["Summary for HSN"], ["HSN", "Total Value", "Taxable Value", "Integrated Tax Amount", "Central Tax Amount",
+        "HSN Summary": [["Summary for HSN"], ["HSN", "UQC", "Total Value", "Taxable Value", "Integrated Tax Amount", "Central Tax Amount",
                                               "State/UT Tax Amount"],
-                        ["95030030", "299.0", "253.39", "45.61", "0.0", "0.0"],
-                        ["84145190", "1393.0", "1180.48", "182.16000000000003", "15.18", "15.180000000000001"]]})
+                        ["95030030", units[0], "299.0", "253.39", "45.61", "0.0", "0.0"],
+                        ["84145190", units[1], "1393.0", "1180.48", "182.16000000000003", "15.18", "15.180000000000001"]]})
 
 
 def read(name, data, own=OWN):
@@ -79,6 +79,15 @@ def test_amazons_totals_come_from_its_hsn_summary_and_the_zip_is_read_too():
         s = read(name, data)
         assert (s.taxable_value, s.igst, s.cgst, s.sgst) == tuple(map(Decimal, ("1433.87", "227.77", "15.18", "15.18")))
         assert (s.operator_gstin, s.period) == (AMAZON_GSTIN, (date(2026, 7, 1), date(2026, 9, 30)))
+
+
+@pytest.mark.parametrize(("units", "unit"), [
+    (("PCS", "PCS"), "PCS"), (("PCS-PIECES", "pcs"), "PCS"), (("PCS", "KGS"), None), (("PCS", None), None), ((None, None), None),
+    (("1", "1"), None),
+])
+def test_amazons_unit_is_kept_only_when_every_row_states_the_same_one(units, unit):  # #934
+    assert read("a.xlsx", amazon(units=units)).unit == unit
+    assert read("f.xlsx", flipkart(sold())).unit is None  # Flipkart's report states none
 
 
 @pytest.mark.parametrize(("name", "period"), [

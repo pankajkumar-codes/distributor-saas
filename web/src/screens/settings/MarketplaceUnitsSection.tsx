@@ -47,6 +47,7 @@ export function MarketplaceUnitsSection({ businessId, canEdit }: { businessId: s
       setSavedFor(vars.marketplace);
       void queryClient.invalidateQueries({ queryKey: key });
       void queryClient.invalidateQueries({ queryKey: ["b", businessId, "returns"] });
+      void queryClient.invalidateQueries({ queryKey: ["b", businessId, "return"] }); // the open return: its checks may now pass
     },
   });
 

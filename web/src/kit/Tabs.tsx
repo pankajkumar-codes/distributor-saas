@@ -7,8 +7,9 @@ export type Tab = { label: ReactNode; panel: ReactNode; key?: string };
  * owns which tab is open, so a page can keep it in the URL. Arrow keys, Home and End move
  * between tabs, as the ARIA tabs pattern expects. With `keepMounted`, every panel stays drawn and the others
  * are hidden, so what a person typed or started in one tab (a form, a file being made) survives a switch.
+ * With `steps`, the tabs look like the steps of one job, side by side (#933).
  */
-export function Tabs({ tabs, current, onChange, label, keepMounted = false }: { tabs: Tab[]; current: number; onChange: (i: number) => void; label: string; keepMounted?: boolean }) {
+export function Tabs({ tabs, current, onChange, label, keepMounted = false, steps = false }: { tabs: Tab[]; current: number; onChange: (i: number) => void; label: string; keepMounted?: boolean; steps?: boolean }) {
   const id = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const at = Math.min(Math.max(current, 0), tabs.length - 1);
@@ -22,7 +23,7 @@ export function Tabs({ tabs, current, onChange, label, keepMounted = false }: { 
   };
   return (
     <>
-      <div className="ltabs" role="tablist" aria-label={label} onKeyDown={move}>
+      <div className={steps ? "ltabs steps" : "ltabs"} role="tablist" aria-label={label} onKeyDown={move}>
         {tabs.map((t, i) => (
           <button
             key={t.key ?? i}

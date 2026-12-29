@@ -62,6 +62,7 @@ export const screens = (businessId: string, s: Seeded): [string, string][] => {
     ["GSTR-1: contents", `${b}/filing/${s.gstr1}?tab=contents`],
     ["GSTR-1: documents issued", `${b}/filing/${s.gstr1}?tab=documents`],
     ["GSTR-1: file", `${b}/filing/${s.gstr1}?tab=file`],
+    ["GSTR-1: mark as filed", `${b}/filing/${s.gstr1}?tab=filed`],
     ["GSTR-1 portal guide", `${b}/filing/${s.gstr1}/portal-guide`],
     ["GSTR-3B worksheet", `${b}/filing/${s.gstr3b}/worksheet`],
     ["GSTR-3B portal guide", `${b}/filing/${s.gstr3b}/portal-guide-3b`],

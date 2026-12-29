@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.business.interface import (
     OPERATOR_GSTIN_MARKETPLACES,
+    UNIT_SOURCES,
     marketplace_default_unit,
     marketplace_operator_gstin,
 )
@@ -40,10 +41,14 @@ _LINE_COLUMNS = (
 # What every build of uploaded invoices leaves to the seller (#858; team/program-lead/ca-filing-points-settled-v1.md,
 # Part 3). Shown with the return, never hidden. Codes are stable; the wording is for people. It names what is not built
 # and where it goes on the portal; it never says a CA confirmed anything.
+NOT_BUILT = (
+    ("exports_sez_rcm", "Exports go in Table 6A, SEZ supplies in 6B, reverse-charge supplies in 4B, exempt and non-GST"
+                        " supplies in Table 8 (your nil-rated, 0% supplies are already in the file), and advances in Table 11."),
+)
+# The accountant's workbook says this about units too. The return's own page doesn't: there check C-18 names every line
+# whose unit is missing or not on the list, and stops the file until it is fixed (#933).
 M7_OMISSIONS = (
-    ("exports_sez_rcm", "Not built yet: enter these on the portal yourself. Exports go in Table 6A, SEZ supplies in"
-                        " 6B, reverse-charge supplies in 4B, exempt and non-GST supplies in Table 8 (nil-rated, 0%"
-                        " supplies are built), and advances in Table 11."),
+    *((code, f"Not built yet: enter these on the portal yourself. {t}") for code, t in NOT_BUILT),
     ("uqc_mapping", "Units come from your file as typed. Table 12 takes units only from the GST list (OTH for"
                     " others): pick a unit from the GST list for any that is not on it."),
 )
@@ -59,6 +64,7 @@ MARKETPLACE_LEFT_OUT = ("Flipkart cash back and Meesho price cuts are counted. I
 class CaFlag:
     code: str
     text: str
+    kind: str = "portal"  # "portal": not in the return, enter it on the portal; "note": it is in, with something to know
 
 
 @dataclass(frozen=True)
@@ -204,6 +210,35 @@ def _operator_from_summary(tx: Session, market: str) -> str | None:
     return summary_operator_gstin(tx, market)
 
 
+def _unit_from_summary(tx: Session, market: str) -> str | None:
+    """The unit the marketplace states in its own GSTR-1 workbook (#934). C-18 still checks it is on the portal's list."""
+    from app.modules.imports.interface import summary_unit  # here: imports.interface imports filing at load
+
+    return summary_unit(tx, market)
+
+
+@dataclass(frozen=True)
+class ToFill:
+    """What a seller can fill in once, for every line that lacks it, to clear checks C-18 and C-21 (#934)."""
+
+    units: tuple[str, ...]  # whose lines have no unit: a marketplace, or "own_invoices"
+    operator_gstins: tuple[str, ...]  # marketplaces whose GSTIN isn't known
+    unit_hint: str | None  # the one unit already used for the seller's other sales without one; offered, never applied
+
+
+def to_fill(tx: Session, b: ReturnBuild) -> ToFill:
+    units = {ln.marketplace or "own_invoices" for ln in b.lines if ln.uqc == "NA"}
+    markets = {ln.marketplace for ln in b.lines if ln.marketplace and not ln.operator_gstin}
+    used = set()
+    if units:
+        for source in UNIT_SOURCES:
+            used.add(marketplace_default_unit(tx, source)
+                     or (_unit_from_summary(tx, source) if source in OPERATOR_GSTIN_MARKETPLACES else None))
+        used &= set(uqc_codes(tx, b.instance.period_end))
+    return ToFill(tuple(s for s in UNIT_SOURCES if s in units),
+                  tuple(m for m in OPERATOR_GSTIN_MARKETPLACES if m in markets), used.pop() if len(used) == 1 else None)
+
+
 def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[SupplyLine]:
     rows = tx.execute(
         text(
@@ -222,13 +257,14 @@ def _lines(tx: Session, instance: ReturnInstance, ids: list[uuid.UUID]) -> list[
                 lines = [replace(ln, operator_gstin=entered) if ln.marketplace == market and not ln.operator_gstin
                          else ln for ln in lines]
     # Neither marketplace's file has a unit. A line whose SKU is the code of an active catalog product takes that product's
-    # unit (F2b); otherwise the seller's default for that marketplace (D-127, F2) fills it. Both happen at build time, like
-    # the GSTIN above, and a unit the line has already is never replaced.
+    # unit (F2b); otherwise the seller's default for that marketplace (D-127, F2) fills it, then the unit the marketplace
+    # states in its own GSTR-1 workbook (#934; Amazon's does). All at build time, like the GSTIN above, and a unit the line
+    # has already is never replaced.
     if any(ln.marketplace and ln.uqc == "NA" for ln in lines):
         from app.modules.imports.interface import units_for_lines  # here: imports.interface imports filing at load
 
         units = units_for_lines(tx, sorted({ln.source_id for ln in lines if ln.marketplace and ln.uqc == "NA"}))
-        chosen = {m: marketplace_default_unit(tx, m) for m in {ln.marketplace for ln in lines if ln.marketplace}}
+        chosen = {m: marketplace_default_unit(tx, m) or _unit_from_summary(tx, m) for m in {ln.marketplace for ln in lines if ln.marketplace}}
 
         def _unit(ln: SupplyLine) -> str:
             if not (ln.marketplace and ln.uqc == "NA"):
@@ -278,13 +314,9 @@ def _flags(
                                                     " supported are not in this return yet. A debit note goes in the"
                                                     " return for the month it was issued: add it on the portal (Table 9B, or"
                                                     " netted into Table 7 for a small sale to a consumer)."))
-    flags += [CaFlag(code, t) for code, t in M7_OMISSIONS]
+    flags += [CaFlag(code, t) for code, t in NOT_BUILT]
     if any(ln.source_kind == "marketplace_row" for ln in lines):  # Table 14 is built since #860; this is what it leaves out
-        flags.insert(0, CaFlag("marketplace_reports", MARKETPLACE_LEFT_OUT))
-    known = uqc_codes(tx, instance.period_end)
-    unlisted = sorted({ln.uqc for ln in lines if ln.uqc not in known})
-    if unlisted:
-        flags.append(CaFlag("uqc_unlisted", "Units not on the portal's list: " + ", ".join(unlisted)))
+        flags.append(CaFlag("marketplace_reports", MARKETPLACE_LEFT_OUT, "note"))
     return tuple(flags)
 
 

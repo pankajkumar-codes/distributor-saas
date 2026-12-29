@@ -29,6 +29,7 @@
 .ledger table.lt td { text-align: left; padding: var(--row-pad); border-bottom: 1px solid var(--line); vertical-align: middle; }
 .ledger table.lt tr:last-child td { border-bottom: 0; }
 .ledger table.lt .r { text-align: right; }
+.ledger table.lt tr.sum td { font-weight: 600; border-top: 1px solid var(--line2); }
 .ledger table.lt.dense { font-size: 13px; }
 .ledger table.lt.dense th, .ledger table.lt.dense td { padding: 6px 10px; white-space: nowrap; }
 .ledger table.lt input:not([type="checkbox"]), .ledger table.lt select { height: 32px; padding: 0 8px; border: 1px solid var(--control); border-radius: var(--r-sm); background: var(--surface); width: 8.5em; max-width: 100%; }
@@ -55,18 +56,34 @@
 .ledger .issue-body .field { margin-bottom: 8px; }
 .ledger .issue-body .field input { height: 36px; }
 
-/* The five steps of a return (mock .steps); each one opens its tab. */
-.ledger .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; list-style: none; padding: 0; }
-.ledger .flow li { border-right: 1px solid var(--line); min-width: 0; }
-.ledger .flow li:last-child { border-right: 0; }
-.ledger .flow button { width: 100%; height: 100%; text-align: left; background: none; border: 0; padding: 6px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
-.ledger .flow button:hover { background: var(--sunk); }
-.ledger .flow b { display: block; color: var(--ink); font-weight: 500; font-size: 14px; margin-top: 2px; }
-.ledger .flow .n { font-family: var(--mono); font-size: 12px; }
-.ledger .flow .done { background: var(--sunk); }
-.ledger .flow .done .n { color: var(--ok); }
-.ledger .flow .cur { box-shadow: inset 0 2px 0 var(--accent); }
-.ledger .flow .cur .n { color: var(--accent); }
+/* The steps of a return (#933): the page's only tabs. The filled one is on screen; a tick is a finished step. */
+.ledger .ltabs.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.ledger .ltabs.steps button { margin: 0; padding: 7px 14px 6px; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; min-height: 52px; border-bottom: 3px solid transparent; border-right: 1px solid var(--line); }
+.ledger .ltabs.steps button:last-child { border-right: 0; }
+.ledger .ltabs.steps button:hover { background: var(--sunk); }
+.ledger .ltabs.steps button[aria-selected="true"] { background: var(--accent-soft); border-bottom-color: var(--accent); }
+.ledger .steps .n { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--control); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--bg); }
+.ledger .steps .n.done { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.ledger .steps [aria-selected="true"] .n:not(.done) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ledger .steps .w { min-width: 0; }
+.ledger .steps b { display: block; color: var(--ink); font-weight: 500; font-size: 14px; line-height: 1.3; }
+.ledger .steps [aria-selected="true"] b { font-weight: 600; }
+.ledger .steps .t { display: block; font-size: 12px; color: var(--muted); }
+.ledger .steps ~ .ltabpanel { padding-top: 10px; }
+.ledger .steps ~ .ltabpanel > .panel:first-child, .ledger .steps ~ .ltabpanel > .grid2:first-child > * { margin-top: 0; }
+.ledger .next { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+/* Fixing a check on the check itself (#934). */
+.ledger .issue-body p { margin: 0 0 8px; font-size: 14px; max-width: 75ch; }
+.ledger .fix { margin: 0 0 12px; }
+.ledger .fix-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.ledger .issue-body .fix-row .field { flex: 0 1 22rem; margin: 0; }
+.ledger .issue-body .fix-row .field:has(.error) { align-self: flex-start; }
+.ledger .affected > summary { cursor: pointer; font-size: 13px; color: var(--accent); margin-bottom: 4px; }
+.ledger details.rest { padding: 0; }
+.ledger details.rest > summary { padding: 10px 16px; }
+.ledger .left-out ul { margin: 6px 0 8px; padding-left: 18px; }
+.ledger .left-out p { margin: 0; }
 
 /* The file box (mock .dl): ink border, the one primary action. */
 .ledger .dl { border: 1px solid var(--ink); border-radius: var(--r-lg); padding: 14px 18px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -95,10 +112,13 @@
 .ledger .stack { gap: 8px; }
 
 @media (max-width: 760px) {
-  .ledger .flow { grid-template-columns: 1fr; }
-  .ledger .flow li { border-right: 0; border-bottom: 1px solid var(--line); }
   .ledger .grid2, .ledger .cardgrid, .ledger .f2 { grid-template-columns: minmax(0, 1fr); }
   .ledger .kv { flex-wrap: wrap; }
+  /* All five steps stay in one row on a phone: number on top, the name under it. */
+  .ledger .ltabs.steps button { flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 8px 2px; }
+  .ledger .steps b { font-size: 11px; line-height: 1.25; }
+  .ledger .steps .t { display: none; }
+  .ledger .issue-body .fix-row .field, .ledger .fix-row .btn, .ledger .next .btn { flex: 1 1 100%; width: 100%; }
 }
 .ledger .panel .stack { gap: 0; }
 .ledger .panel .stack > .banner { margin: 8px 16px 0; width: auto; }
@@ -115,9 +135,7 @@
 .ledger .btn-sm, .ledger .btn-secondary.btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .ledger td.r .btn-link { min-height: 0; }
 .ledger .issue .chips { margin-top: 2px; }
-.ledger .checks-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .ledger table.ws tfoot th, .ledger table.ws tfoot td { border-top: 1px solid var(--line); background: var(--sunk); font-weight: 600; }
-@media (max-width: 760px) { .ledger .checks-grid { grid-template-columns: minmax(0, 1fr); } }
 .ledger .issue .tx { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
 .ledger .issue .tx > b { display: inline; }
 .ledger .issue .chips { margin-top: 0; }
@@ -125,17 +143,9 @@
 .ledger table.ws td input { width: 7em; }
 .ledger ol.path li { padding: 6px 0; }
 main.ledger .head h1 { margin: 0; }
-.ledger .flow button { padding: 7px 12px; }
-.ledger .flow b { display: inline; margin: 0 0 0 6px; }
-.ledger .flow .t { display: block; font-size: 12px; }
 .ledger td.nowrap { white-space: nowrap; }
 .ledger table.t13 td input:not([type="checkbox"]) { width: 5.5em; }
 .ledger table.t13 td:first-child { white-space: normal; min-width: 14em; }
-.ledger .caflags > summary { cursor: pointer; list-style: none; }
-.ledger .caflags > summary::-webkit-details-marker { display: none; }
-.ledger .caflags .more { color: var(--accent); text-decoration: underline; white-space: nowrap; }
-.ledger .caflags[open] .more { display: none; }
-.ledger .caflags ul { margin: 6px 0 0; padding-left: 18px; max-height: 120px; overflow-y: auto; }
 .ledger .tablewrap { position: relative; } /* keeps a visually hidden header inside the scroll box, so a phone page never widens */
 /* Phone: each deadline is a small card (period and status on top, return and due date under, the button full width). */
 @media (max-width: 760px) {

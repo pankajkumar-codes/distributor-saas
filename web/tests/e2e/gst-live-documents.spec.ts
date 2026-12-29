@@ -161,14 +161,14 @@ test("live invoice, credit note, debit note and cancel all reach GSTR-1 and the 
   await noSeriousAxeFindings(page);
 
   // Totals: 200 - 100 + 50 = 150.00 taxable; CGST and SGST 18.00 - 9.00 + 4.50 = 13.50 each; nothing differs from HSN.
-  await page.getByRole("tab", { name: /Checks and totals/ }).click();
+  await page.getByRole("tab", { name: /Make the file/ }).click();
   const totals = page.getByRole("region", { name: "Totals" });
   await expect(totals.getByText("Matches")).toBeVisible();
   await expect(totals.locator(".kv").filter({ hasText: "Taxable value in this return" })).toContainText("150.00");
   await expect(totals.locator(".kv").filter({ hasText: "CGST in this return" })).toContainText("13.50");
   await expect(page.getByText("Something is wrong on our side")).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "What is in the return" }).click();
+  await page.getByRole("tab", { name: /Your sales/ }).click();
   await page.getByRole("button", { name: "See the rows of Sales to businesses (B2B)" }).click();
   await expect(page.getByRole("row").filter({ hasText: inv1 })).toContainText(BUYER_GSTIN);
   await expect(page.getByRole("row").filter({ hasText: inv2 })).toHaveCount(0);

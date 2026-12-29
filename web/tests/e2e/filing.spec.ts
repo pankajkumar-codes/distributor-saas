@@ -32,7 +32,7 @@ test("the v16 GST filing screens fit one laptop screen", async ({ page }, info) 
 
   await page.getByRole("link", { name: /^Open GSTR-1 for / }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: /^GSTR-1, / })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Steps for this return" })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: /^Steps for GSTR-1/ })).toBeVisible();
   await noSeriousAxeFindings(page);
   await everyTabFits(page);
 

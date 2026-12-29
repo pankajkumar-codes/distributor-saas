@@ -25,7 +25,7 @@ const detail = (over: Record<string, unknown> = {}, inst: Record<string, unknown
     instance: instance(inst), draft: true, banner: "Draft: not filed.", fingerprint: "fp-1", line_items: 3, members_count: 2, report_only: false,
     totals: { liability: heads("200.00"), table_12: heads("200.00"), gap: heads() },
     sections: ["b2b", "b2cl", "b2cs", "cdnr", "cdnur", "hsn_b2b", "hsn_b2c"].map((name) => ({ name, rows_count: 0, totals: heads() })),
-    debit_notes: { count: 0, notice: null }, ca_flags: [],
+    debit_notes: { count: 0, notice: null }, ca_flags: [], to_fill: { units: [], operator_gstins: [], unit_hint: null },
     findings: [warn(2), warn(3)],
     finding_groups: [{ code: "C-16", level: "warn", count: 2, needs_ca_check: true, accepted: 0 }],
     export: { ready: false, reasons: [], to_accept: 2 },
@@ -83,12 +83,13 @@ describe("Accepting warnings", () => {
 });
 
 describe("Making the file", () => {
-  it("is off while the return is not ready, says why, and says how many warnings still need accepting", async () => {
+  it("is off while a step before it is not done, with a button to that step (#933)", async () => {
     server.reply(DETAIL, detail({ export: { ready: false, reasons: [{ code: "blocks", message: "1 item to fix first." }], to_accept: 2 } }));
     open();
-    expect(await screen.findByText("1 item to fix first.")).toBeInTheDocument();
-    expect(screen.getByText(/2 warnings still need you to accept them/)).toBeInTheDocument();
+    expect(await screen.findByText("Before you can make the file:")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Make my GSTR-1 file" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^Fix \d things?$/ }));
+    expect(screen.getByRole("tab", { name: /Fix the checks/ })).toHaveAttribute("aria-selected", "true");
   });
 
   it("says why the period gate is closed and links to the period screen, before the button is pressed (#525)", async () => {
@@ -135,8 +136,8 @@ describe("Making the file", () => {
     expect(screen.queryByRole("link", { name: "Open the upload guide" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make my GSTR-1 file" }));
     expect(await screen.findByRole("link", { name: "Open the upload guide" })).toHaveAttribute("href", `/b/b-1/filing/${INST}/portal-guide`);
-    // The step strip and the tab say a file was made; making it again is no longer the blue button.
-    expect(screen.getByRole("tab", { name: /File and lock/ })).toHaveTextContent("File made");
+    // The step says a file was made; making it again is no longer the blue button.
+    expect(screen.getByRole("tab", { name: /Make the file/ })).toHaveTextContent("File made");
     expect(screen.getByRole("button", { name: "Make the file again" })).toHaveClass("btn-secondary");
   });
 
@@ -167,7 +168,7 @@ describe("Marking filed", () => {
   it("records the date and ARN and shows the return as filed", async () => {
     server.reply(DETAIL, detail({ export: ready }), detail({ export: ready }, { status: "filed_locked", filed_on: "2026-11-10", arn: "AA1911260000001" }));
     server.reply(`${DETAIL}/filed`, { status: 200, body: { status: "filed_locked", filed_on: "2026-11-10", arn: "AA1911260000001", snapshot_version: 2, changed_since_export: false, has_file: true } });
-    open();
+    open("owner", "filed");
     await screen.findByText(/Draft: not filed/);
     const submit = screen.getByRole("button", { name: "Mark as filed and lock" });
     expect(submit).toBeDisabled();
@@ -185,7 +186,7 @@ describe("Marking filed", () => {
     server.reply(DETAIL, detail({ export: ready }), detail({ export: ready }, { status: "filed_locked", filed_on: "2026-11-10", arn: "A1" }));
     server.reply(`${DETAIL}/filed`, { status: 409, body: { error: { code: "changed_since_export", message: "x" } } }, { status: 200, body: { status: "filed_locked", filed_on: "2026-11-10", arn: "A1", snapshot_version: 2, changed_since_export: true, has_file: true } });
     server.reply(`${DETAIL}/changes`, { status: 200, body: { reference: { purpose: "export", version: 1 }, same: false, difference: { added: [{ section: "b2b", number: "INV-2" }], removed: [], changed: [{ section: "cdnr", number: "CN-1" }], summaries: ["b2cs"] } } });
-    open();
+    open("owner", "filed");
     await screen.findByText(/Draft: not filed/);
     fireEvent.change(form().date, { target: { value: "2026-11-10" } });
     fireEvent.change(form().arn, { target: { value: "A1" } });
@@ -207,7 +208,7 @@ describe("Marking filed", () => {
       { status: 409, body: { error: { code: "changed_since_export", message: "x" } } },
       { status: 422, body: { error: { code: "arn_invalid", message: "x", field: "arn" } } });
     server.reply(`${DETAIL}/changes`, { status: 200, body: { reference: { purpose: "export", version: 1 }, same: false, difference: { added: [{ section: "b2b", number: "INV-2" }], removed: [], changed: [], summaries: [] } } });
-    open();
+    open("owner", "filed");
     await screen.findByText(/Draft: not filed/);
     fireEvent.change(form().date, { target: { value: "2026-11-10" } });
     fireEvent.change(form().arn, { target: { value: "A1" } });
@@ -223,7 +224,7 @@ describe("Marking filed", () => {
   it("shows a refused date or ARN under its field", async () => {
     server.reply(DETAIL, detail({ export: ready }));
     server.reply(`${DETAIL}/filed`, { status: 422, body: { error: { code: "filed_on_before_period", message: "x", field: "filed_on" } } });
-    open();
+    open("owner", "filed");
     await screen.findByText(/Draft: not filed/);
     fireEvent.change(form().date, { target: { value: "2026-10-30" } });
     fireEvent.change(form().arn, { target: { value: "A1" } });
@@ -233,7 +234,7 @@ describe("Marking filed", () => {
 
   it("lets the CA record a filing too", async () => {
     server.reply(DETAIL, detail({ export: ready }));
-    open("ca");
+    open("ca", "filed");
     expect(await screen.findByRole("button", { name: "Mark as filed and lock" })).toBeInTheDocument();
   });
 });
@@ -245,7 +246,7 @@ describe("A locked return", () => {
     server.reply(DETAIL, locked(), detail({ export: ready }, { status: "unlocked" }));
     server.reply(`${DETAIL}/lock-file`, fileOut({ version: 2 }));
     server.reply(`${DETAIL}/unlock`, { status: 200, body: { status: "unlocked" } });
-    open();
+    open("owner", "filed");
     expect(await screen.findByText("AA1911260000001")).toBeInTheDocument();
     expect(screen.getAllByText("Filed and locked").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Make my GSTR-1 file" })).toBeNull();
@@ -268,7 +269,7 @@ describe("A locked return", () => {
       server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
       server.reply(DETAIL, locked());
       server.reply("/api/v1/me/businesses", mine(role));
-      window.history.replaceState(null, "", `/b/b-1/filing/${INST}?tab=file`);
+      window.history.replaceState(null, "", `/b/b-1/filing/${INST}?tab=filed`);
       const view = render(<App />);
       await screen.findByText("AA1911260000001");
       expect(screen.queryByRole("button", { name: "Unlock this return" })).toBeNull();
@@ -306,7 +307,7 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
     server.reply(DETAIL, detail({}, iff), detail({}, { ...iff, submitted_on: "2026-12-10" }), detail({}, iff));
     server.reply(`${DETAIL}/submitted`, { status: 200, body: { submitted_on: "2026-12-10" } });
     server.reply(`${DETAIL}/submitted/clear`, { status: 200, body: { submitted_on: null } });
-    open();
+    open("owner", "filed");
     fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
     const submit = screen.getByRole("button", { name: "Mark as submitted, not filed" });
     expect(submit).toBeDisabled();
@@ -329,7 +330,7 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
   it("shows a refused date under its field", async () => {
     server.reply(DETAIL, detail({}, iff));
     server.reply(`${DETAIL}/submitted`, { status: 422, body: { error: { code: "submitted_on_after_due", message: "x", field: "submitted_on" } } });
-    open();
+    open("owner", "filed");
     fireEvent.click(await screen.findByRole("button", { name: "Submitted it on the portal but not filed yet?" }));
     fireEvent.change(screen.getByLabelText("Date you submitted it"), { target: { value: "2026-12-14" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark as submitted, not filed" }));
@@ -338,7 +339,7 @@ describe("An IFF submitted on the portal, not filed (#489)", () => {
 
   it("is not offered on a monthly or quarterly GSTR-1", async () => {
     server.reply(DETAIL, detail());
-    open();
+    open("owner", "filed");
     await screen.findByRole("button", { name: "Mark as filed and lock" });
     expect(screen.queryByRole("button", { name: "Submitted it on the portal but not filed yet?" })).toBeNull();
   });

@@ -32,15 +32,15 @@ export const FILING_STEPS: HelpStep[] = [
   },
   {
     title: "Fix the checks",
-    text: "The Checks and totals tab lists anything to look at. Some things must be fixed in your uploads or invoices. Others you can accept with a short reason, which is kept with the return.",
+    text: "The Fix the checks step lists anything to look at. Some things you fill in right there, such as the unit for marketplace sales. Some must be fixed in your uploads or invoices. Others you can accept with a short reason, which is kept with the return.",
   },
   {
     title: "Confirm documents issued",
-    text: "If the return shows a Documents issued tab (Table 13), check its rows and confirm them.",
+    text: "If the return shows a Documents issued step (Table 13), check its rows and confirm them.",
   },
   {
     title: "Make the file",
-    text: "On the File and lock tab, make the file for the GST portal and download it. Keep it somewhere you can find it.",
+    text: "On the Make the file step, make the file for the GST portal and download it. Keep it somewhere you can find it.",
   },
   {
     title: "Upload it on the GST portal",

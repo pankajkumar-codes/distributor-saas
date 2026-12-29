@@ -5197,6 +5197,11 @@ export interface components {
         CaFlagOut: {
             /** Code */
             code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "portal" | "note";
             /** Text */
             text: string;
         };
@@ -10088,6 +10093,7 @@ export interface components {
             report_only: true;
             /** Sections */
             sections: components["schemas"]["app__modules__filing__api__SectionOut"][];
+            to_fill: components["schemas"]["ToFillOut"];
             totals: components["schemas"]["TotalsOut"];
         };
         /** ReturnOut */
@@ -10917,6 +10923,15 @@ export interface components {
             agreed: number;
             /** By Source */
             by_source: components["schemas"]["KeyCount"][];
+        };
+        /** ToFillOut */
+        ToFillOut: {
+            /** Operator Gstins */
+            operator_gstins: ("amazon" | "flipkart")[];
+            /** Unit Hint */
+            unit_hint: string | null;
+            /** Units */
+            units: ("amazon" | "flipkart" | "meesho" | "own_invoices")[];
         };
         /** TotalsOut */
         TotalsOut: {

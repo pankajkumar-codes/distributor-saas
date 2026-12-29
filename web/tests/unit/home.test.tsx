@@ -114,7 +114,7 @@ describe("Home", () => {
     expect(await within(next).findByText("Step 2 of 5")).toBeInTheDocument(); // the filed October return is skipped
     expect(within(next).getByText("Sales gathered").closest("li")).toHaveClass("done");
     expect(within(next).getByText("41 invoices and notes")).toBeInTheDocument();
-    expect(within(next).getByText("2 to fix")).toBeInTheDocument(); // Table 13 is its own step, information needs nothing
+    expect(within(next).getByText("2 things to fix")).toBeInTheDocument(); // Table 13 is its own step, information needs nothing
     expect(within(next).getByText("Confirm documents issued").closest("li")).toHaveClass("todo");
     expect(within(next).getByRole("link", { name: /Fix 2 things/ })).toHaveAttribute("href", "/b/b-1/filing/GSTR1-1");
     expect(within(next).getByText(/^Due .*You file it on the GST portal yourself/)).toBeInTheDocument(); // a date shows, confirmed or not (D-106)
@@ -129,7 +129,7 @@ describe("Home", () => {
     open();
     const next = await screen.findByRole("region", { name: /GSTR-1 file ready/ });
     expect(await within(next).findByText("Step 5 of 5")).toBeInTheDocument();
-    expect(within(next).getByRole("link", { name: /Mark it filed/ })).toHaveAttribute("href", "/b/b-1/filing/GSTR1-1");
+    expect(within(next).getByRole("link", { name: /Mark it filed/ })).toHaveAttribute("href", "/b/b-1/filing/GSTR1-1?tab=filed");
   });
 
   it("leads with an overdue GSTR-1, marked Overdue, only when it came due after Kartaa made it (#672)", async () => {
@@ -337,7 +337,11 @@ describe("next step and timeline (pure)", () => {
     expect(nil.steps[0].sub).toBe("None found yet");
     expect(nextStep({ businessId: "b-1", today: "2026-12-07", checklist: [], gstr1: row, build: b(), canUpload: true }).alt).toBeNull();
     expect(at(b({ members_count: 0 }), null, false)).toEqual([0, "Open the return"]);
-    expect(at(b({ export: { to_accept: 1 } }))).toEqual([1, "Fix 1 thing"]);
+    const seen = (code: string, level: "block" | "warn", accepted = false) => ({ code, level, accepted });
+    expect(at(b({ findings: [seen("C-17", "warn")], export: { to_accept: 1 } }))).toEqual([1, "Fix 1 thing"]);
+    expect(at(b({ findings: [seen("C-17", "warn", true)] }))).toEqual([3, "Make the file"]); // accepted: nothing left to do
+    // One missing unit on three lines is one thing to fix, not three (#933).
+    expect(at(b({ findings: [seen("C-18", "block"), seen("C-18", "block"), seen("C-18", "block"), seen("C-21", "block")] }))).toEqual([1, "Fix 2 things"]);
     expect(at(b({ findings: [{ code: "C-08", level: "block", accepted: false }] }))).toEqual([2, "Confirm documents issued"]);
     expect(at(b())).toEqual([3, "Make the file"]);
     expect(at(b(), true)).toEqual([4, "Mark it filed"]);

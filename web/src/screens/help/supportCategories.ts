@@ -39,7 +39,7 @@ export const SUPPORT_CATEGORIES: SupportCategory[] = [
   {
     code: "returns",
     label: "My GST return or its file",
-    hint: "Checks and totals, due dates, making the file, GSTR-3B figures",
+    hint: "Fixing the checks, due dates, making the file, GSTR-3B figures",
     answers: ["due-dates", "frequency", "ca-check", "after-filing"],
     section: "returns",
   },

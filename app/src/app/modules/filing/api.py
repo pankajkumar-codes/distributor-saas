@@ -44,7 +44,7 @@ from platform_common.uow import BusinessUoW, parse_id
 
 from .taxpayer import REGULAR
 from . import acceptance, export_job, lock, period_gate, periods, plans
-from .build import build_return
+from .build import build_return, to_fill
 from .checks import run_checks
 from .gate import accepted_key, export_gate
 from .gstr1 import Amounts
@@ -251,6 +251,7 @@ class FindingGroupOut(BaseModel):
 class CaFlagOut(BaseModel):
     code: str
     text: str
+    kind: Literal["portal", "note"]  # "portal": not in the return, enter it on the portal; "note": it is in
 
 
 class DebitNotesOut(BaseModel):
@@ -346,6 +347,12 @@ def _provisional(tx, b, today: date) -> list[ProvisionalOut]:
     return out
 
 
+class ToFillOut(BaseModel):
+    units: list[Literal["amazon", "flipkart", "meesho", "own_invoices"]]  # whose lines have no unit
+    operator_gstins: list[Literal["amazon", "flipkart"]]  # marketplaces whose GSTIN isn't known
+    unit_hint: str | None  # the one unit used for the seller's other sales without one; offered, never applied
+
+
 class ReturnDetailOut(BaseModel):
     instance: ReturnOut
     draft: bool
@@ -357,6 +364,7 @@ class ReturnDetailOut(BaseModel):
     totals: TotalsOut
     sections: list[SectionOut]
     debit_notes: DebitNotesOut
+    to_fill: ToFillOut  # what the seller can fill in on the checks C-18 and C-21, for every line at once (#934)
     ca_flags: list[CaFlagOut]  # what this return rests on that a CA has not answered
     findings: list[FindingOut]
     finding_groups: list[FindingGroupOut]
@@ -554,6 +562,7 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
     inst = _instance_or_404(uow, instance_id)
     b = build_return(uow.tx, inst)
     findings = run_checks(uow.tx, b)
+    fill = to_fill(uow.tx, b)
     due = periods.due_now(uow.tx, inst)
     s = b.sections
     accepted = acceptance.accepted_set(uow.tx, inst.id)
@@ -585,7 +594,8 @@ def get_return(instance_id: str, uow: BusinessUoW, clock: Today) -> ReturnDetail
         debit_notes=DebitNotesOut(
             count=b.debit_notes, notice=DEBIT_NOTE_NOTICE.format(n=b.debit_notes) if b.debit_notes else None
         ),
-        ca_flags=[CaFlagOut(code=f.code, text=f.text) for f in b.ca_flags],
+        to_fill=ToFillOut(units=list(fill.units), operator_gstins=list(fill.operator_gstins), unit_hint=fill.unit_hint),
+        ca_flags=[CaFlagOut(code=f.code, text=f.text, kind=f.kind) for f in b.ca_flags],
         findings=[FindingOut(code=f.code, level=f.level, message=f.message, source_refs=list(f.source_refs),
                              subject_fp=f.subject_fp, needs_ca_check=f.needs_ca_check, accepted=_acc(f)) for f in findings],
         finding_groups=list(groups.values()),

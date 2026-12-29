@@ -49,7 +49,7 @@ from ..profile import (
     taxpayer_supported,
 )
 from ..marketplace_settings import default_unit as marketplace_default_unit
-from ..marketplace_settings import OPERATOR_GSTIN_MARKETPLACES
+from ..marketplace_settings import OPERATOR_GSTIN_MARKETPLACES, UNIT_SOURCES
 from ..marketplace_settings import operator_gstin as marketplace_operator_gstin
 from ..registration import Address, Registration, blank_to_none, check_state, registration
 from ..series import SeriesSetting, default_series_setting, series_setting
@@ -110,6 +110,7 @@ __all__ = [
     "marketplace_default_unit",
     "marketplace_operator_gstin",
     "OPERATOR_GSTIN_MARKETPLACES",
+    "UNIT_SOURCES",
     "previous_fy",
     "quarter_months",
     "quarter_start",

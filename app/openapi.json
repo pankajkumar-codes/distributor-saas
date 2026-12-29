@@ -2488,6 +2488,14 @@
             "title": "Code",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "portal",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -2495,7 +2503,8 @@
         },
         "required": [
           "code",
-          "text"
+          "text",
+          "kind"
         ],
         "title": "CaFlagOut",
         "type": "object"
@@ -17068,6 +17077,9 @@
             "title": "Sections",
             "type": "array"
           },
+          "to_fill": {
+            "$ref": "#/components/schemas/ToFillOut"
+          },
           "totals": {
             "$ref": "#/components/schemas/TotalsOut"
           }
@@ -17082,6 +17094,7 @@
           "totals",
           "sections",
           "debit_notes",
+          "to_fill",
           "ca_flags",
           "findings",
           "finding_groups",
@@ -19319,6 +19332,52 @@
           "by_source"
         ],
         "title": "TipsCount",
+        "type": "object"
+      },
+      "ToFillOut": {
+        "properties": {
+          "operator_gstins": {
+            "items": {
+              "enum": [
+                "amazon",
+                "flipkart"
+              ],
+              "type": "string"
+            },
+            "title": "Operator Gstins",
+            "type": "array"
+          },
+          "unit_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Hint"
+          },
+          "units": {
+            "items": {
+              "enum": [
+                "amazon",
+                "flipkart",
+                "meesho",
+                "own_invoices"
+              ],
+              "type": "string"
+            },
+            "title": "Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "units",
+          "operator_gstins",
+          "unit_hint"
+        ],
+        "title": "ToFillOut",
         "type": "object"
       },
       "TotalsOut": {

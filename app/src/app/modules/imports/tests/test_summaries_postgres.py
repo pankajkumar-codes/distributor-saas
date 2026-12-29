@@ -8,13 +8,25 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.filing.interface import run_checks
+from app.modules.imports.interface import summary_unit
 
-from .conftest import PG_ADMIN_URL, ctx, new_business, scalar, user_id
+from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, scalar, user_id
+from .fixtures import amazon as fxa
 from .fixtures import flipkart as fxf
-from .test_marketplace_confirm_postgres import FULL, monthly, on_day, q, real_readers  # noqa: F401  (a fixture)
+from .test_confirm_postgres import confirm
+from .test_marketplace_confirm_postgres import (  # noqa: F401  (real_readers is a fixture)
+    FULL,
+    monthly,
+    on_day,
+    q,
+    real_readers,
+    stage_amazon,
+    switch_on,
+)
 from .test_marketplace_notes_postgres import FROM, flipkart, july, ok
 from .test_parse_postgres import GSTIN
 from .test_summaries import FLIPKART_GSTIN, sold
+from .test_summaries import amazon as amazon_summary
 from .test_summaries import flipkart as summary
 from .test_uploads_postgres import get, run_jobs, shop, upload  # noqa: F401  (the shop fixture)
 
@@ -88,3 +100,47 @@ def test_another_gstins_summary_is_refused_and_no_other_business_sees_one(shop):
             ctx(c, user_id(pg.owner, sub), b)
             assert c.execute(text("select count(*) from imports.marketplace_summaries")).scalar() == n
     assert scalar(pg.owner, "select taxable_value from imports.marketplace_summaries") == Decimal("231.36")
+
+
+def test_amazons_unit_and_gstin_come_from_its_workbook_and_the_seller_can_choose_another(shop, monkeypatch):  # noqa: F811  # #934
+    """C-18 and C-21 clear with nothing typed once Amazon's workbook is in; what no file states is listed in `to_fill`."""
+    pg, biz, _ = shop
+    on_day(shop, (2026, 12, 8))
+    switch_on(monkeypatch)
+    monthly(shop)
+    sale = fxa.sale("1", gstin=GSTIN, hsn=FULL, inv="IN-1", intra=False, state="MAHARASHTRA")
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, [sale]))
+    assert confirm(shop, run_id).status_code == 200
+    base = f"/api/v1/b/{biz}"
+    inst = next(r["instance_id"] for r in get(pg, f"{base}/returns?fy=2026-27").json()["returns"]
+                if r["form"] == "GSTR1" and r["period"] == "2026-07")
+
+    def seen():
+        d = get(pg, f"{base}/returns/{inst}").json()
+        return {f["code"] for f in d["findings"]} & {"C-18", "C-21"}, d["to_fill"], d
+
+    codes, fill, d = seen()
+    assert codes == {"C-18", "C-21"}
+    assert fill == {"units": ["amazon"], "operator_gstins": ["amazon"], "unit_hint": None}
+    assert [(f["code"], f["kind"]) for f in d["ca_flags"]] == [("exports_sez_rcm", "portal"), ("marketplace_reports", "note")]
+    # A unit already chosen for other sales is offered here, never applied.
+    put = lambda m, v: pg.client.put(f"{base}/marketplace-settings/default-unit/{m}", json={"value": v}, headers=as_user("alice"))  # noqa: E731
+    assert put("flipkart", "NOS").status_code == 200
+    codes, fill, _ = seen()
+    assert codes == {"C-18", "C-21"} and fill["unit_hint"] == "NOS"
+
+    up, _ = upload(shop, "amazon", "GSTR1-JULY-2026-A1-X.xlsx", amazon_summary(GSTIN), XLSX)
+    run_jobs(shop)
+    assert get(pg, f"{base}/uploads/{up}").json()["status"] == "parsed"
+    codes, fill, d = seen()
+    assert codes == set() and fill == {"units": [], "operator_gstins": [], "unit_hint": None}
+    units = lambda: {r["uqc"] for r in get(pg, f"{base}/returns/{inst}/sections/hsn_b2c").json()["rows"]}  # noqa: E731
+    assert units() == {"PCS"}
+    # The seller's own choice for Amazon wins over the workbook's.
+    assert put("amazon", "NOS").status_code == 200
+    assert units() == {"NOS"}
+    # Another business never sees the summary's unit.
+    other = new_business(pg, "olga")
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "olga"), other)
+        assert summary_unit(Session(bind=c), "amazon") is None
