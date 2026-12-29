@@ -179,7 +179,7 @@ class PurchaseTaxOut(BaseModel):
 
 
 class PurchaseGroupOut(BaseModel):
-    key: str  # a section ("resale", "business_use"), a kept-out reason, or a kind of supplier note ("credit", "debit")
+    key: str  # a section ("resale", "business_use", "marketplace_fees"), a kept-out reason, or a kind of supplier note ("credit", "debit")
     bills: int
     notes: int = 0  # supplier credit or debit notes in the group (#551)
     taxes: PurchaseTaxOut

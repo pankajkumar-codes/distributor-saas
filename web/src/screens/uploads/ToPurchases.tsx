@@ -9,13 +9,12 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Panel } from "../filing/ledger";
 import { PreviewButton } from "../preview/PreviewButton";
-import { purchasesKey } from "../purchases/usePurchases";
+import { purchasesKey, sectionPath, type Purpose } from "../purchases/usePurchases";
 import type { Upload } from "./sections";
 import { shownName } from "./useBundle";
 import { uploadsKey } from "./useUpload";
 
-type Purpose = "resale" | "business_use";
-const WORDS: Record<Purpose, string> = { resale: "Goods to sell", business_use: "Setup and business use" };
+const WORDS: Record<Purpose, string> = { resale: "Goods to sell", business_use: "Setup and business use", marketplace_fees: "Marketplace fees" };
 const STANDS: Record<NonNullable<Upload["purchase"]>["state"], { text: string; go: string }> = {
   reading: { text: "In Purchase invoices, being read.", go: "See it" },
   to_check: { text: "In Purchase invoices. It counts once you check and confirm it there.", go: "Check it" },
@@ -24,7 +23,7 @@ const STANDS: Record<NonNullable<Upload["purchase"]>["state"], { text: string; g
   not_read: { text: "In Purchase invoices, but it couldn't be read there.", go: "See why" },
   discarded: { text: "You left it out in Purchase invoices, so it isn't counted.", go: "Open Purchase invoices" },
 };
-const inPurchases = (businessId: string, purpose: Purpose) => `/b/${businessId}/purchases${purpose === "business_use" ? "?section=business_use" : ""}`;
+const inPurchases = sectionPath;
 
 const add = (businessId: string, uploadId: string, purpose: Purpose) =>
   call(() => api.POST("/api/v1/b/{business_id}/uploads/{upload_id}/to-purchases", { params: { path: { business_id: businessId, upload_id: uploadId } }, body: { purpose } }));
@@ -44,6 +43,7 @@ function PurposeSelect({ label, value, onChange, disabled, missing }: { label: s
         <option value="">Choose what it is for…</option>
         <option value="resale">{WORDS.resale}</option>
         <option value="business_use">{WORDS.business_use}</option>
+        <option value="marketplace_fees">{WORDS.marketplace_fees}</option>
       </select>
       {missing && (
         <span id={id} className="error" role="alert">

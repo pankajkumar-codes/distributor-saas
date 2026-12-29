@@ -32,7 +32,7 @@ from sqlalchemy import text
 from app.modules.business.interface import gstin_state
 
 HEADS = ("igst", "cgst", "sgst", "cess")
-PURPOSES = ("resale", "business_use")
+PURPOSES = ("resale", "business_use", "marketplace_fees")  # D-129, D-226: the Purchase invoices sections
 EXCLUDED = ("reverse_charge", "other_state_cgst_sgst", "no_tax")
 MAX_REFS = 20  # bill numbers listed per kept-out reason; the count is always whole
 
@@ -117,7 +117,9 @@ def totals(bills: list[dict], own_state: str, notes: list[dict] = ()) -> Purchas
         (excluded[why] if why else kinds[note["kind"]]).add(note)
     total = {h: sum((g.taxes[h] for g in sections.values()), Decimal()) - kinds["credit"].taxes[h]
              + kinds["debit"].taxes[h] for h in HEADS}
-    return PurchaseItc(tuple(sections.values()), total, tuple(g for g in excluded.values() if g.bills or g.notes),
+    # D-226: the Marketplace fees section is listed only when it has bills, so a business without any sees two as before.
+    shown = tuple(g for p, g in sections.items() if p != "marketplace_fees" or g.bills)
+    return PurchaseItc(shown, total, tuple(g for g in excluded.values() if g.bills or g.notes),
                        tuple(g for g in kinds.values() if g.notes))
 
 

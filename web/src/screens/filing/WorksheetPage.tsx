@@ -284,7 +284,7 @@ function Inter32({ o }: { o: Outward | null }) {
 }
 
 /** What the seller types, across the tabs. The boxes keep what was typed, also when someone else has saved in the meantime. */
-const SECTION_NAME: Record<string, string> = { resale: "Goods I'll sell", business_use: "Setup and business use" };
+const SECTION_NAME: Record<string, string> = { resale: "Goods I'll sell", business_use: "Setup and business use", marketplace_fees: "Marketplace fees" };
 const REASON_SHORT: Record<string, string> = { reverse_charge: "Reverse charge", other_state_cgst_sgst: "CGST and SGST from another state", no_tax: "No tax on the bill" };
 const isZero = (v: string) => /^\s*0*(\.0*)?\s*$/.test(v);
 const NOTE_NAME: Record<string, string> = { credit: "Credit notes from suppliers (taken off)", debit: "Debit notes from suppliers (added)" };

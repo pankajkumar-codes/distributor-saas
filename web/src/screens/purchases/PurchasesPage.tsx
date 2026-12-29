@@ -17,7 +17,7 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
-import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useMovePurchaseFiles, useOpenDrafts, usePurchaseFiles, useSendPurchaseFiles, type Purpose } from "./usePurchases";
+import { PURPOSES, PURPOSE_NAME, readByAi, useConfirmedPurchases, useMovePurchaseFiles, useOpenDrafts, usePurchaseFiles, useSendPurchaseFiles, type Draft, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { PreviewButton } from "../preview/PreviewButton";
 import { shrinkPhoto } from "./shrinkPhoto";
@@ -31,7 +31,6 @@ const SORTS = [
   { key: "tax", label: "Tax" },
 ] as const;
 const SORT_KEYS = SORTS.map((s) => s.key);
-const PURPOSES: Purpose[] = ["resale", "business_use"];
 const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
   resale: {
     label: "Choose a bill for goods you'll sell (PDF, JPG, PNG or HEIC)",
@@ -40,6 +39,10 @@ const UPLOAD_TEXT: Record<Purpose, { label: string; hint: string }> = {
   business_use: {
     label: "Choose a bill for your business's own use (PDF, JPG, PNG or HEIC)",
     hint: "Laptops, furniture, rent, your CA's fees. Nothing is added to your products or stock. The tax shows on your GSTR-3B worksheet.",
+  },
+  marketplace_fees: {
+    label: "Choose a marketplace's fee invoice (PDF, JPG, PNG or HEIC)",
+    hint: "The invoices Amazon, Flipkart or Meesho send you for their fees and charges. Nothing is added to your products or stock. The tax shows on your GSTR-3B worksheet.",
   },
 };
 
@@ -54,9 +57,10 @@ export function PurchasesPage() {
   const businesses = useMyBusinesses();
   const business = businesses.data?.find((b) => b.business_id === businessId);
   const allowed = Boolean(business && canViewPurchases(business));
-  const at = params.get("section") === "business_use" ? 1 : 0;
+  const at = Math.max(0, PURPOSES.indexOf(params.get("section") as Purpose));
   const goodsOpen = useOpenDrafts(businessId, "resale", allowed);
   const useOpen = useOpenDrafts(businessId, "business_use", allowed);
+  const feesOpen = useOpenDrafts(businessId, "marketplace_fees", allowed);
   const gstr2b = useGstr2bAvailable(businessId, allowed); // #597: only while the switch is on
 
   if (businesses.isPending) {
@@ -76,11 +80,11 @@ export function PurchasesPage() {
   if (!business) return <NotFound />;
   if (!allowed) return <NoAccess businessId={businessId} />;
   const mayUpload = canUpload(business.role);
-  const waiting = [goodsOpen.data?.length ?? 0, useOpen.data?.length ?? 0];
+  const waiting = [goodsOpen.data?.length ?? 0, useOpen.data?.length ?? 0, feesOpen.data?.length ?? 0];
   const open = (i: number) =>
     setParams((prev) => {
       const out = new URLSearchParams(prev);
-      if (i === 1) out.set("section", "business_use");
+      if (i > 0) out.set("section", PURPOSES[i]);
       else out.delete("section");
       out.delete("page"); // the other section has its own pages
       return out;
@@ -218,6 +222,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
             <h2 id={`to-check-${purpose}`}>To check</h2>
             {!!drafts.data?.length && <span className="chip chip-warn">{drafts.data.length}</span>}
           </div>
+          {mayUpload && <FeeSuggestion businessId={businessId} drafts={drafts.data ?? []} />}
           {drafts.isPending && <Loading query={drafts} />}
           {drafts.error && <Banner tone="error">{errorText(drafts.error)}</Banner>}
           {files.error && <Banner tone="error">{errorText(files.error)}</Banner>}
@@ -292,7 +297,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
           {confirmed.isPending && <Loading query={confirmed} />}
           {confirmed.error && <Banner tone="error">{errorText(confirmed.error)}</Banner>}
           {confirmed.data && bills.length === 0 && page === 0 && (
-            <EmptyState title={purpose === "resale" ? "No bills confirmed yet" : "No setup or business-use bills confirmed yet"}>
+            <EmptyState title={{ resale: "No bills confirmed yet", business_use: "No setup or business-use bills confirmed yet", marketplace_fees: "No marketplace fee bills confirmed yet" }[purpose]}>
               Check a bill above and confirm it, and it moves here.
             </EmptyState>
           )}
@@ -339,6 +344,29 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
 }
 
 /** #954: moves the ticked bills, not confirmed yet, to another section. A goods bill then adds its products when confirmed. */
+/**
+ * D-226: bills not confirmed yet whose supplier is a marketplace on the fee list (by PAN) are offered a move to
+ * Marketplace fees in one press. Only a suggestion: the seller may leave them where they are, and nothing about the
+ * tax credit changes with the section.
+ */
+function FeeSuggestion({ businessId, drafts }: { businessId: string; drafts: Draft[] }) {
+  const move = useMovePurchaseFiles(businessId);
+  const fileIds = [...new Set(drafts.filter((d) => d.suggested_purpose === "marketplace_fees").map((d) => d.file_id))];
+  if (fileIds.length === 0) return move.error ? <Banner tone="error">{errorText(move.error)}</Banner> : null;
+  const n = fileIds.length === 1 ? "1 bill looks" : `${fileIds.length} bills look`;
+  return (
+    <div className="pad">
+      <Banner>
+        {n} like a marketplace's fee invoice (Amazon, Flipkart or Meesho). They belong under {PURPOSE_NAME.marketplace_fees}. Moving them changes no tax figure.{" "}
+        <Button type="button" variant="secondary" className="btn-sm" busy={move.isPending} onClick={() => move.mutate({ fileIds, purpose: "marketplace_fees" })}>
+          Move {fileIds.length === 1 ? "it" : "them"} to {PURPOSE_NAME.marketplace_fees}
+        </Button>
+      </Banner>
+      {move.error && <Banner tone="error">{errorText(move.error)}</Banner>}
+    </div>
+  );
+}
+
 function MoveBills({ businessId, from, fileIds, onMoved }: { businessId: string; from: Purpose; fileIds: string[]; onMoved: () => void }) {
   const others = PURPOSES.filter((p) => p !== from);
   const [to, setTo] = useState<Purpose>(others[0]);

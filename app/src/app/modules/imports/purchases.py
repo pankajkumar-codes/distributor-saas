@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.modules.catalog.interface import (ConfirmedPurchaseLine, NewCatalogItem, fold_name, product_for_line,
                                            products_named, receive_confirmed_purchase_line)
-from app.modules.business.interface import check_gstin, fy_of, gstin_message
+from app.modules.business.interface import check_gstin, fy_of, gstin_message, gstin_pan
 from app.modules.refdata import value_on
 from platform_common import audit, storage
 from platform_common.clock import get_clock
@@ -64,7 +64,10 @@ REJECT_MESSAGES = {
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
 }
-PURPOSES = ("resale", "business_use")  # D-129: goods the business will sell, or setup and business use (no stock)
+# D-129: goods the business will sell, or setup and business use (no stock); D-226: a marketplace's own fee invoices
+# (no stock either, counted for the GSTR-3B credit exactly like setup and business use)
+PURPOSES = ("resale", "business_use", "marketplace_fees")
+FEE_MARKETPLACES = ("amazon", "flipkart", "meesho")  # refdata purchases.marketplace_fee_pan.<name>: only PANs seen on real fee invoices
 DOC_FIELDS = ("seller_gstin", "doc_number", "doc_date", "invoice_total")  # what a draft must show, read or not
 _FIELD_NAME = {"seller_gstin": "supplier_gstin"}
 
@@ -204,8 +207,23 @@ def get_file(uow: UnitOfWork, file_id: uuid.UUID, *, lock: bool = False) -> Purc
 
 def _purpose(purpose: str | None) -> str | None:
     if purpose is not None and purpose not in PURPOSES:
-        raise Invalid("purpose_invalid", "Choose goods you'll sell, or setup and business use", field="purpose")
+        raise Invalid("purpose_invalid", "Choose goods you'll sell, setup and business use, or marketplace fees",
+                      field="purpose")
     return purpose
+
+
+def fee_pans(tx, on: date) -> frozenset[str]:
+    """The PANs of the marketplaces whose fee invoices go under Marketplace fees (D-226), from reference data."""
+    return frozenset(str(value_on(tx, f"purchases.marketplace_fee_pan.{m}", on)) for m in FEE_MARKETPLACES)
+
+
+def is_marketplace_fee(supplier_gstin: str | None, pans: frozenset[str]) -> bool:
+    """Whether a bill from this supplier GSTIN is a marketplace's fee invoice: its PAN (characters 3 to 12) is listed.
+    Only a suggestion for the section; nothing about the credit depends on it."""
+    if not supplier_gstin:
+        return False
+    g = check_gstin(supplier_gstin, own=False)
+    return g.ok and gstin_pan(g.normalised) in pans
 
 
 def list_files(uow: UnitOfWork, limit: int, offset: int, purpose: str | None = None) -> tuple[list[PurchaseFile], bool]:
@@ -698,8 +716,8 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, *, supplier_gstin: str, suppli
     patterns and the line cap are refdata; a tax column is never recomputed or "fixed", only checked for shape.
 
     `purpose` (D-129) is the section the business confirms the bill under, whatever section it was uploaded in: "resale"
-    receives every line into a product with a stock-in movement; "business_use" receives nothing (no product, no stock)
-    and the bill counts only for the purchase register and the GSTR-3B worksheet.
+    receives every line into a product with a stock-in movement; "business_use" and "marketplace_fees" (D-226) receive
+    nothing (no product, no stock) and the bill counts only for the purchase register and the GSTR-3B worksheet.
 
     `received_on` (#550) is when the goods or services arrived, for the last lot. Input tax credit is due only then
     (s.16(2)(b)), so the GSTR-3B worksheet counts the bill in that month. None means on the bill date."""
@@ -886,7 +904,7 @@ def _check_line(ln: LineIn, i: int, own: set, taken: set, hsn_ok, max_rate: Deci
     if ln.igst and (ln.cgst or ln.sgst):
         raise Invalid("tax_split_invalid", "A line has IGST, or CGST and SGST, not both", field=f"{where}.igst")
     if not stock and (ln.product_id is not None or ln.new_item is not None):
-        raise Invalid("business_use_has_no_product", "A setup or business-use bill adds no products. Move it to goods"
+        raise Invalid("business_use_has_no_product", "A setup, business-use or marketplace-fee bill adds no products. Move it to goods"
                       " you'll sell to add products", field=f"{where}.product_id")
     if stock and (ln.product_id is None) == (ln.new_item is None):
         raise Invalid("product_or_new_item", "Choose an existing product or give the new product's details",
