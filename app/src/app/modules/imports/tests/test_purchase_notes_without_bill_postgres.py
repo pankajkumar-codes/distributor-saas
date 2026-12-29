@@ -128,3 +128,13 @@ def test_another_business_sees_nothing_and_cant_use_the_draft(shop):  # noqa: F8
     a_bill(shop)
     theirs = post(pg, f"/api/v1/b/{other}/purchase-notes", own_note(original_number="SUP-1"), sub="bob")
     assert theirs.status_code == 201 and theirs.json()["review_id"] is None
+
+
+def test_an_uploaded_note_brings_the_original_invoice_number_it_prints(shop):  # noqa: F811
+    """#965: the check screen fills in the original invoice number from the note itself, so nothing is typed by hand."""
+    pg, biz, _ = shop
+    (d,) = read_as(shop, "credit-note.pdf", invoice("CN-9", title="CREDIT NOTE", original=("SUP-1", "03-07-2026")),
+                   "marketplace_fees")
+    assert (d["doc_type"], d["doc_number"], d["original_number"]) == ("Credit note", "CN-9", "SUP-1")
+    (plain,) = read_as(shop, "bill.pdf", invoice("SUP-2"), "business_use")
+    assert plain["original_number"] is None
