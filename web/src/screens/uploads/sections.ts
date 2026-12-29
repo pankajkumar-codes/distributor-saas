@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { formatDateTimeIst } from "../../format/dates";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 export type Upload = components["schemas"]["app__modules__imports__api__UploadOut"];
@@ -47,6 +48,22 @@ export function wrongType(section: Choice, name: string): boolean {
 const SETTLED = new Set<Upload["status"]>(["parsed", "rejected", "stored", "expired"]);
 export const settled = (upload: Upload | undefined) => Boolean(upload && SETTLED.has(upload.status));
 
+/** Every report of this file is in the returns. */
+export const inReturns = (u: Upload) => u.status === "parsed" && (u.run_ids?.length ?? 0) > 0 && (u.staged_run_ids?.length ?? 0) === 0;
+
+/**
+ * Files the seller has to look at that no return check covers (#937): the newest file of a card when it could not be read,
+ * and a zip some of whose files were not used. An older refusal is history once a later file is there.
+ */
+export function needsLook(uploads: Upload[]): Upload[] {
+  const newest = new Map<string, Upload>();
+  for (const u of uploads) {
+    const at = newest.get(u.section);
+    if (!at || u.created_at > at.created_at) newest.set(u.section, u);
+  }
+  return [...newest.values()].filter((u) => (u.status === "rejected" && !notNeeded(u)) || (u.warnings?.length ?? 0) > 0);
+}
+
 /** What a seller reads for each state. A rejection shows the server's own words. */
 export function statusText(u: Upload): string {
   switch (u.status) {
@@ -57,8 +74,9 @@ export function statusText(u: Upload): string {
       return "Reading your file. You can leave this page; it keeps going.";
     case "parsed":
       // #903: Meesho's invoice list is read for its document numbers only, so it makes no run.
+      if (u.repeat_of) return `This is the same file as ${u.repeat_of.file_name}, added ${formatDateTimeIst(u.repeat_of.created_at)}. Nothing is counted twice.`; // #935
       if (u.note) return u.note; // #910: a marketplace's own GSTR-1 summary, compared and never added
-      return u.doc_numbers ? `Read ${u.doc_numbers} invoice and credit-note ${u.doc_numbers === 1 ? "number" : "numbers"}. They fill Documents issued (Table 13) in GSTR-1; the sales themselves come from the sales report, so nothing is counted twice.` : "Read.";
+      return u.doc_numbers ? `Read ${u.doc_numbers} invoice and credit-note ${u.doc_numbers === 1 ? "number" : "numbers"}. They fill Documents issued (Table 13) in GSTR-1; the sales themselves come from the sales report, so nothing is counted twice.` : inReturns(u) ? "In your returns." : (u.staged_run_ids?.length ?? 0) > 0 ? "Read. Not in your returns yet." : "Read.";
     case "stored":
       return "Saved, not read yet.";
     case "expired":
@@ -98,19 +116,18 @@ export function statusChip(u: Upload): { label: string; tone: string } {
 }
 
 /**
- * The chip for a whole section. One file: that file's chip. Several: how many were read, so a later file that failed
- * does not make the card say "Not read" about files that were. A file still being read keeps the card on Reading.
+ * The chip for a whole section: where its files stand now (#937). Files waiting to be added come first, then a newest file
+ * that was not read; files refused before the newest one don't count, since they stay in the list for good.
  */
 export function sectionChip(uploads: Upload[]): { label: string; tone: string } | null {
   if (uploads.length === 0) return null;
-  // A file that is not needed (#853) is neither read nor failed: it is left out of the count.
-  const counted = uploads.filter((u) => !notNeeded(u));
+  const counted = uploads.filter((u) => !notNeeded(u)); // a file that is not needed (#853) says nothing about the others
   if (counted.length === 0) return statusChip(uploads[0]);
-  const latest = statusChip(counted[0]);
-  if (counted.length === 1) return latest;
-  const read = counted.filter((u) => u.status === "parsed").length;
-  if (read === 0) return latest;
-  const reading = counted.some((u) => !settled(u) && u.status !== "stored");
-  const label = read === counted.length ? `All ${read} read` : `${read} of ${counted.length} read`;
-  return { label, tone: read === counted.length ? "chip-ok" : reading ? "chip-info" : "chip-warn" };
+  if (counted.some((u) => !settled(u))) return { label: "Reading", tone: "chip-info" };
+  const waiting = counted.filter((u) => (u.staged_run_ids?.length ?? 0) > 0).length;
+  if (waiting > 0) return { label: `${waiting} not in your returns yet`, tone: "chip-warn" };
+  // Only the newest was refused: say so, not that nothing was read.
+  if (counted[0].status === "rejected" && counted.some((u) => u.status === "parsed")) return { label: "Last file not read", tone: "chip-bad" };
+  if (counted[0].status !== "parsed") return statusChip(counted[0]);
+  return counted.some(inReturns) ? { label: "In your returns", tone: "chip-ok" } : statusChip(counted[0]);
 }

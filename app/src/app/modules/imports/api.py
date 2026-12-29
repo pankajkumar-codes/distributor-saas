@@ -22,7 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
 from . import jobs as import_jobs
-from . import bundles, confirm, coverage, crosscheck, doc_numbers, runs, sections, summaries, template, uploads
+from . import bundles, confirm, contents, coverage, crosscheck, doc_numbers, reread, runs, sections, summaries, template, uploads
 
 router = APIRouter(tags=["imports"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
@@ -53,6 +53,11 @@ class JobRef(BaseModel):
     job_id: str
 
 
+class RepeatOut(BaseModel):
+    file_name: str
+    created_at: datetime
+
+
 class UploadOut(BaseModel):
     id: str
     section: Section
@@ -62,11 +67,14 @@ class UploadOut(BaseModel):
     reject_reason: str | None  # a code, for tests and logs
     reject_message: str | None  # plain words for the screen
     run_id: str | None  # the first run (a zip makes one per file)
-    run_ids: list[str]  # every run this upload made, in file order
+    run_ids: list[str]  # the runs this upload made that still stand, in file order (not a discarded one)
     staged_run_ids: list[str] = []  # the runs not yet added to the returns (#893): "Add every ready file" counts these
     created_at: datetime
     raw_available: bool  # false once the raw file has been purged
     note: str | None = None  # #910: what a file that makes no run was used for (a marketplace's own GSTR-1 summary)
+    warnings: list[str] = []  # #936: files of a zip nothing was used from, that the seller has to look at
+    repeat_of: RepeatOut | None = None  # #935: the same file was added before; everything about it shows there
+    read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
     doc_numbers: int = 0  # #903: document numbers read from Meesho's invoice list (no run: the list is never a sale)
 
 
@@ -75,15 +83,28 @@ class UploadsOut(BaseModel):
     has_more: bool
 
 
-def _out(up: uploads.Upload, run_ids: list | None = None, staged: list | None = None, numbers: int = 0,
-         note: str | None = None) -> UploadOut:
-    return UploadOut(doc_numbers=numbers, note=note,
-        run_ids=[str(r) for r in run_ids or []], staged_run_ids=[str(r) for r in staged or []],
-        id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
-        reject_reason=up.reject_reason, reject_message=up.reject_message,
-        run_id=None if up.run_id is None else str(up.run_id), created_at=up.created_at,
-        raw_available=up.raw_deleted_at is None,
-    )
+def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOut]:
+    ids = [u.id for u in found]
+    every, staged = runs.run_ids_for(uow, ids), runs.run_ids_for(uow, ids, staged_only=True)
+    no_run = [u.id for u in found if u.status == "parsed" and u.run_id is None]
+    numbers, summary = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
+    again, repeats = reread.due(uow, ids, today), uploads.repeats(uow, found)
+
+    def out(up: uploads.Upload) -> UploadOut:
+        used, warnings = contents.notes(up.contents)
+        note = " ".join(n for n in (used, summary.get(up.id)) if n) or None
+        same = repeats.get(up.id)
+        return UploadOut(
+            doc_numbers=numbers.get(up.id, 0), note=note, warnings=warnings, read_again=up.id in again,
+            repeat_of=None if same is None else RepeatOut(file_name=same[0], created_at=same[1]),
+            run_ids=[str(r) for r in every[up.id]], staged_run_ids=[str(r) for r in staged[up.id]],
+            id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
+            reject_reason=up.reject_reason, reject_message=up.reject_message,
+            run_id=None if up.run_id is None else str(up.run_id), created_at=up.created_at,
+            raw_available=up.raw_deleted_at is None,
+        )
+
+    return [out(u) for u in found]
 
 
 @router.post("/b/{business_id}/uploads", status_code=http.HTTP_201_CREATED, response_model=UploadStartOut,
@@ -124,14 +145,22 @@ def complete_upload(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock, De
 
 
 @router.get("/b/{business_id}/uploads", response_model=UploadsOut, dependencies=VIEW)
-def list_uploads(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], section: Section | None = None,
-                 from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None):
+def list_uploads(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)], clock: Annotated[Clock, Depends(get_clock)],
+                 section: Section | None = None, from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None):
     found, more = uploads.list_uploads(uow, section, page.limit, page.offset, uploads.month_range(from_, to))
-    ids = runs.run_ids_for(uow, [u.id for u in found])
-    staged = runs.run_ids_for(uow, [u.id for u in found], staged_only=True)
-    no_run = [u.id for u in found if u.status == "parsed" and u.run_id is None]
-    listed, notes = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
-    return UploadsOut(uploads=[_out(u, ids[u.id], staged[u.id], listed.get(u.id, 0), notes.get(u.id)) for u in found], has_more=more)
+    return UploadsOut(uploads=_uploads_out(uow, found, clock.today()), has_more=more)
+
+
+class ReadAgainOut(BaseModel):
+    files: int  # how many files were sent to be read again
+
+
+@router.post("/b/{business_id}/uploads/read-again", status_code=http.HTTP_202_ACCEPTED, response_model=ReadAgainOut,
+             dependencies=CREATE)
+def read_uploads_again(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
+    """Reads again, once, each stored file an earlier version read and that is not in a return or decided on (#935).
+    Declared before the upload id routes. Repeating it finds nothing to do."""
+    return ReadAgainOut(files=reread.read_again(uow, clock.today()))
 
 
 class NoneIn(BaseModel):
@@ -172,12 +201,8 @@ def own_invoices_template():
 
 
 @router.get("/b/{business_id}/uploads/{upload_id}", response_model=UploadOut, dependencies=VIEW)
-def get_upload(upload_id: str, uow: BusinessUoW):
-    up = uploads.get(uow, parse_id(upload_id))
-    no_run = [up.id] if up.status == "parsed" and up.run_id is None else []
-    listed, notes = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
-    return _out(up, runs.run_ids_for(uow, [up.id])[up.id], runs.run_ids_for(uow, [up.id], staged_only=True)[up.id],
-                listed.get(up.id, 0), notes.get(up.id))
+def get_upload(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
+    return _uploads_out(uow, [uploads.get(uow, parse_id(upload_id))], clock.today())[0]
 
 
 class RunOut(BaseModel):
@@ -399,12 +424,10 @@ class SectionsOut(BaseModel):
 def list_sections(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)],
                   from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None):
     found = sections.sections(uow, clock.today(), uploads.month_range(from_, to))
-    ids = runs.run_ids_for(uow, [u.id for s in found for u in s.uploads])
-    staged = runs.run_ids_for(uow, [u.id for s in found for u in s.uploads], staged_only=True)
     return SectionsOut(sections=[
         SectionOut(section=s.section, enabled=s.enabled, status=s.status, held_rows=s.held_rows,
                    needs_ca_check=s.needs_ca_check, requirement_note=s.requirement_note,
-                   uploads=[_out(u, ids[u.id], staged[u.id]) for u in s.uploads])
+                   uploads=_uploads_out(uow, s.uploads, clock.today()))
         for s in found])
 
 

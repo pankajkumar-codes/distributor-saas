@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
@@ -11,11 +11,16 @@ export type Action = HeldRow["allowed_actions"][number]["action"];
 const PAGE = 50;
 export const runKey = (businessId: string, runId: string) => ["b", businessId, "runs", runId];
 
+export const runQuery = (businessId: string, runId: string) =>
+  queryOptions<Run, ApiError>({
+    queryKey: runKey(businessId, runId),
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}", { params: { path: { business_id: businessId, run_id: runId } } })),
+  });
+
 /** GET /b/{id}/runs/{run_id}: the counts, and whether the preview is still open (`staged`). */
 export function useRun(businessId: string, runId: string | null | undefined, enabled = true) {
-  return useQuery<Run, ApiError>({
-    queryKey: runKey(businessId, runId ?? ""),
-    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}", { params: { path: { business_id: businessId, run_id: runId ?? "" } } })),
+  return useQuery({
+    ...runQuery(businessId, runId ?? ""),
     enabled: enabled && Boolean(businessId && runId),
   });
 }

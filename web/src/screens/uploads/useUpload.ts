@@ -23,8 +23,20 @@ export function useUpload(businessId: string, uploadId: string | null) {
   });
 }
 
+// When this page first saw each file still being read. A file read again after an update (#935) can be weeks old, so its
+// own age says nothing about how long the page has waited.
+const firstSeen = new Map<string, number>();
+const stillReading = (u: Upload) => {
+  if (settled(u)) {
+    firstSeen.delete(u.id);
+    return false;
+  }
+  if (!firstSeen.has(u.id)) firstSeen.set(u.id, Date.now());
+  return Date.now() - firstSeen.get(u.id)! < POLL_GIVE_UP_MS;
+};
+
 /** The recent uploads of one section, newest first. */
-export function useUploads(businessId: string, section: Section | null, enabled = true, poll = false) {
+export function useUploads(businessId: string, section: Section | null, enabled = true) {
   return useQuery<Upload[], ApiError>({
     queryKey: [...uploadsKey(businessId), "list", section],
     queryFn: async () =>
@@ -32,7 +44,7 @@ export function useUploads(businessId: string, section: Section | null, enabled 
     enabled: enabled && Boolean(businessId),
     // While a file in the list is still being read, look again every few seconds, so its answer appears on its own.
     // Only while the tab is showing, and not for a file that has sat unsettled for ten minutes (a lost job).
-    refetchInterval: poll ? (q) => (q.state.data?.some((u) => !settled(u) && Date.now() - Date.parse(u.created_at) < POLL_GIVE_UP_MS) ? 3000 : false) : false,
+    refetchInterval: (q) => (q.state.data?.map(stillReading).some(Boolean) ? 3000 : false),
     refetchIntervalInBackground: false,
   });
 }

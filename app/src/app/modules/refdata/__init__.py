@@ -10,6 +10,7 @@ module only reads them. No row covering the date, or two, raises RefdataMissing:
 from .reader import (
     RefdataMissing,
     RefdataUnconfirmed,
+    digest_on,
     first_valid_from,
     gst_rates,
     provenance_on,
@@ -24,6 +25,7 @@ from .reader import (
 __all__ = [
     "RefdataMissing",
     "RefdataUnconfirmed",
+    "digest_on",
     "first_valid_from",
     "gst_rates",
     "provenance_on",

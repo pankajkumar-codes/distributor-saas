@@ -261,3 +261,17 @@ main.ledger .head h1 { margin: 0; }
   .ledger table.lt.rowcards td input:not([type="checkbox"]), .ledger table.lt.rowcards td select { width: 46%; height: 44px; font-size: 16px; }
   .ledger table.lt.rowcards tr > :first-child select { width: 100%; }
 }
+
+/* Upload your reports (#937): what the page is about in three steps, then what to do next, above the cards. */
+.upload-steps { list-style: none; counter-reset: s; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 20px; }
+.upload-steps > li { counter-increment: s; position: relative; padding-left: 34px; font-size: 13px; }
+.upload-steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--gst-soft); color: var(--gst); }
+.upload-steps b { display: block; font-weight: 500; font-size: 14px; }
+.upload-steps span { color: var(--muted); }
+.next-steps { margin-bottom: 14px; }
+.next-steps .tx { overflow-wrap: anywhere; }
+.next-steps .add-all { padding-block: 10px; }
+.ledger .kv .warn-line { flex-basis: 100%; color: var(--warn); }
+@media (max-width: 640px) {
+  .upload-steps { grid-template-columns: 1fr; }
+}

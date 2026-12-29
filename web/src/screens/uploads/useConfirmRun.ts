@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
@@ -14,12 +14,14 @@ export type ChangedChoice = "accept" | "skip";
 const PAGE = 200;
 
 /** GET /runs/{id}/confirm-check: what stops this file going into the returns, in the server's words. Read-only. */
-export function useConfirmCheck(businessId: string, runId: string, enabled: boolean) {
-  return useQuery<ConfirmCheck, ApiError>({
+export const confirmCheckQuery = (businessId: string, runId: string) =>
+  queryOptions<ConfirmCheck, ApiError>({
     queryKey: [...runKey(businessId, runId), "confirm-check"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}/confirm-check", { params: { path: { business_id: businessId, run_id: runId } } })),
-    enabled: enabled && Boolean(businessId && runId),
   });
+
+export function useConfirmCheck(businessId: string, runId: string, enabled: boolean) {
+  return useQuery({ ...confirmCheckQuery(businessId, runId), enabled: enabled && Boolean(businessId && runId) });
 }
 
 /** The ids of the rows that differ from an earlier confirmed file; each needs `accept` or `skip` at confirm. */
@@ -66,3 +68,10 @@ export function useConfirmRun(businessId: string, runId: string) {
     },
   });
 }
+
+/**
+ * The file's HSN codes are too short only because last year's turnover band is not set (#937): the longer rule applies
+ * until it is. The answer is in Settings, not in the file.
+ */
+export const needsBand = (c: ConfirmCheck) => c.blockers.some((b) => b.code === "hsn_too_short") && c.notes.some((n) => n.code === "hsn_band_missing");
+export const bandPath = (businessId: string) => `/b/${businessId}/settings#last-year-band`;

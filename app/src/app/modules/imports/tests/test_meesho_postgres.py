@@ -74,8 +74,10 @@ def test_another_gstin_on_a_later_row_rejects_the_zip_whole(shop):  # noqa: F811
     assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0
 
 
-def test_a_zip_entry_with_another_name_is_a_bad_zip(shop):  # noqa: F811
-    z = fxa.zipped({"tcs_sales.xlsx": fx.sales_good(), "notes.txt": b"hi"})
-    upload_id, _ = upload(shop, "meesho", "july.zip", z, "application/zip")
-    run_jobs(shop)
-    assert state(shop, upload_id)["reject_reason"] == "bad_zip"
+def test_another_file_beside_the_report_is_named_and_a_report_of_another_gstin_still_refuses_the_zip(shop):  # noqa: F811  # #936
+    for gstin, status, reason in ((GSTIN, "parsed", None), ("19AAAAA0000A1Z5", "rejected", "wrong_gstin")):
+        sales = fx.workbook([fx.sale("1", gstin=gstin)])
+        upload_id, _ = upload(shop, "meesho", "july.zip", fxa.zipped({"tcs_sales.xlsx": sales, "notes.txt": b"hi"}), "application/zip")
+        run_jobs(shop)
+        out = state(shop, upload_id)
+        assert (out["status"], out["reject_reason"], len(out["warnings"])) == (status, reason, 1 if status == "parsed" else 0)

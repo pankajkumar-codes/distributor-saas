@@ -87,6 +87,17 @@ def find(file_name: str, data: bytes) -> bytes | None:
     return inner if _is_list(inner) else None
 
 
+def other_reports(file_name: str, data: bytes) -> bool:
+    """A zip with a spreadsheet or another zip in it beside the list."""
+    if not file_name.lower().endswith(".zip"):
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            return any(n.lower().endswith((".csv", ".xlsx", ".zip")) and not WORKBOOK.search(n) for n in z.namelist())
+    except (zipfile.BadZipFile, ValueError, OSError, RuntimeError):
+        return False
+
+
 def _day(value: str) -> date | None:
     head = (value or "").strip()[:10]
     for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
@@ -123,7 +134,7 @@ def parse(workbook: bytes) -> Parsed:
 def note_pdfs(file_name: str, data: bytes, parsed: Parsed) -> list[bytes]:
     """The PDFs of the price-cut notes the list names, from the same zip (each is named by its number). At most
     MAX_NOTE_PDFS of them: the rest are dated by their month."""
-    wanted = {f"{d.doc_number}.pdf".casefold() for d in parsed.numbers if d.doc_kind == "credit_discount"}
+    wanted = _note_names(parsed)
     if not wanted or not file_name.lower().endswith(".zip"):
         return []
     try:
@@ -133,6 +144,16 @@ def note_pdfs(file_name: str, data: bytes, parsed: Parsed) -> list[bytes]:
             return [z.read(i) for i in hits[:MAX_NOTE_PDFS]]
     except (zipfile.BadZipFile, ValueError, OSError, RuntimeError):
         return []
+
+
+def _note_names(parsed: Parsed) -> set[str]:
+    return {f"{d.doc_number}.pdf".casefold() for d in parsed.numbers if d.doc_kind == "credit_discount"}
+
+
+def note_pdfs_among(files: list[tuple[str, bytes]], parsed: Parsed) -> list[bytes]:
+    """The same, from files already taken out of their zip (#936)."""
+    wanted = _note_names(parsed)
+    return [data for name, data in files if name.casefold() in wanted and len(data) <= MAX_NOTE_BYTES][:MAX_NOTE_PDFS]
 
 
 def with_note_dates(parsed: Parsed, dates: dict[str, date]) -> Parsed:
