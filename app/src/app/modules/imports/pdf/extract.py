@@ -60,8 +60,9 @@ QTY_UNIT = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]{1,10})?$")
 DOC_TYPES = (("credit note", "Credit note"), ("debit note", "Debit note"), ("tax invoice", "Invoice"),
              ("invoice", "Invoice"))
 TITLE_ROWS = 6
+LONE_TITLE = re.compile(r"(?:(?:commission|fee|service)\s*/\s*)?(?:tax\s+)?invoice|credit\s+note|debit\s+note", re.I)
 LABEL_ONLY = re.compile(
-    r"^(?:original\s+)?(?:(?:tax\s+)?invoice|credit\s*note|debit\s*note)\s*(?:no|number|date)\.?$"
+    r"^(?:original\s+)?(?:(?:tax\s+)?invoice|credit\s*note|debit\s*note)\s*(?:no|number|date|#)\.?\s*:?$"
     r"|^dated?$|^place\s+of\s+supply$|^gstin$", re.I)
 LABEL_WORDS = {"date", "dated"}  # never an invoice number: the label of the cell next to it (#851)
 # The supplier's name as Indian bills print it over the signature: "for ACME TRADERS" above "Authorised Signatory".
@@ -234,6 +235,17 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool =
                 break
         if "invoice" in low or "credit note" in low or "debit note" in low:
             f.has_title = True
+    if not f.doc_type:
+        # A title printed under a long letterhead (Flipkart's "Commission/Tax Invoice" and "CREDIT NOTE", #965): a row
+        # that is the title alone, above the buyer's block. Only a whole-row title counts this far down the page.
+        for t in texts[TITLE_ROWS:]:
+            if BUYER.search(t):
+                break
+            title = LONE_TITLE.fullmatch(t.strip())
+            if title:
+                f.doc_type.add(next(kind for needle, kind in DOC_TYPES if needle in title.group(0).casefold()))
+                f.has_title = True
+                break
     labels: list[tuple[Cell, str]] = []  # the party headings seen so far, in page order
     for n, (row, t) in enumerate(zip(rows, texts, strict=True)):
         for cell in row:
@@ -279,6 +291,14 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool =
             if nums:
                 f.totals.append(nums[-1])
     f.lines, f.table_found = _table(page, rows, hsn)
+    if supplier_bill and f.lines and not f.totals:
+        # A line table closed by a bare "Total" row of its column sums, the bill's total last (Flipkart's fee invoice,
+        # #965): that last sum is the invoice total. Only one such row, only when nothing else printed a total, and only
+        # when the row has the total beside at least the value and the tax, and it is the largest of them.
+        sums = [[n for n in (money(c.text) for c in row[1:]) if n is not None] for row in rows
+                if re.fullmatch(r"total\s*:?", row[0].text.strip(), re.I)]
+        if len(sums) == 1 and len(sums[0]) >= 3 and Decimal(sums[0][-1]) == max(map(Decimal, sums[0])):
+            f.totals.append(sums[0][-1])
     if supplier_bill and not f.seller and len(f.buyer) > 1:
         # A bill printing its supplier's GSTIN only in the footer, under the buyer's block (Meesho, #905): the GSTIN
         # whose PAN is the one printed as "PAN No." on the bill is the supplier's.
@@ -306,11 +326,11 @@ def _is_description(s: str) -> bool:
     return bool(DESCRIPTION_HEAD.match(s)) and not NOT_DESCRIPTION.search(s)
 
 
-SERIAL_HEAD = re.compile(r"^(?:s|sr|sl)\.?\s*(?:no\.?)?$|^#$|^no\.?$", re.I)
+SERIAL_HEAD = re.compile(r"^(?:s|sr|sl)\.?\s*(?:no\.?)?$|^sn\.?$|^#$|^no\.?$", re.I)  # "SN." is Meesho's (#965)
 
 HEADER_KEYS = (
     ("serial", lambda s: bool(SERIAL_HEAD.match(s))),  # a column of its own, so its numbers never join the description
-    ("hsn", lambda s: "hsn" in s or "sac" in s),
+    ("hsn", lambda s: "hsn" in s or "sac" in s or "service accounting code" in s),  # spelt out by Flipkart (#965)
     ("description", _is_description),
     ("quantity", lambda s: s.startswith("qty") or s.startswith("quantity")),
     ("unit", lambda s: s in ("unit", "uom") or s.startswith("unit of")),
@@ -355,6 +375,13 @@ def _columns(row: Row, need: tuple[str, ...] = ("hsn", "taxable_value")) -> dict
             and not any(t in cols for t in (*TAX_COLUMNS, "gst_rate")):
         cols["taxable_value"] = amount
         cols["_amount_is_value"] = amount  # a marker, never a column of its own (see _line)
+    # An IGST-only table names its rate "IGST Rate (%)" (Flipkart's fee invoices, #965): with no CGST or SGST column, the
+    # IGST rate is the line's GST rate. Beside CGST and SGST columns a head's rate is half of it, so it is never taken then.
+    if "gst_rate" not in cols and not any(t in cols for t in ("cgst", "sgst")):
+        igst_rate = [c for c in others if re.match(r"^igst\s*(?:rate|%)", " ".join(c.text.casefold().split()))]
+        if len(igst_rate) == 1:
+            cols["gst_rate"] = igst_rate[0]
+            others.remove(igst_rate[0])
     if not all(n in cols for n in need):
         return None
     # The other headings (Rate, MRP, Discount, ...) are kept as columns read into nothing, so a value under one of them
@@ -370,8 +397,8 @@ STACK_MAX = 3  # heading rows printed one under another ("Taxable" over "Value")
 
 
 def _heading_only(row: Row, hsn: re.Pattern) -> bool:
-    """Every cell is a short word heading: no amount, no HSN code."""
-    return all(money(c.text) is None and not hsn.fullmatch(c.text.strip()) and re.search(r"[A-Za-z]", c.text)
+    """Every cell is a short word heading: no amount, no HSN code. A unit alone ("(%)", under "IGST Rate") counts (#965)."""
+    return all(money(c.text) is None and not hsn.fullmatch(c.text.strip()) and re.search(r"[A-Za-z%₹]", c.text)
                and len(c.text) <= 30 for c in row)
 
 
@@ -416,16 +443,29 @@ def _table(page: int, rows: list[Row], hsn: re.Pattern) -> tuple[list[ExtractedL
         start = i + width
         if start < len(rows) and _split_tax_headings(cols, rows[start]):
             start += 1
-        for data in rows[start:]:
+        body = rows[start:]
+        pending: str | None = None  # a description printed above its own line, which has none on its row (#965)
+        for n, data in enumerate(body):
             if TABLE_END.search(data[0].text):
                 break
             line = _line(page, data, cols, hsn)
             if line is not None:
+                if pending and line.description is None:
+                    line = replace(line, description=_description(pending))
+                pending = None
                 lines.append(line)
+                continue
+            more = _wrapped_description(data, cols)
+            if not more:
+                continue
+            after = _line(page, body[n + 1], cols, hsn) if n + 1 < len(body) else None
+            # A table with no serial column centres a long description on its line, half above it (Flipkart, #965): a
+            # description row right over a line with none is that line's. With a serial column the description starts on
+            # the serial's row (Meesho prints "2 OTHER CHARGES" under its amounts), so the row stays the last line's.
+            if "serial" not in cols and after is not None and after.description is None:
+                pending = f"{pending} {more}" if pending else more
             elif lines and lines[-1].description is not None:
-                more = _wrapped_description(data, cols)
-                if more:
-                    lines[-1] = replace(lines[-1], description=_description(f"{lines[-1].description} {more}"))
+                lines[-1] = replace(lines[-1], description=_description(f"{lines[-1].description} {more}"))
         if "_amount_is_value" in cols:
             lines = _rates_from_summary(_join_batch_rows(lines), _hsn_summary(rows[start:], hsn))
         if lines and "quantity" not in cols:

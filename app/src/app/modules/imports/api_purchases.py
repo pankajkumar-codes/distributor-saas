@@ -214,6 +214,7 @@ class PurchaseDraftOut(BaseModel):
     # D-226: in the list only: "marketplace_fees" when the supplier is a marketplace on the fee list and the file is in
     # another section, so the page can suggest moving it. Never set for a decided bill. A suggestion only.
     suggested_purpose: Literal["marketplace_fees"] | None = None
+    original_number: str | None = None  # #965: a note's original invoice number as read, to fill in on the check screen
 
 
 class PurchaseDraftsOut(BaseModel):
@@ -228,7 +229,7 @@ def _draft_out(d: purchases.Draft, already_confirmed: bool = False, fee: bool = 
         pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, supplier_name=d.supplier_name,
         doc_number=d.doc_number,
         doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision, purpose=d.purpose,
-        ai_outcome=d.ai_outcome, already_confirmed=already_confirmed,
+        ai_outcome=d.ai_outcome, already_confirmed=already_confirmed, original_number=d.original_number,
         lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id), "match": None if ln.match is None else
                                        PurchaseProductMatchOut(product_id=str(ln.match.product_id), code=ln.match.code,
                                                                name=ln.match.name)}) for ln in d.lines])
