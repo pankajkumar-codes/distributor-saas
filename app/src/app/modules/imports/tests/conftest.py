@@ -12,6 +12,7 @@ os.environ.setdefault("PLATFORM_ENV", "test")
 import subprocess
 import sys
 import uuid
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,8 +20,20 @@ import pytest
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import sessionmaker
 
+from platform_common.clock import IST, FrozenClock
+
 PG_ADMIN_URL = os.environ.get("PG_ADMIN_URL")
 MIGRATOR = Path(__file__).resolve().parents[6] / "migrator"
+
+
+@pytest.fixture(autouse=True)
+def job_day(monkeypatch):
+    """The day the upload job reads files on. Tests freeze the API's day with dependency_overrides, which a job never sees, so
+    without this a dated setting (D-213 starts on 29 Dec 2026) changes what the job stages once the real date passes it."""
+    from app.modules.imports import jobs, uploads
+
+    for module in (jobs, uploads):
+        monkeypatch.setattr(module, "get_clock", lambda: FrozenClock(datetime(2026, 12, 28, 12, tzinfo=IST)))
 
 
 @pytest.fixture(scope="session")
