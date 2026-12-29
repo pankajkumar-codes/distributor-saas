@@ -470,6 +470,31 @@
         "title": "AgeBucketsOut",
         "type": "object"
       },
+      "AiDraftRef": {
+        "properties": {
+          "doc_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_number"
+        ],
+        "title": "AiDraftRef",
+        "type": "object"
+      },
       "AmountsOut": {
         "properties": {
           "cess": {
@@ -1289,6 +1314,39 @@
           "years"
         ],
         "title": "AnnualYearsOut",
+        "type": "object"
+      },
+      "AskAiIn": {
+        "additionalProperties": false,
+        "properties": {
+          "upload_ids": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Upload Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "upload_ids"
+        ],
+        "title": "AskAiIn",
+        "type": "object"
+      },
+      "AskAiOut": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "title": "AskAiOut",
         "type": "object"
       },
       "AuditExportIn": {
@@ -11250,6 +11308,62 @@
         "title": "OfferOut",
         "type": "object"
       },
+      "OnAiOut": {
+        "properties": {
+          "can_ask": {
+            "title": "Can Ask",
+            "type": "boolean"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/AiDraftRef"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "looks": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sale",
+                  "bill",
+                  "non_gst"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Looks"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "not_asked",
+              "reading",
+              "not_read",
+              "to_check",
+              "confirmed",
+              "set_aside"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "looks",
+          "drafts",
+          "can_ask"
+        ],
+        "title": "OnAiOut",
+        "type": "object"
+      },
       "OpenInvoiceOut": {
         "properties": {
           "balance": {
@@ -12447,10 +12561,15 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "reads_left": {
+            "title": "Reads Left",
+            "type": "integer"
           }
         },
         "required": [
-          "enabled"
+          "enabled",
+          "reads_left"
         ],
         "title": "OwnAiStatusOut",
         "type": "object"
@@ -20696,6 +20815,16 @@
       },
       "app__modules__imports__api__UploadOut": {
         "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnAiOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "can_add_to_purchases": {
             "default": false,
             "title": "Can Add To Purchases",
@@ -34287,6 +34416,59 @@
           }
         },
         "summary": "Start Upload",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/uploads/ask-ai": {
+      "post": {
+        "description": "The seller asks AI to read scans or photos of their own invoices that wait for it, or whose reading failed (#957).\nEach read counts in the same limits as one made by itself. Asking twice at once sends a file once.",
+        "operationId": "ask_ai_api_v1_b__business_id__uploads_ask_ai_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskAiIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Ai",
         "tags": [
           "imports"
         ]

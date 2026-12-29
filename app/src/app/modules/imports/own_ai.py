@@ -15,6 +15,9 @@ as a one-invoice table in the Excel template's columns, staged with `readers.own
 the existing upload confirm (`confirm.confirm`) in the same transaction, so the hold rules, the period lock, the
 return assignment and the documents are exactly the Excel template's. Any refusal there rolls everything back.
 
+A scan or photo sent by the ordinary upload or in a zip comes here too (#957, `read_upload`): the upload keeps its row, the
+AI file points at it, and confirming a draft puts the invoice in the return under that same upload.
+
 Drafts and reviews are insert-only. A value read or typed never reaches a log or an audit row; only ids, counts,
 codes and field names do.
 """
@@ -31,14 +34,14 @@ from sqlalchemy import text
 
 from app.modules.business.interface import business_card, check_gstin, fy_of, hsn_min_digits, marketplace_default_unit
 from app.modules.refdata import state_codes, value_on
-from platform_common import audit, storage
+from platform_common import audit, jobs, storage
 from platform_common.clock import Clock, get_clock
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
 from . import confirm as run_confirm
-from . import documents
+from . import documents, uploads
 from .bill_reader import get_bill_reader, media_of
 from .parsing import SourceTable
 from .pdf import PdfRefused
@@ -70,6 +73,7 @@ REJECT_MESSAGES = {
     "upload_changed": "The file in storage isn't the one you chose. Upload it again.",
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
+    "not_needed": "You said what this file is before AI had read it, so it was left out.",
 }
 # Why a file was not read by AI: shown on its blank draft. Fixed codes, never a value.
 SKIP_MESSAGES = {
@@ -109,13 +113,14 @@ class AiFile:
     reject_reason: str | None
     s3_key: str
     created_at: datetime
+    source_upload_id: uuid.UUID | None = None  # the ordinary upload this file is (#957)
 
     @property
     def reject_message(self) -> str | None:
         return None if self.reject_reason is None else REJECT_MESSAGES.get(self.reject_reason, "We couldn't read this file.")
 
 
-_FILE_COLUMNS = "id, file_name, size_bytes, kind, status, reject_reason, s3_key, created_at"
+_FILE_COLUMNS = "id, file_name, size_bytes, kind, status, reject_reason, s3_key, created_at, source_upload_id"
 
 
 def enabled(uow: UnitOfWork, today: date) -> bool:
@@ -134,8 +139,9 @@ def get_file(uow: UnitOfWork, file_id: uuid.UUID, *, lock: bool = False) -> AiFi
 
 
 def list_files(uow: UnitOfWork, limit: int, offset: int) -> tuple[list[AiFile], bool]:
+    """The files sent on the photo card. One that came as an ordinary upload is in the uploads list instead (#957)."""
     rows = uow.tx.execute(
-        text(f"select {_FILE_COLUMNS} from imports.own_ai_files where business_id = :b"
+        text(f"select {_FILE_COLUMNS} from imports.own_ai_files where business_id = :b and source_upload_id is null"
              " order by created_at desc, id desc limit :n offset :o"),
         {"b": _business(uow), "n": limit + 1, "o": offset}).all()
     return [AiFile(*r) for r in rows[:limit]], len(rows) > limit
@@ -238,7 +244,11 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> AiFile:
         except PdfRefused as refused:
             reject(uow, file_id, PDF_REJECTS.get(refused.code, "read_failed"))
             return get_file(uow, file_id)
+    if not _still_wanted(uow, f):  # before the paid call
+        return get_file(uow, file_id)
     invoices, reader_id, skip = _read(uow, file_id, content, today, pages)
+    if not _still_wanted(uow, f, lock=True):  # the seller said what it is while AI was reading
+        return get_file(uow, file_id)
     if not invoices and text_read is not None and text_read.invoices and not text_read.unreadable_pages:
         invoices, reader_id, skip = tuple(derive(inv) for inv in text_read.invoices), TEXT_READER, None
         unit = marketplace_default_unit(uow.tx, "own_invoices")  # the unit chosen for PDFs that print none (#852)
@@ -246,10 +256,12 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> AiFile:
             invoices = tuple(replace(inv, lines=tuple(ln if ln.unit else replace(ln, unit=unit) for ln in inv.lines))
                              for inv in invoices)
     _set(uow, file_id, status="read", checksum_sha256=sha)
+    before = uow.tx.execute(text("select coalesce(max(ordinal), 0) from imports.own_ai_drafts where file_id = :f"
+                                 " and business_id = :b"), {"f": file_id, "b": _business(uow)}).scalar_one()  # asked again (#957)
     if not invoices:
-        _insert_draft(uow, file_id, 1, "none", skip, pages=[1], doc_type=None, values={},
+        _insert_draft(uow, file_id, before + 1, "none", skip, pages=[1], doc_type=None, values={},
                       unclear=[x for x in DOC_FIELDS if x != "original_number"], lines=())
-    for n, inv in enumerate(invoices, 1):
+    for n, inv in enumerate(invoices, before + 1):
         values = {name: getattr(inv, name) for name in DOC_FIELDS}
         _insert_draft(uow, file_id, n, reader_id, None, pages=list(inv.pages), doc_type=inv.doc_type, values=values,
                       unclear=sorted(inv.unclear), lines=inv.lines)
@@ -262,23 +274,37 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> AiFile:
 def _reserve(uow: UnitOfWork, file_id: uuid.UUID, today: date) -> str | None:
     """The spend caps (#728, #732), taken BEFORE the call and never given back: every call is paid for. Per business
     per month for own sales invoices (`imports.own_invoices.ai_reads_per_month`, apart from purchase bills); per person
-    per day and for the whole of Kartaa per day, shared with the purchase bill reader (the same counters)."""
+    per day and for the whole of Kartaa per day, shared with the purchase bill reader (the same counters).
+
+    A zip can have several files read at once (#957). A read in progress isn't in the table yet, so the month's cap is also
+    held by a counter of today's reads that commits before the call: it may reach what was left when the day began. No lock
+    is held while AI reads, so one business's scans don't keep every worker waiting for each other."""
     tx = uow.tx
-    tx.execute(text("select pg_advisory_xact_lock(hashtextextended('own_ai_read:' || cast(:b as text), 0))"),
-               {"b": _business(uow)})
-    used = tx.execute(
-        text("select count(*) from imports.own_ai_files where business_id = :b and ai_read_at >= :m and id <> :f"),
-        {"b": _business(uow), "m": today.replace(day=1), "f": file_id}).scalar_one()
-    if used >= int(value_on(tx, "imports.own_invoices.ai_reads_per_month", today)):
+    day = _ai_day_start(get_clock().now())
+    if reads_left(uow, today) <= 0:
         return "monthly_reads_used"
+    left_at_day_start = reads_left(uow, today, before=day)
     uploader = str(tx.execute(text("select created_by from imports.own_ai_files where id = :f and business_id = :b"),
                               {"f": file_id, "b": _business(uow)}).scalar_one())
-    reached = reserve_daily_ai_read(uploader, _ai_day_start(get_clock().now()),
+    reached = reserve_daily_ai_read(uploader, day,
                                     int(value_on(tx, "imports.purchase.ai_reads_per_user_per_day", today)),
-                                    int(value_on(tx, "imports.purchase.ai_reads_platform_per_day", today)))
+                                    int(value_on(tx, "imports.purchase.ai_reads_platform_per_day", today)),
+                                    (f"ai_bill_read:own:{_business(uow)}", left_at_day_start))
     if reached is None:
         _set(uow, file_id, ai_read_at=get_clock().now())
+        tx.execute(text("update imports.own_ai_files set ai_reads = ai_reads + 1 where id = :f and business_id = :b"),
+                   {"f": file_id, "b": _business(uow)})
     return reached
+
+
+def reads_left(uow: UnitOfWork, today: date, before: datetime | None = None) -> int:
+    """How many more own-invoice files the business may have read by AI this month. Every call counts, also a second one
+    for the same file (#957)."""
+    used = uow.tx.execute(
+        text("select coalesce(sum(greatest(ai_reads, 1)), 0) from imports.own_ai_files"
+             " where business_id = :b and ai_read_at >= :m and (cast(:t as timestamptz) is null or ai_read_at < :t)"),
+        {"b": _business(uow), "m": today.replace(day=1), "t": before}).scalar_one()
+    return max(int(value_on(uow.tx, "imports.own_invoices.ai_reads_per_month", today)) - int(used), 0)
 
 
 def _read(uow: UnitOfWork, file_id: uuid.UUID, content: bytes, today: date, pages: int):
@@ -321,6 +347,199 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
          "dt": doc_type, "sg": values.get("seller_gstin"), "n": values.get("doc_number"), "d": values.get("doc_date"),
          "on": values.get("original_number"), "bg": values.get("buyer_gstin"), "pos": values.get("place_of_supply"),
          "t": values.get("invoice_total"), "u": unclear, "l": json.dumps(out_lines)})
+
+
+# ------------------------------------------------------------------------------------------- from an ordinary upload
+
+JOB = "imports.own_ai_parse"
+UNREAD = ("no_text_layer", "photo")  # an own invoice Kartaa's free reading can't open: only AI can (#957)
+_ASK_NO_MORE = ("file_kind_not_read", "too_many_pages")  # asking again gives the same answer, so it is not offered
+NOT_ASKED = ("This is a scan or a photo, so AI has to read it. Kartaa sends up to {n} a day by itself; this one waits for you"
+             " to ask.")
+
+
+def _may_read(up: "uploads.Upload") -> bool:
+    return (up.section == SECTION and up.status == "rejected" and up.reject_reason in UNREAD and up.raw_deleted_at is None)
+
+
+def _still_wanted(uow: UnitOfWork, f: AiFile, *, lock: bool = False) -> bool:
+    """False, and the file is closed, once the seller has said the upload is a bill or a non-GST invoice. The upload is locked only
+    after the call, so the seller can say it while AI reads."""
+    if f.source_upload_id is None:
+        return True
+    up = uploads.get(uow, f.source_upload_id, lock=lock)
+    if up.status == "received" or _may_read(up):  # "received": an update is reading the upload again
+        return True
+    reject(uow, f.id, "not_needed")
+    return False
+
+
+def _per_day(uow: UnitOfWork, today: date) -> int:
+    return int(value_on(uow.tx, "imports.own_invoices.ai_auto_reads_per_day", today))
+
+
+def read_upload(uow: UnitOfWork, upload_id: uuid.UUID, *, asked: bool = False) -> bool:
+    """Sends one refused upload, a scan or photo of the seller's own invoice, to the AI reader (#957). Returns whether it was
+    sent.
+
+    By itself (`asked` false) this happens once in the life of a file: never for bytes AI was already given, never for a
+    bill already in Purchase invoices, and for a set number of files a day, so one big zip can't use up the month's reads
+    unseen. When the seller asks, a file whose reading failed is read again. Every read is still within the caps
+    (`_reserve`)."""
+    today = get_clock().today()
+    b = _business(uow)
+    up = uploads.get(uow, upload_id, lock=True)
+    if not _may_read(up) or get_bill_reader() is None or not enabled(uow, today):
+        return False
+    tx = uow.tx
+    tx.execute(text("select pg_advisory_xact_lock(hashtextextended('own_ai_send:' || cast(:b as text), 0))"), {"b": b})
+    had = tx.execute(
+        text("select id from imports.own_ai_files where business_id = :b and (source_upload_id = :u or checksum_sha256 = :s)"
+             " and status <> 'pending' order by (source_upload_id = :u) desc nulls last, created_at desc limit 1"),
+        {"b": b, "u": upload_id, "s": up.checksum_sha256}).scalar()
+    if had is not None:
+        return asked and _ask_again(uow, had)
+    from .purchases import of_uploads
+
+    if of_uploads(uow, [upload_id]):
+        return False
+    if not asked:
+        sent = tx.execute(text("select count(*) from imports.own_ai_files where business_id = :b"
+                               " and source_upload_id is not null and created_at >= :d"),
+                          {"b": b, "d": _ai_day_start(get_clock().now())}).scalar_one()
+        if sent >= _per_day(uow, today):
+            return False
+    file_id = uuid7()
+    tx.execute(
+        text("insert into imports.own_ai_files (id, business_id, s3_key, file_name, size_bytes, kind, status,"
+             " checksum_sha256, source_upload_id, created_by)"
+             " values (:i, :b, :k, :n, :z, :kind, 'received', :s, :u, :me)"),
+        {"i": file_id, "b": b, "k": up.s3_key, "n": up.file_name, "z": up.size_bytes, "s": up.checksum_sha256,
+         "u": upload_id, "me": uow.principal.user_id, "kind": "pdf" if up.reject_reason == "no_text_layer" else "image"})
+    audit.record(uow, "imports.own_ai_file_received", "own_ai_file", file_id, data={"file_id": str(file_id)})
+    jobs.create(uow, JOB, natural_key=str(file_id))
+    return True
+
+
+def _ask_again(uow: UnitOfWork, file_id: uuid.UUID) -> bool:
+    """The seller asks for a file whose reading failed. The empty draft it left is set aside, never erased."""
+    if get_file(uow, file_id).status == "received":
+        return False  # being read now; its row is locked until AI answers
+    f = get_file(uow, file_id, lock=True)
+    found = list_drafts(uow, MAX_LINES, 0, file_id)[0]
+    if not _can_ask_again(f, found):
+        return False
+    for d in found:
+        if d.decision is None:
+            _set_aside(uow, d.id)
+    n = len(found) + 1
+    _set(uow, file_id, status="received", reject_reason=None)
+    last = jobs.latest(uow, JOB, str(file_id))
+    jobs.create(uow, JOB, natural_key=f"{file_id}:again:{last.id if last else n}")
+    return True
+
+
+def _can_ask_again(f: AiFile, found: "list[Draft]") -> bool:
+    if f.status == "rejected":
+        return f.reject_reason == "read_failed"
+    left = [d for d in found if d.decision is None]
+    return (f.status == "read" and bool(left) and all(d.skip_reason and d.skip_reason not in _ASK_NO_MORE for d in left)
+            and not any(d.decision == "confirmed" for d in found))
+
+
+def leave(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
+    """The seller said the upload is a bill or a non-GST invoice: what AI read from it is not waiting any more."""
+    for draft_id in uow.tx.execute(
+        text("select d.id from imports.own_ai_drafts d join imports.own_ai_files f on f.id = d.file_id"
+             " and f.business_id = d.business_id where d.business_id = :b and f.source_upload_id = :u and not exists"
+             " (select 1 from imports.own_ai_reviews r where r.draft_id = d.id and r.business_id = d.business_id)"),
+        {"b": _business(uow), "u": upload_id}).scalars().all():
+        _set_aside(uow, draft_id)
+
+
+@dataclass(frozen=True)
+class ToCheck:
+    draft_id: uuid.UUID
+    doc_number: str | None
+
+
+@dataclass(frozen=True)
+class OnUpload:
+    """Where AI stands with an uploaded scan or photo (#957)."""
+
+    state: str  # not_asked, reading, not_read, to_check, confirmed or set_aside
+    message: str
+    looks: str | None = None  # sale, bill or non_gst: a suggestion from what was read; only the seller decides
+    drafts: tuple[ToCheck, ...] = ()  # the invoices waiting for the seller; one to type in when it was not read
+    can_ask: bool = False
+
+
+def _looks(d: "Draft", own: str | None) -> str:
+    """What the invoice seems to be, from the GSTINs and the tax read. Never acted on."""
+    if own and (d.buyer_gstin == own and d.seller_gstin != own or d.seller_gstin and d.seller_gstin != own):
+        return "bill"
+    taxed = any((ln.get(k) or "").strip("0.") for ln in d.lines for k in ("gst_rate", "igst", "cgst", "sgst"))
+    return "sale" if d.seller_gstin or d.buyer_gstin or taxed else "non_gst"
+
+
+def _where(f: AiFile, found: "list[Draft]", own: str | None) -> OnUpload:
+    again = _can_ask_again(f, found)
+    left = [d for d in found if d.decision is None]
+    waiting = tuple(ToCheck(d.id, d.doc_number) for d in left)
+    if f.status == "received":
+        return OnUpload("reading", "AI is reading this scan. You can leave this page; it keeps going.")
+    if f.status == "rejected":
+        return OnUpload("not_read", f.reject_message or _FAILED, can_ask=again)
+    if left and all(d.skip_reason for d in left):
+        return OnUpload("not_read", left[0].skip_message or _FAILED, drafts=waiting, can_ask=again)
+    if left:
+        looks = _looks(left[0], own) if len({_looks(d, own) for d in left}) == 1 else "sale"
+        n = f"{len(left)} invoices" if len(left) > 1 else "this invoice"
+        return OnUpload("to_check", {
+            "sale": f"AI read {n}. Check it before it goes into your return." if len(left) == 1 else
+                    f"AI read {n}. Check each one before it goes into your return.",
+            "bill": f"AI read {n}. It looks like a bill you received, not one of your sales.",
+            "non_gst": f"AI read {n} and found no GSTIN and no GST on it, so it may be a non-GST invoice.",
+        }[looks], looks=looks, drafts=waiting)
+    if any(d.decision == "confirmed" for d in found):
+        return OnUpload("confirmed", "You checked this invoice and it is in your returns.")
+    return OnUpload("set_aside", "Not included: you left this invoice out.")
+
+
+def on_uploads(uow: UnitOfWork, ups: "list[uploads.Upload]", today: date) -> dict[uuid.UUID, OnUpload]:
+    """Where AI stands with each of these uploads. The same bytes sent twice have one reading, and both say so. A file
+    already in a return is in the answer only while another invoice of the same scan still waits."""
+    ups = [u for u in ups if _may_read(u) or u.section == SECTION and u.status == "parsed"]
+    if not ups:
+        return {}
+    b = _business(uow)
+    files: dict[uuid.UUID, AiFile] = {}
+    for r in uow.tx.execute(
+        text("select distinct on (u.id) u.id as upload_id, " + ", ".join(f"f.{c.strip()}" for c in _FILE_COLUMNS.split(","))
+             + " from imports.uploads u join imports.own_ai_files f on f.business_id = u.business_id"
+             " and (f.source_upload_id = u.id or f.checksum_sha256 = u.checksum_sha256) and f.status <> 'pending'"
+             " where u.business_id = :b and u.id = any(:ids)"
+             " order by u.id, (f.source_upload_id = u.id) desc nulls last, f.created_at desc"),
+            {"b": b, "ids": [u.id for u in ups]}):
+        files[r[0]] = AiFile(*r[1:])
+    drafts: dict[uuid.UUID, list[Draft]] = {}
+    if files:
+        for r in uow.tx.execute(text(f"select {_DRAFT_COLUMNS}{_DRAFT_FROM} and d.file_id = any(:ids) order by d.ordinal"),
+                                {"b": b, "ids": [f.id for f in files.values()]}):
+            drafts.setdefault(r.file_id, []).append(_draft(r))
+    own = own_gstin(uow) if files else None
+    on = get_bill_reader() is not None and enabled(uow, today)
+    read = {u.id for u in ups if u.status == "parsed"}
+    out = {u: _where(f, drafts.get(f.id, []), own) for u, f in files.items()
+           if u not in read or any(d.decision is None for d in drafts.get(f.id, []))}
+    if not on:
+        out = {u: replace(w, can_ask=False) for u, w in out.items()}
+    else:
+        for u in ups:
+            if u.id in read:
+                continue
+            out.setdefault(u.id, OnUpload("not_asked", NOT_ASKED.format(n=_per_day(uow, today)), can_ask=True))
+    return out
 
 
 # --------------------------------------------------------------------------------------------------------- drafts
@@ -384,8 +603,9 @@ def get_draft(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
 
 def list_drafts(uow: UnitOfWork, limit: int, offset: int, file_id: uuid.UUID | None = None,
                 open_only: bool = False) -> tuple[list[Draft], bool]:
+    """Every file's drafts, or one file's. Without a file, only the photo card's: an ordinary upload shows its own (#957)."""
     rows = uow.tx.execute(
-        text(f"select {_DRAFT_COLUMNS}{_DRAFT_FROM} and (cast(:f as uuid) is null or d.file_id = :f)"
+        text(f"select {_DRAFT_COLUMNS}{_DRAFT_FROM} and (cast(:f as uuid) is null and f.source_upload_id is null or d.file_id = :f)"
              + (" and not exists (select 1 from imports.own_ai_reviews r where r.draft_id = d.id"
                 " and r.business_id = d.business_id)" if open_only else "")
              + " order by d.created_at desc, d.ordinal limit :n offset :o"),
@@ -665,20 +885,27 @@ def confirm(uow: UnitOfWork, draft_id: uuid.UUID, inv: InvoiceIn, amounts_as_pri
     review_id = uuid7()
     table = _table(inv, gstin, review_id)
     f = get_file(uow, draft.file_id)
-    upload_id = uuid7()
-    uow.tx.execute(
-        text("insert into imports.uploads (id, business_id, section, s3_key, file_name, size_bytes, created_by)"
-             " values (:i, :b, :s, :k, :n, :z, :me)"),
-        {"i": upload_id, "b": _business(uow), "s": SECTION, "k": f.s3_key, "n": f.file_name, "z": f.size_bytes,
-         "me": uow.principal.user_id})
+    if f.source_upload_id is not None:
+        upload_id = f.source_upload_id  # the scan is an upload already, so it stays one file in the list (#957)
+        up = uploads.get(uow, upload_id, lock=True)
+        was = up.run_id
+    else:
+        upload_id, was = uuid7(), None
+        uow.tx.execute(
+            text("insert into imports.uploads (id, business_id, section, s3_key, file_name, size_bytes, created_by)"
+                 " values (:i, :b, :s, :k, :n, :z, :me)"),
+            {"i": upload_id, "b": _business(uow), "s": SECTION, "k": f.s3_key, "n": f.file_name, "z": f.size_bytes,
+             "me": uow.principal.user_id})
     try:
         runs = stage_tables(uow, upload_id=upload_id, readers=[OwnAiReader()], tables=[table], today=today)
     except Refused as refused:  # a code only; check() has already caught a GSTIN that is not the business's
         raise Conflict("invoice_confirm_blocked", "This invoice can't be added. Check the seller GSTIN.") from refused
     run_id = runs[0].id
-    uow.tx.execute(text("update imports.uploads set status = 'parsed', checksum_sha256 = :c, run_id = :r,"
+    uow.tx.execute(text("update imports.uploads set status = 'parsed', reject_reason = null, run_id = :r,"
+                        " checksum_sha256 = case when :own then checksum_sha256 else :c end,"
                         " updated_at = now() where id = :u and business_id = :b"),
-                   {"c": table.checksum_sha256, "r": run_id, "u": upload_id, "b": _business(uow)})
+                   {"c": table.checksum_sha256, "r": was or run_id, "u": upload_id, "b": _business(uow),
+                    "own": f.source_upload_id is not None})
     chk = run_confirm.check(uow, run_id, today)
     if not chk.can_confirm:
         first = chk.blockers[0] if chk.blockers else None
@@ -706,10 +933,14 @@ def _changed_fields(draft: Draft, inv: InvoiceIn) -> list[str]:
 
 def set_aside(uow: UnitOfWork, draft_id: uuid.UUID) -> Draft:
     get_draft(uow, draft_id)
+    _set_aside(uow, draft_id)
+    return get_draft(uow, draft_id)
+
+
+def _set_aside(uow: UnitOfWork, draft_id: uuid.UUID) -> None:
     _decided(uow, draft_id)
     uow.tx.execute(
         text("insert into imports.own_ai_reviews (id, business_id, draft_id, decision, created_by)"
              " values (:i, :b, :d, 'set_aside', :me)"),
         {"i": uuid7(), "b": _business(uow), "d": draft_id, "me": uow.principal.user_id})
     audit.record(uow, "imports.own_ai_set_aside", "own_ai_draft", draft_id, data={"draft_id": str(draft_id)})
-    return get_draft(uow, draft_id)

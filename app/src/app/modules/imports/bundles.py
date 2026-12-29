@@ -32,7 +32,7 @@ from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
 from . import bundle as engine
-from . import uploads
+from . import own_ai, uploads
 from .pdf_sort import pdf_kind
 from .readers import SECTIONS
 
@@ -362,7 +362,12 @@ def stage(uow: UnitOfWork, bundle_id: uuid.UUID, today: date) -> Bundle:
         if v.state == "used":
             jobs.create(uow, PARSE_JOB, natural_key=str(upload_id))
         else:
-            uploads.reject(uow, upload_id, v.reason_code or "read_failed")
+            code = v.reason_code or "read_failed"
+            if code == "photo" and section == "own_invoices_pdf" and engine.says_non_gst(f.folder, v.file_name):
+                code = "non_gst_named"  # as for a scan (#949), so it is not sent to AI either
+            uploads.reject(uow, upload_id, code)
+            if code == "photo":
+                own_ai.read_upload(uow, upload_id)  # one of the seller's own invoices, for AI to read (#957)
     _set(uow, bundle_id, status="staged")
     audit.record(uow, "imports.bundle_staged", "bundle", bundle_id, data={"bundle_id": str(bundle_id), "uploads": len(views)})
     return get(uow, bundle_id)

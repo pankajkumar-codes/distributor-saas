@@ -183,6 +183,20 @@ stands there; the very same file already in Purchase invoices is found by its ch
 whose supplier, number and year are already confirmed has `already_confirmed` in the list. A bill counts only once
 confirmed.
 
+### Scans and photos of own invoices, read by AI (D-227, #957, `own_ai.read_upload`)
+
+An own invoice refused as `no_text_layer` or `photo` gets an `own_ai_files` row that points at the upload
+(`source_upload_id`, migration `202612292100`) and the ordinary AI job. The upload keeps its row and its refusal until a
+draft is confirmed; then the same upload is `parsed` with the run. `UploadOut.ai` says where it stands (`not_asked`,
+`reading`, `not_read`, `to_check`, `confirmed`, `set_aside`), in words, with the drafts to open and what the invoice looks
+like (`looks`, worked out from the GSTINs and tax read; never acted on). The photo card doesn't list these files again.
+
+It is sent once by itself, up to `imports.own_invoices.ai_auto_reads_per_day` files a UTC day. `POST /uploads/ask-ai` sends
+the ones that wait, and one whose reading failed (its empty draft is set aside, not erased). Every call is reserved before it
+is made, against the caps of D-168 and D-169: `own_ai_files.ai_reads` counts them, and a counter of the day's reads holds the
+month's cap while calls are in progress. No lock is held during a call. Marking the file non-GST or a bill sets its open
+drafts aside; if AI is still reading, the answer is dropped.
+
 ### Reading again after an update, and mixed zips (D-218, `reread.py`, `contents.py`)
 
 `imports.uploads.read_version` is a digest of the reader source files and the `imports.` reference data in force that day.

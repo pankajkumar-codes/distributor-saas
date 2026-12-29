@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Panel } from "../filing/ledger";
 import { AddAllReady } from "./AddAllReady";
+import { AskForAll } from "./ReadWithAi";
 import { ReturnLinks } from "./AddToReturns";
 import { inReturns as isInReturns, needsLook, settled, uploadsPath, type Upload } from "./sections";
 import { bandPath, confirmCheckQuery, needsBand } from "./useConfirmRun";
@@ -69,11 +70,20 @@ export function NextSteps({ businessId, uploads: every, canUpload, onItsPage = f
       : (c.blockers[0]?.label ?? `${c.changed} ${c.changed === 1 ? "row has" : "rows have"} changed since an earlier file. Choose which to keep, on the file itself.`);
     needs.push({ key: id, name: upload.file_name, why, ...(held ? { to: `/b/${businessId}/uploads/runs/${id}/held`, go: "Decide" } : see(upload)) });
   });
-  for (const u of needsLook(uploads)) needs.push({ key: u.id, name: u.file_name, why: u.warnings?.length ? u.warnings.join(" ") : u.reject_message || "Kartaa couldn't read this file.", ...see(u) });
+  const unasked = canUpload ? uploads.filter((u) => u.ai?.state === "not_asked") : [];
+  for (const u of needsLook(uploads)) {
+    if (unasked.includes(u)) continue; // one line for all of them (#957)
+    const draft = u.ai?.drafts[0];
+    if (u.ai) {
+      needs.push({ key: u.id, name: u.file_name, why: u.ai.message, ...(draft ? { to: `/b/${businessId}/uploads/ai/${draft.id}`, go: u.ai.state === "to_check" ? "Check it" : "Type it in" } : see(u)) });
+      continue;
+    }
+    needs.push({ key: u.id, name: u.file_name, why: u.warnings?.length ? u.warnings.join(" ") : u.reject_message || "Kartaa couldn't read this file.", ...see(u) });
+  }
 
   const months = [...new Set(inReturns.flatMap((r) => r.data?.months ?? []))].sort();
   const nothingReady = !reading && !checking && ready.length === 0;
-  if (nothingReady && addedFiles === 0 && needs.length === 0) return null; // only bills or side files: an empty panel says nothing (#956)
+  if (nothingReady && addedFiles === 0 && needs.length === 0 && unasked.length === 0) return null; // only bills or side files: an empty panel says nothing (#956)
   return (
     <Panel title="What to do next" className="next-steps">
       <div role="status">
@@ -105,14 +115,15 @@ export function NextSteps({ businessId, uploads: every, canUpload, onItsPage = f
               ✓
             </span>
             <div className="tx">
-              <b>{needs.length === 0 ? "Everything you added is in your returns" : `${files(addedFiles)} ${addedFiles === 1 ? "is" : "are"} in your returns`}</b>
-              {needs.length === 0 && <span>Add the next report when you have it.</span>}
+              <b>{needs.length + unasked.length === 0 ? "Everything you added is in your returns" : `${files(addedFiles)} ${addedFiles === 1 ? "is" : "are"} in your returns`}</b>
+              {needs.length + unasked.length === 0 && <span>Add the next report when you have it.</span>}
             </div>
             <ReturnLinks businessId={businessId} months={months} />
           </div>
         )}
       </div>
       {canUpload && <AddAllReady businessId={businessId} runs={ready.map((r) => ({ id: r.id, file: r.upload.id, name: r.upload.file_name }))} />}
+      <AskForAll businessId={businessId} waiting={unasked} />
       {needs.slice(0, LISTED).map((n) => (
         <div className="issue" key={n.key}>
           <span className="ic" aria-hidden="true">
