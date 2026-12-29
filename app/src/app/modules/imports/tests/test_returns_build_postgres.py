@@ -98,7 +98,7 @@ def test_a_return_that_is_not_built_from_supply_lines_is_404(shop):  # noqa: F81
     assert get(pg, f"/api/v1/b/{biz}/returns/{forms['GSTR3B']}").status_code == 404
 
 
-def test_a_row_the_offline_tool_would_work_out_differently_is_a_c17_warning_for_that_business_only(shop):  # noqa: F811
+def test_a_row_the_offline_tool_would_work_out_differently_is_a_c17_note_for_that_business_only(shop):  # noqa: F811
     """C-17 through the real route: the finding names the row and both figures, and another business never sees it."""
     pg, biz, _ = shop
     monthly(shop)
@@ -107,7 +107,7 @@ def test_a_row_the_offline_tool_would_work_out_differently_is_a_c17_warning_for_
     inst = instances(shop)["GSTR1"]
     d = get(pg, f"/api/v1/b/{biz}/returns/{inst}").json()
     groups = {g["code"]: g for g in d["finding_groups"]}
-    assert groups["C-17"]["count"] == 1 and groups["C-17"]["level"] == "warn"
+    assert groups["C-17"]["count"] == 1 and groups["C-17"]["level"] == "info"
     mine = [f for f in d["findings"] if f["code"] == "C-17"]
     assert len(mine) == 1 and "the tool will work out 120.55" in mine[0]["message"] and "a.xlsx row" in mine[0]["message"]
     other = new_business(pg, "mallory")
