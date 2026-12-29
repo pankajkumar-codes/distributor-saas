@@ -3573,6 +3573,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/uploads/read-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Uploads Again
+         * @description Reads again, once, each stored file an earlier version read and that is not in a return or decided on (#935).
+         *     Declared before the upload id routes. Repeating it finds nothing to do.
+         */
+        post: operations["read_uploads_again_api_v1_b__business_id__uploads_read_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -9947,6 +9968,11 @@ export interface components {
             /** Voided */
             voided: boolean;
         };
+        /** ReadAgainOut */
+        ReadAgainOut: {
+            /** Files */
+            files: number;
+        };
         /** ReadinessOut */
         ReadinessOut: {
             /** Missing */
@@ -10020,6 +10046,16 @@ export interface components {
             state_code: string;
             /** State Name */
             state_name: string | null;
+        };
+        /** RepeatOut */
+        RepeatOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
         };
         /** ResetVerifyBody */
         ResetVerifyBody: {
@@ -11302,10 +11338,16 @@ export interface components {
             note?: string | null;
             /** Raw Available */
             raw_available: boolean;
+            /**
+             * Read Again
+             * @default false
+             */
+            read_again: boolean;
             /** Reject Message */
             reject_message: string | null;
             /** Reject Reason */
             reject_reason: string | null;
+            repeat_of?: components["schemas"]["RepeatOut"] | null;
             /** Run Id */
             run_id: string | null;
             /** Run Ids */
@@ -11327,6 +11369,11 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "received" | "parsing" | "parsed" | "stored" | "rejected" | "expired";
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
     };
     responses: never;
@@ -18719,6 +18766,37 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_uploads_again_api_v1_b__business_id__uploads_read_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAgainOut"];
                 };
             };
             /** @description Validation Error */

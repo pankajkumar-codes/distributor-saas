@@ -224,13 +224,15 @@ def _amazon(book: bytes, own: str, period) -> Summary:
 
 
 def store(uow: UnitOfWork, upload_id: uuid.UUID, s: Summary) -> None:
-    """Keeps an upload's summary once (a redelivered job adds nothing)."""
+    """Keeps an upload's summary once (a redelivered job adds nothing). Read again by a later version (D-218), the same file
+    gives the unit an earlier one didn't read; nothing already kept is changed."""
     start, end = s.period or (None, None)
     uow.tx.execute(
         text("insert into imports.marketplace_summaries (id, business_id, upload_id, marketplace, gstin, period_start,"
              " period_end, series_numbers, operator_gstin, taxable_value, igst, cgst, sgst, amended_rows,"
              " amended_periods, unit) values (:i, :b, :u, :m, :g, :ps, :pe, :sn, :o, :t, :ig, :cg, :sg, :ar, :ap, :un)"
-             " on conflict (upload_id) do nothing"),
+             " on conflict (upload_id) do update set unit = excluded.unit"
+             " where marketplace_summaries.unit is null and excluded.unit is not null"),
         {"i": uuid7(), "b": uow.principal.business_id, "u": upload_id, "m": s.marketplace, "g": s.gstin, "ps": start,
          "pe": end, "sn": list(s.series_numbers), "o": s.operator_gstin, "t": s.taxable_value, "ig": s.igst,
          "cg": s.cgst, "sg": s.sgst, "ar": s.amended_rows, "ap": s.amended_periods,

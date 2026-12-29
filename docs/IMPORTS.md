@@ -117,7 +117,7 @@ refdata `imports.profile.<id>.verified` is true. This slice ships no readers, so
 ### Reading and staging (R1-M3 slice 2, `reading.py`, `runs.py`, `parsing/zipguard.py`)
 
 For a section with readers the parse job (1) opens a `.zip` through the guard, which refuses a folder or odd name,
-a password, a duplicate name, a file no reader of the section accepts, more than `imports.zip.max_entries` files,
+a password, a duplicate name, a file no reader of the section accepts (since D-218 a mixed zip is sorted instead, below), more than `imports.zip.max_entries` files,
 or more than `imports.zip.max_inflate_bytes` once inflated (counted as it is read); (2) reads each file into a table;
 (3) asks every reader of the section to `detect` it: none rejects with `unknown_layout`, more than one with
 `needs_choice` (the choose endpoint comes with a second reader of one layout); (4) requires the reader's `gstin(table)`
@@ -132,6 +132,22 @@ or changed. Their wording (`imports.held.<reason>.label`, `.effect_note`) and fl
 `.needs_ca_check`) are refdata, all provisional. `GET /runs/{id}` and `GET /runs/{id}/rows` (owner, admin, CA) return
 the preview: counts, held-by-reason, a "layout unchecked" warning while the profile is not verified (by the reader and
 by refdata), and each row's cells as read (non-personal mapped columns only), errors and plain reason.
+
+### Reading again after an update, and mixed zips (D-218, `reread.py`, `contents.py`)
+
+`imports.uploads.read_version` is a digest of the reader source files and the `imports.` reference data in force that day.
+`UploadOut.read_again` is true while the stored content is still there, the version differs, and the upload was refused
+(except for a wrong type or a changed file), parsed with no run, or has a staged run with no decided row. The page then sends
+`POST /b/{id}/uploads/read-again` once: each due file is locked (`for update skip locked`), its staged runs are discarded, the
+upload goes back to `received`, `imports.upload_read_again` is audited with the earlier result, and the usual parse job reads it
+(natural key: upload and version). A confirmed run is never touched. If the new reading refuses a file that has a confirmed run,
+the upload stays `parsed`.
+
+A zip whose files are not all one report is sorted by `contents.sort`: sales files are staged as before, a marketplace's own
+summary and an invoice list go to their own readers, and files that are not needed or not known are listed in
+`imports.uploads.contents` and shown as `UploadOut.warnings`. The zip is refused only when nothing in it can be used. The
+zip guard's limits (password, odd names, size, `imports.zip.max_entries` sales files) are unchanged.
+`UploadOut.repeat_of` names the earlier upload when the same report was already read.
 
 ### Discard, sections and overlap (R1-M3 slice 3)
 

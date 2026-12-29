@@ -112,8 +112,8 @@ def test_a_zip_stages_each_file_in_it(shop):  # noqa: F811
 
 
 @pytest.mark.parametrize("files", [
-    {"orders-a.csv": csv("A-1,Shipment,1,6109,1.00"), "notes.txt": b"hello"},   # a file no reader expects
-    {"orders-a.csv": csv("A-1,Shipment,1,6109,1.00"), "sub/orders-b.csv": b"x"},  # a folder in a name
+    {"notes.txt": b"hello"},  # nothing the card reads
+    {"orders-a.csv": csv("A-1,Shipment,1,6109,1.00"), "../orders-b.csv": b"x"},  # a path that climbs out
     {f"orders-{i}.csv": csv(f"A-{i},Shipment,1,6109,1.00") for i in range(11)},  # too many files
 ])
 def test_a_bad_zip_is_rejected_with_nothing_stored(shop, files):  # noqa: F811
@@ -122,6 +122,18 @@ def test_a_bad_zip_is_rejected_with_nothing_stored(shop, files):  # noqa: F811
     run_jobs(shop)
     assert state(shop, upload_id)["reject_reason"] == "bad_zip"
     assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0
+
+
+def test_a_zip_with_a_file_the_card_does_not_know_uses_the_report_and_names_the_other(shop):  # noqa: F811  # #936
+    pg, _, _ = shop
+    z = zipped(**{"Amazon/orders-a.csv": csv("A-1,Shipment,1,6109,1.00"), "Amazon/notes.txt": b"hello"})
+    upload_id, _ = upload(shop, "amazon", "month.zip", z, "application/zip")
+    run_jobs(shop)
+    out = state(shop, upload_id)
+    assert (out["status"], len(out["run_ids"])) == ("parsed", 1)
+    assert out["note"] == "Used from this zip: orders-a.csv (sales)."
+    (warning,) = out["warnings"]
+    assert warning.startswith("Kartaa couldn't tell what notes.txt is, so nothing in it is counted.")
 
 
 def test_a_crash_while_staging_leaves_no_half_run_and_the_retry_finishes(shop, monkeypatch):  # noqa: F811
@@ -332,7 +344,7 @@ def test_a_zip_lists_every_run_it_made(shop):  # noqa: F811
     assert out["staged_run_ids"] == out["run_ids"]  # both wait to be added (#893)
     post(pg, f"/api/v1/b/{biz}/runs/{out['run_ids'][0]}/discard")
     again = state(shop, upload_id)
-    assert again["run_ids"] == out["run_ids"] and again["staged_run_ids"] == out["run_ids"][1:]
+    assert again["run_ids"] == again["staged_run_ids"] == out["run_ids"][1:]  # a discarded one is gone from both (#935)
     listed = get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]
     assert [u["staged_run_ids"] for u in listed if u["id"] == upload_id] == [out["run_ids"][1:]]
 
