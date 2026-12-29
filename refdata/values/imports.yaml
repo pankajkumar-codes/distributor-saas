@@ -1855,6 +1855,16 @@
   last_checked: 2026-12-14
   status: provisional
 
+- key: imports.own_invoices.ai_auto_reads_per_day
+  value: "20"
+  type: integer
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/957
+  source_title: "#957: the most scans and photos of own invoices one business has sent to AI by themselves in a UTC day; past it the seller presses Read with AI, so a big zip can't use up the month's reads unseen (a spend limit inside the caps of #728 and #732; not a tax rule)"
+  last_checked: 2026-12-29
+  status: provisional
+
 - key: imports.profile.own_invoices_ai_v1.verified
   value: "true"
   type: boolean

@@ -23,7 +23,7 @@ STAGE_BUNDLE = "imports.bundle_stage"
 PURCHASE_PARSE = "imports.purchase_parse"
 GSTR2B_PARSE = "imports.gstr2b_parse"
 PAYOUT_PARSE = "imports.payout_parse"
-OWN_AI_PARSE = "imports.own_ai_parse"
+OWN_AI_PARSE = own_ai.JOB
 
 
 def _upload_id(ctx: jobs.JobContext) -> uuid.UUID:

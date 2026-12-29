@@ -22,14 +22,20 @@ export const PRACTICE_READER = "ai_practice_v1";
 /** Drafts filled from a PDF's own text when AI did not read it (#867). */
 export const TEXT_READER = "pdf_text_v1";
 
-/** Whether AI reading of own invoices is switched on for this business (or the demo's practice reader is). */
-export function useOwnAiStatus(businessId: string) {
-  return useQuery<boolean, ApiError>({
+type Status = components["schemas"]["OwnAiStatusOut"];
+const useStatus = <T,>(businessId: string, select: (s: Status) => T, enabled = true) =>
+  useQuery<Status, ApiError, T>({
     queryKey: [...ownAiKey(businessId), "status"],
-    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/own-ai-status", { params: { path: { business_id: businessId } } }))).enabled,
-    enabled: Boolean(businessId),
+    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/own-ai-status", { params: { path: { business_id: businessId } } })),
+    enabled: enabled && Boolean(businessId),
+    select,
   });
-}
+
+/** Whether AI reading of own invoices is switched on for this business (or the demo's practice reader is). */
+export const useOwnAiStatus = (businessId: string) => useStatus(businessId, (s) => s.enabled);
+
+/** How many more files the business may have read by AI this month (#957). */
+export const useAiReadsLeft = (businessId: string, enabled: boolean) => useStatus(businessId, (s) => s.reads_left, enabled);
 
 /** Recent files, newest first; while one is still being read the list looks again every few seconds. */
 export function useAiFiles(businessId: string, enabled = true) {
@@ -112,6 +118,7 @@ export function useConfirmAiDraft(businessId: string, draftId: string) {
     onSuccess: () => {
       key.current = crypto.randomUUID();
       queryClient.invalidateQueries({ queryKey: ownAiKey(businessId) });
+      queryClient.invalidateQueries({ queryKey: ["b", businessId, "uploads"] }); // the file it came in is in the returns now (#957)
     },
     onError: (e) => {
       if (e.status !== 0) key.current = crypto.randomUUID();
@@ -124,6 +131,9 @@ export function useSetAsideAiDraft(businessId: string, draftId: string) {
   return useMutation<AiDraft, ApiError, void>({
     mutationFn: () =>
       call(() => api.POST("/api/v1/b/{business_id}/own-ai-drafts/{draft_id}/set-aside", { params: { path: { business_id: businessId, draft_id: draftId } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ownAiKey(businessId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ownAiKey(businessId) });
+      queryClient.invalidateQueries({ queryKey: ["b", businessId, "uploads"] });
+    },
   });
 }

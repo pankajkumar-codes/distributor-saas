@@ -13,10 +13,10 @@ export const OPERATOR = {
   grievanceOfficer: "Pankaj Kumar (Founder)",
   email: "support@kartaa.co.in",
   courts: "Sohna, Haryana",
-  updated: "26 December 2026",
+  updated: "30 December 2026",
   // The same day, stored with each sign-up as the version accepted (#833). A new one is added to TERMS_VERSIONS in
   // app/src/app/modules/identity/service/consent.py in the same change.
-  version: "2026-12-26",
+  version: "2026-12-30",
 } as const;
 
 export type Block = string | { list: string[] } | { pairs: [string, string][] };
@@ -105,7 +105,7 @@ export const PRIVACY: LegalDoc = {
       id: "where",
       title: "5. Where your data is stored",
       blocks: [
-        "Your GST and invoice data, uploaded files and account data are stored in India, on Amazon Web Services (AWS) in Mumbai. A photo or scan of a bill that you ask Kartaa to read is processed by the AI bill reader inside AWS in India (Mumbai or Hyderabad). The static files of our website (pages, images and scripts, with no personal data) are delivered through AWS CloudFront's worldwide network.",
+        "Your GST and invoice data, uploaded files and account data are stored in India, on Amazon Web Services (AWS) in Mumbai. Scans and photos of invoices and bills that you upload, on their own or in a zip, are read by the AI bill reader inside AWS in India (Mumbai or Hyderabad). The static files of our website (pages, images and scripts, with no personal data) are delivered through AWS CloudFront's worldwide network.",
       ],
     },
     {
@@ -116,7 +116,7 @@ export const PRIVACY: LegalDoc = {
         {
           list: [
             "Amazon Web Services: hosting, database, file storage, sign-in and email sending, in Mumbai.",
-            "AI bill reader: when you ask Kartaa to read a photo or scan of a bill, it is read by Anthropic's Claude model running inside Amazon Bedrock in India. Only that bill is read. It stays within AWS in India and is not used to train the model.",
+            "AI bill reader: a scan or photo of an invoice or bill that you upload, on its own or in a zip, is read by Anthropic's Claude model running inside Amazon Bedrock in India, because Kartaa can't read it any other way. Only that file is read. It stays within AWS in India and is not used to train the model.",
             "Zoho Mail (Zoho Corporation): our own mailboxes, such as support@kartaa.co.in, in its India data centre. Emails you send us, and copies of support requests you raise in Kartaa, are kept there.",
           ],
         },

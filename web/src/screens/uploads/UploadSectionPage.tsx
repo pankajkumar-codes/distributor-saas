@@ -10,6 +10,7 @@ import { OwnAiCard } from "../ownai/OwnAiCard";
 import { FileList } from "./FileList";
 import { FilesForm } from "./FilesForm";
 import { NextSteps } from "./NextSteps";
+import { AiNote } from "./ReadWithAi";
 import { listsOf, SECTIONS, type Section, type Upload } from "./sections";
 import { BillsFound } from "./ToPurchases";
 import { UploadsFrame, type FrameData } from "./UploadsFrame";
@@ -42,6 +43,7 @@ function SectionBody({ data, section, label }: { data: FrameData; section: Secti
     <>
       <Panel title={own ? "Add your invoices" : `Add your ${label} files`}>
         <FilesForm businessId={businessId} section={section} canUpload={canUpload} hasFiles={all.length > 0} />
+        {own && <AiNote businessId={businessId} />}
         {own && <CrosscheckNote businessId={businessId} />}
       </Panel>
       {own && <OwnAiCard businessId={businessId} canUpload={canUpload} />}

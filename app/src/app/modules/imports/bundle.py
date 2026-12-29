@@ -62,8 +62,8 @@ REASONS = {
                    " Purchases.",
     "marketplace_order_invoice": "This is a marketplace's own invoice for an order. Your sale is already in its sales report,"
                                  " so adding this would count it twice. If you bought this, add it under Purchases.",
-    "photo": "This is a photo. If it is a bill you received, add it under Purchases. If it is an invoice you issued, add it on"
-             " this page as a photo of your own invoice.",
+    "photo": "This is a photo. If it is a bill you received, add it under Purchases. If it is an invoice you issued, AI can read it"
+             " once you continue, and nothing counts until you check it.",
     "fee_report": "This lists the marketplace's fees. They are not your sales, so this file isn't needed. Their GST shows in"
                   " your GSTR-2B.",
     "stock_transfer_report": "This is a stock transfer report: goods moved between your own GSTINs. Kartaa can't read it yet."

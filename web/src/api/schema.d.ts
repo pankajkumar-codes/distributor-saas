@@ -3609,6 +3609,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/uploads/ask-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Ai
+         * @description The seller asks AI to read scans or photos of their own invoices that wait for it, or whose reading failed (#957).
+         *     Each read counts in the same limits as one made by itself. Asking twice at once sends a file once.
+         */
+        post: operations["ask_ai_api_v1_b__business_id__uploads_ask_ai_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/uploads/none-this-month": {
         parameters: {
             query?: never;
@@ -4664,6 +4685,13 @@ export interface components {
             /** Not Due */
             not_due: string;
         };
+        /** AiDraftRef */
+        AiDraftRef: {
+            /** Doc Number */
+            doc_number: string | null;
+            /** Id */
+            id: string;
+        };
         /** AmountsOut */
         AmountsOut: {
             /** Cess */
@@ -4954,6 +4982,16 @@ export interface components {
             gstin: string | null;
             /** Years */
             years: components["schemas"]["AnnualYearOut"][];
+        };
+        /** AskAiIn */
+        AskAiIn: {
+            /** Upload Ids */
+            upload_ids: string[];
+        };
+        /** AskAiOut */
+        AskAiOut: {
+            /** Sent */
+            sent: number;
         };
         /**
          * AuditExportIn
@@ -8296,6 +8334,22 @@ export interface components {
             /** Months */
             months: number;
         };
+        /** OnAiOut */
+        OnAiOut: {
+            /** Can Ask */
+            can_ask: boolean;
+            /** Drafts */
+            drafts: components["schemas"]["AiDraftRef"][];
+            /** Looks */
+            looks: ("sale" | "bill" | "non_gst") | null;
+            /** Message */
+            message: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_asked" | "reading" | "not_read" | "to_check" | "confirmed" | "set_aside";
+        };
         /** OpenInvoiceOut */
         OpenInvoiceOut: {
             /** Balance */
@@ -8682,6 +8736,8 @@ export interface components {
         OwnAiStatusOut: {
             /** Enabled */
             enabled: boolean;
+            /** Reads Left */
+            reads_left: number;
         };
         /** PasswordBody */
         PasswordBody: {
@@ -11560,6 +11616,7 @@ export interface components {
         };
         /** UploadOut */
         app__modules__imports__api__UploadOut: {
+            ai?: components["schemas"]["OnAiOut"] | null;
             /**
              * Can Add To Purchases
              * @default false
@@ -19093,6 +19150,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_ai_api_v1_b__business_id__uploads_ask_ai_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskAiIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskAiOut"];
                 };
             };
             /** @description Validation Error */

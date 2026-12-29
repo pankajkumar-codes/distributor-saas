@@ -22,7 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
 from . import jobs as import_jobs
-from . import bundles, confirm, contents, coverage, crosscheck, doc_numbers, purchases, reread, runs, sections, summaries, template, uploads
+from . import bundles, confirm, contents, coverage, crosscheck, doc_numbers, own_ai, purchases, reread, runs, sections, summaries, template, uploads
 
 router = APIRouter(tags=["imports"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
@@ -73,6 +73,19 @@ class InPurchasesOut(BaseModel):
     state: Literal["reading", "not_read", "to_check", "confirmed", "noted", "discarded"]
 
 
+class AiDraftRef(BaseModel):
+    id: str
+    doc_number: str | None
+
+
+class OnAiOut(BaseModel):
+    state: Literal["not_asked", "reading", "not_read", "to_check", "confirmed", "set_aside"]
+    message: str  # plain words for the screen
+    looks: Literal["sale", "bill", "non_gst"] | None  # a suggestion from what AI read; the seller decides
+    drafts: list[AiDraftRef]  # the invoices waiting for the seller to check, or to type in when it was not read
+    can_ask: bool  # POST uploads/ask-ai sends it to AI
+
+
 class UploadOut(BaseModel):
     id: str
     section: Section
@@ -93,6 +106,7 @@ class UploadOut(BaseModel):
     purchase: InPurchasesOut | None = None  # #951: where this bill stands in Purchase invoices, once it is there
     inside: str | None = None  # #956: the one bill this zip holds; its preview shows that bill
     can_add_to_purchases: bool = False  # #951: a purchase bill, or a photo or scan the seller may say is one
+    ai: OnAiOut | None = None  # #957: where AI stands with a scan or photo of the seller's own invoice
     can_mark_non_gst: bool = False  # #949: Kartaa could not look inside, so the seller may say it is a non-GST invoice
     read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
     slow: bool = False  # #945: it has waited minutes to be read; POST uploads/{id}/try-again sends it again
@@ -112,6 +126,7 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
     again, repeats = reread.due(uow, ids, today), uploads.repeats(uow, found)
     slow, zips = uploads.slow(uow, found), uploads.zips(uow, ids)
     bought = purchases.of_uploads(uow, [u.id for u in found if u.status == "rejected"])
+    ai = own_ai.on_uploads(uow, [u for u in found if u.id not in repeats and u.id not in bought], today)
 
     def out(up: uploads.Upload) -> UploadOut:
         used, warnings = contents.notes(up.contents)
@@ -125,7 +140,9 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
                 zip_name=same.zip_name, kind=same.kind),
             from_zip=None if zipped is None else FromZipOut(bundle_id=str(zipped.id), file_name=zipped.file_name),
             purchase=None if bill is None else InPurchasesOut(file_id=str(bill.file_id), purpose=bill.purpose, state=bill.state),
-            inside=up.inner_name,
+            inside=up.inner_name, ai=None if (at := ai.get(up.id)) is None else OnAiOut(
+                state=at.state, message=at.message, looks=at.looks, can_ask=at.can_ask,
+                drafts=[AiDraftRef(id=str(d.draft_id), doc_number=d.doc_number) for d in at.drafts]),
             can_add_to_purchases=bill is None and same is None and purchases.may_move(up),
             can_mark_non_gst=(bill is None and up.status == "rejected" and up.reject_reason in uploads.UNSEEN
                               and up.section.startswith("own_invoices")),
@@ -193,6 +210,24 @@ def read_uploads_again(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clo
     """Reads again, once, each stored file an earlier version read and that is not in a return or decided on (#935).
     Declared before the upload id routes. Repeating it finds nothing to do."""
     return ReadAgainOut(files=reread.read_again(uow, clock.today()))
+
+
+class AskAiIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    upload_ids: Annotated[list[Annotated[str, Field(max_length=64)]], Field(min_length=1, max_length=100)]
+
+
+class AskAiOut(BaseModel):
+    sent: int  # how many files were sent to the AI reader; the others had been read, or can't be
+
+
+@router.post("/b/{business_id}/uploads/ask-ai", status_code=http.HTTP_202_ACCEPTED, response_model=AskAiOut,
+             dependencies=CREATE)
+def ask_ai(body: AskAiIn, uow: BusinessUoW):
+    """The seller asks AI to read scans or photos of their own invoices that wait for it, or whose reading failed (#957).
+    Each read counts in the same limits as one made by itself. Asking twice at once sends a file once."""
+    return AskAiOut(sent=sum(own_ai.read_upload(uow, parse_id(i), asked=True) for i in dict.fromkeys(body.upload_ids)))
 
 
 @router.post("/b/{business_id}/uploads/{upload_id}/try-again", status_code=http.HTTP_202_ACCEPTED, response_model=JobRef,

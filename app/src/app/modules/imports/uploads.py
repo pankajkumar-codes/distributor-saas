@@ -348,19 +348,25 @@ def mark_non_gst(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
     """The seller says a file nothing could read is a non-GST invoice (#949). It was left out already; now its reason is
     kept, and an update doesn't read it again. Saying it twice changes nothing."""
     up = get(uow, upload_id, lock=True)
+    from . import own_ai
+
     if up.reject_reason == "non_gst_by_seller":
         return up
     if up.status != "rejected" or up.reject_reason not in UNSEEN or not up.section.startswith("own_invoices"):
         raise Conflict("upload_not_unread", "Only one of your own invoices that Kartaa couldn't read can be marked non-GST")
     _set(uow, upload_id, reject_reason="non_gst_by_seller")
+    own_ai.leave(uow, upload_id)
     audit.record(uow, "imports.upload_non_gst", "upload", upload_id, data={"upload_id": str(upload_id), "was": up.reject_reason})
     return get(uow, upload_id)
 
 
 def mark_bill(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
     """The seller says a photo or a scan is a bill they received (#951), so it is a purchase, not one of their sales."""
+    from . import own_ai
+
     was = get(uow, upload_id).reject_reason
     _set(uow, upload_id, reject_reason="bill_by_seller")
+    own_ai.leave(uow, upload_id)
     audit.record(uow, "imports.upload_is_bill", "upload", upload_id, data={"upload_id": str(upload_id), "was": was})
 
 
@@ -533,6 +539,10 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
         if code == "bill_to_you" and up.file_name.lower().endswith(".zip"):
             _keep_bill(uow, up, content)
         reject(uow, upload_id, code)
+        if code == "no_text_layer" and up.section == "own_invoices_pdf":
+            from . import own_ai
+
+            own_ai.read_upload(uow, upload_id)  # a scan of the seller's own invoice: only AI can read it (#957)
         return get(uow, upload_id)
     _set(uow, upload_id, status="parsed", run_id=runs[0].id)  # a zip may hold several runs; the first is linked
     return get(uow, upload_id)
