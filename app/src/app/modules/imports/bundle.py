@@ -45,7 +45,7 @@ PHOTO_MAGICS = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
 HEIC_AT = len(b"\x00\x00\x00\x00")  # a HEIC photo names its brand right after the box size
 HEIC_BRANDS = (b"ftyphei", b"ftypmif1", b"ftyphev")
 SIDE_FILES = ("fee_report", "stock_transfer_report")  # files a marketplace gives beside its sales report (#853, #911)
-PdfKind = Callable[[bytes], str | None]  # why a PDF is not a sale (`bill_to_you`, `marketplace_order_invoice`), or None
+PdfKind = Callable[[bytes], str | None]  # why a PDF is not a sale (`reading.not_a_sale`), or None
 ENTRY_FACTOR = 4  # entries (folders included) allowed per file the bundle may hold
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 
@@ -58,6 +58,8 @@ REASONS = {
     "not_a_report": "This file type is not used.",
     "unreadable": "We could not read this file.",
     # #946: files of a month's folder that are not sales, said before anything is read
+    "bill_marketplace_fee": "This is a marketplace's bill for its own fees, not one of your sales. Kartaa keeps it so you"
+                            " can add it to Purchases.",
     "bill_to_you": "This is a bill made out to your business, not one of your sales. Kartaa keeps it so you can add it to"
                    " Purchases.",
     "marketplace_order_invoice": "This is a marketplace's own invoice for an order. Your sale is already in its sales report,"

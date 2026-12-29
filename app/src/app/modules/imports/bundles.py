@@ -39,7 +39,7 @@ from .readers import SECTIONS
 MAX_NAME = uploads.MAX_FILE_NAME
 # Files left out of the sales that still get an upload, already refused with their reason, so they stay listed on the page
 # they belong to (#949); a bill can then be added to Purchases (#905, #946). Nothing in them is read or counted.
-KEPT = frozenset({"bill_to_you", "marketplace_order_invoice", "photo", "fee_report", "stock_transfer_report", "no_match",
+KEPT = frozenset({"bill_to_you", "bill_marketplace_fee", "marketplace_order_invoice", "photo", "fee_report", "stock_transfer_report", "no_match",
                   "ambiguous", "old_excel", "utf16", "unreadable"})
 PARSE_JOB = "imports.parse"  # the single-upload parse job (`jobs.PARSE`); named here so this module need not import it
 # Why a file cannot be moved to a section: there is nothing readable in it to move.

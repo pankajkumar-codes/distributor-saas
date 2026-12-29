@@ -259,7 +259,7 @@ function BundleView({
 }
 
 /** A bill to the business: not a sale, kept so it can go to Purchases (#946). */
-const isBill = (f: BundleFile) => f.state === "not_used" && f.reason_code === "bill_to_you";
+const isBill = (f: BundleFile) => f.state === "not_used" && (f.reason_code === "bill_to_you" || f.reason_code === "bill_marketplace_fee");
 /** What will be read first, then the bills, then the rest; the zip's own order within each. */
 const place = (f: BundleFile) => (f.state === "used" ? 0 : isBill(f) ? 1 : 2);
 
@@ -339,7 +339,7 @@ function BillOf({ businessId, uploadId, file }: { businessId: string; uploadId: 
   const list = useUploads(businessId, file.listed_in ?? null, Boolean(file.listed_in));
   if (file.listed_in && list.isPending) return null;
   const mine = list.data?.find((u) => u.id === uploadId);
-  return <ToPurchases businessId={businessId} upload={mine ?? { id: uploadId, file_name: file.file_name, reject_reason: "bill_to_you", can_add_to_purchases: true }} canUpload />;
+  return <ToPurchases businessId={businessId} upload={mine ?? { id: uploadId, file_name: file.file_name, reject_reason: file.reason_code, can_add_to_purchases: true }} canUpload />;
 }
 
 function FileOutcome({ file }: { file: BundleFile }) {

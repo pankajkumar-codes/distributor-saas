@@ -3779,8 +3779,8 @@ export interface paths {
         put?: never;
         /**
          * Upload To Purchases
-         * @description A bill uploaded on the sales screen (#905), added to Purchases and queued to read: as goods to sell or, unless told,
-         *     as setup and business use (#946).
+         * @description A bill uploaded on the sales screen (#905), added to Purchases and queued to read: under the section told
+         *     (#946), or, when none is, under Marketplace fees for a marketplace's fee bill and Setup and business use for any other.
          *     Calling it again returns the same purchase file and job.
          */
         post: operations["upload_to_purchases_api_v1_b__business_id__uploads__upload_id__to_purchases_post"];
@@ -9759,6 +9759,11 @@ export interface components {
             file_id: string;
             /** Job Id */
             job_id: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use" | "marketplace_fees";
         };
         /** PurchaseFileOut */
         PurchaseFileOut: {
@@ -9831,12 +9836,8 @@ export interface components {
         };
         /** PurchaseFromUploadIn */
         PurchaseFromUploadIn: {
-            /**
-             * Purpose
-             * @default business_use
-             * @enum {string}
-             */
-            purpose: "resale" | "business_use" | "marketplace_fees";
+            /** Purpose */
+            purpose?: ("resale" | "business_use" | "marketplace_fees") | null;
         };
         /** PurchaseGroupOut */
         PurchaseGroupOut: {

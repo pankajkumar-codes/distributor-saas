@@ -7,9 +7,12 @@ import zipfile
 import pytest
 
 from .conftest import PG_ADMIN_URL, scalar
+from .fixtures import own_excel as xl
+from .fixtures.pdf import invoice_page, pdf
 from .test_bundles_postgres import month_of_pdfs, shop, staged, uploads_of  # noqa: F401  (shop is a fixture)
+from .test_parse_postgres import GSTIN
 from .test_purchase_sections_postgres import read_as
-from .test_purchases_postgres import confirm_body, invoice
+from .test_purchases_postgres import confirm_body, gstin, invoice
 from .test_uploads_postgres import get, post, run_jobs, upload
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture shop needs)
 
@@ -116,3 +119,53 @@ def test_a_sale_cannot_be_called_a_bill(shop):  # noqa: F811
     staged(shop, [month_of_pdfs()[0]])
     sale = one(shop, "INV-1.pdf")
     assert not sale["can_add_to_purchases"] and move(shop, sale).status_code == 409
+
+
+FEES = gstin("29AACCF6368D1Z")  # a PAN on the marketplace fee list (D-226)
+
+
+def fee_pdf(number, seller=FEES):
+    return pdf([invoice_page(number, seller=seller, buyer=GSTIN)])
+
+
+def drafts_in(shop_, purpose):
+    pg, biz, _ = shop_
+    return [d["doc_number"] for d in get(pg, f"/api/v1/b/{biz}/purchase-drafts?open_only=true&purpose={purpose}").json()["drafts"]]
+
+
+def test_a_marketplaces_fee_bill_goes_under_marketplace_fees_unless_the_seller_says_otherwise(shop):  # noqa: F811
+    """D-226: sorted from a zip, zipped alone, and on a marketplace's card: each is known for a fee bill, and is added
+    with no section asked. It still waits for the seller to confirm it, and a section the seller names wins."""
+    pg, biz, _ = shop
+    staged(shop, [("Nov/Amazon/fee.pdf", fee_pdf("FEE-1")), ("Nov/Amazon/goods.pdf", fee_pdf("G-1", xl.OTHER)),
+                  ("Nov/Amazon/told.pdf", fee_pdf("FEE-2"))])
+    zip_ = zipped(shop, fee_pdf("FEE-3"))
+    upload(shop, "meesho", "card.pdf", fee_pdf("FEE-4"), "application/pdf")
+    run_jobs(shop)
+    ups = {u["file_name"]: u for u in uploads_of(shop)}
+    assert {n: u["reject_reason"] for n, u in ups.items()} == {
+        "fee.pdf": "bill_marketplace_fee", "goods.pdf": "bill_to_you", "told.pdf": "bill_marketplace_fee",
+        "invoice-rqxdz.zip": "bill_marketplace_fee", "card.pdf": "bill_marketplace_fee"}
+    assert zip_["inside"] == "rqxdz_Nov.pdf" and "Marketplace fees" in zip_["reject_message"]
+    went = {n: move(shop, u, **({"purpose": "business_use"} if n == "told.pdf" else {})).json()["purpose"]
+            for n, u in ups.items()}
+    assert went == {"fee.pdf": "marketplace_fees", "goods.pdf": "business_use", "told.pdf": "business_use",
+                    "invoice-rqxdz.zip": "marketplace_fees", "card.pdf": "marketplace_fees"}
+    run_jobs(shop)
+    assert sorted(drafts_in(shop, "marketplace_fees")) == ["FEE-1", "FEE-3", "FEE-4"]
+    assert sorted(drafts_in(shop, "business_use")) == ["FEE-2", "G-1"]
+    assert scalar(pg.owner, "select count(*) from imports.purchase_reviews") == 0  # nothing is confirmed by itself
+
+
+def test_a_fee_bill_already_in_another_section_is_not_moved(shop):  # noqa: F811
+    bill = fee_pdf("FEE-9")
+    (draft,) = read_as(shop, "from-email.pdf", bill, "resale")
+    staged(shop, [("Nov/Amazon/fee.pdf", bill)])
+    done = move(shop, one(shop, "fee.pdf")).json()
+    assert (done["file_id"], done["purpose"]) == (draft["file_id"], "resale")
+
+
+def test_a_pdf_that_also_holds_another_suppliers_bill_is_not_taken_for_a_fee_bill(shop):  # noqa: F811
+    both = pdf([invoice_page("FEE-1", seller=FEES, buyer=GSTIN), invoice_page("G-1", seller=xl.OTHER, buyer=GSTIN)])
+    staged(shop, [("Nov/both.pdf", both)])
+    assert one(shop, "both.pdf")["reject_reason"] == "bill_to_you"
