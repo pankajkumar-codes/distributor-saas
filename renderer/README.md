@@ -32,7 +32,7 @@ python scripts/check_renderer_zip.py --arch x86_64 --smoke build/renderer-x86_64
 ```
 
 The build needs Python 3.12, `readelf`, and `zstandard` or the `zstd` command. The
-deployed zip is built with **Python 3.12.15 and pip 26.2.2**, pinned in both workflows
+deployed zip is built with **Python 3.12.15 and pip 26.3.1**, pinned in both workflows
 (`PYTHON_PIN` and `PIP_PIN` in the build script). Another 3.12 builds a working zip, but
 its bytes may differ, and the build says so. CI builds the zip twice and fails if the two
 sha256 values differ. It needs
@@ -44,7 +44,7 @@ the locks below, so the same commit gives the same zip, byte for byte.
 | Path | From | Why |
 |---|---|---|
 | WeasyPrint and its Python dependencies | `requirements.txt`, every wheel hash-checked | |
-| `lib/` | `natives.lock`: conda-forge packages, sha256-checked | WeasyPrint opens pango, harfbuzz, fontconfig and gobject at run time, and the managed runtime has none of them. conda-forge builds target glibc 2.17, so they run on AL2023 (2.34). Only the seven libraries WeasyPrint opens, plus what they need (19 files), are copied. |
+| `lib/` | `natives.lock`: conda-forge packages, sha256-checked | WeasyPrint opens pango, harfbuzz, fontconfig and gobject at run time, and the managed runtime has none of them. conda-forge builds target glibc 2.17, so they run on AL2023 (2.34). Only the seven libraries WeasyPrint opens, plus what they need (21 files), are copied. |
 | `renderer/boot.py` | here | Loads every file in `lib/` by absolute path before WeasyPrint is imported. Lambda's `LD_LIBRARY_PATH` finds AL2023's older glib in `/lib64` first, and the bundled pango fails against it. |
 | `fonts/` | `fonts.lock`: Google's static Noto Sans, Noto Sans Devanagari and Noto Sans Bengali, Regular and Bold, pinned to a commit | Variable fonts cost about 250 ms per render (WeasyPrint instances them every time). Noto Sans has the rupee sign. Bengali is there for West Bengal businesses (about 200 KB for both weights). |
 | `fonts/fonts.conf` | here | Fontconfig sees only these fonts and caches in `/tmp`. |
@@ -65,6 +65,7 @@ package, version, licence, upstream source and the conda-forge recipe commit, an
 | harfbuzz, fontconfig, libffi, expat | MIT | notice shipped |
 | FreeType | FTL or GPL-2.0, our choice | we use the FreeType License; its credit line is in `NATIVE.txt` |
 | pcre2 | BSD-3-Clause | notice shipped |
+| brotli (libbrotlicommon, libbrotlidec; FreeType needs them) | MIT | notice shipped |
 | libpng, zlib | libpng / zlib licences | notice shipped |
 | Noto Sans, Noto Sans Devanagari, Noto Sans Bengali | SIL OFL 1.1 | unmodified, `fonts/OFL.txt` shipped |
 | WeasyPrint, pydyf, tinycss2, cssselect2, webencodings, pycparser | BSD | as wheels; licences in their `*.dist-info` |
