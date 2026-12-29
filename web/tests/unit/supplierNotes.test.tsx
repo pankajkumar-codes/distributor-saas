@@ -79,7 +79,7 @@ describe("supplier notes without a bill in Kartaa (#890)", () => {
     expect(screen.getByLabelText("IGST")).toHaveValue("9.18");
     expect(screen.getByLabelText("Original invoice number (optional)")).toHaveValue("XX-R-7"); // #965: as the note prints it
     fireEvent.click(screen.getByRole("button", { name: "Record this credit note" }));
-    expect(await screen.findByText(/Credit note XX-C-1 recorded\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Credit note XX-C-1 recorded\. Invoice XX-R-7 isn't in Kartaa, so the note is kept on its own\./)).toBeInTheDocument();
     const posted = server.sent.find((s) => s.path === `${B}/purchase-drafts/d-1/note`);
     expect(posted?.body).toMatchObject({ kind: "credit", supplier_gstin: AMAZON, note_number: "XX-C-1", original_number: "XX-R-7", purpose: "business_use", taxable_value: "51.00", igst: "9.18" });
     expect(screen.getByRole("button", { name: "Record this credit note" })).toBeDisabled();

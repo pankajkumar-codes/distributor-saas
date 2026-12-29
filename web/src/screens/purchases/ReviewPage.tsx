@@ -252,6 +252,18 @@ function draftTotals(d: Draft) {
   return { taxable_value: sum((l) => l.taxable_value), igst: sum((l) => l.igst), cgst: sum((l) => l.cgst), sgst: sum((l) => l.sgst), cess: sum((l) => l.cess) };
 }
 
+/** #965: what the lines come to with their tax, when it differs from the invoice total typed or read; null when they
+ * agree, or while either side is incomplete or not an amount. Added as whole paise, never through Number. */
+export function linesDiffer(total: string, lines: Pick<LineState, "taxable" | "igst" | "cgst" | "sgst" | "cess">[]): string | null {
+  if (!total.trim() || !lines.length || lines.some((l) => !l.taxable.trim())) return null;
+  try {
+    const sum = addAmounts(lines.flatMap((l) => [l.taxable, l.igst, l.cgst, l.sgst, l.cess].filter((x) => x.trim())));
+    return addAmounts([sum, `-${total.trim().replace(/^-/, "")}`]) === "0.00" || total.trim().startsWith("-") ? null : sum;
+  } catch {
+    return null;
+  }
+}
+
 function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId: string; draft: Draft; mayEdit: boolean; purpose: Purpose; onBill: () => void }) {
   const record = useAddNoteWithoutBill(businessId, draft.id);
   const head = startingState(draft).head;
@@ -284,7 +296,12 @@ function DraftNote({ businessId, draft, mayEdit, purpose, onBill }: { businessId
         submitLabel={(v) => `Record this ${v.kind} note`}
         onSubmit={(v) =>
           record.mutate(noteWithoutBillBody(v), {
-            onSuccess: (n) => setDone(`${KIND_NAME[n.kind]} ${n.note_number} recorded${n.review_id ? ` on bill ${n.doc_number}` : ""}.`),
+            onSuccess: (n) =>
+              setDone(
+                `${KIND_NAME[n.kind]} ${n.note_number} recorded${n.review_id ? ` on bill ${n.doc_number}` : ""}.` +
+                  // #965: the invoice it names isn't a bill here, so the note stands on its own
+                  (!n.review_id && v.original.trim() ? ` Invoice ${v.original.trim()} isn't in Kartaa, so the note is kept on its own.` : ""),
+              ),
           })
         }
       />
@@ -304,6 +321,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
   const [lines, setLines] = useState(start.lines);
   const [done, setDone] = useState<Confirmed | null>(null);
   const [lineTab, setLineTab] = useState(0);
+  const differ = linesDiffer(head.total, lines);
   const confirm = useConfirmDraft(businessId, draft.id);
   const discard = useDiscardDraft(businessId, draft.id);
   const products = useActiveProducts(businessId, mayEdit); // the choices of a list only an editor uses
@@ -454,7 +472,7 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
         <Field maxLength={TEXT_MAX.purchaseText} label="Supplier name (optional)" value={head.supplierName} onChange={(e) => setHead({ ...head, supplierName: e.target.value })} />
         <Field maxLength={TEXT_MAX.docNumber} label="Invoice number" {...headCheck("doc_number")} value={head.number} onChange={(e) => setHeadKey({ number: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_number") ?? (duplicate ? DUPLICATE_TEXT : undefined)} />
         <Field label="Invoice date" {...headCheck("doc_date")} type="date" value={head.date} onChange={(e) => setHeadKey({ date: e.target.value })} onBlur={checkDuplicate} error={fieldError(err, "doc_date")} />
-        <Field maxLength={TEXT_MAX.amount} label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} />
+        <Field maxLength={TEXT_MAX.amount} label="Invoice total (optional)" {...headCheck("invoice_total")} inputMode="decimal" value={head.total} onChange={(e) => setHead({ ...head, total: e.target.value })} error={fieldError(err, "invoice_total")} hint={differ === null ? undefined : `The lines come to ₹${differ} with tax. Check them.`} />
         <Field label="Received on (optional)" type="date" value={head.received ?? ""} onChange={(e) => setHead({ ...head, received: e.target.value })} error={fieldError(err, "received_on")} title="When the goods arrived, if after the bill date. The tax counts in that month on your GSTR-3B worksheet." />
         </div>
         </section>

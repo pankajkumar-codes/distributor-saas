@@ -291,6 +291,14 @@ def read_page(page: int, rows: list[Row], hsn: re.Pattern, supplier_bill: bool =
             if nums:
                 f.totals.append(nums[-1])
     f.lines, f.table_found = _table(page, rows, hsn)
+    if supplier_bill and f.lines and not f.totals:
+        # A line table closed by a bare "Total" row of its column sums, the bill's total last (Flipkart's fee invoice,
+        # #965): that last sum is the invoice total. Only one such row, only when nothing else printed a total, and only
+        # when the row has the total beside at least the value and the tax, and it is the largest of them.
+        sums = [[n for n in (money(c.text) for c in row[1:]) if n is not None] for row in rows
+                if re.fullmatch(r"total\s*:?", row[0].text.strip(), re.I)]
+        if len(sums) == 1 and len(sums[0]) >= 3 and Decimal(sums[0][-1]) == max(map(Decimal, sums[0])):
+            f.totals.append(sums[0][-1])
     if supplier_bill and not f.seller and len(f.buyer) > 1:
         # A bill printing its supplier's GSTIN only in the footer, under the buyer's block (Meesho, #905): the GSTIN
         # whose PAN is the one printed as "PAN No." on the bill is the supplier's.

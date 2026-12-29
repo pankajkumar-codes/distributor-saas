@@ -47,10 +47,11 @@ def test_a_fee_invoice_reads_its_title_and_every_fee_line_with_a_description_cen
     right = [(350, 616, "Invoice Date: 31-08-2026"), (350, 604, "Invoice #: DEMOR0000001")]
     lines = [*row(466, "Collection Fee", "10.00", "1.80", "11.80"), (175, 454, "Customer Add-ons Amount"),
              *row(442, None, "20.00", "3.60", "23.60"), (175, 430, "Recovery"), *row(418, "Fixed Fee", "50.00", "9.00", "59.00"),
-             (252, 404, "Total"), (243, 404, "80.00"), (430, 404, "14.40"), (537, 404, "94.40"),
+             (203, 404, "Total"), (243, 404, "80.00"), (430, 404, "14.40"), (537, 404, "94.40"),
              (42, 390, "Total Amount (in words): Ninety Four Rupees and Forty Paise Only.")]
     (inv,) = read(letterhead("Commission/Tax Invoice") + buyer(right) + heading() + lines)
     assert (inv.doc_type, inv.doc_number, inv.doc_date, inv.seller_gstin) == ("Invoice", "DEMOR0000001", "31-08-2026", SUPPLIER)
+    assert inv.invoice_total == "94.40"  # the last sum of the bare "Total" row, so the check screen can compare the lines
     assert [(x.description, x.hsn, x.taxable_value, x.gst_rate, x.igst) for x in inv.lines] == [
         ("Collection Fee", "998599", "10.00", "18.0", "1.80"),
         ("Customer Add-ons Amount Recovery", "998599", "20.00", "18.0", "3.60"),
@@ -60,10 +61,18 @@ def test_a_fee_invoice_reads_its_title_and_every_fee_line_with_a_description_cen
 def test_a_credit_note_is_read_as_one_with_its_number_and_the_invoice_it_is_against():
     right = [(350, 616, "Credit Note Date: 31-08-2026"), (350, 604, "Credit Note #:"), (350, 592, "DEMOC0000001"),
              (350, 580, "Original Invoice #:"), (350, 568, "DEMOR0000001"), (350, 556, "Particulars: others")]
-    lines = [*row(466, "Fixed Fee", "24.00", "4.32", "28.32"), (203, 452, "Total"), (243, 452, "24.00"), (430, 452, "4.32")]
+    lines = [*row(466, "Fixed Fee", "24.00", "4.32", "28.32"), (203, 452, "Total"), (243, 452, "24.00"), (430, 452, "4.32"), (537, 452, "28.32")]
     (inv,) = read(letterhead("CREDIT NOTE") + buyer(right) + heading() + lines)
     assert (inv.doc_type, inv.doc_number, inv.original_number) == ("Credit note", "DEMOC0000001", "DEMOR0000001")
     assert [(x.taxable_value, x.gst_rate, x.igst) for x in inv.lines] == [("24.00", "18.0", "4.32")]
+    assert inv.invoice_total == "28.32"
+
+
+def test_a_total_row_without_the_total_beside_its_value_and_tax_gives_no_invoice_total():
+    right = [(350, 616, "Invoice Date: 31-08-2026"), (350, 604, "Invoice #: DEMOR0000003")]
+    lines = [*row(466, "Fixed Fee", "50.00", "9.00", "59.00"), (203, 452, "Total"), (243, 452, "50.00"), (430, 452, "9.00")]
+    (inv,) = read(letterhead("Commission/Tax Invoice") + buyer(right) + heading() + lines)
+    assert inv.invoice_total is None  # the tax alone is never taken for the bill's total
 
 
 def test_a_title_further_down_counts_only_alone_on_its_row_and_above_the_buyer():
