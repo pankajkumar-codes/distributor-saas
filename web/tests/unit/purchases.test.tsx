@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { confirmBody, isoDate, startingState } from "../../src/screens/purchases/ReviewPage";
+import { confirmBody, isoDate, linesDiffer, startingState } from "../../src/screens/purchases/ReviewPage";
 import { fakeApi } from "./fakeApi";
 
 vi.mock("../../src/features", () => ({ FEATURES: { invoicing: true } })); // R2 screens
@@ -155,6 +155,26 @@ describe("purchase invoices", () => {
     expect(await screen.findByText(/a\.txt: That didn't work/)).toBeInTheDocument();
     expect(screen.getByText(/empty\.pdf: /)).toBeInTheDocument();
     expect(server.paths()).toContain(`${B}/purchase-files/f-2/complete`);
+  });
+
+  it("says when the lines with their tax don't come to the invoice total (#965)", async () => {
+    server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ invoice_total: "240.00" }) });
+    server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
+    open("/b/b-1/purchases/d-1");
+    const total = await screen.findByLabelText("Invoice total (optional)");
+    expect(total).toHaveAccessibleDescription("The lines come to ₹236.00 with tax. Check them.");
+    fireEvent.change(total, { target: { value: "236" } });
+    expect(total).not.toHaveAccessibleDescription(/lines come to/);
+  });
+
+  it("adds lines and their tax as whole paise, and stays quiet while anything is missing (#965)", () => {
+    const l = (taxable: string, igst = "", cgst = "", sgst = "", cess = "") => ({ taxable, igst, cgst, sgst, cess });
+    expect(linesDiffer("116.57", [l("5.16", "0.93"), l("7.63", "1.37"), l("86.00", "15.48")])).toBeNull();
+    expect(linesDiffer("116.58", [l("5.16", "0.93"), l("7.63", "1.37"), l("86.00", "15.48")])).toBe("116.57");
+    expect(linesDiffer("", [l("5.16", "0.93")])).toBeNull();
+    expect(linesDiffer("10.00", [l("", "0.93")])).toBeNull();
+    expect(linesDiffer("ten", [l("5.16")])).toBeNull();
+    expect(linesDiffer("10.00", [])).toBeNull();
   });
 
   it("a line named like one of your products goes into it, and you can change that (#546)", async () => {

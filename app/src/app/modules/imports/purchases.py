@@ -137,6 +137,7 @@ class Draft:
     decision: str | None  # None until the business has confirmed, discarded or recorded it as a note ("noted", #890)
     purpose: str = "resale"  # the section the file was uploaded under
     ai_outcome: str | None = None  # why the AI reader did not fill this in (#851): a fixed code, or None
+    original_number: str | None = None  # #965: the invoice a credit or debit note prints that it is against
 
 
 @dataclass(frozen=True)
@@ -469,7 +470,8 @@ def process(uow: UnitOfWork, file_id: uuid.UUID) -> PurchaseFile:
     if not invoices:
         _insert_draft(uow, file_id, 1, "none", pages=[1], doc_type=None, values={}, unclear=list(DOC_FIELDS), lines=())
     for n, inv in enumerate(invoices, 1):
-        values = {name: getattr(inv, name) for name in DOC_FIELDS} | {"seller_name": inv.seller_name}
+        values = {name: getattr(inv, name) for name in DOC_FIELDS}
+        values |= {"seller_name": inv.seller_name, "original_number": inv.original_number}
         _insert_draft(uow, file_id, n, reader_id, pages=list(inv.pages), doc_type=inv.doc_type, values=values,
                       unclear=sorted(inv.unclear & set(DOC_FIELDS)), lines=inv.lines)
     audit.record(uow, "imports.purchase_file_read", "purchase_file", file_id,
@@ -565,7 +567,7 @@ def _complete(invoices) -> bool:
 
 
 _MERGED_FIELDS = ("seller_gstin", "seller_name", "doc_type", "doc_number", "doc_date", "buyer_gstin", "place_of_supply",
-                  "invoice_total")
+                  "invoice_total", "original_number")
 
 
 def _merge(ai: tuple, text_read: tuple) -> tuple:
@@ -632,10 +634,10 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
     draft_id = uuid7()
     uow.tx.execute(
         text("insert into imports.purchase_drafts (id, business_id, file_id, ordinal, reader_id, pages, doc_type,"
-             " supplier_gstin, doc_number, doc_date, invoice_total, unclear, supplier_name)"
-             " values (:i, :b, :f, :o, :r, :pg, :dt, :g, :n, :d, :t, :u, :sn)"),
+             " supplier_gstin, doc_number, doc_date, invoice_total, unclear, supplier_name, original_number)"
+             " values (:i, :b, :f, :o, :r, :pg, :dt, :g, :n, :d, :t, :u, :sn, :on)"),
         {"i": draft_id, "b": _business(uow), "f": file_id, "o": ordinal, "r": reader_id, "pg": pages, "dt": doc_type,
-         "sn": values.get("seller_name"),
+         "sn": values.get("seller_name"), "on": _original(values.get("original_number")),
          "g": values.get("seller_gstin"), "n": values.get("doc_number"), "d": values.get("doc_date"),
          "t": values.get("invoice_total"), "u": [_FIELD_NAME.get(x, x) for x in unclear]})
     for no, line in enumerate(lines, 1):
@@ -649,11 +651,22 @@ def _insert_draft(uow: UnitOfWork, file_id: uuid.UUID, ordinal: int, reader_id: 
              "cg": line.cgst, "sg": line.sgst, "ce": line.cess, "u": sorted(line.unclear)})
 
 
+ORIGINAL_MAX = 40  # imports.purchase_drafts.original_number and the note's original_number field
+
+
+def _original(number: str | None) -> str | None:
+    """The original invoice number as printed, kept only when a note may record it (1 to 40 characters, as the note's
+    own field takes); a longer one is left for the business to type."""
+    number = (number or "").strip()
+    return number if 0 < len(number) <= ORIGINAL_MAX else None
+
+
 _DRAFT_COLUMNS = ("d.id, d.file_id, f.file_name, d.ordinal, d.reader_id, d.pages, d.doc_type, d.supplier_gstin,"
                   " d.doc_number, d.doc_date, d.invoice_total, d.unclear,"
                   " coalesce((select r.decision from imports.purchase_reviews r where r.draft_id = d.id"
                   " and r.business_id = d.business_id), (select 'noted' from imports.purchase_notes n"  # #890: recorded as a note
-                  " where n.draft_id = d.id and n.business_id = d.business_id)) as decision, f.purpose, d.supplier_name, f.ai_outcome")
+                  " where n.draft_id = d.id and n.business_id = d.business_id)) as decision, f.purpose, d.supplier_name, f.ai_outcome,"
+                  " d.original_number")
 
 
 def _draft(uow: UnitOfWork, row) -> Draft:
