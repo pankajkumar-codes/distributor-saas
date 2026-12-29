@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 
+from . import test_pdf_fee_layout as layout
 from .conftest import PG_ADMIN_URL, scalar
 from .fixtures import own_excel as xl
 from .fixtures.pdf import invoice_page, pdf
@@ -169,3 +170,43 @@ def test_a_pdf_that_also_holds_another_suppliers_bill_is_not_taken_for_a_fee_bil
     both = pdf([invoice_page("FEE-1", seller=FEES, buyer=GSTIN), invoice_page("G-1", seller=xl.OTHER, buyer=GSTIN)])
     staged(shop, [("Nov/both.pdf", both)])
     assert one(shop, "both.pdf")["reject_reason"] == "bill_to_you"
+
+
+FLIPKART = gstin("29AACCF0683K1Z")
+
+
+def flipkart(title, number, amounts, original=None):
+    """A page laid out like Flipkart's fee papers (#965), for this business. Every number and amount is made up."""
+    right = ([(350, 616, "Credit Note Date: 31-08-2026"), (350, 604, "Credit Note #:"), (350, 592, number),
+              (350, 580, "Original Invoice #:"), (350, 568, original)] if original
+             else [(350, 616, "Invoice Date: 31-08-2026"), (350, 604, f"Invoice #: {number}")])
+    value, igst, total = amounts
+    items = [*layout.letterhead(title), *layout.buyer(right), *layout.heading(), *layout.row(466, "Fixed Fee", value, igst, total),
+             (203, 452, "Total"), (243, 452, value), (430, 452, igst), (537, 452, total)]
+    return pdf([[(x, y, t.replace(layout.SUPPLIER, FLIPKART).replace(layout.OWN, GSTIN)) for x, y, t in items]])
+
+
+def test_a_flipkart_fee_invoice_and_its_credit_note_go_under_marketplace_fees_and_the_note_stays_a_note(shop):  # noqa: F811
+    """D-226 with D-228: both are known on upload. The credit note is recorded as a note, which lowers the credit, and is
+    never counted as a bill."""
+    pg, biz, _ = shop
+    staged(shop, [("Nov/Flipkart/commission.pdf", flipkart("Commission/Tax Invoice", "DEMOR01", ("50.00", "9.00", "59.00"))),
+                  ("Nov/Flipkart/credit.pdf", flipkart("CREDIT NOTE", "DEMOC01", ("24.00", "4.32", "28.32"), "DEMOR01"))])
+    for name in ("commission.pdf", "credit.pdf"):
+        up = one(shop, name)
+        assert (up["section"], up["reject_reason"]) == ("flipkart", "bill_marketplace_fee")
+        assert move(shop, up).json()["purpose"] == "marketplace_fees"
+    run_jobs(shop)
+    listed = get(pg, f"/api/v1/b/{biz}/purchase-drafts?open_only=true&purpose=marketplace_fees").json()["drafts"]
+    read = {d["doc_type"]: d for d in listed}
+    assert {k: d["doc_number"] for k, d in read.items()} == {"Invoice": "DEMOR01", "Credit note": "DEMOC01"}
+    note = read["Credit note"]
+    assert note["original_number"] == "DEMOR01"
+    body = {"kind": "credit", "supplier_gstin": note["supplier_gstin"], "supplier_name": "Demo Marketplace",
+            "note_number": note["doc_number"], "note_date": "2026-08-31", "original_number": note["original_number"],
+            "purpose": "marketplace_fees", "reverse_charge": False, "taxable_value": "24.00", "igst": "4.32"}
+    made = post(pg, f"/api/v1/b/{biz}/purchase-drafts/{note['id']}/note", body)
+    assert made.status_code == 201, made.text
+    assert (made.json()["kind"], made.json()["purpose"], made.json()["tax_total"]) == ("credit", "marketplace_fees", "4.32")
+    assert one(shop, "credit.pdf")["purchase"]["state"] == "noted"
+    assert scalar(pg.owner, "select count(*) from imports.purchase_reviews") == 0

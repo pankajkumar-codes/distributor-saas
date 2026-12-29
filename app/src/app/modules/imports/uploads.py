@@ -84,8 +84,8 @@ REJECT_MESSAGES = {
     "non_gst_by_seller": "Not included: you said this is a non-GST invoice, so it isn't added to your returns.",
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
     "bill_by_seller": "You said this is a bill you received, so it is in Purchase invoices and not in your sales.",
-    "bill_marketplace_fee": "This is a marketplace's bill for its own fees, not one of your sales. Add it to Purchases and it"
-                            " goes under Marketplace fees.",
+    "bill_marketplace_fee": "This is a marketplace's bill (or credit note) for its own fees, not one of your sales. Add"
+                            " it to Purchases and it goes under Marketplace fees.",
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
                    " sales. Its GST is input tax credit you can claim: add it to Purchases.",
     "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"

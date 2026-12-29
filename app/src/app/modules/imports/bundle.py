@@ -58,8 +58,8 @@ REASONS = {
     "not_a_report": "This file type is not used.",
     "unreadable": "We could not read this file.",
     # #946: files of a month's folder that are not sales, said before anything is read
-    "bill_marketplace_fee": "This is a marketplace's bill for its own fees, not one of your sales. Kartaa keeps it so you"
-                            " can add it to Purchases.",
+    "bill_marketplace_fee": "This is a marketplace's bill (or credit note) for its own fees, not one of your sales. Kartaa"
+                            " keeps it so you can add it to Purchases.",
     "bill_to_you": "This is a bill made out to your business, not one of your sales. Kartaa keeps it so you can add it to"
                    " Purchases.",
     "marketplace_order_invoice": "This is a marketplace's own invoice for an order. Your sale is already in its sales report,"
