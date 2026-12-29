@@ -369,10 +369,11 @@ def c17_tool_recompute(tx: Session, b: ReturnBuild) -> list[Finding]:
 def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
     """The tool works tax out again for every invoice-and-rate row (taxable value x rate), where we keep the sum of the
     tax of the row's lines. They can differ by a paisa. GSTR-3B is filled from GSTR-1, so the person is shown both figures
-    and told to edit the row in the tool; our figures stay as the invoices have them. Every difference shows and nothing
-    blocks. Where each tax head is within `tolerance` (a paisa) of the tool's figure the wording is softer (a paisa from
-    rounding); a larger difference also says to check the invoice. The tolerance changes the wording only: the law has no
-    paisa tolerance (s.170 rounds tax payable only). Cess is not compared (the rule says nothing about it). The invoice's
+    and our figures stay as the invoices have them. Every difference shows and nothing blocks. A row adds up lines that were
+    each rounded to the paisa, so a head within `tolerance` (a paisa) for each of its lines is rounding: an info finding,
+    with nothing to accept (D-220), because the file carries the invoices' tax as it is. A line that is really off is A-01's,
+    line by line, so nothing is hidden by the sum. A larger difference is a warning that says to check the invoice. The law
+    has no paisa tolerance (s.170 rounds tax payable only). Cess is not compared (the rule says nothing about it). The invoice's
     figure is what the return carries (CA-2, answered as a judgement in D-124)."""
     s = b.sections
     out = []
@@ -389,14 +390,16 @@ def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
             if not off:
                 continue
             figures = "; ".join(f"{head}: your invoice has {ours}, the tool will work out {tool}" for head, ours, tool in off)
-            ref = ", ".join(r.source_refs)
-            if all(abs(ours - tool) <= tolerance for _, ours, tool in off):
-                advice = ("This is a paisa from rounding. The tool works tax out again for each row, so edit this row's "
-                          "tax in the tool to match your invoice.")
+            lines = max(1, len(set(r.source_refs)))
+            ref = ", ".join(r.source_refs) if lines == 1 else f"{lines} lines added up"
+            soft = all(abs(ours - tool) <= tolerance * lines for _, ours, tool in off)
+            if soft:
+                advice = ("This is rounding: the tax on each line is rounded to the paisa. The file has the tax on your "
+                          "invoices.")
             else:
                 advice = ("The tool works tax out again for each row, so edit this row's tax in the tool to match your "
-                          "invoice. The difference is more than a paisa, so check the invoice too.")
-            out.append(Finding("C-17", "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
+                          "invoice. The difference is more than rounding, so check the invoice too.")
+            out.append(Finding("C-17", "info" if soft else "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
                                    *r.source_refs)))
     return out
@@ -480,6 +483,10 @@ def c08_documents_issued(tx: Session, b: ReturnBuild) -> list[Finding]:
 # -- Own-invoice and arithmetic findings (decision 6: report-only; a paisa tolerance changes A-01's wording since D-124) --
 
 
+def _paise(amount: Decimal) -> Decimal:
+    return amount.quantize(PAISE, rounding=ROUND_HALF_UP)
+
+
 def a1_tax_arithmetic(tx: Session, b: ReturnBuild) -> list[Finding]:
     """A-01 with the paisa tolerance from refdata (`filing.tax_diff_tolerance`, D-124, issue #529)."""
     return a1_findings(b, Decimal(value_on(tx, "filing.tax_diff_tolerance", b.instance.period_end)))
@@ -495,11 +502,15 @@ def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
         expected, tax = ln.taxable_value * ln.rate / Decimal(100), ln.igst + ln.cgst + ln.sgst
         if expected != tax:
             soft = abs(tax - expected) <= tolerance
-            tail = (" This is a paisa from rounding each tax head, so the invoice's figure stands." if soft
-                    else " Check the invoice.")
+            if soft:
+                says = (f"tax is {tax} but taxable value x rate gives {expected} (difference {tax - expected}). This is a "
+                        "paisa from rounding each tax head, so the invoice's figure stands.")
+            else:
+                says = (f"tax is {tax} but {ln.rate}% of {ln.taxable_value} is {_paise(expected)} (difference "
+                        f"{_paise(tax - expected)}). Check the invoice. If it prints the taxable value in two places, see "
+                        "that they agree.")
             out += _per_line("A-01", "info" if soft else "warn", [ln],
-                             lambda ln: f"{_unit(ln)} ({ln.source_ref}): tax is {tax} but taxable value x rate gives "
-                                        f"{expected} (difference {tax - expected})." + tail)
+                             lambda ln: f"{_unit(ln)} ({ln.source_ref}): {says}")
     return out
 
 

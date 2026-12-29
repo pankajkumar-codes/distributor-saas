@@ -99,7 +99,7 @@ def c17(b, tolerance=TOLERANCE):
 def test_three_lines_at_one_rate_that_round_apart_are_shown_with_both_figures():
     """Golden AC5-32: lines of 1,339.39 at 18% are 120.55 per head in the tool; our sum of line-rounded tax is 120.54."""
     (f,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
-    assert f.code == "C-17" and f.level == "warn" and not f.needs_ca_check and f.source_refs == ("f.xlsx row 1",)
+    assert f.code == "C-17" and f.level == "info" and not f.needs_ca_check and f.source_refs == ("f.xlsx row 1",)
     assert "CGST: your invoice has 120.54, the tool will work out 120.55" in f.message
     assert "SGST: your invoice has 120.54, the tool will work out 120.55" in f.message
     assert "GSTIN" not in f.message and "29AAAAA" not in f.message
@@ -174,14 +174,14 @@ def test_a_paisa_of_difference_between_the_tables_and_the_hsn_summary_blocks_wit
     assert checks.c09_reconciliation(None, other)[0].subject_fp != f.subject_fp
 
 
-def test_a_paisa_difference_has_the_softer_wording_and_a_bigger_one_says_to_check_the_invoice():  # D-124
+def test_a_paisa_difference_needs_nothing_and_a_bigger_one_says_to_check_the_invoice():  # D-124, D-220
     (soft,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
-    assert "a paisa from rounding" in soft.message and "check the invoice" not in soft.message
+    assert "This is rounding" in soft.message and "check the invoice" not in soft.message
     (big,) = c17(sections(b2b=(b2b("1339.39", "120.50", "120.54"),)))  # CGST is four paise off, SGST one
-    assert "check the invoice too" in big.message and "a paisa from rounding" not in big.message
+    assert "check the invoice too" in big.message and "This is rounding" not in big.message
     assert "CGST: your invoice has 120.50, the tool will work out 120.55" in big.message
-    # Both are warnings; neither blocks, and the figure the return carries is the invoice's.
-    assert soft.level == big.level == "warn" and not soft.needs_ca_check and not big.needs_ca_check
+    # Neither blocks, and the figure the return carries is the invoice's. Only the bigger one asks the seller for anything.
+    assert (soft.level, big.level) == ("info", "warn") and not soft.needs_ca_check and not big.needs_ca_check
     # The tolerance is the refdata value: at zero every difference reads as a larger one.
     (strict,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)), Decimal("0"))
     assert "check the invoice too" in strict.message
@@ -189,9 +189,29 @@ def test_a_paisa_difference_has_the_softer_wording_and_a_bigger_one_says_to_chec
 
 def test_a_difference_of_exactly_the_tolerance_is_soft_and_one_paisa_more_is_not():
     (at,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.08"),)))  # tool 241.09: 0.01 off
-    assert "a paisa from rounding" in at.message
+    assert "This is rounding" in at.message
     (over,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.07"),)))  # 0.02 off
     assert "check the invoice too" in over.message
+
+
+def test_a_row_that_adds_up_many_rounded_lines_may_be_a_paisa_off_for_each_of_them():  # #944, D-220
+    """Table 7 adds up every small sale of a state and rate. Eleven lines, each rounded, came out 6 paise from the tool."""
+    def total(lines, cgst):
+        refs = tuple(f"{n}.pdf row 2" for n in range(lines))
+        row = replace(b2b("35400.10", cgst, cgst), source_refs=refs)
+        return c17(sections(b2b=(row,)))[0]
+
+    assert (total(11, "3186.07").level, total(5, "3186.07").level) == ("info", "warn")  # the tool: 3186.01
+    assert (total(6, "3186.07").level, total(6, "3186.08").level) == ("info", "warn")  # the limit, and a paisa over it
+    assert "11 lines added up at 18%" in total(11, "3186.07").message and "1.pdf" not in total(11, "3186.07").message
+    assert total(11, "3186.07").source_refs[1] == "1.pdf row 2"  # still named, once
+
+
+def test_a1_a_line_a_few_paise_off_still_warns_in_plain_paise():  # #944
+    """An invoice whose tax was worked out on another taxable value than the one its total uses."""
+    off = ln(taxable_value=Decimal("200.00"), rate=Decimal("18"), cgst=Decimal("18.02"), sgst=Decimal("18.02"), igst=Decimal("0"))
+    (f,) = checks.a1_findings(build(off), TOLERANCE)
+    assert f.level == "warn" and "tax is 36.04 but 18% of 200.00 is 36.00 (difference 0.04). Check the invoice." in f.message
 
 
 def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_gap_says_check_the_invoice():  # D-124, #529

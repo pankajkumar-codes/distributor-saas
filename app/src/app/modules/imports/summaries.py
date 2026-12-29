@@ -38,6 +38,7 @@ SECTIONS = ("amazon", "flipkart")
 NAMES = {"amazon": "Amazon", "flipkart": "Flipkart"}
 GSTR8, SERIES = "section 3 in gstr-8", "section 13 in gstr-1"
 AMENDED = ("section 10a(1) in gstr-1", "section 10b(1) in gstr-1")
+B2B, B2B_NOTES = "b2b", "b2b cn (cdnr)"
 _MONTH = {name.lower(): n for n, name in enumerate(month_abbr) if name}
 _MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 _DATED = re.compile(rf"(?<![a-z]){_MON}[ _,-]+(?:(\d{{1,2}})[ _,-]+)?(\d{{4}})(?!\d)", re.I)
@@ -68,6 +69,7 @@ class Summary:
     amended_rows: int = 0
     amended_periods: str | None = None
     unit: str | None = None  # the one unit (UQC) the file states for its sales (#934)
+    no_b2b: bool | None = None  # whether the file lists no sale or note to a registered buyer; None when it can't tell
 
 
 def marketplace_of(workbook: bytes) -> str | None:
@@ -179,6 +181,16 @@ def _one_unit(values) -> str | None:
     return next(iter(found)) if len(found) == 1 and _UNIT.match(next(iter(found))) else None
 
 
+def _no_b2b(book: bytes) -> bool | None:
+    """Whether Amazon's sheets of sales and notes to registered buyers are both there and both without a row."""
+    if not {B2B, B2B_NOTES} <= {s.strip().casefold() for s in sheet_names(book)}:
+        return None
+    try:
+        return not any(_rows(book, sheet, "gstin/uin of recipient") for sheet in (B2B, B2B_NOTES))
+    except FileRejected:
+        return None
+
+
 class OtherGstin(Exception):
     """The summary is for another GSTIN than the business's."""
 
@@ -220,23 +232,26 @@ def _amazon(book: bytes, own: str, period) -> Summary:
                  for r in _rows(book, sheet, first)]
     return Summary("amazon", own, period, _total(rows, "taxable value"), _total(rows, "integrated tax amount"),
                    _total(rows, "central tax amount"), _total(rows, "state/ut tax amount"),
-                   operator_gstin=_one_gstin(operators), unit=_one_unit(r.get("uqc") for r in rows))
+                   operator_gstin=_one_gstin(operators), unit=_one_unit(r.get("uqc") for r in rows),
+                   no_b2b=_no_b2b(book))
 
 
 def store(uow: UnitOfWork, upload_id: uuid.UUID, s: Summary) -> None:
     """Keeps an upload's summary once (a redelivered job adds nothing). Read again by a later version (D-218), the same file
-    gives the unit an earlier one didn't read; nothing already kept is changed."""
+    gives the unit and `no_b2b` an earlier one didn't read; nothing already kept is changed."""
     start, end = s.period or (None, None)
     uow.tx.execute(
         text("insert into imports.marketplace_summaries (id, business_id, upload_id, marketplace, gstin, period_start,"
              " period_end, series_numbers, operator_gstin, taxable_value, igst, cgst, sgst, amended_rows,"
-             " amended_periods, unit) values (:i, :b, :u, :m, :g, :ps, :pe, :sn, :o, :t, :ig, :cg, :sg, :ar, :ap, :un)"
-             " on conflict (upload_id) do update set unit = excluded.unit"
-             " where marketplace_summaries.unit is null and excluded.unit is not null"),
+             " amended_periods, unit, no_b2b) values (:i, :b, :u, :m, :g, :ps, :pe, :sn, :o, :t, :ig, :cg, :sg, :ar, :ap, :un, :nb)"
+             " on conflict (upload_id) do update set unit = coalesce(marketplace_summaries.unit, excluded.unit),"
+             " no_b2b = coalesce(marketplace_summaries.no_b2b, excluded.no_b2b)"
+             " where (marketplace_summaries.unit is null and excluded.unit is not null)"
+             " or (marketplace_summaries.no_b2b is null and excluded.no_b2b is not null)"),
         {"i": uuid7(), "b": uow.principal.business_id, "u": upload_id, "m": s.marketplace, "g": s.gstin, "ps": start,
          "pe": end, "sn": list(s.series_numbers), "o": s.operator_gstin, "t": s.taxable_value, "ig": s.igst,
          "cg": s.cgst, "sg": s.sgst, "ar": s.amended_rows, "ap": s.amended_periods,
-         "un": s.unit})
+         "un": s.unit, "nb": s.no_b2b})
     audit.record(uow, "imports.marketplace_summary_read", "upload", upload_id,
                  data={"marketplace": s.marketplace, "dated": s.period is not None, "amended_rows": s.amended_rows})
 
@@ -309,3 +324,13 @@ def _note(r) -> str:
 
 def period_name(start: date, end: date) -> str:
     return f"{end:%B %Y}" if (start.year, start.month) == (end.year, end.month) else f"{start:%B} to {end:%B %Y}"
+
+
+def months_without_b2b(tx: Session, months: list[str]) -> set[str]:
+    """Which of these months (YYYY-MM) Amazon's own workbook shows without a sale or note to a registered buyer, by the
+    newest workbook that covers the month and can tell."""
+    rows = tx.execute(text(
+        f"select period_start, period_end, no_b2b from imports.marketplace_summaries where {_BOUND} and marketplace = 'amazon'"
+        " and no_b2b is not null and period_start is not null order by created_at desc, id desc")).all()
+    newest = {m: next((r.no_b2b for r in rows if f"{r.period_start:%Y-%m}" <= m <= f"{r.period_end:%Y-%m}"), False) for m in months}
+    return {m for m, none in newest.items() if none}

@@ -199,15 +199,16 @@ def test_amazons_reports_and_its_own_summary_in_one_zip_are_all_used(shop):
 def test_an_amazon_summary_kept_before_its_unit_was_read_gives_it_once_read_again(shop, older, monkeypatch):  # #934
     pg, _, _ = shop
     with older(), monkeypatch.context() as m:
-        m.setattr(summaries, "_one_unit", lambda *a: None)  # what an earlier version kept: no unit
-        up, _ = upload(shop, "amazon", "GSTR1-JULY-2026-A1.xlsx", amazon_summary(GSTIN), "application/octet-stream")
+        m.setattr(summaries, "_one_unit", lambda *a: None)  # what an earlier version kept: no unit, and
+        m.setattr(summaries, "_no_b2b", lambda *a: None)  # nothing about business sales (#943)
+        up, _ = upload(shop, "amazon", "GSTR1-JULY-2026-A1.xlsx", amazon_summary(GSTIN, b2b=(), notes=()), "application/octet-stream")
         run_jobs(shop)
-    units = lambda: [r[0] for r in pg.owner.connect().execute(  # noqa: E731
-        text("select unit from imports.marketplace_summaries order by created_at, id"))]
-    assert state(shop, up)["status"] == "parsed" and units() == [None]
+    units = lambda: [tuple(r) for r in pg.owner.connect().execute(  # noqa: E731
+        text("select unit, no_b2b from imports.marketplace_summaries order by created_at, id"))]
+    assert state(shop, up)["status"] == "parsed" and units() == [(None, None)]
     assert again(shop).json() == {"files": 1}
     run_jobs(shop)
-    assert state(shop, up)["status"] == "parsed" and units() == ["PCS"]  # one summary, its empty unit filled in
+    assert state(shop, up)["status"] == "parsed" and units() == [("PCS", True)]  # one summary, its empty facts filled in
 
 
 def test_meeshos_sales_and_its_invoice_list_in_one_zip_are_both_used(shop):

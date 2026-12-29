@@ -86,9 +86,8 @@ describe("A return (read-only)", () => {
     );
     open();
     await screen.findByText(/Draft: not filed/);
-    const groups = screen.getAllByText("Tax does not equal taxable value times rate").map((e) => e.closest("details")!);
-    expect(groups).toHaveLength(2);
-    const [warn, info] = groups;
+    const warn = screen.getByText("Tax does not equal taxable value times rate").closest("details")!;
+    const info = screen.getByText("Tax rounded to the paisa on a line").closest("details")!; // rounding is not an error (#944)
     expect(within(warn).getByText("Check and accept")).toBeInTheDocument();
     expect(within(warn).getByText("2 items")).toBeInTheDocument();
     expect(within(warn).getByText(/A-01 message 2/)).toBeInTheDocument();
@@ -344,11 +343,33 @@ describe("Filling in a check where it is shown (#934)", () => {
     expect(screen.queryByRole("button", { name: "Use for all these sales" })).toBeNull();
   });
 
-  it("fills in the reason for a paisa from rounding, and only for that", async () => {
-    const paisa = { ...finding("C-17", "warn", 1), message: "Table 7: IGST. This is a paisa from rounding. The tool works tax out again." };
-    server.reply(DETAIL, detail({ findings: [paisa], finding_groups: [{ code: "C-17", level: "warn", count: 1, accepted: 0, needs_ca_check: false }] }));
+  it("gives rounding its own title under the checks that need nothing, and a reason to pick for a real difference", async () => {
+    server.reply(DETAIL, detail({
+      findings: [finding("A-01", "warn", 1), finding("A-01", "info", 2), finding("C-17", "info", 3)],
+      finding_groups: [
+        { code: "A-01", level: "warn", count: 1, accepted: 0, needs_ca_check: false },
+        { code: "A-01", level: "info", count: 1, accepted: 0, needs_ca_check: false },
+        { code: "C-17", level: "info", count: 1, accepted: 0, needs_ca_check: false },
+      ],
+    }));
     open();
-    expect(await screen.findByLabelText("Why is this fine to file as it is?")).toHaveValue("A paisa from rounding. I am filing the tax on my invoices.");
+    expect(await screen.findByText("Tax does not equal taxable value times rate")).toBeInTheDocument();
+    expect(screen.getByText("Tax rounded to the paisa on a line")).toBeInTheDocument();
+    expect(screen.getByText("Tax rounded to the paisa, added up")).toBeInTheDocument();
+    expect(screen.getByText("2 more checks that need nothing from you")).toBeInTheDocument();
+    const reason = screen.getByLabelText("Why is this fine to file as it is?"); // only the real one asks
+    expect(reason).toHaveValue(""); // nothing is chosen for the seller
+    expect(screen.getByRole("button", { name: "Accept as shown" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Use “This is the tax printed on the invoice.”" }));
+    expect(reason).toHaveValue("This is the tax printed on the invoice.");
     expect(screen.getByRole("button", { name: "Accept as shown" })).toBeEnabled();
+  });
+
+  it("offers no ready reason that a report doesn't exist when it is uploaded and waiting", async () => {
+    const waiting = { ...finding("C-24", "warn", 1), message: "Flipkart's Cash Back sheet for November 2026 is uploaded but not added to your returns." };
+    server.reply(DETAIL, detail({ findings: [waiting], finding_groups: [{ code: "C-24", level: "warn", count: 1, accepted: 0, needs_ca_check: false }] }));
+    open();
+    expect(await screen.findByLabelText("Why is this fine to file as it is?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /There was no such report/ })).toBeNull();
   });
 });
