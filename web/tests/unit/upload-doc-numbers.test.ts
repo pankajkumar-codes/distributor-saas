@@ -25,7 +25,9 @@ describe("an upload of Meesho's invoice list", () => {
     expect(statusText(up({ file_name: "empty.xlsx" }))).toBe("Read.");
   });
 
-  it("the same file again names the one it repeats (#935)", () => {
-    expect(statusText(up({ repeat_of: { id: "u0", file_name: "tcs_sales.xlsx", created_at: "2026-11-29T00:00:00Z" } } as never))).toMatch(/^This is the same file as tcs_sales\.xlsx, added .*Nothing is counted twice\.$/);
+  it("a repeated file says why it was left out and names the earlier one (#935, #949)", () => {
+    const earlier = { upload_id: "u0", file_name: "tcs_sales.xlsx", created_at: "2026-11-29T00:00:00Z", section: "meesho", zip_name: null, kind: "same_file" };
+    expect(statusText(up({ repeat_of: earlier } as never))).toMatch(/^Left out as a duplicate\. It is the same file as tcs_sales\.xlsx, added .*\. Nothing is counted twice\.$/);
+    expect(statusText(up({ repeat_of: { ...earlier, kind: "same_invoices", zip_name: "nov.zip" } } as never))).toMatch(/Every invoice in it is already in tcs_sales\.xlsx, added .* in nov\.zip\./);
   });
 });

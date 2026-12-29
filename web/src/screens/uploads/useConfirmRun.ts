@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
+import { perFile } from "../../api/fewAtOnce";
 import type { components } from "../../api/schema";
 import { useFormKey } from "../../kit/formKey";
 import { runKey } from "./useHeldRows";
@@ -17,7 +18,7 @@ const PAGE = 200;
 export const confirmCheckQuery = (businessId: string, runId: string) =>
   queryOptions<ConfirmCheck, ApiError>({
     queryKey: [...runKey(businessId, runId), "confirm-check"],
-    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}/confirm-check", { params: { path: { business_id: businessId, run_id: runId } } })),
+    queryFn: () => perFile(() => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}/confirm-check", { params: { path: { business_id: businessId, run_id: runId } } }))),
   });
 
 export function useConfirmCheck(businessId: string, runId: string, enabled: boolean) {

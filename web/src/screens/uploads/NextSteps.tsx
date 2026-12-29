@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Panel } from "../filing/ledger";
 import { AddAllReady } from "./AddAllReady";
 import { ReturnLinks } from "./AddToReturns";
-import { inReturns as isInReturns, needsLook, settled, type Upload } from "./sections";
+import { inReturns as isInReturns, needsLook, settled, uploadsPath, type Upload } from "./sections";
 import { bandPath, confirmCheckQuery, needsBand } from "./useConfirmRun";
 import { runQuery } from "./useHeldRows";
 
@@ -35,11 +35,12 @@ const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 type Need = { key: string; name: string; why: string; to?: string; go?: string };
 
 /**
- * Where all the files stand, across every card (#937): how many are ready with one button for all of them, which need the
+ * Where all the files stand, across every page (#937, #949), or on one of them: how many are ready with one button for all of them, which need the
  * seller and why, and, once nothing is waiting, the returns they went into. The server's own checks decide each of these;
- * the cards below show the same answers file by file (one request each, shared).
+ * the lists show the same answers file by file (one request each, shared).
  */
-export function NextSteps({ businessId, uploads, canUpload }: { businessId: string; uploads: Upload[]; canUpload: boolean }) {
+export function NextSteps({ businessId, uploads: every, canUpload, onItsPage = false }: { businessId: string; uploads: Upload[]; canUpload: boolean; onItsPage?: boolean }) {
+  const uploads = every.filter((u) => !u.repeat_of); // a duplicate waits for nothing and adds nothing (#949)
   const waiting = uploads.flatMap((u) => (u.status === "parsed" ? (u.staged_run_ids ?? []).map((id) => ({ id, upload: u })) : []));
   const added = uploads.flatMap((u) => (u.status === "parsed" ? (u.run_ids ?? []).filter((id) => !u.staged_run_ids?.includes(id)) : []));
   const addedFiles = uploads.filter(isInReturns).length;
@@ -54,6 +55,7 @@ export function NextSteps({ businessId, uploads, canUpload }: { businessId: stri
     return c && c.can_confirm && c.included > 0 && c.changed === 0;
   });
   const needs: Need[] = [];
+  const see = (u: Upload) => (onItsPage ? {} : { to: uploadsPath(businessId, u.section), go: "See it" }); // the file is listed on its own page (#949)
   // One answer in Settings clears all of these, so they are one line, not one per file.
   const band = new Set(waiting.filter((_, i) => checks[i].data && needsBand(checks[i].data!)).map((w) => w.upload.id)).size;
   if (band > 0) needs.push({ key: "band", name: `${files(band)} ${band === 1 ? "needs" : "need"} last year's turnover band`, why: "It decides how many digits an HSN code must have.", to: bandPath(businessId), go: "Set it" });
@@ -64,10 +66,10 @@ export function NextSteps({ businessId, uploads, canUpload }: { businessId: stri
     const held = c.blockers.find((b) => b.code === "rows_undecided");
     const why = held
       ? `${held.count} held ${held.count === 1 ? "row needs" : "rows need"} your decision.`
-      : (c.blockers[0]?.label ?? `${c.changed} ${c.changed === 1 ? "row has" : "rows have"} changed since an earlier file. Choose which to keep, on its card below.`);
-    needs.push({ key: id, name: upload.file_name, why, to: held ? `/b/${businessId}/uploads/runs/${id}/held` : undefined, go: "Decide" });
+      : (c.blockers[0]?.label ?? `${c.changed} ${c.changed === 1 ? "row has" : "rows have"} changed since an earlier file. Choose which to keep, on the file itself.`);
+    needs.push({ key: id, name: upload.file_name, why, ...(held ? { to: `/b/${businessId}/uploads/runs/${id}/held`, go: "Decide" } : see(upload)) });
   });
-  for (const u of needsLook(uploads)) needs.push({ key: u.id, name: u.file_name, why: u.warnings?.length ? u.warnings.join(" ") : u.reject_message || "Kartaa couldn't read this file." });
+  for (const u of needsLook(uploads)) needs.push({ key: u.id, name: u.file_name, why: u.warnings?.length ? u.warnings.join(" ") : u.reject_message || "Kartaa couldn't read this file.", ...see(u) });
 
   const months = [...new Set(inReturns.flatMap((r) => r.data?.months ?? []))].sort();
   const nothingReady = !reading && !checking && ready.length === 0;
@@ -122,7 +124,7 @@ export function NextSteps({ businessId, uploads, canUpload }: { businessId: stri
           {n.to && <Link to={n.to}>{n.go}</Link>}
         </div>
       ))}
-      {needs.length > LISTED && <p className="pad hint">And {files(needs.length - LISTED)} more, on the cards below.</p>}
+      {needs.length > LISTED && <p className="pad hint">And {files(needs.length - LISTED)} more, in {onItsPage ? "the list below" : "their own pages"}.</p>}
     </Panel>
   );
 }

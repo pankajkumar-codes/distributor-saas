@@ -54,29 +54,38 @@ test("a read file of your own invoices goes into the returns with Add to my retu
   await expect(page.getByRole("heading", { level: 1, name: "Upload your reports" })).toBeVisible();
 
   // A marketplace file the server can't take yet: its reasons in the server's words, and no button.
-  const amazon = page.getByRole("region", { name: "Amazon", exact: true });
-  await amazon.getByLabel("Choose a file").setInputFiles({ name: "MTR_B2C-E2E.csv", mimeType: "text/csv", buffer: Buffer.from(amazonCsv()) });
+  await page.getByRole("link", { name: "Add files Amazon" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Amazon" })).toBeVisible();
+  const amazon = page.getByRole("main");
+  await amazon.getByLabel("Choose files").setInputFiles({ name: "MTR_B2C-E2E.csv", mimeType: "text/csv", buffer: Buffer.from(amazonCsv()) });
   await amazon.getByRole("button", { name: "Upload" }).click();
   await expect(amazon.getByText("This file can't go into your returns yet")).toBeVisible({ timeout: 20_000 });
   await expect(amazon.getByRole("button", { name: "Add to my returns" })).toHaveCount(0);
 
   // Your own invoices: ready, then added, with a link to the return.
-  const own = page.getByRole("region", { name: "Your own sales invoices" });
+  await page.getByRole("navigation", { name: "Upload pages" }).getByRole("link", { name: /^Own invoices/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your own sales invoices" })).toBeVisible();
+  const own = page.getByRole("main");
+  const list = page.getByRole("region", { name: "Your files" });
   await own.getByLabel("Choose files").setInputFiles({ name: "e2e-own-invoices.csv", mimeType: "text/csv", buffer: Buffer.from(ownInvoicesCsv()) });
   await own.getByRole("button", { name: "Upload" }).click();
-  await expect(own.getByText("Ready to add to your returns")).toBeVisible({ timeout: 20_000 });
-  await expect(own.getByText("2 rows go into GSTR-1.")).toBeVisible();
-  await own.getByRole("button", { name: "Add to my returns" }).click();
+  const line = list.getByText("e2e-own-invoices.csv").first(); // one line per file; opening it shows its button
+  await expect(list.getByText("Not in your returns yet")).toBeVisible({ timeout: 20_000 });
+  await line.click();
+  await expect(list.getByText("Ready to add to your returns")).toBeVisible({ timeout: 20_000 });
+  await expect(list.getByText("2 rows go into GSTR-1.")).toBeVisible();
+  await list.getByRole("button", { name: "Add to my returns" }).click();
 
-  const added = own.getByRole("status").filter({ hasText: "Added to your returns" });
+  const added = list.getByRole("status").filter({ hasText: "Added to your returns" });
   await expect(added).toBeVisible();
   await expect(added).toContainText("2 documents from this file are in your returns.");
 
   // Coming back, the file still shows as added: the run is confirmed on the server, not only in this page's memory.
   await page.reload();
-  await expect(page.getByRole("region", { name: "Your own sales invoices" }).getByText("Added to your returns")).toBeVisible();
+  await line.click();
+  await expect(list.getByText("Added to your returns")).toBeVisible();
 
   // The GSTR-1 for the file's month when the return list has it, else Filing home; either opens the filing pages.
-  await page.getByRole("region", { name: "Your own sales invoices" }).getByRole("link", { name: /^(Open GSTR-1 for |Open GST filing$)/ }).first().click();
+  await list.getByRole("link", { name: /^(Open GSTR-1 for |Open GST filing$)/ }).first().click();
   await expect(page).toHaveURL(/\/b\/[0-9a-f-]{36}\/filing/);
 });

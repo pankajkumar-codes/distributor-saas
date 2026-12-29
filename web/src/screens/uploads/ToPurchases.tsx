@@ -16,7 +16,7 @@ const WORDS: Record<Purpose, string> = { resale: "Goods to sell", business_use: 
  * be added to Purchases in one press, as goods to sell or as setup and business use (#946). Pressing again gives the same
  * purchase file.
  */
-export function ToPurchases({ businessId, upload, canUpload }: { businessId: string; upload: Pick<Upload, "id" | "file_name" | "status" | "reject_reason">; canUpload: boolean }) {
+export function ToPurchases({ businessId, upload, canUpload }: { businessId: string; upload: Pick<Upload, "id" | "file_name" | "status" | "reject_reason" | "repeat_of">; canUpload: boolean }) {
   const [purpose, setPurpose] = useState<Purpose>("business_use");
   const move = useMutation<{ file_id: string }, ApiError, void>({
     mutationFn: () =>
@@ -27,7 +27,7 @@ export function ToPurchases({ businessId, upload, canUpload }: { businessId: str
         }),
       ),
   });
-  if (upload.status !== "rejected" || upload.reject_reason !== "bill_to_you" || !canUpload) return null;
+  if (upload.status !== "rejected" || upload.reject_reason !== "bill_to_you" || upload.repeat_of || !canUpload) return null;
   const purchases = `/b/${businessId}/purchases?section=${purpose}`;
   return (
     <div className="pad-x row-actions">

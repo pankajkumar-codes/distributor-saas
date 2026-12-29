@@ -14,7 +14,7 @@ const check = (over: Over = {}) => ({ status: 200, body: { can_confirm: true, in
 const blocked = (code: string, label: string, notes: unknown[] = []) => check({ can_confirm: false, blockers: [{ code, label, count: 1, rows: [2], ca_items: [] }], notes });
 
 let server: ReturnType<typeof fakeApi>;
-function open(files: ReturnType<typeof file>[], checks: Record<string, ReturnType<typeof check>> = {}, role = "owner") {
+function open(files: ReturnType<typeof file>[], checks: Record<string, ReturnType<typeof check>> = {}, role = "owner", path = "/b/b-1/uploads") {
   resetSessionForTests();
   server = fakeApi();
   server.reply("/api/v1/auth/refresh", { status: 200, body: { access_token: "t", expires_in: 3600 } });
@@ -29,7 +29,7 @@ function open(files: ReturnType<typeof file>[], checks: Record<string, ReturnTyp
       server.reply(`${B}/runs/r-${id}/confirm-check`, checks[id] ?? check());
     }
   }
-  window.history.replaceState(null, "", "/b/b-1/uploads");
+  window.history.replaceState(null, "", path);
   render(<App />);
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -81,8 +81,17 @@ describe("Upload your reports: what to do next", () => {
     expect(await (await next()).findByText("fees.csv was not used.")).toBeInTheDocument();
   });
 
+  it("links a file that needs the seller to its own page, and leaves a duplicate out (#949)", async () => {
+    const earlier = { upload_id: "u-a", file_name: "a.csv", created_at: "2026-11-02T10:00:00Z", section: "amazon", zip_name: null, kind: "same_file" };
+    open([file("bad", { status: "rejected", run_ids: [], staged_run_ids: [], reject_reason: "unknown_layout", reject_message: "Not one of its reports." }), file("dup", { repeat_of: earlier })]);
+    const panel = await next();
+    expect(await panel.findByRole("link", { name: "See it" })).toHaveAttribute("href", "/b/b-1/uploads/amazon");
+    expect(panel.queryByText(/ready to add/)).toBeNull();
+    expect(server.paths().some((p) => p.endsWith("/confirm-check"))).toBe(false);
+  });
+
   it("offers no adding to a role that cannot upload", async () => {
-    open([file("a")], {}, "ca");
+    open([file("a")], {}, "ca", "/b/b-1/uploads/amazon");
     await next();
     await screen.findAllByText("a.csv");
     expect(screen.queryByRole("button", { name: /my returns$/ })).toBeNull();

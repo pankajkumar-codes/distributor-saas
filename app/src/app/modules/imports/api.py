@@ -56,6 +56,15 @@ class JobRef(BaseModel):
 class RepeatOut(BaseModel):
     file_name: str
     created_at: datetime
+    upload_id: str
+    section: Section
+    zip_name: str | None  # the zip the earlier file came in
+    kind: Literal["same_file", "same_invoices"]  # the very same file, or another file holding only invoices already here
+
+
+class FromZipOut(BaseModel):
+    bundle_id: str
+    file_name: str
 
 
 class UploadOut(BaseModel):
@@ -73,7 +82,9 @@ class UploadOut(BaseModel):
     raw_available: bool  # false once the raw file has been purged
     note: str | None = None  # #910: what a file that makes no run was used for (a marketplace's own GSTR-1 summary)
     warnings: list[str] = []  # #936: files of a zip nothing was used from, that the seller has to look at
-    repeat_of: RepeatOut | None = None  # #935: the same file was added before; everything about it shows there
+    repeat_of: RepeatOut | None = None  # #935, #949: what this file holds was added before, by this earlier file
+    from_zip: FromZipOut | None = None  # #949: the zip of reports it came in
+    can_mark_non_gst: bool = False  # #949: Kartaa could not look inside, so the seller may say it is a non-GST invoice
     read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
     slow: bool = False  # #945: it has waited minutes to be read; POST uploads/{id}/try-again sends it again
     doc_numbers: int = 0  # #903: document numbers read from Meesho's invoice list (no run: the list is never a sale)
@@ -90,16 +101,21 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
     no_run = [u.id for u in found if u.status == "parsed" and u.run_id is None]
     numbers, summary = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
     again, repeats = reread.due(uow, ids, today), uploads.repeats(uow, found)
-    slow = uploads.slow(uow, found)
+    slow, zips = uploads.slow(uow, found), uploads.zips(uow, ids)
 
     def out(up: uploads.Upload) -> UploadOut:
         used, warnings = contents.notes(up.contents)
         note = " ".join(n for n in (used, summary.get(up.id)) if n) or None
-        same = repeats.get(up.id)
+        same, zipped = repeats.get(up.id), zips.get(up.id)
         return UploadOut(
             doc_numbers=numbers.get(up.id, 0), note=note, warnings=warnings, read_again=up.id in again,
             slow=up.id in slow,
-            repeat_of=None if same is None else RepeatOut(file_name=same[0], created_at=same[1]),
+            repeat_of=None if same is None else RepeatOut(
+                file_name=same.file_name, created_at=same.created_at, upload_id=str(same.upload_id), section=same.section,
+                zip_name=same.zip_name, kind=same.kind),
+            from_zip=None if zipped is None else FromZipOut(bundle_id=str(zipped.id), file_name=zipped.file_name),
+            can_mark_non_gst=(up.status == "rejected" and up.reject_reason in uploads.UNSEEN
+                              and up.section.startswith("own_invoices")),
             run_ids=[str(r) for r in every[up.id]], staged_run_ids=[str(r) for r in staged[up.id]],
             id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
             reject_reason=up.reject_reason, reject_message=up.reject_message,
@@ -171,6 +187,12 @@ def read_uploads_again(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clo
 def try_upload_again(upload_id: str, uow: BusinessUoW):
     """Sends a file that is still waiting to be read to the reader again (#945). 409 once it has been read or refused."""
     return JobRef(job_id=str(reread.try_again(uow, parse_id(upload_id))))
+
+
+@router.post("/b/{business_id}/uploads/{upload_id}/non-gst", response_model=UploadOut, dependencies=CREATE)
+def mark_upload_non_gst(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
+    """The seller says a file Kartaa couldn't look into is a non-GST invoice (#949): it stays out, with that reason."""
+    return _uploads_out(uow, [uploads.mark_non_gst(uow, parse_id(upload_id))], clock.today())[0]
 
 
 class NoneIn(BaseModel):
@@ -560,6 +582,7 @@ class BundleFileOut(BaseModel):
     reason: str | None  # plain words, when the file is left out
     note: str | None
     upload_id: str | None  # once staged
+    listed_in: Section | None = None  # #949: the upload page it is listed on, once staged
 
 
 class BundleOut(BaseModel):
@@ -574,6 +597,20 @@ class BundleOut(BaseModel):
     created_at: datetime
 
 
+class BundleRowOut(BaseModel):
+    id: str
+    file_name: str
+    status: Literal["pending", "received", "classified", "staging", "staged", "rejected", "expired"]
+    created_at: datetime
+    files: int
+    read: int  # of those, how many were read
+
+
+class BundlesOut(BaseModel):
+    bundles: list[BundleRowOut]
+    has_more: bool
+
+
 class BundleChoiceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -585,6 +622,7 @@ def _file_out(f: bundles.FileView) -> BundleFileOut:
         n=f.n, file_name=f.file_name, size_bytes=f.size_bytes, section=f.section, found_section=f.found_section,
         state=f.state, moved=f.moved, reason_code=f.reason_code, reason=f.reason, note=f.note,
         upload_id=None if f.upload_id is None else str(f.upload_id),
+        listed_in=f.listed_in,
     )
 
 
@@ -629,6 +667,15 @@ def complete_bundle(bundle_id: str, uow: BusinessUoW, clock: Annotated[Clock, De
     """The zip finished uploading: check it is there, then queue the sorting. Calling it again returns the same job."""
     b = bundles.received(uow, parse_id(bundle_id), clock.today())
     return JobRef(job_id=str(jobs.create(uow, import_jobs.CLASSIFY_BUNDLE, natural_key=str(b.id))))
+
+
+@router.get("/b/{business_id}/upload-bundles", response_model=BundlesOut, dependencies=VIEW)
+def list_bundles(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_params)]):
+    """The zips of reports sent so far, newest first (#949)."""
+    found, more = bundles.recent(uow, page.limit, page.offset)
+    return BundlesOut(has_more=more, bundles=[
+        BundleRowOut(id=str(b.id), file_name=b.file_name, status=b.status, created_at=b.created_at, files=n, read=r)
+        for b, n, r in found])
 
 
 @router.get("/b/{business_id}/upload-bundles/{bundle_id}", response_model=BundleOut, dependencies=VIEW)

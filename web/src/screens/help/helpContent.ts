@@ -114,6 +114,18 @@ export const HELP_GROUPS: HelpGroup[] = [
           "Your own sales invoices: an Excel sheet, the invoice PDFs, or both.",
           "Flipkart: the Sales Report workbook for the month (Excel). Meesho: the monthly GST report (the zip from the Supplier Panel, or the Excel files in it). Amazon: the monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).",
           "You can also send one zip with several reports. We sort them and read them only after you check the list.",
+          "Each marketplace and your own invoices have their own page. A file from a zip is listed on the page it belongs to.",
+        ],
+        link: { label: "Upload your reports", to: "/uploads" },
+      },
+      {
+        id: "left-out",
+        q: "Why was a file left out of my returns?",
+        a: [
+          "Open its page under Upload your reports and choose Left out. Every file there says why it was not used.",
+          "Duplicate: the same file, or every invoice in it, was added before. The reason names the earlier file, and nothing is counted twice.",
+          "Non-GST, not included: the invoice carries no GSTIN and no tax, so it does not go in your GST returns. If Kartaa can't read a scan of one, press It's a non-GST invoice.",
+          "A purchase bill: it is made out to your business. Press Add to Purchases to use it there.",
         ],
         link: { label: "Upload your reports", to: "/uploads" },
       },

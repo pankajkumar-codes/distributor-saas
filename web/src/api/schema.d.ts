@@ -3403,7 +3403,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Bundles
+         * @description The zips of reports sent so far, newest first (#949).
+         */
+        get: operations["list_bundles_api_v1_b__business_id__upload_bundles_get"];
         put?: never;
         /**
          * Start Bundle
@@ -3626,6 +3630,26 @@ export interface paths {
          *     returns the same job.
          */
         post: operations["complete_upload_api_v1_b__business_id__uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/uploads/{upload_id}/non-gst": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Upload Non Gst
+         * @description The seller says a file Kartaa couldn't look into is a non-GST invoice (#949): it stays out, with that reason.
+         */
+        post: operations["mark_upload_non_gst_api_v1_b__business_id__uploads__upload_id__non_gst_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5063,6 +5087,8 @@ export interface components {
             file_name: string;
             /** Found Section */
             found_section: ("amazon" | "flipkart" | "meesho" | "own_invoices_excel" | "own_invoices_pdf") | null;
+            /** Listed In */
+            listed_in?: ("amazon" | "flipkart" | "meesho" | "own_invoices_excel" | "own_invoices_pdf") | null;
             /** Moved */
             moved: boolean;
             /** N */
@@ -5112,6 +5138,27 @@ export interface components {
              */
             status: "pending" | "received" | "classified" | "staging" | "staged" | "rejected" | "expired";
         };
+        /** BundleRowOut */
+        BundleRowOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string;
+            /** Files */
+            files: number;
+            /** Id */
+            id: string;
+            /** Read */
+            read: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "received" | "classified" | "staging" | "staged" | "rejected" | "expired";
+        };
         /** BundleStartIn */
         BundleStartIn: {
             /** File Name */
@@ -5124,6 +5171,13 @@ export interface components {
             /** Bundle Id */
             bundle_id: string;
             upload: components["schemas"]["PresignedPostOut"];
+        };
+        /** BundlesOut */
+        BundlesOut: {
+            /** Bundles */
+            bundles: components["schemas"]["BundleRowOut"][];
+            /** Has More */
+            has_more: boolean;
         };
         /** CDNRPage */
         CDNRPage: {
@@ -6838,6 +6892,13 @@ export interface components {
             id: string;
             /** Warnings */
             warnings: string[];
+        };
+        /** FromZipOut */
+        FromZipOut: {
+            /** Bundle Id */
+            bundle_id: string;
+            /** File Name */
+            file_name: string;
         };
         /** GateConfirmIn */
         GateConfirmIn: {
@@ -10086,6 +10147,20 @@ export interface components {
             created_at: string;
             /** File Name */
             file_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "same_file" | "same_invoices";
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "amazon" | "flipkart" | "meesho" | "own_invoices_excel" | "own_invoices_pdf";
+            /** Upload Id */
+            upload_id: string;
+            /** Zip Name */
+            zip_name: string | null;
         };
         /** ResetVerifyBody */
         ResetVerifyBody: {
@@ -11351,6 +11426,11 @@ export interface components {
         /** UploadOut */
         app__modules__imports__api__UploadOut: {
             /**
+             * Can Mark Non Gst
+             * @default false
+             */
+            can_mark_non_gst: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -11362,6 +11442,7 @@ export interface components {
             doc_numbers: number;
             /** File Name */
             file_name: string;
+            from_zip?: components["schemas"]["FromZipOut"] | null;
             /** Id */
             id: string;
             /** Note */
@@ -18439,6 +18520,40 @@ export interface operations {
             };
         };
     };
+    list_bundles_api_v1_b__business_id__upload_bundles_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_bundle_api_v1_b__business_id__upload_bundles_post: {
         parameters: {
             query?: never;
@@ -18896,6 +19011,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_upload_non_gst_api_v1_b__business_id__uploads__upload_id__non_gst_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__modules__imports__api__UploadOut"];
                 };
             };
             /** @description Validation Error */

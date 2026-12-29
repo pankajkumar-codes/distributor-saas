@@ -275,7 +275,7 @@ describe("link from the upload page", () => {
     const up = { id: "u-1", section: "amazon", file_name: "b2b-oct.csv", size_bytes: 9, status: "parsed", reject_reason: null, reject_message: null, run_id: "r-1", run_ids: ["r-1"], raw_available: true, created_at: "2026-11-02T10:00:00Z" };
     server.reply("/api/v1/b/b-1/uploads", ...Array.from({ length: 4 }, () => ({ status: 200, body: { uploads: [up] } })));
     server.reply(RUN, ...Array.from({ length: 4 }, () => run()));
-    window.history.replaceState(null, "", "/b/b-1/uploads");
+    window.history.replaceState(null, "", "/b/b-1/uploads/amazon");
     render(<App />);
     const link = await screen.findByRole("link", { name: "Review held rows" });
     expect(link).toHaveAttribute("href", "/b/b-1/uploads/runs/r-1/held");

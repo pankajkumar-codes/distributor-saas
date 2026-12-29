@@ -22,6 +22,7 @@ import { Gstr2bPage } from "./screens/gstr2b/Gstr2bPage";
 import { FilePeriodPage } from "./screens/periodfiles/FilePeriodPage";
 import { PeriodFilesPage } from "./screens/periodfiles/PeriodFilesPage";
 import { UploadsPage } from "./screens/uploads/UploadsPage";
+import { UploadSectionPage } from "./screens/uploads/UploadSectionPage";
 import { HeldRowsPage } from "./screens/uploads/HeldRowsPage";
 import { CrosscheckPage } from "./screens/uploads/CrosscheckPage";
 import { HelpPage } from "./screens/help/HelpPage";
@@ -96,6 +97,10 @@ export const routes: RouteObject[] = [
   { path: "/b/:businessId/uploads/ai/:draftId", element: <PageTitle title="Check an invoice"><RequireAuth><OwnAiReviewPage /></RequireAuth></PageTitle> }, // #732, only reachable while the switch is on
   { path: "/b/:businessId/uploads/runs/:runId/held", element: <PageTitle title="Held rows"><RequireAuth><HeldRowsPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/uploads", element: <PageTitle title="Upload your reports"><RequireAuth><UploadsPage /></RequireAuth></PageTitle> },
+  { path: "/b/:businessId/uploads/amazon", element: <PageTitle title="Amazon files"><RequireAuth><UploadSectionPage section="amazon" /></RequireAuth></PageTitle> }, // #949
+  { path: "/b/:businessId/uploads/flipkart", element: <PageTitle title="Flipkart files"><RequireAuth><UploadSectionPage section="flipkart" /></RequireAuth></PageTitle> }, // #949
+  { path: "/b/:businessId/uploads/meesho", element: <PageTitle title="Meesho files"><RequireAuth><UploadSectionPage section="meesho" /></RequireAuth></PageTitle> }, // #949
+  { path: "/b/:businessId/uploads/own-invoices", element: <PageTitle title="Your own invoices"><RequireAuth><UploadSectionPage section="own_invoices_excel" /></RequireAuth></PageTitle> }, // #949
   { path: "/b/:businessId/customers", element: <PageTitle title="Customers"><RequireAuth><CustomersPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/customers/new", element: <PageTitle title="New customer"><RequireAuth><CustomerPage /></RequireAuth></PageTitle> },
   { path: "/b/:businessId/customers/:customerId", element: <PageTitle title="Customer"><RequireAuth><CustomerPage /></RequireAuth></PageTitle> },

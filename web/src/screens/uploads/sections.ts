@@ -1,6 +1,5 @@
 import type { components } from "../../api/schema";
 import { formatDateTimeIst } from "../../format/dates";
-import { FILE_MAX, fileProblem } from "../../kit/limits";
 
 export type Upload = components["schemas"]["app__modules__imports__api__UploadOut"];
 export type Section = components["schemas"]["UploadStartIn"]["section"];
@@ -12,19 +11,20 @@ const PLATFORM_TYPES = [".csv", ".xlsx", ".zip", ".pdf"]; // a PDF only to say w
  * the server's answer is still the one that counts). The PDF section arrives with the PDF reader
  * (R1-M6, decision D2).
  */
-export const SECTIONS: { id: Section; label: string; hint: string; types: string[]; typeWords: string }[] = [
-  { id: "amazon", label: "Amazon", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them). Its Ready-to-File GSTR-1 workbook is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
-  { id: "flipkart", label: "Flipkart", hint: "Your Sales Report workbook for the month (Excel). Its GSTR Return Report is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
-  { id: "meesho", label: "Meesho", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it), and the TAX_INVOICE zip: its invoice numbers fill Documents issued.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
-  { id: "own_invoices_excel", label: "Your own sales invoices", hint: "An Excel sheet of the invoices you issued, the invoice PDFs, or both. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
+export const SECTIONS: { id: Section; label: string; short: string; what: string; hint: string; types: string[]; typeWords: string }[] = [
+  { id: "amazon", label: "Amazon", short: "Amazon", what: "Your monthly Merchant Tax Reports, B2C and B2B.", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them). Its Ready-to-File GSTR-1 workbook is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "flipkart", label: "Flipkart", short: "Flipkart", what: "Your Sales Report for the month.", hint: "Your Sales Report workbook for the month (Excel). Its GSTR Return Report is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "meesho", label: "Meesho", short: "Meesho", what: "Your monthly GST report and the TAX_INVOICE zip.", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it), and the TAX_INVOICE zip: its invoice numbers fill Documents issued.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
+  { id: "own_invoices_excel", label: "Your own sales invoices", short: "Own invoices", what: "Invoices you made outside Kartaa: PDFs, photos or an Excel sheet.", hint: "An Excel sheet of the invoices you issued, the invoice PDFs, or both. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
 ];
 
-/** The own-invoices card takes both kinds; each file goes to the reader for its type. A zip of PDFs waits for the server. */
-export const OWN_INVOICE_TYPES = [".csv", ".xlsx", ".pdf"];
+/** The page each section has (#949): its address under /uploads, and the server sections whose files it lists. */
+export const PAGE_OF: Record<Section, string> = { amazon: "amazon", flipkart: "flipkart", meesho: "meesho", own_invoices_excel: "own-invoices", own_invoices_pdf: "own-invoices" };
+export const listsOf = (section: Section): Section[] => (section === "own_invoices_excel" ? ["own_invoices_excel", "own_invoices_pdf"] : [section]);
+export const uploadsPath = (businessId: string, section?: Section) => `/b/${businessId}/uploads${section ? `/${PAGE_OF[section]}` : ""}`;
+
+/** The own-invoices page takes both kinds; each file goes to the reader for its type. */
 export const ownInvoiceSection = (name: string): Section => (name.toLowerCase().endsWith(".pdf") ? "own_invoices_pdf" : "own_invoices_excel");
-export function ownInvoiceProblem(file: File): string | undefined {
-  return fileProblem(file, { maxBytes: FILE_MAX.file, endings: OWN_INVOICE_TYPES, typeWords: "a CSV, Excel or PDF file" });
-}
 
 type Choice = (typeof SECTIONS)[number];
 
@@ -39,11 +39,6 @@ export const sectionsFor = (channels: Record<(typeof CHANNEL_OF)[keyof typeof CH
 // so this only spares a pointless round trip. Size is left to the server: its limit is data.
 export const acceptFor = (section: Choice) => section.types.join(",");
 
-export function wrongType(section: Choice, name: string): boolean {
-  const lower = name.toLowerCase();
-  return !section.types.some((ext) => lower.endsWith(ext));
-}
-
 /** An upload stops changing once it is one of these; the parse job settles every upload into one. */
 const SETTLED = new Set<Upload["status"]>(["parsed", "rejected", "stored", "expired"]);
 export const settled = (upload: Upload | undefined) => Boolean(upload && SETTLED.has(upload.status));
@@ -55,17 +50,24 @@ export const inReturns = (u: Upload) => u.status === "parsed" && (u.run_ids?.len
  * Files the seller has to look at that no return check covers (#937): the newest file of a card when it could not be read,
  * and a zip some of whose files were not used. An older refusal is history once a later file is there.
  */
-export function needsLook(uploads: Upload[]): Upload[] {
-  const newest = new Map<string, Upload>();
-  for (const u of uploads) {
-    const at = newest.get(u.section);
-    if (!at || u.created_at > at.created_at) newest.set(u.section, u);
-  }
-  return [...newest.values()].filter((u) => (u.status === "rejected" && !notNeeded(u)) || (u.warnings?.length ?? 0) > 0);
+export const needsLook = (uploads: Upload[]): Upload[] => uploads.filter((u) => asks(u, uploads));
+
+/** A file that failed or was read with a warning, and that nothing newer answers. */
+function asks(u: Upload, all: Upload[]): boolean {
+  if (leftOut(u) || !(u.status === "rejected" || (u.warnings?.length ?? 0) > 0)) return false;
+  // Each invoice PDF is its own invoice, so only the same name sent again answers it; a newer report of a marketplace does (#949).
+  return !all.some((v) => v.section === u.section && v.created_at > u.created_at && !leftOut(v) && (u.section !== "own_invoices_pdf" || v.file_name === u.file_name));
+}
+
+/** Why a repeated file adds nothing, and which earlier file has it (#935, #949). */
+export function repeatText(r: NonNullable<Upload["repeat_of"]>): string {
+  const which = `${r.file_name}, added ${formatDateTimeIst(r.created_at)}${r.zip_name ? ` in ${r.zip_name}` : ""}`;
+  return r.kind === "same_invoices" ? `Left out as a duplicate. Every invoice in it is already in ${which}. Nothing is counted twice.` : `Left out as a duplicate. It is the same file as ${which}. Nothing is counted twice.`;
 }
 
 /** What a seller reads for each state. A rejection shows the server's own words. */
 export function statusText(u: Upload): string {
+  if (u.repeat_of) return repeatText(u.repeat_of);
   switch (u.status) {
     case "pending":
       return "Waiting for the file to arrive.";
@@ -75,7 +77,6 @@ export function statusText(u: Upload): string {
       return "Reading your file. You can leave this page; it keeps going.";
     case "parsed":
       // #903: Meesho's invoice list is read for its document numbers only, so it makes no run.
-      if (u.repeat_of) return `This is the same file as ${u.repeat_of.file_name}, added ${formatDateTimeIst(u.repeat_of.created_at)}. Nothing is counted twice.`; // #935
       if (u.note) return u.note; // #910: a marketplace's own GSTR-1 summary, compared and never added
       return u.doc_numbers ? `Read ${u.doc_numbers} invoice and credit-note ${u.doc_numbers === 1 ? "number" : "numbers"}. They fill Documents issued (Table 13) in GSTR-1; the sales themselves come from the sales report, so nothing is counted twice.` : inReturns(u) ? "In your returns." : (u.staged_run_ids?.length ?? 0) > 0 ? "Read. Not in your returns yet." : "Read.";
     case "stored":
@@ -93,14 +94,33 @@ export function statusText(u: Upload): string {
  * Files a marketplace gives beside its sales report, which the server names for what they are (#853): not a failure, just
  * not needed. The codes are the server's reject reasons.
  */
-export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you"]);
+export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you", "non_gst_invoice", "non_gst_named", "non_gst_by_seller"]);
 export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.has(u.reject_reason ?? "");
 
-/** Files that are not the seller's sales and need nothing on this card fold away together (#946); a bill keeps its button. */
-export const foldsAway = (u: Upload) => notNeeded(u) || Boolean(u.repeat_of);
+/** Files kept in the list with a reason and never counted in a return (#949): duplicates, bills, non-GST invoices, side files. */
+export const leftOut = (u: Upload) => notNeeded(u) || Boolean(u.repeat_of);
+
+/** The four lists of a page: what waits for the seller, what is in the returns, what was left out; the rest is only under All. */
+export type Group = "todo" | "returns" | "out" | "other";
+export function groupOf(u: Upload, all: Upload[]): Group {
+  if (leftOut(u)) return "out";
+  if ((u.staged_run_ids?.length ?? 0) > 0 || asks(u, all)) return "todo";
+  if (inReturns(u)) return "returns";
+  return "other";
+}
+
+/** One file's chip in a page's list: where it stands with the returns, else its own state. */
+export function fileChip(u: Upload): { label: string; tone: string } {
+  if (leftOut(u)) return statusChip(u);
+  if (inReturns(u)) return { label: "In your returns", tone: "chip-ok" };
+  if (u.status === "parsed" && (u.staged_run_ids?.length ?? 0) > 0) return { label: "Not in your returns yet", tone: "chip-warn" };
+  return statusChip(u);
+}
 
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {
+  if (u.repeat_of) return { label: "Duplicate", tone: "chip-info" }; // #949
+  if (u.reject_reason?.startsWith("non_gst")) return { label: "Non-GST, not included", tone: "chip-info" };
   if (notNeeded(u) && u.reject_reason === "bill_to_you") return { label: "A purchase bill", tone: "chip-info" }; // #905
   if (notNeeded(u)) return { label: "Not needed", tone: "chip-info" };
   switch (u.status) {
@@ -125,11 +145,13 @@ export function statusChip(u: Upload): { label: string; tone: string } {
  */
 export function sectionChip(uploads: Upload[]): { label: string; tone: string } | null {
   if (uploads.length === 0) return null;
-  const counted = uploads.filter((u) => !notNeeded(u)); // a file that is not needed (#853) says nothing about the others
+  const counted = uploads.filter((u) => !leftOut(u)); // a file that is not needed (#853) says nothing about the others
   if (counted.length === 0) return statusChip(uploads[0]);
   if (counted.some((u) => !settled(u))) return { label: "Reading", tone: "chip-info" };
   const waiting = counted.filter((u) => (u.staged_run_ids?.length ?? 0) > 0).length;
   if (waiting > 0) return { label: `${waiting} not in your returns yet`, tone: "chip-warn" };
+  const refused = needsLook(counted).filter((u) => u.status === "rejected"); // several invoice PDFs can each need a look (#949)
+  if (counted.some(inReturns) && refused.some((u) => u !== counted[0])) return { label: `${refused.length} not read`, tone: "chip-bad" };
   // Only the newest was refused: say so, not that nothing was read.
   if (counted[0].status === "rejected" && counted.some((u) => u.status === "parsed")) return { label: "Last file not read", tone: "chip-bad" };
   if (counted[0].status !== "parsed") return statusChip(counted[0]);

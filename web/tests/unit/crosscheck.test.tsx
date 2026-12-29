@@ -69,10 +69,10 @@ describe("own invoices cross-check", () => {
     expect(screen.getByText(/we can validate your Excel sheet/)).toBeInTheDocument();
   });
 
-  it("shows the Uploads banner with a link to the cross-check", async () => {
+  it("shows the own invoices page a banner with a link to the cross-check", async () => {
     server.reply(CROSS, cross());
     server.reply("/api/v1/b/b-1/uploads", { status: 200, body: { uploads: [] } });
-    open("/b/b-1/uploads");
+    open("/b/b-1/uploads/own-invoices");
     const link = await screen.findByRole("link", { name: "Review the differences" });
     expect(link).toHaveAttribute("href", "/b/b-1/uploads/crosscheck");
   });
