@@ -5,8 +5,7 @@ import { errorText, type ApiError } from "../../api/errors";
 import { useStateCodes } from "../../api/useStateCodes";
 import { canUpload, canViewUploads } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
-import { formatDate, formatDateTimeIst } from "../../format/dates";
-import { formatRupees } from "../../format/money";
+import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { EmptyState } from "../../kit/EmptyState";
@@ -20,26 +19,15 @@ import { Pager } from "../../kit/Pager";
 import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
 import { LedgerHead } from "../filing/ledger";
+import { PreviewButton } from "../preview/PreviewButton";
 import { AddToReturns } from "./AddToReturns";
+import { CELLS, shownCell } from "./rowCells";
 import { useDecide, useHeldRows, useRun, type Action, type HeldRow } from "./useHeldRows";
 import { TEXT_MAX } from "../../kit/limits";
 
 const NOTE_MAX = 500;
 /** The server's own sentence for a refused decision (its rules are written in plain words); the generic text for anything else. */
 const said = (e: ApiError) => (e.status >= 400 && e.status < 500 && e.status !== 429 && e.code !== "session_invalid" && e.message ? e.message : errorText(e));
-const CELLS: [string, string][] = [
-  ["invoice_number", "Invoice"],
-  ["invoice_date", "Invoice date"],
-  ["order_id", "Order"],
-  ["buyer_gstin", "Buyer GSTIN (Bill To)"],
-  ["ship_to_state", "Ship To state"],
-  ["hsn", "HSN"],
-  ["quantity", "Quantity"],
-  ["taxable_value", "Taxable value"],
-  ["invoice_amount", "Invoice amount"],
-];
-const MONEY = new Set(["taxable_value", "invoice_amount"]);
-const shown = (key: string, v: string) => (MONEY.has(key) ? formatRupees(v) : key === "invoice_date" && /^\d{4}-\d{2}-\d{2}/.test(v) ? formatDate(v.slice(0, 10)) : v);
 const ACTION_NAME: Record<string, string> = { set_aside: "Left out", accept: "Used as the file states it", enter_hsn: "HSN entered", pick_state: "State picked" };
 
 /** Reuses one Idempotency-Key for an unchanged decision (a retry after a dropped answer), a new one when anything changes. */
@@ -158,6 +146,7 @@ export function HeldRowsPage() {
                   Decide several rows
                 </Button>
               )}
+              {run.data?.upload_id && list[0] && <PreviewButton businessId={businessId} source={{ of: "upload", id: run.data.upload_id }} name={list[0].file_name} runIds={[runId]} className="" />}
               <Link className="btn btn-secondary" to={`/b/${businessId}/uploads`}>
                 Back to uploads
               </Link>
@@ -279,7 +268,7 @@ function HeldRowCard({ businessId, runId, row, open, bulk, states, ticked, onTic
           {cells.map(([k, name]) => (
             <div key={k}>
               <dt>{name}</dt>
-              <dd className="num">{shown(k, facts[k])}</dd>
+              <dd className="num">{shownCell(k, facts[k])}</dd>
             </div>
           ))}
         </dl>

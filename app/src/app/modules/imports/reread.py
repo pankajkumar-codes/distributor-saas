@@ -33,7 +33,7 @@ _HERE = Path(__file__).parent
 _READING = ("parsing", "pdf", "readers", "contents.py", "doc_numbers.py", "reading.py", "side_files.py", "summaries.py")
 # Reading it again can't help: who uploaded it, bytes that aren't the ones chosen, a photo no reader here takes, or a file
 # the seller has said is not a GST invoice (#949).
-_FINAL = ("not_allowed", "upload_changed", "photo", "non_gst_by_seller")
+_FINAL = ("not_allowed", "upload_changed", "photo", "non_gst_by_seller", "bill_by_seller")
 
 
 @lru_cache(maxsize=1)

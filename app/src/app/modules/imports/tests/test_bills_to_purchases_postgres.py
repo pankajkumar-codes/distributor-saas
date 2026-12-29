@@ -1,0 +1,82 @@
+"""Bills found among the uploaded files, added to Purchase invoices (#951), on PostgreSQL as app_rw. Skipped unless
+PG_ADMIN_URL is set. Made-up bills only."""
+
+import pytest
+
+from .conftest import PG_ADMIN_URL, scalar
+from .test_bundles_postgres import month_of_pdfs, shop, staged, uploads_of  # noqa: F401  (shop is a fixture)
+from .test_purchase_sections_postgres import read_as
+from .test_purchases_postgres import confirm_body, invoice
+from .test_uploads_postgres import get, post, run_jobs
+from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture shop needs)
+
+pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
+
+PHOTO = b"\xff\xd8\xff" + b"\x00" * 20
+
+
+def move(shop_, upload, **body):
+    pg, biz, _ = shop_
+    return post(pg, f"/api/v1/b/{biz}/uploads/{upload['id']}/to-purchases", body or None)
+
+
+def one(shop_, name):
+    return next(u for u in uploads_of(shop_) if u["file_name"] == name)
+
+
+def test_the_upload_says_where_its_bill_stands_until_it_is_confirmed(shop):  # noqa: F811
+    pg, biz, _ = shop
+    staged(shop, [("Nov/Amazon/fee.pdf", dict(month_of_pdfs())["bills/fee.pdf"])])
+    fee = one(shop, "fee.pdf")
+    assert fee["can_add_to_purchases"] and fee["purchase"] is None
+    file_id = move(shop, fee, purpose="resale").json()["file_id"]
+    assert one(shop, "fee.pdf")["purchase"] == {"file_id": file_id, "purpose": "resale", "state": "reading"}
+    run_jobs(shop)
+    now = one(shop, "fee.pdf")
+    assert now["purchase"]["state"] == "to_check" and not now["can_add_to_purchases"]
+    (draft,) = get(pg, f"/api/v1/b/{biz}/purchase-drafts?file_id={file_id}").json()["drafts"]
+    assert post(pg, f"/api/v1/b/{biz}/purchase-drafts/{draft['id']}/discard").status_code in (200, 204)
+    assert one(shop, "fee.pdf")["purchase"]["state"] == "discarded"
+
+
+def test_a_photo_goes_to_purchases_when_the_seller_says_it_is_a_bill(shop):  # noqa: F811
+    pg, biz, _ = shop
+    staged(shop, [("Nov/bills/bill.jpeg", PHOTO)])
+    photo = one(shop, "bill.jpeg")
+    assert photo["can_add_to_purchases"] and photo["can_mark_non_gst"]
+    file_id = move(shop, photo).json()["file_id"]
+    run_jobs(shop)
+    now = one(shop, "bill.jpeg")
+    assert (now["reject_reason"], now["purchase"]["state"], now["can_mark_non_gst"]) == ("bill_by_seller", "to_check", False)
+    (f,) = get(pg, f"/api/v1/b/{biz}/purchase-files").json()["files"]
+    assert (f["id"], f["kind"], f["status"]) == (file_id, "image", "read")
+    assert scalar(pg.owner, "select count(*) from platform.audit_log where action = 'imports.upload_is_bill'") == 1
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0  # never a sale
+
+
+def test_a_bill_already_in_purchases_is_not_added_twice(shop):  # noqa: F811
+    pg, biz, _ = shop
+    bill = dict(month_of_pdfs())["bills/fee.pdf"]
+    (draft,) = read_as(shop, "from-email.pdf", bill, "business_use")
+    staged(shop, [("Nov/Amazon/fee.pdf", bill)])
+    fee = one(shop, "fee.pdf")
+    assert fee["purchase"] == {"file_id": draft["file_id"], "purpose": "business_use", "state": "to_check"}
+    assert not fee["can_add_to_purchases"]
+    assert move(shop, fee).json()["file_id"] == draft["file_id"]
+    assert scalar(pg.owner, "select count(*) from imports.purchase_files") == 1
+
+
+def test_the_list_marks_a_bill_that_is_already_confirmed(shop):  # noqa: F811
+    pg, biz, _ = shop
+    (first,) = read_as(shop, "a.pdf", invoice("SUP-1"), "resale")
+    assert post(pg, f"/api/v1/b/{biz}/purchase-drafts/{first['id']}/confirm", confirm_body(first)).status_code in (200, 201)
+    read_as(shop, "b.pdf", invoice("SUP-1") + b"\n%again", "resale")
+    read_as(shop, "c.pdf", invoice("G-2"), "resale")
+    drafts = get(pg, f"/api/v1/b/{biz}/purchase-drafts?open_only=true").json()["drafts"]
+    assert {d["file_name"]: d["already_confirmed"] for d in drafts} == {"b.pdf": True, "c.pdf": False}
+
+
+def test_a_sale_cannot_be_called_a_bill(shop):  # noqa: F811
+    staged(shop, [month_of_pdfs()[0]])
+    sale = one(shop, "INV-1.pdf")
+    assert not sale["can_add_to_purchases"] and move(shop, sale).status_code == 409

@@ -16,8 +16,9 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
-import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFile, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFiles, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
+import { PreviewButton } from "../preview/PreviewButton";
 import { shrinkPhoto } from "./shrinkPhoto";
 import { Loading } from "../../kit/Loading";
 import { useGstr2bAvailable } from "../gstr2b/useGstr2b";
@@ -131,13 +132,14 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
   const { sort } = sorting;
   const confirmed = useConfirmedPurchases(businessId, purpose, { page, per, sort });
   const bills = confirmed.data?.invoices ?? [];
-  const send = useSendPurchaseFile(businessId, purpose);
-  const [pickProblem, setPickProblem] = useState<string>();
+  const send = useSendPurchaseFiles(businessId, purpose);
+  const [pickProblems, setPickProblems] = useState<string[]>([]);
   // #738: an empty or too-big file is refused here, before anything is sent; the server checks again.
-  const sendChecked = (file: File) => {
-    const wrong = fileProblem(file, { maxBytes: FILE_MAX.file });
-    setPickProblem(wrong);
-    if (!wrong) send.mutate(file);
+  const sendChecked = (picked: File[]) => {
+    const wrong = picked.map((file) => fileProblem(file, { maxBytes: FILE_MAX.file }));
+    setPickProblems(wrong.flatMap((w, i) => (w ? [picked.length > 1 ? `${picked[i].name}: ${w}` : w] : [])));
+    const good = picked.filter((_, i) => !wrong[i]);
+    if (good.length > 0) send.mutate(good);
   };
   const notRead = files.data?.filter((f) => f.status === "rejected" || f.status === "pending" || f.status === "received") ?? [];
   const inputId = `purchase-file-${purpose}`;
@@ -149,12 +151,13 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
             <label htmlFor={inputId}>{UPLOAD_TEXT[purpose].label}</label>
             <FilePicker
               id={inputId}
+              multiple
               accept=".pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/*"
               disabled={send.isPending}
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const files = [...(e.target.files ?? [])];
                 e.target.value = "";
-                if (file) sendChecked(file);
+                if (files.length > 0) sendChecked(files);
               }}
             />
             {/* #595: opens the camera on a phone and in the Android app; on a computer it picks a picture. */}
@@ -171,13 +174,22 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) sendChecked(await shrinkPhoto(file));
+                if (file) sendChecked([await shrinkPhoto(file)]);
               }}
             />
             <p className="hint">{UPLOAD_TEXT[purpose].hint}</p>
             {send.isPending && <p aria-busy="true">Sending…</p>}
-            {pickProblem && <Banner tone="error">{pickProblem}</Banner>}
-            {send.error && <Banner tone="error">{errorText(send.error)}</Banner>}
+            {pickProblems.map((p) => (
+              <Banner tone="error" key={p}>
+                {p}
+              </Banner>
+            ))}
+            {send.data?.map((f) => (
+              <Banner tone="error" key={f.name}>
+                {(send.variables?.length ?? 0) > 1 ? `${f.name}: ` : ""}
+                {errorText(f.error)}
+              </Banner>
+            ))}
           </div>
         </section>
       )}
@@ -211,11 +223,13 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                         <div className="sub2">
                           {d.supplier_gstin && <span className="num">{d.supplier_gstin}</span>}
                           {d.supplier_gstin ? " · " : ""}
-                          {d.file_name}
+                          {d.file_name} <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: d.file_id }} name={d.file_name} label="Preview" inRow />
                         </div>
                       </td>
                       <td data-label="Read">
-                        {d.reader === "none" ? (
+                        {d.already_confirmed ? (
+                          <span className="chip chip-info">Duplicate: already confirmed</span>
+                        ) : d.reader === "none" ? (
                           <span className="chip chip-warn">Couldn't read: type it in</span>
                         ) : readByAi(d.reader) ? (
                           <span className="chip chip-warn">Read by AI: check it</span>
@@ -231,7 +245,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                     <tr key={f.id}>
                       <td data-label="Invoice">
                         {f.file_name}
-                        <div className="sub2">{formatDateTimeIst(f.created_at)}</div>
+                        <div className="sub2">{formatDateTimeIst(f.created_at)} <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: f.id }} name={f.file_name} label="Preview" inRow /></div>
                       </td>
                       <td data-label="Read">{f.status === "rejected" ? <span className="chip chip-bad">{f.reject_message ?? "We couldn't read this file."}</span> : <span className="chip">Being read…</span>}</td>
                     </tr>
@@ -276,6 +290,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           {c.supplier_name ?? c.supplier_gstin} · {c.line_count} line{c.line_count === 1 ? "" : "s"}
                           {c.reverse_charge ? " · Reverse charge" : ""}
                           {c.received_on ? ` · Received ${formatDate(c.received_on)}` : ""}
+                          {" "}<PreviewButton businessId={businessId} source={{ of: "purchase-invoice", id: c.review_id }} name={`Bill ${c.doc_number}`} label="Preview" inRow />
                         </div>
                       </td>
                       <td data-label="Date" className="num">{formatDate(c.doc_date)}</td>

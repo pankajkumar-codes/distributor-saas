@@ -14,6 +14,7 @@ import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PreviewButton } from "../preview/PreviewButton";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../../kit/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
@@ -195,6 +196,7 @@ export function ReviewPage() {
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
           }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
+          {draft.data && <>{" "}<PreviewButton businessId={businessId} source={{ of: "purchase-file", id: draft.data.file_id }} name={draft.data.file_name} inRow />{mayNote && !asNote && " ·"}</>}
           {/* In the line under the title, not the save bar, so the check screen still fits one laptop screen. */}
           {mayNote && !asNote && (
             <>

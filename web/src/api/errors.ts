@@ -80,6 +80,7 @@ export function toApiError(response: Response | undefined, body: unknown, detail
 }
 
 const BY_CODE: Record<string, string> = {
+  upload_not_a_bill: "Only a purchase bill can be added, and a zip only when it holds one bill.",
   // Catalog: a record that has been on an invoice is kept for the invoice's sake
   customer_in_use: "This customer is on invoices, so it can be archived but not deleted.",
   product_in_use: "This product is on invoices, so it can be archived but not deleted.",

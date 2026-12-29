@@ -7,6 +7,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
+import { PreviewButton } from "../preview/PreviewButton";
 import { ToPurchases } from "./ToPurchases";
 import { uploadsPath } from "./sections";
 import { FilePicker } from "../../kit/FilePicker";
@@ -320,7 +321,8 @@ function FileList({
                   <Link to={uploadsPath(businessId, f.listed_in)}>See it under {PAGE_WORDS[f.listed_in]}</Link>
                 </>
               )}
-              {isBill(f) && f.upload_id && <ToPurchases businessId={businessId} upload={{ id: f.upload_id, file_name: shownName(f.file_name), status: "rejected", reject_reason: "bill_to_you" }} canUpload />}
+              {locked && f.upload_id && <PreviewButton businessId={businessId} source={{ of: "upload", id: f.upload_id }} name={f.file_name} />}
+              {isBill(f) && f.upload_id && <ToPurchases businessId={businessId} upload={{ id: f.upload_id, file_name: shownName(f.file_name), reject_reason: "bill_to_you", can_add_to_purchases: true }} canUpload />}
             </td>
           </tr>
         ))}

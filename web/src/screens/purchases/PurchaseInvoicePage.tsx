@@ -8,6 +8,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { Loading } from "../../kit/Loading";
+import { PreviewButton } from "../preview/PreviewButton";
 import { NoAccess } from "../../kit/NoAccess";
 import { NotFound } from "../../kit/NotFound";
 import { PageHead } from "../../kit/PageHead";
@@ -91,7 +92,9 @@ export function PurchaseInvoicePage() {
           crumbs={[{ label: "Sell" }, { label: "Purchase invoices", to: `/b/${businessId}/purchases${purpose === "business_use" ? "?section=business_use" : ""}` }, { label: PURPOSE_NAME[purpose] }, { label: b ? b.doc_number : "Invoice" }]}
           title={b ? `Invoice ${b.doc_number}` : "Purchase invoice"}
           sub="Add a credit or debit note your supplier sent against this bill. It changes the input tax on your GSTR-3B worksheet in the month of the note. It never changes your stock: goods you sent back are adjusted on the Stock page."
-        />
+        >
+          {b && <PreviewButton businessId={businessId} source={{ of: "purchase-invoice", id: reviewId }} name={`Bill ${b.doc_number}`} className="" />}
+        </PageHead>
         {bill.isPending && <Loading query={bill} />}
         {bill.error && <Banner tone="error">{errorText(bill.error)}</Banner>}
         {b && (

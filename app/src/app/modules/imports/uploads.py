@@ -83,6 +83,7 @@ REJECT_MESSAGES = {
                      " invoice.",
     "non_gst_by_seller": "Not included: you said this is a non-GST invoice, so it isn't added to your returns.",
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
+    "bill_by_seller": "You said this is a bill you received, so it is in Purchase invoices and not in your sales.",
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
                    " sales. Its GST is input tax credit you can claim: add it to Purchases.",
     "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"
@@ -275,7 +276,7 @@ class Repeat:
 
 # A refused file whose second copy is a duplicate, not another try at reading it: what the file is was settled.
 SETTLED_AS = ("bill_to_you", "marketplace_order_invoice", "photo", "fee_report", "order_invoices_list", "invoice_pdfs_zip",
-              "gstr1_summary", "stock_transfer_report", "non_gst_invoice", "non_gst_named", "non_gst_by_seller")
+              "bill_by_seller", "gstr1_summary", "stock_transfer_report", "non_gst_invoice", "non_gst_named", "non_gst_by_seller")
 _EARLIER = "o.id, o.file_name, o.created_at, o.section, z.file_name"
 _FROM_ZIP = (" left join imports.bundle_uploads bu on bu.upload_id = o.id and bu.business_id = o.business_id"
              " left join imports.bundles z on z.id = bu.bundle_id and z.business_id = bu.business_id")
@@ -353,6 +354,13 @@ def mark_non_gst(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
     _set(uow, upload_id, reject_reason="non_gst_by_seller")
     audit.record(uow, "imports.upload_non_gst", "upload", upload_id, data={"upload_id": str(upload_id), "was": up.reject_reason})
     return get(uow, upload_id)
+
+
+def mark_bill(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
+    """The seller says a photo or a scan is a bill they received (#951), so it is a purchase, not one of their sales."""
+    was = get(uow, upload_id).reject_reason
+    _set(uow, upload_id, reject_reason="bill_by_seller")
+    audit.record(uow, "imports.upload_is_bill", "upload", upload_id, data={"upload_id": str(upload_id), "was": was})
 
 
 def _named_non_gst(uow: UnitOfWork, up: Upload) -> bool:

@@ -189,6 +189,7 @@ class PurchaseDraftOut(BaseModel):
     lines: list[PurchaseDraftLineOut]
     decision: Literal["confirmed", "discarded", "noted"] | None  # "noted": recorded as a supplier note (#890)
     purpose: Purpose  # the section the file was uploaded under
+    already_confirmed: bool = False  # #951: in the list only: this supplier's bill is confirmed already
     # Why the AI reader did not fill this in (#851), a fixed code: "switched_off", "not_configured", "file_kind_not_read"
     # (HEIC), "too_many_pages", a cap ("monthly_reads_used", "daily_reads_used", "platform_reads_used"), "nothing_read",
     # or a "pdf_paid_reader_*" code (denied, model_refused, throttled, unavailable, reply_unusable, failed). None when
@@ -201,13 +202,13 @@ class PurchaseDraftsOut(BaseModel):
     has_more: bool
 
 
-def _draft_out(d: purchases.Draft) -> PurchaseDraftOut:
+def _draft_out(d: purchases.Draft, already_confirmed: bool = False) -> PurchaseDraftOut:
     return PurchaseDraftOut(
         id=str(d.id), file_id=str(d.file_id), file_name=d.file_name, ordinal=d.ordinal, reader=d.reader_id,
         pages=d.pages, doc_type=d.doc_type, supplier_gstin=d.supplier_gstin, supplier_name=d.supplier_name,
         doc_number=d.doc_number,
         doc_date=d.doc_date, invoice_total=d.invoice_total, unclear=d.unclear, decision=d.decision, purpose=d.purpose,
-        ai_outcome=d.ai_outcome,
+        ai_outcome=d.ai_outcome, already_confirmed=already_confirmed,
         lines=[PurchaseDraftLineOut(**{**ln.__dict__, "id": str(ln.id), "match": None if ln.match is None else
                                        PurchaseProductMatchOut(product_id=str(ln.match.product_id), code=ln.match.code,
                                                                name=ln.match.name)}) for ln in d.lines])
@@ -218,7 +219,8 @@ def list_drafts(uow: BusinessUoW, page: Annotated[PageParams, Depends(page_param
                 open_only: bool = False, purpose: Purpose | None = None):
     found, more = purchases.list_drafts(uow, file_id=None if file_id is None else parse_id(file_id),
                                         open_only=open_only, limit=page.limit, offset=page.offset, purpose=purpose)
-    return PurchaseDraftsOut(drafts=[_draft_out(d) for d in found], has_more=more)
+    again = purchases.duplicates(uow, found)
+    return PurchaseDraftsOut(drafts=[_draft_out(d, d.id in again) for d in found], has_more=more)
 
 
 @router.get("/b/{business_id}/purchase-drafts/{draft_id}", response_model=PurchaseDraftOut, dependencies=VIEW)

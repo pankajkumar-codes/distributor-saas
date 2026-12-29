@@ -160,6 +160,25 @@ invoices). `UploadOut.from_zip` names the zip and `GET /upload-bundles` lists th
 - **Many files:** the own-invoices page shows one line per file and asks the server about a file only when its line is
   opened; the checks behind "What to do next" run at most 6 at a time (`web/src/api/fewAtOnce.ts`).
 
+### Looking at a file, and bills for Purchase invoices (D-223, #950, #951, `preview.py`)
+
+`GET .../preview` on an upload, a purchase file, a confirmed purchase invoice or an own-invoice AI file answers `kind`
+(`pdf`, `image`, `rows`, `other`, `gone`), the name, and a link to the stored file that works for 60 seconds. The file is
+looked up by the caller's business, so another business gets 404; the support view has none of the four routes. `gone`
+means the content was deleted. `rows` (a sheet or a zip) has no link: the screen shows the rows Kartaa read.
+
+The browser fetches the file from the link and pdf.js draws its pages on a canvas (`web/src/screens/preview/`). Nothing in
+the PDF runs: no script sandbox, form or link layer is loaded. The site's security policy has no WebAssembly, so the
+library uses its plain JavaScript decoders. Its worker, fonts and decoders are served from `/pdf-<version>/` on our own
+site (`pdfFiles` in `web/vite.config.ts`).
+
+A bill found among the uploads goes to Purchase invoices with `POST /uploads/{id}/to-purchases`, one by one or several at
+once. `UploadOut.can_add_to_purchases` is true for a recognised bill, and for one of the seller's own photos or scans, which
+the seller may say is a bill (reason `bill_by_seller`, audited, not read again). `UploadOut.purchase` says how the bill
+stands there; the very same file already in Purchase invoices is found by its checksum and never added again. A read bill
+whose supplier, number and year are already confirmed has `already_confirmed` in the list. A bill counts only once
+confirmed.
+
 ### Reading again after an update, and mixed zips (D-218, `reread.py`, `contents.py`)
 
 `imports.uploads.read_version` is a digest of the reader source files and the `imports.` reference data in force that day.

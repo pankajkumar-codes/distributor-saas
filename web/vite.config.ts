@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,12 +65,45 @@ function landingAtRoot(): Plugin {
   };
 }
 
+/**
+ * What pdf.js (#950) loads by name while it draws a PDF: its worker, the standard fonts, and the picture decoders that need
+ * no WebAssembly, which the site's security policy doesn't allow. Served from our own origin under /pdf-<version>/, so an
+ * upgrade is a new address and the deploy's long caching is safe.
+ */
+function pdfFiles(): Plugin {
+  const from = join(here, "node_modules", "pdfjs-dist");
+  const at = `pdf-${JSON.parse(readFileSync(join(from, "package.json"), "utf8")).version}`;
+  const files = new Map<string, string>([["pdf.worker.js", join(from, "legacy", "build", "pdf.worker.min.mjs")]]);
+  for (const name of readdirSync(join(from, "wasm")).filter((n) => /_nowasm_fallback\.js$|^LICENSE/.test(n))) files.set(name, join(from, "wasm", name));
+  for (const dir of ["standard_fonts", "cmaps"]) for (const name of readdirSync(join(from, dir))) files.set(name, join(from, dir, name));
+  files.set("LICENSE", join(from, "LICENSE"));
+  return {
+    name: "kartaa-pdf-files",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = files.get(req.url?.startsWith(`/${at}/`) ? req.url.slice(at.length + 2).split("?")[0] : "");
+        if (!path) return next();
+        res.setHeader("Content-Type", path.endsWith("js") ? "text/javascript; charset=utf-8" : "application/octet-stream");
+        res.end(readFileSync(path));
+      });
+    },
+    generateBundle() {
+      for (const [name, path] of files) this.emitFile({ type: "asset", fileName: `${at}/${name}`, source: readFileSync(path) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), landingAtRoot()],
+  plugins: [react(), landingAtRoot(), pdfFiles()],
   define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact), __TEAM_SITE__: "false" }, // vite.team.config.ts builds the other site
   // No data: URIs: the CDN's CSP (default-src 'self') would block an inlined font subset.
   // No source maps in production (#516): scripts/check-no-sourcemaps.mjs fails the build if any appear.
-  build: { assetsInlineLimit: 0, sourcemap: false },
+  build: {
+    assetsInlineLimit: 0,
+    sourcemap: false,
+    // pdf.js keeps a name of its own, so check-no-placeholders.mjs can tell the library's text from ours.
+    rollupOptions: { output: { chunkFileNames: (c) => `assets/${c.facadeModuleId?.includes("/pdfjs-dist/") ? "vendor-pdfjs" : "[name]"}-[hash].js` } },
+  },
   server: { port: 5173, strictPort: true, proxy: api },
   preview: { port: 5173, strictPort: true, proxy: api },
   test: {

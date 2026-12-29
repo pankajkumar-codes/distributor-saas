@@ -44,7 +44,7 @@ export function useOpenDrafts(businessId: string, purpose: Purpose, enabled = tr
   return useQuery<Draft[], ApiError>({
     queryKey: [...purchasesKey(businessId), "drafts", purpose],
     queryFn: async () =>
-      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-drafts", { params: { path: { business_id: businessId }, query: { open_only: true, purpose } } }))).drafts,
+      (await call(() => api.GET("/api/v1/b/{business_id}/purchase-drafts", { params: { path: { business_id: businessId }, query: { open_only: true, purpose, limit: 100 } } }))).drafts,
     enabled: enabled && Boolean(businessId),
   });
 }
@@ -70,32 +70,28 @@ export function useDraft(businessId: string, draftId: string) {
 }
 
 /** Start, send to storage, complete. One Idempotency-Key per chosen file; a failed send rotates it. */
-export function useSendPurchaseFile(businessId: string, purpose: Purpose) {
+export function useSendPurchaseFiles(businessId: string, purpose: Purpose) {
   const queryClient = useQueryClient();
-  const key = useRef(crypto.randomUUID());
-  return useMutation<string, ApiError, File>({
-    mutationFn: async (file) => {
-      const started = await call(() =>
-        api.POST("/api/v1/b/{business_id}/purchase-files", {
-          params: { path: { business_id: businessId }, header: { "Idempotency-Key": key.current } },
-          body: { file_name: file.name, size_bytes: file.size, purpose },
-        }),
-      );
-      try {
-        await uploadTo(started.upload, file);
-      } catch (e) {
-        key.current = crypto.randomUUID();
-        throw e;
-      }
-      await call(() =>
-        api.POST("/api/v1/b/{business_id}/purchase-files/{file_id}/complete", { params: { path: { business_id: businessId, file_id: started.file_id } } }),
-      );
-      return started.file_id;
+  const send = async (file: File) => {
+    const started = await call(() =>
+      api.POST("/api/v1/b/{business_id}/purchase-files", {
+        params: { path: { business_id: businessId }, header: { "Idempotency-Key": crypto.randomUUID() } },
+        body: { file_name: file.name, size_bytes: file.size, purpose },
+      }),
+    );
+    await uploadTo(started.upload, file);
+    await call(() =>
+      api.POST("/api/v1/b/{business_id}/purchase-files/{file_id}/complete", { params: { path: { business_id: businessId, file_id: started.file_id } } }),
+    );
+  };
+  // One after the other, so a phone's connection carries one file at a time; one that fails doesn't stop the rest.
+  return useMutation<{ name: string; error: ApiError }[], ApiError, File[]>({
+    mutationFn: async (files) => {
+      const failed: { name: string; error: ApiError }[] = [];
+      for (const file of files) await send(file).catch((error: ApiError) => failed.push({ name: file.name, error }));
+      return failed;
     },
-    onSuccess: () => {
-      key.current = crypto.randomUUID();
-      queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) });
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) }),
   });
 }
 

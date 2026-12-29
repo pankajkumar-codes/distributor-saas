@@ -12,7 +12,7 @@ function keepInside(e: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** A pop-up in the look of DeliveryDialog: Escape, the × and a click outside close it; Tab stays inside, and focus returns to the opener. */
-export function Dialog({ title, sub, onClose, children, footer }: { title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer: ReactNode }) {
+export function Dialog({ title, sub, onClose, children, footer, className = "" }: { title: string; sub?: ReactNode; className?: string; onClose: () => void; children: ReactNode; footer: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
@@ -24,7 +24,7 @@ export function Dialog({ title, sub, onClose, children, footer }: { title: strin
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
-        className="dlg"
+        className={`dlg ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-t`}
