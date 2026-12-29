@@ -13,6 +13,7 @@ import { useUrlPage, useUrlSearch } from "../../kit/lists";
 import { Panel } from "../filing/ledger";
 import { PreviewButton } from "../preview/PreviewButton";
 import { HeldLink } from "./HeldLink";
+import { OnAi } from "./ReadWithAi";
 import { fileChip, groupOf, leftOut, settled, statusText, type Group, type Upload } from "./sections";
 import { ToPurchases } from "./ToPurchases";
 import { TryAgain } from "./TryAgain";
@@ -139,6 +140,7 @@ function FileLine({ businessId, upload: u, canUpload }: RowProps) {
 function LineWhy({ businessId, upload: u }: { businessId: string; upload: Upload }): ReactNode {
   const waiting = u.repeat_of ? [] : (u.staged_run_ids ?? []);
   const checks = useQueries({ queries: waiting.map((id) => ({ ...confirmCheckQuery(businessId, id), enabled: false })) });
+  if (u.ai) return u.ai.message;
   if (u.warnings?.length) return u.warnings.join(" ");
   if (waiting.length > 0) {
     const stopped = checks.find((c) => c.data && !c.data.can_confirm)?.data;
@@ -166,11 +168,11 @@ function Added({ upload: u }: { upload: Upload }) {
 }
 
 function FileBody({ businessId, upload: u, canUpload }: RowProps) {
-  const failed = u.status === "rejected" && !leftOut(u);
+  const failed = u.status === "rejected" && !leftOut(u) && (!u.ai || u.ai.state === "not_read");
   return (
     <>
       {/* A read file's own lines under this say where it stands, so its row doesn't say it twice. */}
-      {!(u.status === "parsed" && !u.repeat_of && (u.run_ids?.length ?? 0) > 0 && !u.note) && (
+      {!(u.status === "parsed" && !u.repeat_of && !u.ai && (u.run_ids?.length ?? 0) > 0 && !u.note) && (
         <p className={failed ? "why bad" : "why"} aria-busy={!settled(u) || undefined}>
           {statusText(u)}
         </p>
@@ -181,6 +183,7 @@ function FileBody({ businessId, upload: u, canUpload }: RowProps) {
         </p>
       ))}
       {!u.repeat_of && <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />}
+      <OnAi businessId={businessId} upload={u} canUpload={canUpload} />
       <ToPurchases businessId={businessId} upload={u} canUpload={canUpload} />
       <TryAgain businessId={businessId} upload={u} canUpload={canUpload} />
       {canUpload && u.can_mark_non_gst && <NonGst businessId={businessId} upload={u} />}

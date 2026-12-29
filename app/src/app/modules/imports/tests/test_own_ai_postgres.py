@@ -149,7 +149,7 @@ def test_switched_off_no_upload_starts_and_no_reader_is_asked(ai):
     switch(pg, "imports.own_invoices.ai_reader_enabled", "false")
     r = post(pg, f"/api/v1/b/{biz}/own-ai-files", {"file_name": "a.jpg", "size_bytes": 10}, key="k")
     assert r.status_code == 409 and r.json()["error"]["code"] == "ai_reader_off"
-    assert get(pg, f"/api/v1/b/{biz}/own-ai-status").json() == {"enabled": False}
+    assert get(pg, f"/api/v1/b/{biz}/own-ai-status").json() == {"enabled": False, "reads_left": 300}
     assert fake.calls == []
 
 

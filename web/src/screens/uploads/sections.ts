@@ -15,7 +15,7 @@ export const SECTIONS: { id: Section; label: string; short: string; what: string
   { id: "amazon", label: "Amazon", short: "Amazon", what: "Your monthly Merchant Tax Reports, B2C and B2B.", hint: "Your monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them). Its Ready-to-File GSTR-1 workbook is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
   { id: "flipkart", label: "Flipkart", short: "Flipkart", what: "Your Sales Report for the month.", hint: "Your Sales Report workbook for the month (Excel). Its GSTR Return Report is optional: we compare it with your sales.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
   { id: "meesho", label: "Meesho", short: "Meesho", what: "Your monthly GST report and the TAX_INVOICE zip.", hint: "Your monthly GST report (the zip from the Supplier Panel, or the Excel files in it), and the TAX_INVOICE zip: its invoice numbers fill Documents issued.", types: PLATFORM_TYPES, typeWords: "a CSV, Excel, zip or PDF file" },
-  { id: "own_invoices_excel", label: "Your own sales invoices", short: "Own invoices", what: "Invoices you made outside Kartaa: PDFs, photos or an Excel sheet.", hint: "An Excel sheet of the invoices you issued, the invoice PDFs, or both. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
+  { id: "own_invoices_excel", label: "Your own sales invoices", short: "Own invoices", what: "Invoices you made outside Kartaa: PDFs, photos or an Excel sheet.", hint: "An Excel sheet of the invoices you issued, the invoice PDFs or scans of them, or all of these. You can add several files at once.", types: [".csv", ".xlsx", ".pdf"], typeWords: "a CSV, Excel or PDF file" },
 ];
 
 /** The page each section has (#949): its address under /uploads, and the server sections whose files it lists. */
@@ -39,9 +39,9 @@ export const sectionsFor = (channels: Record<(typeof CHANNEL_OF)[keyof typeof CH
 // so this only spares a pointless round trip. Size is left to the server: its limit is data.
 export const acceptFor = (section: Choice) => section.types.join(",");
 
-/** An upload stops changing once it is one of these; the parse job settles every upload into one. */
+/** An upload stops changing once it is one of these, unless AI is still reading it (#957). */
 const SETTLED = new Set<Upload["status"]>(["parsed", "rejected", "stored", "expired"]);
-export const settled = (upload: Upload | undefined) => Boolean(upload && SETTLED.has(upload.status));
+export const settled = (upload: Upload | undefined) => Boolean(upload && SETTLED.has(upload.status) && upload.ai?.state !== "reading");
 
 /** Every report of this file is in the returns. */
 export const inReturns = (u: Upload) => u.status === "parsed" && (u.run_ids?.length ?? 0) > 0 && (u.staged_run_ids?.length ?? 0) === 0;
@@ -54,6 +54,7 @@ export const needsLook = (uploads: Upload[]): Upload[] => uploads.filter((u) => 
 
 /** A file that failed or was read with a warning, and that nothing newer answers. */
 function asks(u: Upload, all: Upload[]): boolean {
+  if (u.ai && !leftOut(u)) return u.ai.state === "to_check" || u.ai.state === "not_read" || u.ai.state === "not_asked"; // #957
   if (leftOut(u) || !(u.status === "rejected" || (u.warnings?.length ?? 0) > 0)) return false;
   // Each invoice PDF is its own invoice, so only the same name sent again answers it; a newer report of a marketplace does (#949).
   return !all.some((v) => v.section === u.section && v.created_at > u.created_at && !leftOut(v) && (u.section !== "own_invoices_pdf" || v.file_name === u.file_name));
@@ -68,6 +69,7 @@ export function repeatText(r: NonNullable<Upload["repeat_of"]>): string {
 /** What a seller reads for each state. A rejection shows the server's own words. */
 export function statusText(u: Upload): string {
   if (u.repeat_of) return repeatText(u.repeat_of);
+  if (u.ai) return u.ai.message; // #957: a scan or photo of your own invoice, in the server's words
   switch (u.status) {
     case "pending":
       return "Waiting for the file to arrive.";
@@ -98,7 +100,7 @@ export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoice
 export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.has(u.reject_reason ?? "");
 
 /** Files kept in the list with a reason and never counted in a return (#949): duplicates, bills, non-GST invoices, side files. */
-export const leftOut = (u: Upload) => notNeeded(u) || Boolean(u.repeat_of);
+export const leftOut = (u: Upload) => notNeeded(u) || Boolean(u.repeat_of) || u.ai?.state === "set_aside" || u.ai?.state === "confirmed";
 
 /** The four lists of a page: what waits for the seller, what is in the returns, what was left out; the rest is only under All. */
 export type Group = "todo" | "returns" | "out" | "other";
@@ -111,15 +113,26 @@ export function groupOf(u: Upload, all: Upload[]): Group {
 
 /** One file's chip in a page's list: where it stands with the returns, else its own state. */
 export function fileChip(u: Upload): { label: string; tone: string } {
-  if (leftOut(u)) return statusChip(u);
+  if (leftOut(u) || u.ai) return statusChip(u);
   if (inReturns(u)) return { label: "In your returns", tone: "chip-ok" };
   if (u.status === "parsed" && (u.staged_run_ids?.length ?? 0) > 0) return { label: "Not in your returns yet", tone: "chip-warn" };
   return statusChip(u);
 }
 
+/** Where AI stands with a scan or photo (#957). `confirmed` is a second copy of a scan whose invoice is in the returns. */
+const AI_CHIP: Record<NonNullable<Upload["ai"]>["state"], { label: string; tone: string }> = {
+  not_asked: { label: "Waiting for you", tone: "chip-warn" },
+  reading: { label: "AI is reading", tone: "chip-info" },
+  to_check: { label: "Check it", tone: "chip-warn" },
+  not_read: { label: "Not read", tone: "chip-bad" },
+  confirmed: { label: "Duplicate", tone: "chip-info" },
+  set_aside: { label: "Left out", tone: "chip-info" },
+};
+
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {
   if (u.repeat_of) return { label: "Duplicate", tone: "chip-info" }; // #949
+  if (u.ai) return AI_CHIP[u.ai.state]; // #957
   if (u.reject_reason?.startsWith("non_gst")) return { label: "Non-GST, not included", tone: "chip-info" };
   if (u.purchase?.state === "confirmed") return { label: "In Purchases", tone: "chip-ok" }; // #951
   if (notNeeded(u) && u.reject_reason?.startsWith("bill_")) return { label: "A purchase bill", tone: "chip-info" }; // #905
@@ -151,6 +164,8 @@ export function sectionChip(uploads: Upload[]): { label: string; tone: string } 
   if (counted.some((u) => !settled(u))) return { label: "Reading", tone: "chip-info" };
   const waiting = counted.filter((u) => (u.staged_run_ids?.length ?? 0) > 0).length;
   if (waiting > 0) return { label: `${waiting} not in your returns yet`, tone: "chip-warn" };
+  const toCheck = counted.filter((u) => u.ai?.state === "to_check").length;
+  if (toCheck > 0) return { label: `${toCheck} to check`, tone: "chip-warn" }; // #957
   const refused = needsLook(counted).filter((u) => u.status === "rejected"); // several invoice PDFs can each need a look (#949)
   if (counted.some(inReturns) && refused.some((u) => u !== counted[0])) return { label: `${refused.length} not read`, tone: "chip-bad" };
   // Only the newest was refused: say so, not that nothing was read.

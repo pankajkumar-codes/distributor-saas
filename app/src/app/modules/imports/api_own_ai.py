@@ -34,11 +34,12 @@ DocType = Literal["Invoice", "Credit note", "Debit note"]
 
 class OwnAiStatusOut(BaseModel):
     enabled: bool  # the switch is on (or the local demo's practice reader is registered)
+    reads_left: int  # #957: how many more files the business may have read this month
 
 
 @router.get("/b/{business_id}/own-ai-status", response_model=OwnAiStatusOut, dependencies=VIEW)
 def status(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
-    return OwnAiStatusOut(enabled=own_ai.enabled(uow, clock.today()))
+    return OwnAiStatusOut(enabled=own_ai.enabled(uow, clock.today()), reads_left=own_ai.reads_left(uow, clock.today()))
 
 
 class OwnAiFileStartIn(BaseModel):

@@ -497,12 +497,14 @@ def _ai_day_start(now: datetime) -> datetime:
     return datetime(now.year, now.month, now.day, tzinfo=UTC)  # a UTC day, as rate.hit's daily window would be
 
 
-def reserve_daily_ai_read(uploader: str, day: datetime, user_cap: int, platform_cap: int) -> str | None:
+def reserve_daily_ai_read(uploader: str, day: datetime, user_cap: int, platform_cap: int,
+                          business: tuple[str, int] | None = None) -> str | None:
     """One read reserved against the person's and the platform's daily caps, committed at once; or the cap that is
-    reached (nothing reserved then). Atomic per row: two jobs at the last free read cannot both get it."""
+    reached (nothing reserved then). `business` is a bucket and the most reads left to it, counted the same way (#957). Atomic per row: two jobs at the last free read cannot both get it."""
     try:
         with uow_side_factory()() as s, s.begin():
-            for bucket, cap, code in ((_AI_USER_BUCKET.format(uploader), user_cap, "daily_reads_used"),
+            for bucket, cap, code in (*(() if business is None else ((*business, "monthly_reads_used"),)),
+                                      (_AI_USER_BUCKET.format(uploader), user_cap, "daily_reads_used"),
                                       (_AI_PLATFORM_BUCKET, platform_cap, "platform_reads_used")):
                 if cap <= 0 or s.execute(_RESERVE, {"b": bucket, "w": day, "cap": cap}).first() is None:
                     raise _CapReached(code)  # rolls back the person's reservation too

@@ -99,7 +99,8 @@ const isBill = (u: Pick<Upload, "reject_reason">) => u.reject_reason?.startsWith
  * Kartaa recognised are ticked; a photo or scan it couldn't read is not, because only the seller knows what it is.
  */
 export function BillsFound({ businessId, uploads, canUpload }: { businessId: string; uploads: Upload[]; canUpload: boolean }) {
-  const waiting = uploads.filter((u) => u.can_add_to_purchases);
+  // A scan AI is reading, or read as one of the seller's sales, is not asked about here; its own row still offers it (#957).
+  const waiting = uploads.filter((u) => u.can_add_to_purchases && u.ai?.state !== "reading" && u.ai?.looks !== "sale");
   const known = waiting.filter(isBill);
   const [changed, setChanged] = useState<Record<string, boolean>>({});
   const [purpose, setPurpose] = useState<Purpose | "">("");

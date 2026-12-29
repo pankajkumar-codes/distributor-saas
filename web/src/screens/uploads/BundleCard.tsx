@@ -8,6 +8,7 @@ import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
 import { PreviewButton } from "../preview/PreviewButton";
+import { AiNote } from "./ReadWithAi";
 import { ToPurchases } from "./ToPurchases";
 import { uploadsPath } from "./sections";
 import { useUploads } from "./useUpload";
@@ -52,6 +53,7 @@ export function BundleCard({ businessId, bundleId, onBundle }: Props) {
         <span className="hint">One zip with several reports: we sort them by what is inside, and read them only after you check the list.</span>
       </div>
       {!bundleId && <StartForm businessId={businessId} onBundle={onBundle} />}
+      {!bundleId && <AiNote businessId={businessId} />}
       {bundleId && bundle.isPending && <Loading rows={2} />}
       {bundleId && bundle.error && (
         <Banner tone="error">
