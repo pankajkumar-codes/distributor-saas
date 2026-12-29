@@ -11,18 +11,18 @@ import { PdfPages } from "./PdfPages";
 import { RowsPreview } from "./RowsPreview";
 import { askPreview, usePreview, type Source } from "./usePreview";
 
-type Props = { businessId: string; source: Source; name: string; runIds?: string[]; className?: string; label?: string };
+type Props = { businessId: string; source: Source; name: string; runIds?: string[]; className?: string; label?: string; inRow?: boolean };
 
 const isSheet = (name: string) => /\.(csv|xlsx|xls|zip|txt)$/i.test(name);
 
-/** "Preview invoice" beside a file (#950): opens the file itself in a pop-up. Not offered in the support view: a file is the customer's. */
-export function PreviewButton({ businessId, source, name, runIds, className = "btn-sm", label }: Props) {
+/** "Preview invoice" beside a file (#950): opens the file itself in a pop-up. Not offered in the support view: a file is the customer's. `inRow` is a plain link, which keeps a table's row its height. */
+export function PreviewButton({ businessId, source, name, runIds, className = "btn-sm", label, inRow = false }: Props) {
   const [open, setOpen] = useState(false);
   if (useSupportView()) return null;
   const words = label ?? (isSheet(name) ? "Preview file" : "Preview invoice");
   return (
     <>
-      <Button type="button" variant="secondary" className={className} aria-label={`${words}: ${shownName(name)}`} onClick={() => setOpen(true)}>
+      <Button type="button" variant={inRow ? "link" : "secondary"} className={inRow ? "look-in" : className} aria-label={`${words}: ${shownName(name)}`} onClick={() => setOpen(true)}>
         {words}
       </Button>
       {open && <PreviewDialog businessId={businessId} source={source} name={name} runIds={runIds} onClose={() => setOpen(false)} />}

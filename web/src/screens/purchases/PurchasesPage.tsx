@@ -177,7 +177,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 if (file) sendChecked([await shrinkPhoto(file)]);
               }}
             />
-            <p className="hint">You can choose several bills at once. {UPLOAD_TEXT[purpose].hint}</p>
+            <p className="hint">{UPLOAD_TEXT[purpose].hint}</p>
             {send.isPending && <p aria-busy="true">Sending…</p>}
             {pickProblems.map((p) => (
               <Banner tone="error" key={p}>
@@ -223,11 +223,10 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                         <div className="sub2">
                           {d.supplier_gstin && <span className="num">{d.supplier_gstin}</span>}
                           {d.supplier_gstin ? " · " : ""}
-                          {d.file_name}
+                          {d.file_name} <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: d.file_id }} name={d.file_name} label="Preview" inRow />
                         </div>
                       </td>
                       <td data-label="Read">
-                        <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: d.file_id }} name={d.file_name} label="Preview" />{" "}
                         {d.already_confirmed ? (
                           <span className="chip chip-info">Duplicate: already confirmed</span>
                         ) : d.reader === "none" ? (
@@ -246,9 +245,9 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                     <tr key={f.id}>
                       <td data-label="Invoice">
                         {f.file_name}
-                        <div className="sub2">{formatDateTimeIst(f.created_at)}</div>
+                        <div className="sub2">{formatDateTimeIst(f.created_at)} <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: f.id }} name={f.file_name} label="Preview" inRow /></div>
                       </td>
-                      <td data-label="Read"><PreviewButton businessId={businessId} source={{ of: "purchase-file", id: f.id }} name={f.file_name} label="Preview" />{" "}{f.status === "rejected" ? <span className="chip chip-bad">{f.reject_message ?? "We couldn't read this file."}</span> : <span className="chip">Being read…</span>}</td>
+                      <td data-label="Read">{f.status === "rejected" ? <span className="chip chip-bad">{f.reject_message ?? "We couldn't read this file."}</span> : <span className="chip">Being read…</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -291,8 +290,8 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                           {c.supplier_name ?? c.supplier_gstin} · {c.line_count} line{c.line_count === 1 ? "" : "s"}
                           {c.reverse_charge ? " · Reverse charge" : ""}
                           {c.received_on ? ` · Received ${formatDate(c.received_on)}` : ""}
+                          {" "}<PreviewButton businessId={businessId} source={{ of: "purchase-invoice", id: c.review_id }} name={`Bill ${c.doc_number}`} label="Preview" inRow />
                         </div>
-                        <PreviewButton businessId={businessId} source={{ of: "purchase-invoice", id: c.review_id }} name={`Bill ${c.doc_number}`} label="Preview" />
                       </td>
                       <td data-label="Date" className="num">{formatDate(c.doc_date)}</td>
                       <td data-label="Tax" className="r num">{formatRupees(c.tax_total ?? "0")}</td>

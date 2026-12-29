@@ -1411,3 +1411,4 @@ input.t13-no { width: 17ch; max-width: 100%; }
   .preview-body { padding: 4px; }
 }
 .row-actions > select { height: 34px; padding: 0 10px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--r-md); }
+@media (min-width: 701px) { .btn-link.look-in { min-height: 0; font-size: inherit; line-height: inherit; } }

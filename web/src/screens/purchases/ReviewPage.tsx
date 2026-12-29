@@ -196,6 +196,7 @@ export function ReviewPage() {
                 ? "Compare with the paper. Fields in amber were hard to read. Nothing counts until you confirm."
                 : "Compare with the paper. Nothing counts until you confirm."
           }${shown === "business_use" ? " A setup or business-use bill adds nothing to your products or stock. Its tax shows on your GSTR-3B worksheet." : ""}`}
+          {draft.data && <>{" "}<PreviewButton businessId={businessId} source={{ of: "purchase-file", id: draft.data.file_id }} name={draft.data.file_name} inRow />{mayNote && !asNote && " ·"}</>}
           {/* In the line under the title, not the save bar, so the check screen still fits one laptop screen. */}
           {mayNote && !asNote && (
             <>
@@ -205,9 +206,7 @@ export function ReviewPage() {
               </Button>
             </>
           )}</>}
-        >
-          {draft.data && <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: draft.data.file_id }} name={draft.data.file_name} className="" />}
-        </PageHead>
+        />
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         {draft.data && readByAi(draft.data.reader) && !draft.data.decision && (
           <Banner>
