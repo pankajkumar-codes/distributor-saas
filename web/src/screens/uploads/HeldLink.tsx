@@ -14,20 +14,25 @@ export function HeldLink({ businessId, upload, canConfirm = false }: { businessI
   if (upload.status !== "parsed" || ids.length === 0) return null;
   return (
     <>
-      {ids.map((id, i) => (
-        <RunHeld key={id} businessId={businessId} runId={id} label={ids.length > 1 ? ` in file ${i + 1}` : ""} canConfirm={canConfirm} />
+      {ids.map((id) => (
+        <RunHeld key={id} businessId={businessId} runId={id} named={ids.length > 1} canConfirm={canConfirm} />
       ))}
     </>
   );
 }
 
-function RunHeld({ businessId, runId, label, canConfirm }: { businessId: string; runId: string; label: string; canConfirm: boolean }) {
+/** What each report of a file with several is, by its reader (the server's profile id). */
+const KINDS: Record<string, string> = { orders: "Sales", returns: "Returns", cashback: "Cash back", mtr_b2c: "B2C sales", mtr_b2b: "B2B sales" };
+const kindOf = (reader: string) => KINDS[reader.replace(/^.*\//, "").replace(/@.*$/, "")];
+
+function RunHeld({ businessId, runId, named, canConfirm }: { businessId: string; runId: string; named: boolean; canConfirm: boolean }) {
   const run = useRun(businessId, runId);
   const held = run.data && run.data.status === "staged" ? (run.data.counts.held ?? 0) : 0;
+  const kind = named && run.data ? kindOf(run.data.reader) : undefined;
   return (
     <>
-      {held > 0 && <Held businessId={businessId} runId={runId} label={label} held={held} />}
-      {run.data && <AddToReturns businessId={businessId} run={run.data} canConfirm={canConfirm} />}
+      {held > 0 && <Held businessId={businessId} runId={runId} label={kind ? ` in ${kind}` : ""} held={held} />}
+      {run.data && <AddToReturns businessId={businessId} run={run.data} canConfirm={canConfirm} kind={kind} />}
     </>
   );
 }

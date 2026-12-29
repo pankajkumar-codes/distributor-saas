@@ -10,6 +10,7 @@ reads it, as app_rw or app_ro.
 """
 
 import datetime as dt
+import hashlib
 import re
 import threading
 from dataclasses import dataclass
@@ -139,6 +140,13 @@ def _typed(row: _Row):
 def value_on(tx: Session, key: str, on: dt.date) -> Decimal | int | str | bool | re.Pattern:
     """The value of `key` in force on `on`, read as its type. Raises RefdataMissing."""
     return _typed(_row(tx, key, on))
+
+
+def digest_on(tx: Session, prefix: str, on: dt.date) -> str:
+    """A digest of every value whose key starts with `prefix` on that date: it changes when any of them does."""
+    held = sorted(f"{key}={r.value}" for key, rows in _current(tx).values.items() if key.startswith(prefix)
+                  for r in rows if r.covers(on))
+    return hashlib.sha256("\n".join(held).encode()).hexdigest()
 
 
 def first_valid_from(tx: Session, key: str) -> dt.date | None:

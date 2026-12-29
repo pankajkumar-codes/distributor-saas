@@ -5,7 +5,7 @@ import { errorText } from "../../api/errors";
 import { Button } from "../../kit/Button";
 import { useSingleFlight } from "../../kit/singleFlight";
 import { useReturns, type ReturnRow } from "../filing/returns";
-import { useConfirmCheck, useConfirmRun, type ChangedChoice, type ConfirmCheck } from "./useConfirmRun";
+import { bandPath, needsBand, useConfirmCheck, useConfirmRun, type ChangedChoice, type ConfirmCheck } from "./useConfirmRun";
 import type { Run } from "./useHeldRows";
 import { canViewReturns } from "../../auth/roles";
 import { useSupportView } from "../../kit/SupportView";
@@ -25,7 +25,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * only shows that. Held rows must be decided first (leaving a row out, with a note, is one decision). Once
  * confirmed, the file shows as added, with a link to the GSTR-1 it went into.
  */
-export function AddToReturns({ businessId, run, canConfirm }: { businessId: string; run: Run; canConfirm: boolean }) {
+export function AddToReturns({ businessId, run, canConfirm, kind }: { businessId: string; run: Run; canConfirm: boolean; kind?: string }) {
   const staged = run.status === "staged";
   const check = useConfirmCheck(businessId, run.id, staged && canConfirm);
   const confirm = useConfirmRun(businessId, run.id);
@@ -39,7 +39,7 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
           ✓
         </span>
         <div className="tx">
-          <b>Added to your returns</b>
+          <b>{kind && `${kind}: `}Added to your returns</b>
           <span>{confirm.data ? `${plural(confirm.data.documents, "document")} from this file ${confirm.data.documents === 1 ? "is" : "are"} in your returns.` : "This file's rows are in your returns."}</span>
         </div>
         <ReturnLinks businessId={businessId} months={run.months} />
@@ -51,6 +51,15 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
   }
 
   const c = check.data;
+  // Nothing to add, so nothing is offered (#937): every row is zero, repeated or already in an earlier file.
+  if (c.can_confirm && c.included === 0) {
+    return (
+      <p className="pad-x hint add-to-returns">
+        {kind && `${kind}: `}No sales to add from this file.
+        <LeftOut check={c} />
+      </p>
+    );
+  }
   const undecided = c.blockers.find((b) => b.code === "rows_undecided");
   const others = c.blockers.filter((b) => b.code !== "rows_undecided");
   const add = () =>
@@ -64,7 +73,7 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
       <div className="tx">
         {c.can_confirm ? (
           <>
-            <b>Ready to add to your returns</b>
+            <b>{kind && `${kind}: `}Ready to add to your returns</b>
             <span>
               {plural(c.included, "row")} {c.included === 1 ? "goes" : "go"} into GSTR-1.
               <LeftOut check={c} />
@@ -72,7 +81,7 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
           </>
         ) : (
           <>
-            <b>{undecided ? `Decide ${plural(undecided.count, "held row")} first` : "This file can't go into your returns yet"}</b>
+            <b>{kind && `${kind}: `}{undecided ? `Decide ${plural(undecided.count, "held row")} first` : "This file can't go into your returns yet"}</b>
             <span>{undecided ? "Then add this file to your returns. To add only the other rows, leave a held row out with a note." : "Fix what's listed, then look again."}</span>
             {others.length > 0 && (
               <ul className="blockers">
@@ -80,6 +89,12 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
                   <li key={b.code}>
                     {b.label}
                     {b.rows.length > 0 && ` (row${b.rows.length === 1 ? "" : "s"} ${b.rows.join(", ")}${b.count > b.rows.length ? ", …" : ""})`}
+                    {b.code === "hsn_too_short" && needsBand(c) && (
+                      <>
+                        {" "}
+                        <Link to={bandPath(businessId)}>Set last year's turnover band</Link>
+                      </>
+                    )}
                     {b.code === "before_first_quarter" && (
                       <>
                         {" "}
@@ -103,7 +118,8 @@ export function AddToReturns({ businessId, run, canConfirm }: { businessId: stri
             </label>
           </fieldset>
         )}
-        {c.notes.map((n) => (
+        {/* The turnover band matters only when it is what stops the file (#937): long enough codes pass either way. */}
+        {c.notes.filter((n) => n.code !== "hsn_band_missing" || needsBand(c)).map((n) => (
           <span key={n.code} className="note">
             {n.label}
           </span>
@@ -138,7 +154,7 @@ export function fyOf(month: string): string {
 }
 
 /** Links to the GSTR-1 return(s) covering the file's months; Filing home when none is found (or the list fails). */
-function ReturnLinks({ businessId, months }: { businessId: string; months: string[] }) {
+export function ReturnLinks({ businessId, months }: { businessId: string; months: string[] }) {
   const fys = [...new Set(months.map(fyOf))];
   const fy = fys.length === 1 ? fys[0] : undefined;
   const support = useSupportView();

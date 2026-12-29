@@ -6,17 +6,18 @@ import { formatDateTimeIst } from "../../format/dates";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Panel } from "../filing/ledger";
-import { AddAllReady } from "./AddAllReady";
 import { HeldLink } from "./HeldLink";
 import { ToPurchases } from "./ToPurchases";
-import { notNeeded, OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, settled, statusText, type Upload } from "./sections";
+import { notNeeded, OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, sectionChip, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { MembersOnly } from "../../kit/SupportView";
 
+const waits = (u: Upload) => Number(!settled(u) || (u.staged_run_ids?.length ?? 0) > 0);
+
 type Props = { businessId: string; label: string; hint: string; canUpload: boolean; note?: ReactNode };
 
-const SHOWN = 1; // the newest files; the rest fold away so the page stays on one screen
+const SHOWN = 3; // the files still to add to the returns, then the newest; the rest fold away
 
 /**
  * Your own sales invoices: an Excel sheet, PDF invoices, or both, several files at once. Each file goes
@@ -33,9 +34,10 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
   const [problems, setProblems] = useState<string[]>([]);
   const [failed, setFailed] = useState<{ name: string; message: string }[]>([]);
   const [sending, setSending] = useState(false);
-  const sheets = useUploads(businessId, "own_invoices_excel", true, true);
-  const pdfs = useUploads(businessId, "own_invoices_pdf", true, true);
-  const uploads = [...(sheets.data ?? []), ...(pdfs.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const sheets = useUploads(businessId, "own_invoices_excel");
+  const pdfs = useUploads(businessId, "own_invoices_pdf");
+  const uploads = [...(sheets.data ?? []), ...(pdfs.data ?? [])].sort((a, b) => waits(b) - waits(a) || b.created_at.localeCompare(a.created_at));
+  const chip = sectionChip(uploads);
 
   const choose = (picked: FileList | null) => {
     const chosen = Array.from(picked ?? []);
@@ -76,14 +78,13 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
     </li>
   );
   return (
-    <Panel title={label} aside={uploads.length > 0 ? <span className="chip">{uploads.length === 1 ? "1 file" : `${uploads.length} files`}</span> : undefined}>
+    <Panel title={label} aside={chip ? <span className={`chip ${chip.tone}`}>{chip.label}</span> : undefined}>
       <p className="pad-x hint">{hint}</p>
 
-      {canUpload && <AddAllReady businessId={businessId} uploads={uploads} />}
       {uploads.length > 0 && <ul className="list files">{uploads.slice(0, SHOWN).map(line)}</ul>}
       {uploads.length > SHOWN && (
         <details className="earlier">
-          <summary>Earlier files ({uploads.length - SHOWN})</summary>
+          <summary>More files ({uploads.length - SHOWN})</summary>
           <ul className="list files">{uploads.slice(SHOWN).map(line)}</ul>
         </details>
       )}

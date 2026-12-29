@@ -52,7 +52,7 @@ def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_nam
     readers = readers_for(section)
     try:
         files = _files(uow, file_name, content, readers, today)
-        tables = [table for name, data in files for table in _tables(name, data, readers)]
+        tables = [table for name, data in files for table in file_tables(name, data, readers)]
         return stage_tables(uow, upload_id=upload_id, readers=readers, tables=tables, today=today,
                             file_name=file_name)
     except Refused as refused:
@@ -186,7 +186,7 @@ def stage_tables(uow: UnitOfWork, *, upload_id: uuid.UUID, readers: list[Reader]
 
     parsed = []
     for table in tables:
-        matches = [r for r in readers if _sheet_ok(r, table) and r.detect(table)]
+        matches = reader_matches(readers, table)
         if not matches:
             raise Refused("unknown_layout")
         if len(matches) > 1:
@@ -269,7 +269,11 @@ def _sheet_ok(reader: Reader, table) -> bool:
     return wanted is None or _same_sheet(wanted, table.sheet) or bool(getattr(reader, "any_sheet", False))
 
 
-def _tables(name: str, data: bytes, readers: list[Reader]) -> list:
+def reader_matches(readers: list[Reader], table) -> list[Reader]:
+    return [r for r in readers if _sheet_ok(r, table) and r.detect(table)]
+
+
+def file_tables(name: str, data: bytes, readers: list[Reader]) -> list:
     """The tables to read from one file. A workbook with several sheets is read sheet by sheet: each
     sheet a reader of the section names becomes a table; other sheets (a Help sheet) are not read.
     A workbook none of whose sheets any reader names is read as before, which refuses it if it
@@ -341,4 +345,4 @@ def _classifier(reader: Reader, context: dict | None = None, special: frozenset[
     return classify
 
 
-__all__ = ["Refused", "read_upload"]
+__all__ = ["Refused", "file_tables", "read_upload", "reader_matches"]

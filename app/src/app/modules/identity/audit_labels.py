@@ -116,6 +116,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "catalog.import_applied": ("Imported products from a file", "invoices"),
     "catalog.import_superseded": ("Replaced a product file preview with a new upload", "invoices"),
     "imports.upload_received": ("Uploaded a file", "gst_filing"),
+    "imports.upload_read_again": ("Kartaa read an uploaded file again after an update", "gst_filing"),
     "imports.bundle_upload": ("Uploaded a zip of reports", "gst_filing"),
     "imports.bundle_classified": ("Sorted a zip of reports", "gst_filing"),
     "imports.bundle_staged": ("Started reading the files of a zip", "gst_filing"),

@@ -10,7 +10,9 @@ Every query filters `business_id` explicitly as well as relying on row-level sec
 caller runs inside a business unit of work, whose route has checked the permission.
 """
 
+import dataclasses
 import hashlib
+import json
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -24,10 +26,10 @@ from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
 
-from . import doc_numbers, summaries
+from . import bundle, contents, doc_numbers, summaries
 from .parsing import FileRejected
-from .readers import SECTIONS
-from .reading import Refused, note_dates, read_pdf, read_upload
+from .readers import PLATFORM_SECTIONS, SECTIONS
+from .reading import Refused, file_tables, note_dates, read_pdf, read_upload, stage_tables
 
 MAX_FILE_NAME = 255
 CONTENT_TYPES = {
@@ -103,6 +105,7 @@ class Upload:
     run_id: uuid.UUID | None
     raw_deleted_at: datetime | None
     created_at: datetime
+    contents: list[dict] | None = None  # a sorted zip's files and what each was for (#936)
 
     @property
     def reject_message(self) -> str | None:
@@ -110,7 +113,7 @@ class Upload:
 
 
 _COLUMNS = ("id, section, s3_key, file_name, size_bytes, status, reject_reason, checksum_sha256, run_id,"
-            " raw_deleted_at, created_at")
+            " raw_deleted_at, created_at, contents")
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -213,16 +216,54 @@ def received(uow: UnitOfWork, upload_id: uuid.UUID, today: date) -> Upload:
 
 
 def _set(uow: UnitOfWork, upload_id: uuid.UUID, **cols) -> None:
-    sets = ", ".join(f"{k} = :{k}" for k in cols)
+    if cols.get("contents") is not None:
+        cols["contents"] = json.dumps(cols["contents"])
+    sets = ", ".join(f"{k} = cast(:{k} as jsonb)" if k == "contents" else f"{k} = :{k}" for k in cols)
     uow.tx.execute(
         text(f"update imports.uploads set {sets}, updated_at = now() where id = :u and business_id = :b"),
         {**cols, "u": upload_id, "b": _business(uow)},
     )
 
 
+def _read_today(uow: UnitOfWork) -> dict:
+    """What marks an upload as read by this version, so it is read again only after a later update (#935)."""
+    from . import reread
+
+    return {"read_version": reread.version(uow, get_clock().today())}
+
+
+def _run_in_a_return(uow: UnitOfWork, upload_id: uuid.UUID) -> uuid.UUID | None:
+    return uow.tx.execute(text("select id from imports.import_runs where upload_id = :u and business_id = :b"
+                               " and status = 'confirmed' order by uploaded_at, id limit 1"),
+                          {"u": upload_id, "b": _business(uow)}).scalar()
+
+
+def repeats(uow: UnitOfWork, uploads: list[Upload]) -> dict[uuid.UUID, tuple[str, datetime]]:
+    """Uploads that made no preview because the same file was here already: that file's name and when it was added."""
+    ids = [u.id for u in uploads if u.status == "parsed" and u.run_id is not None]
+    if not ids:
+        return {}
+    return {r.id: (r.file_name, r.created_at) for r in uow.tx.execute(
+        text("select u.id, o.file_name, o.created_at from imports.uploads u"
+             " join imports.import_runs r on r.id = u.run_id and r.business_id = u.business_id"
+             " join imports.uploads o on o.id = r.upload_id and o.business_id = r.business_id and o.id <> u.id"
+             " where u.business_id = :b and u.id = any(:ids) and not exists (select 1 from imports.import_runs m"
+             " where m.upload_id = u.id and m.business_id = u.business_id)"),
+        {"b": _business(uow), "ids": ids})}
+
+
+def back_to_received(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
+    """An upload is about to be read again (#935): nothing the last reading said stays on it."""
+    _set(uow, upload_id, status="received", reject_reason=None, run_id=None, contents=None)
+
+
 def reject(uow: UnitOfWork, upload_id: uuid.UUID, reason: str) -> None:
     section = get(uow, upload_id).section
-    _set(uow, upload_id, status="rejected", reject_reason=reason)
+    # An upload read again (#935) that can't be read now, though some of its rows are in a return: it stays read.
+    if (kept := _run_in_a_return(uow, upload_id)) is not None:
+        _set(uow, upload_id, status="parsed", run_id=kept, **_read_today(uow))
+        return
+    _set(uow, upload_id, status="rejected", reject_reason=reason, **_read_today(uow))
     audit.record(uow, "imports.rejected", "upload", upload_id,
                  data={"section": section, "upload_id": str(upload_id), "reason": reason})
 
@@ -248,6 +289,50 @@ def _keep_summary(uow: UnitOfWork, up: Upload, found: summaries.Found) -> str | 
     return None
 
 
+def _keep_numbers(uow: UnitOfWork, upload_id: uuid.UUID, parsed: doc_numbers.Parsed, note_pdfs: list[bytes]) -> None:
+    dates = note_dates(uow, note_pdfs, get_clock().today())
+    doc_numbers.store(uow, upload_id, doc_numbers.with_note_dates(parsed, dates))
+
+
+def _sorted_zip(uow: UnitOfWork, up: Upload, content: bytes) -> contents.Sorted | None:
+    """A marketplace zip's files by what they are for (#936); None for any other upload, and for a zip that breaks a limit."""
+    from .readers import readers_for
+
+    if up.section not in PLATFORM_SECTIONS or not up.file_name.lower().endswith(".zip"):
+        return None
+    limits = dataclasses.replace(bundle.limits_on(uow.tx, get_clock().today()), max_files=doc_numbers.MAX_ENTRIES)
+    return contents.sort(up.section, up.file_name, content, readers_for(up.section), limits)
+
+
+def _process_zip(uow: UnitOfWork, up: Upload, found: contents.Sorted) -> Upload:
+    """Uses every file of the zip the card knows, and keeps the list of what each was for. A sales report that can't be
+    staged (another GSTIN's, say) refuses the zip before anything is kept, as it does on its own."""
+    from .readers import readers_for
+
+    readers, runs = readers_for(up.section), []
+    if found.sales:
+        if len(found.sales) > int(value_on(uow.tx, "imports.zip.max_entries", get_clock().today())):
+            reject(uow, up.id, "bad_zip")  # the same number of reports a zip could always hold
+            return get(uow, up.id)
+        try:
+            tables = [t for f in found.sales for t in file_tables(f.name, f.data, readers)]
+            runs = stage_tables(uow, upload_id=up.id, readers=readers, tables=tables, today=get_clock().today(),
+                                file_name=up.file_name)
+        except Refused as refused:
+            reject(uow, up.id, refused.code)
+            return get(uow, up.id)
+    if found.summary is not None and (code := _keep_summary(uow, up, found.summary[1])):
+        found.uses[found.summary[0].n] = "other_gstin" if code == "wrong_gstin" else "unknown"
+    if (listed := found.numbers) is not None:
+        try:
+            parsed = doc_numbers.parse(listed.data)
+            _keep_numbers(uow, up.id, parsed, doc_numbers.note_pdfs_among([(f.name, f.data) for f in found.pdfs], parsed))
+        except FileRejected:
+            found.uses[listed.n] = "unknown"
+    _set(uow, up.id, status="parsed", run_id=runs[0].id if runs else None, contents=found.listed())
+    return get(uow, up.id)
+
+
 def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
     """The parse job's body. Moves a received upload to parsed (or stored, for a PDF), or rejected, in the job's
     transaction, so a crash leaves it received and the retry starts again."""
@@ -261,17 +346,22 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
         reject(uow, upload_id, "upload_changed")
         return get(uow, upload_id)
     sha = hashlib.sha256(content).hexdigest()
-    _set(uow, upload_id, checksum_sha256=sha)
+    _set(uow, upload_id, checksum_sha256=sha, **_read_today(uow))
     if up.section == "own_invoices_pdf" and not content.startswith(PDF_MAGIC):
         reject(uow, upload_id, "not_a_pdf")
         return get(uow, upload_id)
+    found = _sorted_zip(uow, up, content)
+    if found is not None and found.usable:
+        return _process_zip(uow, up, found)
     if up.section == "meesho" and (workbook := doc_numbers.find(up.file_name, content)) is not None:
+        if found is None and doc_numbers.other_reports(up.file_name, content):
+            reject(uow, upload_id, "bad_zip")  # a zip that couldn't be sorted: never keep the list and drop a report beside it
+            return get(uow, upload_id)
         # #903: Meesho's list of the invoice and credit-note numbers it issued (Tax_invoice_details, on its own or in the
         # TAX_INVOICE zip). Kept for Table 13 only; it is never a sale, so the upload makes no run.
         try:
             parsed = doc_numbers.parse(workbook)
-            dates = note_dates(uow, doc_numbers.note_pdfs(up.file_name, content, parsed), get_clock().today())
-            doc_numbers.store(uow, upload_id, doc_numbers.with_note_dates(parsed, dates))
+            _keep_numbers(uow, upload_id, parsed, doc_numbers.note_pdfs(up.file_name, content, parsed))
         except FileRejected:
             reject(uow, upload_id, "unknown_layout")
             return get(uow, upload_id)

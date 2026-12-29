@@ -15,7 +15,7 @@ from platform_common.permissions import Permission, has_permission
 
 from platform_common.clock import get_clock
 
-from . import bundles, gstr2b, own_ai, payouts, purchases, uploads
+from . import bundles, gstr2b, own_ai, payouts, purchases, reread, uploads
 
 PARSE = "imports.parse"
 CLASSIFY_BUNDLE = "imports.bundle_classify"
@@ -27,11 +27,11 @@ OWN_AI_PARSE = "imports.own_ai_parse"
 
 
 def _upload_id(ctx: jobs.JobContext) -> uuid.UUID:
-    """The upload is the job's natural key, read from the job row under RLS."""
+    """The upload is the job's natural key, read from the job row under RLS (before the `:`, for one read again)."""
     view = jobs.get(ctx.uow, ctx.job_id)
     if view is None or not view.natural_key:
         raise jobs.JobFailed("not_found")
-    return uuid.UUID(view.natural_key)
+    return uuid.UUID(view.natural_key.split(":")[0])
 
 
 @jobs.handler(PARSE)
@@ -60,6 +60,12 @@ def parse(ctx: jobs.JobContext) -> dict:
             return {"upload_id": str(upload_id), "status": "rejected", "error": "read_failed"}
         raise  # rolled back, retried
     return {"upload_id": str(upload_id), "status": done.status}
+
+
+@jobs.handler(reread.JOB)
+def read_again(ctx: jobs.JobContext) -> dict:
+    """An upload an older version read, read again (#935): the same work under its own job, since the first one is done."""
+    return parse(ctx)
 
 
 def _settle(ctx: jobs.JobContext, upload_id: uuid.UUID, reason: str) -> None:

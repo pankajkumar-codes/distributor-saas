@@ -157,7 +157,8 @@ describe("upload page", () => {
     expect(await screen.findByText("Saved, not read yet.")).toBeInTheDocument();
     expect(screen.getByText("sales.xlsx")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("This looks like a scan or a photo");
-    expect(screen.getByText("inv-1.pdf")).toBeInTheDocument();
+    expect(within(await card("Your own sales invoices")).getByText("inv-1.pdf")).toBeInTheDocument();
+    expect(within(await card("What to do next")).getByText("inv-1.pdf")).toBeInTheDocument(); // the newest file was refused (#937)
   });
 
   it("refuses a wrong type or an empty file in the browser before sending anything", async () => {
@@ -237,14 +238,15 @@ describe("upload card status chip", () => {
     expect(chipOf("expired")).toEqual({ label: "Expired", tone: "chip-warn" });
   });
 
-  it("says how many files were read when there are several, newest first", () => {
-    const f = (status: string, id: string) => ({ ...base, id, status }) as never;
+  it("says where the files of a card stand, not how many were read (#937)", () => {
+    const f = (status: string, id: string, staged: string[] = []) => ({ ...base, id, status, run_ids: status === "parsed" ? [`r-${id}`] : [], staged_run_ids: staged }) as never;
     expect(sectionChip([])).toBeNull();
     expect(sectionChip([f("rejected", "1")])).toEqual({ label: "Not read", tone: "chip-bad" });
     // The newest failed but two earlier files were read: not "Not read".
-    expect(sectionChip([f("rejected", "3"), f("parsed", "2"), f("parsed", "1")])).toEqual({ label: "2 of 3 read", tone: "chip-warn" });
-    expect(sectionChip([f("parsed", "2"), f("parsed", "1")])).toEqual({ label: "All 2 read", tone: "chip-ok" });
-    expect(sectionChip([f("parsing", "2"), f("parsed", "1")])).toEqual({ label: "1 of 2 read", tone: "chip-info" });
+    expect(sectionChip([f("rejected", "3"), f("parsed", "2"), f("parsed", "1")])).toEqual({ label: "Last file not read", tone: "chip-bad" });
+    expect(sectionChip([f("rejected", "3"), f("parsed", "2", ["r-2"]), f("parsed", "1")])).toEqual({ label: "1 not in your returns yet", tone: "chip-warn" });
+    expect(sectionChip([f("parsed", "2"), f("parsed", "1")])).toEqual({ label: "In your returns", tone: "chip-ok" });
+    expect(sectionChip([f("parsing", "2"), f("parsed", "1")])).toEqual({ label: "Reading", tone: "chip-info" });
     expect(sectionChip([f("rejected", "2"), f("rejected", "1")])).toEqual({ label: "Not read", tone: "chip-bad" });
   });
 
@@ -253,7 +255,7 @@ describe("upload card status chip", () => {
     expect(statusChip(f("rejected", "1", "gstr1_summary"))).toEqual({ label: "Not needed", tone: "chip-info" });
     expect(sectionChip([f("rejected", "2", "fee_report"), f("parsed", "1")])).toEqual({ label: "Read", tone: "chip-ok" });
     expect(sectionChip([f("rejected", "3", "invoice_pdfs_zip"), f("rejected", "2", "unknown_layout"), f("parsed", "1")]))
-      .toEqual({ label: "1 of 2 read", tone: "chip-warn" });
+      .toEqual({ label: "Last file not read", tone: "chip-bad" });
     expect(sectionChip([f("rejected", "1", "bill_to_you")])).toEqual({ label: "A purchase bill", tone: "chip-info" });
   });
 
@@ -295,7 +297,7 @@ describe("upload card status chip", () => {
     expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(1);
   });
 
-  it("shows how many Amazon files were read when the newest one was refused", async () => {
+  it("says only the last Amazon file was not read when earlier ones were", async () => {
     resetSessionForTests();
     server = fakeApi();
     server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
@@ -306,7 +308,7 @@ describe("upload card status chip", () => {
     window.history.replaceState(null, "", "/b/b-1/uploads");
     render(<App />);
     const amazon = await card("Amazon");
-    expect(await within(amazon).findByText("2 of 3 read")).toBeInTheDocument();
+    expect(await within(amazon).findByText("Last file not read")).toBeInTheDocument();
     expect(within(amazon).queryByText("Not read")).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { Fragment, useId, useRef, useState, type FormEvent } from "react";
 
 import { errorText } from "../../api/errors";
 import { formatDateTimeIst } from "../../format/dates";
@@ -68,8 +68,10 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
   const latest = rows[0];
   // #853: when the newest file was refused (often a side file that is not needed), the newest file that was read stays in
   // view with its Add to my returns, instead of folding away under Earlier files.
-  const pinned = latest?.status === "rejected" ? rows.slice(1).find((u) => u.status !== "rejected") : undefined;
-  const others = rows.slice(1).filter((u) => u !== pinned);
+  // #937: so does every file still waiting to be added to the returns.
+  const read = latest?.status === "rejected" ? rows.slice(1).find((u) => u.status !== "rejected") : undefined;
+  const pinned = rows.slice(1).filter((u) => u === read || (u.staged_run_ids?.length ?? 0) > 0);
+  const others = rows.slice(1).filter((u) => !pinned.includes(u));
   const aside = chip ? (
     <span className={`chip ${chip.tone}`.trim()}>{chip.label}</span>
   ) : recent.isSuccess ? (
@@ -84,8 +86,12 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
       {latest && <Result upload={latest} />}
       {latest && <HeldLink businessId={businessId} upload={latest} canConfirm={canUpload} />}
       {latest && <ToPurchases businessId={businessId} upload={latest} canUpload={canUpload} />}
-      {pinned && <Result upload={pinned} />}
-      {pinned && <HeldLink businessId={businessId} upload={pinned} canConfirm={canUpload} />}
+      {pinned.map((u) => (
+        <Fragment key={u.id}>
+          <Result upload={u} />
+          <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
+        </Fragment>
+      ))}
       {uploadId && current.error && (
         <Banner tone="error">
           {errorText(current.error)} <Button type="button" variant="link" onClick={() => current.refetch()}>Try again</Button>
@@ -148,6 +154,11 @@ function Result({ upload }: { upload: Upload }) {
     <div role={failed ? "alert" : "status"} className={failed ? "kv bad" : "kv"} aria-busy={!settled(upload) || undefined}>
       <span>{upload.file_name}</span>
       <span>{text}</span>
+      {upload.warnings?.map((w) => (
+        <span className="warn-line" key={w}>
+          {w}
+        </span>
+      ))}
     </div>
   );
 }

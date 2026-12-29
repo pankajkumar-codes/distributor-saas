@@ -244,11 +244,16 @@ def _errors(value) -> list[dict]:
 
 def run_ids_for(uow: UnitOfWork, upload_ids: list[uuid.UUID], *, staged_only: bool = False) -> dict[uuid.UUID, list[uuid.UUID]]:
     """The runs of each upload, in the order they were staged (a zip makes one per file); with `staged_only`, only the
-    runs still waiting to be added to the returns (#893)."""
+    runs still waiting to be added to the returns (#893). A discarded run is left out, and so is a sheet with no rows in it
+    (a month with no cash back) beside other runs of its upload: there is nothing in it to add or decide (#937)."""
     out: dict[uuid.UUID, list[uuid.UUID]] = {u: [] for u in upload_ids}
     if upload_ids:
         for upload_id, run_id in uow.tx.execute(
-            text("select upload_id, id from imports.import_runs where business_id = :b and upload_id = any(:u)"
+            text("select upload_id, id from (select upload_id, id, status, uploaded_at,"
+                 " coalesce((summary ->> 'total')::int, 0) > 0 as has_rows,"
+                 " bool_or(coalesce((summary ->> 'total')::int, 0) > 0) over (partition by upload_id) as any_rows"
+                 " from imports.import_runs where business_id = :b and upload_id = any(:u) and status <> 'discarded') r"
+                 " where (has_rows or not any_rows or status = 'confirmed')"
                  + (" and status = 'staged'" if staged_only else "") + " order by uploaded_at, id"),
             {"b": _business(uow), "u": upload_ids},
         ):

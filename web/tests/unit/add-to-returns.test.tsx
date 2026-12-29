@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
@@ -22,18 +22,18 @@ const returns = (list: unknown[] = [gstr1]) => ({ status: 200, body: { fy: "2026
 const many = (r: Reply, n = 6) => Array.from({ length: n }, () => r);
 
 let server: ReturnType<typeof fakeApi>;
-function open({ role = "owner", runReply = run(), checks = [check()] }: { role?: string; runReply?: Reply; checks?: Reply[] } = {}) {
+function open({ role = "owner", runReply = run(), checks = [check()], listed = returns() }: { role?: string; runReply?: Reply; checks?: Reply[]; listed?: Reply } = {}) {
   resetSessionForTests();
   resetFormKeysForTests();
   server = fakeApi();
   server.reply("/api/v1/auth/refresh", { status: 200, body: { access_token: "t", expires_in: 3600 } });
   server.reply("/api/v1/me/businesses", me(role));
   server.reply("/api/v1/b/b-1/channels", { status: 200, body: { amazon: true, flipkart: false, meesho: false, own_invoices: false, answered: true } });
-  const up = { id: "u-1", section: "amazon", file_name: "b2b-oct.csv", size_bytes: 9, status: "parsed", reject_reason: null, reject_message: null, run_id: "r-1", run_ids: ["r-1"], raw_available: true, created_at: "2026-11-02T10:00:00Z" };
+  const up = { id: "u-1", section: "amazon", file_name: "b2b-oct.csv", size_bytes: 9, status: "parsed", reject_reason: null, reject_message: null, run_id: "r-1", run_ids: ["r-1"], staged_run_ids: runReply.body && (runReply.body as { status: string }).status === "staged" ? ["r-1"] : [], raw_available: true, created_at: "2026-11-02T10:00:00Z" };
   server.reply("/api/v1/b/b-1/uploads", ...many({ status: 200, body: { uploads: [up] } }));
   server.reply(RUN, ...many(runReply));
   server.reply(CHECK, ...checks);
-  server.reply(RETURNS, ...many(returns()));
+  server.reply(RETURNS, ...many(listed));
   window.history.replaceState(null, "", "/b/b-1/uploads");
   render(<App />);
 }
@@ -50,7 +50,7 @@ describe("adding a read file to the returns", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add to my returns" }));
     expect(await screen.findByText("Added to your returns")).toBeInTheDocument();
     expect(screen.getByText("4 documents from this file are in your returns.")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Open GSTR-1 for Oct 2026" })).toHaveAttribute("href", "/b/b-1/filing/i-10");
+    expect(await within(await screen.findByRole("region", { name: "Amazon" })).findByRole("link", { name: "Open GSTR-1 for Oct 2026" })).toHaveAttribute("href", "/b/b-1/filing/i-10");
     const [post] = posts(CONFIRM);
     expect(post.body).toEqual({ changed: [] });
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
@@ -83,7 +83,7 @@ describe("adding a read file to the returns", () => {
   it("shows other blockers in the server's words, with their row numbers", async () => {
     open({ checks: [check({ can_confirm: false, blockers: [{ code: "treatment_unconfirmed", label: "How this report enters GSTR-1 waits on your CA.", count: 4, rows: [], ca_items: ["1"] }, { code: "rows_invalid", label: "Some rows can't be read.", count: 25, rows: Array.from({ length: 20 }, (_, i) => i + 1), ca_items: [] }] })] });
     expect(await screen.findByText("This file can't go into your returns yet")).toBeInTheDocument();
-    expect(screen.getByText("How this report enters GSTR-1 waits on your CA.")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Amazon" })).getByText("How this report enters GSTR-1 waits on your CA.")).toBeInTheDocument();
     expect(screen.getByText(/Some rows can't be read\. \(rows 1, 2, .*, 20, …\)/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add to my returns" })).toBeNull();
   });
@@ -112,6 +112,26 @@ describe("adding a read file to the returns", () => {
     expect(second.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
   });
 
+  it("offers nothing to add when no row counts (#937)", async () => {
+    open({ checks: [check({ included: 0, left_out: { skipped_zero: 2 } })] });
+    expect(await screen.findByText(/No sales to add from this file\. Not added: 2 zero value\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /my returns$/ })).toBeNull();
+  });
+
+  it("says short HSN codes may only need last year's turnover band, and links to it (#937)", async () => {
+    const note = { code: "hsn_band_missing", label: "Your turnover band for last year is not set." };
+    open({ checks: [check({ can_confirm: false, blockers: [{ code: "hsn_too_short", label: "Some HSN codes are too short.", count: 1, rows: [2], ca_items: [] }], notes: [note] })] });
+    expect(await screen.findByRole("link", { name: "Set last year's turnover band" })).toHaveAttribute("href", "/b/b-1/settings#last-year-band");
+    expect(screen.getByText("Your turnover band for last year is not set.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Set it" })).toHaveAttribute("href", "/b/b-1/settings#last-year-band");
+  });
+
+  it("leaves the turnover note out when the file can go in without it (#937)", async () => {
+    open({ checks: [check({ notes: [{ code: "hsn_band_missing", label: "Your turnover band for last year is not set." }] })] });
+    await screen.findByText("Ready to add to your returns");
+    expect(screen.queryByText("Your turnover band for last year is not set.")).toBeNull();
+  });
+
   it("is not offered to a role that cannot upload, and asks the server nothing about it", async () => {
     open({ role: "ca" });
     await screen.findByText("b2b-oct.csv");
@@ -121,10 +141,9 @@ describe("adding a read file to the returns", () => {
   });
 
   it("shows a file added earlier as added, linking to GST filing when no matching GSTR-1 is listed", async () => {
-    open({ runReply: run({ status: "confirmed" }) });
-    server.reply(RETURNS, ...many(returns([])));
+    open({ runReply: run({ status: "confirmed" }), listed: returns([]) });
     expect(await screen.findByText("Added to your returns")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Open GST filing" })).toHaveAttribute("href", "/b/b-1/filing");
+    expect(await within(await screen.findByRole("region", { name: "Amazon" })).findByRole("link", { name: "Open GST filing" })).toHaveAttribute("href", "/b/b-1/filing");
     expect(server.paths()).not.toContain(CHECK);
   });
 });

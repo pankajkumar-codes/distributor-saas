@@ -18,7 +18,14 @@ describe("an upload of Meesho's invoice list", () => {
     expect(statusText(up({ section: "flipkart", file_name: "GSTR.xlsx", note }))).toBe(note);
   });
 
-  it("a sales report still just says Read.", () => {
-    expect(statusText(up({ file_name: "tcs_sales.xlsx", run_id: "r", run_ids: ["r"] }))).toBe("Read.");
+  it("a sales report says whether it is in the returns (#937)", () => {
+    const sales = { file_name: "tcs_sales.xlsx", run_id: "r", run_ids: ["r"] };
+    expect(statusText(up({ ...sales, staged_run_ids: ["r"] }))).toBe("Read. Not in your returns yet.");
+    expect(statusText(up(sales))).toBe("In your returns.");
+    expect(statusText(up({ file_name: "empty.xlsx" }))).toBe("Read.");
+  });
+
+  it("the same file again names the one it repeats (#935)", () => {
+    expect(statusText(up({ repeat_of: { id: "u0", file_name: "tcs_sales.xlsx", created_at: "2026-11-29T00:00:00Z" } } as never))).toMatch(/^This is the same file as tcs_sales\.xlsx, added .*Nothing is counted twice\.$/);
   });
 });
