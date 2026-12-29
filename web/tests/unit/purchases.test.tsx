@@ -175,7 +175,7 @@ describe("purchase invoices", () => {
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/purchases/d-1");
     expect(await screen.findByLabelText("What it is, line 1")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Setup and business use" })).toBeChecked();
+    expect(screen.getByRole("combobox", { name: "This bill is for" })).toHaveValue("business_use");
     expect(screen.queryByLabelText("Add line 1 to")).toBeNull();
     fireEvent.change(screen.getByLabelText("What it is, line 1"), { target: { value: "Laptop" } });
     fireEvent.change(screen.getByLabelText("HSN or SAC (optional), line 1"), { target: { value: "" } });
@@ -221,7 +221,7 @@ describe("purchase invoices", () => {
     server.reply(`${B}/products`, { status: 200, body: { items: [], has_more: false } });
     open("/b/b-1/purchases/d-1");
     expect(await screen.findByLabelText("Product name, line 1")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Setup and business use" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "This bill is for" }), { target: { value: "business_use" } });
     expect(screen.getByLabelText("What it is, line 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm this bill" })).toBeInTheDocument();
     const start = startingState(draft() as unknown as Parameters<typeof startingState>[0]);

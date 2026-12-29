@@ -578,18 +578,15 @@ function Review({ businessId, draft, mayEdit, purpose, onPurpose }: { businessId
           <Button type="submit" busy={confirm.isPending}>
             {stock ? "Confirm and add to my products" : "Confirm this bill"}
           </Button>
-          {/* Which section the bill is confirmed under (D-129), beside the button it changes, so the form keeps to one screen. */}
-          <fieldset className="seg2-field">
-            <legend className="visually-hidden">This bill is for</legend>
-            <div className="seg2">
-              {PURPOSES.map((p) => (
-                <label key={p}>
-                  <input type="radio" name="purpose" value={p} checked={purpose === p} onChange={() => onPurpose(p)} />
-                  <span>{PURPOSE_NAME[p]}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          {/* Which section the bill is confirmed under (D-129, D-226), beside the button it changes. A select, not three
+              side-by-side choices, so the save bar stays one row and the form keeps to one laptop screen. */}
+          <select aria-label="This bill is for" value={purpose} onChange={(e) => onPurpose(e.target.value as Purpose)}>
+            {PURPOSES.map((p) => (
+              <option key={p} value={p}>
+                {PURPOSE_NAME[p]}
+              </option>
+            ))}
+          </select>
           <label className="check">
             <input type="checkbox" checked={reverseCharge} onChange={(e) => setReverseCharge(e.target.checked)} /> Reverse charge
           </label>
