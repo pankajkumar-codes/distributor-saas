@@ -222,7 +222,7 @@ Every row in `refdata/` is `provisional`. Before go-live:
 - `retention.purge_uploads()` is built (R1-M3, TD-18) and ships **disabled** (`retention.purge_uploads.enabled`); the daily run calls it after `purge_drafts`. It expires stale pending uploads (`imports.upload.pending_minutes`, 60) and marks raw files gone after `imports.upload.keep_days` (730 since D-158; 90 before); the object is deleted by the bucket lifecycle (Terraform `upload_retention_days`, 730). Still open:
   - **Period (Pankaj, 2026-12-14, D-158):** files go only after the annual GST return. 730 days from upload is the interim rule; the GSTR-9 build replaces it with a rule tied to the annual return. Change the refdata row and the Terraform variable together. The annual-return rule is built (D-162, `docs/ANNUAL_RETURN.md` section 8); 730 days stays as the backstop for a year with no recorded annual return.
   - **Records vs raw files:** import rows and decisions are kept after the raw file goes (they are not statutory GST records; whether they need their own limit is for the CA sheet).
-- A job whose last SQS message is lost while `failed_retryable` stays there; the outbox sweep only resends unsent rows. The DLQ alarm covers exhausted messages, not this. A "stuck jobs" sweep can come with the alarms (TD-24).
+- **Done (D-221, #945):** a job whose last SQS message is lost, or whose worker died, is sent again by the one-minute sweep. Open: why connecting to the database took over 5 s on 29-Dec-2026 with 31 workers starting at once (CPU under 20%, 60 connections).
 - The real-S3 policy checks (limit + 1 byte, other key, after 5 minutes, other KMS key) are QA's staging checks (HLD §6.5); the local store only mirrors them.
 
 ## PDF renderer follow-ups (D-042)

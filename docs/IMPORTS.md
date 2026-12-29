@@ -133,6 +133,19 @@ or changed. Their wording (`imports.held.<reason>.label`, `.effect_note`) and fl
 the preview: counts, held-by-reason, a "layout unchecked" warning while the profile is not verified (by the reader and
 by refdata), and each row's cells as read (non-personal mapped columns only), errors and plain reason.
 
+### A file that waits, and a zip's PDFs (D-221, `reread.try_again`, `pdf_sort.py`)
+
+`UploadOut.slow` is true once an upload has been `received` for five minutes. `POST /b/{id}/uploads/{upload_id}/try-again`
+sends its job again, or makes a new one when that job ended without settling the file; 409 when nothing waits. One worker
+claims a job, so asking twice reads the file once. When a job uses its five attempts, its `gave_up` handler refuses the file
+(`gave_up`), so nothing stays "Reading". The retries themselves are in docs/RUNBOOK.md.
+
+`bundles.process` gives `bundle.classify` a look inside each PDF (`pdf_sort.pdf_kind`): the own-invoice reading, then the
+supplier-bill reading when the split is ambiguous, exactly as `reading.read_pdf`. `marketplace_order_invoice` is left out;
+`bill_to_you` is staged as an upload already refused as a bill, with no parse job, so `to-purchases` works on it (its optional
+`purpose` is `resale` or `business_use`). A scan, a PDF of the seller's own that can't be split, and every PDF after 240 s stay
+own invoices, and the reader says what they are.
+
 ### Reading again after an update, and mixed zips (D-218, `reread.py`, `contents.py`)
 
 `imports.uploads.read_version` is a digest of the reader source files and the `imports.` reference data in force that day.

@@ -81,6 +81,15 @@ def test_lambda_without_a_statement_limit_still_has_the_connect_timeout(monkeypa
     assert db.lambda_connect_args() == {"sslmode": "require", "connect_timeout": 5}
 
 
+def test_the_worker_can_wait_longer_for_a_connection(monkeypatch):
+    """#945: 25 of a zip's files failed their first try on the 5-second limit."""
+    monkeypatch.setenv("DB_CONNECT_TIMEOUT_S", "30")
+    assert db.lambda_connect_args()["connect_timeout"] == 30
+    monkeypatch.setenv("DB_CONNECT_TIMEOUT_S", "0")
+    with pytest.raises(RuntimeError, match="positive"):
+        db.lambda_connect_args()
+
+
 @pytest.mark.parametrize("bad", ["0", "-5"])
 def test_a_zero_or_negative_statement_limit_is_refused(monkeypatch, bad):
     monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", bad)

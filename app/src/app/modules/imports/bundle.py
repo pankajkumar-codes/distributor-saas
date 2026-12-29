@@ -5,7 +5,9 @@ Two steps, both pure (no database, no object store, nothing logged from a cell):
 1. `open_bundle` applies the guards. A failed guard is a safety matter, so it refuses the whole zip with one
    plain reason (`BundleRefused`). Folders are allowed; only each file's base name is used, and the path inside the
    zip is never kept. A zip inside the zip is opened once (`max_depth` 1); deeper is refused.
-2. `classify` says what each file is, from its content, never from its name. A PDF by its first bytes. A workbook or
+2. `classify` says what each file is, from its content, never from its name. A PDF by its first bytes and, when the
+   caller can look inside it (`pdf_kind`, #946), by whether it is a bill to the business or a marketplace's own invoice
+   for an order, which are not sales. A workbook or
    CSV by its header row, asked of every registered reader (the same `detect` the single-file upload uses). Exactly
    one report matches, or the file is "not used" with a plain reason: nothing is guessed. A file whose report the
    business did not choose at setup is `not_selected`, listed and never read further.
@@ -19,6 +21,7 @@ import stat
 import unicodedata
 import zipfile
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -30,12 +33,18 @@ from .parsing import FileRejected, sheet_names
 from .parsing.files import read_head
 from .readers import SECTIONS, readers_for
 from .readers.base import HEADER_ROWS
+from .side_files import recognise
 from .summaries import marketplace_of
 
 PDF_MAGIC = b"%PDF-"
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # an old .xls (or .doc): not read here
 UTF32_LE_BOM = b"\xff\xfe\x00\x00"  # starts like a UTF-16 one; it is UTF-32, which we do not read
 ZIP_MAGICS = (b"PK\x03\x04", b"PK\x05\x06")
+PHOTO_MAGICS = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
+HEIC_AT = len(b"\x00\x00\x00\x00")  # a HEIC photo names its brand right after the box size
+HEIC_BRANDS = (b"ftyphei", b"ftypmif1", b"ftyphev")
+SIDE_FILES = ("fee_report", "stock_transfer_report")  # files a marketplace gives beside its sales report (#853, #911)
+PdfKind = Callable[[bytes], str | None]  # why a PDF is not a sale (`bill_to_you`, `marketplace_order_invoice`), or None
 ENTRY_FACTOR = 4  # entries (folders included) allowed per file the bundle may hold
 JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 
@@ -47,6 +56,18 @@ REASONS = {
     "old_excel": "This is an old Excel file (.xls). Save it as .xlsx and add it again.",
     "not_a_report": "This file type is not used.",
     "unreadable": "We could not read this file.",
+    # #946: files of a month's folder that are not sales, said before anything is read
+    "bill_to_you": "This is a bill made out to your business, not one of your sales. Kartaa keeps it so you can add it to"
+                   " Purchases.",
+    "marketplace_order_invoice": "This is a marketplace's own invoice for an order. Your sale is already in its sales report,"
+                                 " so adding this would count it twice. If you bought this, add it under Purchases.",
+    "photo": "This is a photo. If it is a bill you received, add it under Purchases. If it is an invoice you issued, add it on"
+             " this page as a photo of your own invoice.",
+    "fee_report": "This lists the marketplace's fees. They are not your sales, so this file isn't needed. Their GST shows in"
+                  " your GSTR-2B.",
+    "stock_transfer_report": "This is a stock transfer report: goods moved between your own GSTINs. Kartaa can't read it yet."
+                             " Before you file, add each transfer invoice under Your own sales invoices, with your other"
+                             " GSTIN as the buyer.",
     "utf16": "This text file is saved as UTF-16. Save it as CSV UTF-8 and add it again.",
     "no_match": "We could not tell which report this is.",
     "ambiguous": "This matches more than one report, so we did not guess.",
@@ -243,24 +264,26 @@ def _is_xlsx(data: bytes) -> bool:
         return False
 
 
-def classify(files: list[BundleFile], *, selected: frozenset[str] | None = None) -> list[Outcome]:
-    """What each file is. `selected` is the sections the business chose (None: every section is selected).
+def classify(files: list[BundleFile], *, selected: frozenset[str] | None = None,
+             pdf_kind: PdfKind | None = None) -> list[Outcome]:
+    """What each file is. `selected` is the sections the business chose (None: every section is selected);
+    `pdf_kind` looks inside a PDF (None: every PDF is taken for an own invoice).
     Never raises for a bad file: a file that cannot be used is listed with its reason."""
-    return [_classify_one(f, selected) for f in files]
+    return [_classify_one(f, selected, pdf_kind) for f in files]
 
 
 def _out(f: BundleFile, section: str | None, state: str, code: str | None) -> Outcome:
     return Outcome(f.n, f.name, f.size, section, state, code, REASONS[code] if code else None)
 
 
-def _classify_one(f: BundleFile, selected: frozenset[str] | None) -> Outcome:
+def _classify_one(f: BundleFile, selected: frozenset[str] | None, pdf_kind: PdfKind | None) -> Outcome:
     if f.size == 0:
         return _out(f, None, "not_used", "empty")
     if not f.data:  # over the per-file cap: never inflated
         return _out(f, None, "not_used", "too_large")
     if f.name.casefold() in JUNK_NAMES or f.name.startswith("._") or f.name.startswith("~$"):
         return _out(f, None, "not_used", "system_file")
-    section, code = _section_of(f.data)
+    section, code = _section_of(f.data, pdf_kind)
     if section is None:
         return _out(f, None, "not_used", code)
     if selected is not None and section not in selected:
@@ -268,10 +291,18 @@ def _classify_one(f: BundleFile, selected: frozenset[str] | None) -> Outcome:
     return _out(f, section, "used", None)
 
 
-def _section_of(data: bytes) -> tuple[str | None, str | None]:
+def _is_photo(data: bytes) -> bool:
+    return data.startswith(PHOTO_MAGICS) or data[HEIC_AT:].startswith(HEIC_BRANDS)
+
+
+def _section_of(data: bytes, pdf_kind: PdfKind | None = None) -> tuple[str | None, str | None]:
     """(section, None) when exactly one report matches the content, else (None, reason code)."""
     if data.startswith(PDF_MAGIC):
+        if pdf_kind is not None and (kind := pdf_kind(data)) is not None:
+            return None, kind
         return "own_invoices_pdf", None
+    if _is_photo(data):
+        return None, "photo"
     if data.startswith(OLE_MAGIC):
         return None, "old_excel"
     xlsx = _is_xlsx(data)
@@ -291,10 +322,12 @@ def _section_of(data: bytes) -> tuple[str | None, str | None]:
     except FileRejected:
         return None, "unreadable"
     if tables is None:
-        return None, "no_match"
+        side = recognise("content.xlsx", data)
+        return None, side if side in SIDE_FILES else "no_match"
     sections = {r.section for t in tables for r in readers if _sheet_ok(r, t) and r.detect(t)}
     if not sections:
-        return None, "no_match"
+        side = recognise("content.xlsx" if xlsx else "content.csv", data)
+        return None, side if side in SIDE_FILES else "no_match"
     if len(sections) > 1:
         return None, "ambiguous"
     return next(iter(sections)), None

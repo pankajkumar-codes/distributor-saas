@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from app.modules.refdata import digest_on
 from platform_common import audit, jobs
+from platform_common.errors import Conflict
 from platform_common.uow import UnitOfWork
 
 from . import runs
@@ -92,6 +93,23 @@ def read_again(uow: UnitOfWork, today: date) -> int:
         audit.record(uow, "imports.upload_read_again", "upload", upload_id, data=_first_reading(upload_id, v, *was))
         jobs.create(uow, JOB, natural_key=f"{upload_id}:{v}")
     return len(found)
+
+
+def try_again(uow: UnitOfWork, upload_id: uuid.UUID) -> uuid.UUID:
+    """A file still waiting to be read, sent again because someone asked (#945). Its job gets another message; if that job
+    has ended without an answer, a new one takes its place. A job already running is left to finish: the claim lets one
+    worker read a file, so asking twice never makes two previews."""
+    from . import bundles, uploads
+
+    if uploads.get(uow, upload_id, lock=True).status != "received":
+        raise Conflict("upload_not_waiting", "This file isn't waiting to be read")
+    found = [j for t in (bundles.PARSE_JOB, JOB) if (j := jobs.latest(uow, t, str(upload_id))) is not None]
+    last = max(found, key=lambda j: j.created_at, default=None)
+    audit.record(uow, "imports.upload_try_again", "upload", upload_id, data={"upload_id": str(upload_id)})
+    if last is None or last.status in ("done", "failed"):
+        return jobs.create(uow, JOB, natural_key=f"{upload_id}:after:{last.id if last else 'none'}")
+    jobs.send_again(uow, last.id)
+    return last.id
 
 
 def _first_reading(upload_id: uuid.UUID, now: str, status: str, reason: str | None, by: str | None, at: datetime) -> dict:

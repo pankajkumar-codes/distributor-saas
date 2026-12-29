@@ -34,6 +34,9 @@ class SqsQueue:
     def send(self, body: dict) -> None:
         self.client.send_message(QueueUrl=self.queue_url, MessageBody=json.dumps(body, sort_keys=True))
 
+    def retry_in(self, receipt_handle: str, seconds: int) -> None:
+        self.client.change_message_visibility(QueueUrl=self.queue_url, ReceiptHandle=receipt_handle, VisibilityTimeout=seconds)
+
 
 class S3ObjectStore:
     """One private bucket whose default encryption is SSE-KMS with our key (H-4), so no

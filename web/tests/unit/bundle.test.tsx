@@ -184,4 +184,24 @@ describe("a zip of reports", () => {
     await screen.findByRole("heading", { level: 1, name: "Upload your reports" });
     expect(screen.queryByRole("region", { name: "A zip of your reports" })).toBeNull();
   });
+
+  it("names the bills before reading and offers each to Purchases afterwards (#946)", async () => {
+    const bill = (over: Record<string, unknown> = {}) => file(1, "fee.pdf", { section: null, found_section: null, state: "not_used", reason_code: "bill_to_you", reason: "This is a bill made out to your business.", ...over });
+    const order = file(2, "order.pdf", { section: null, found_section: null, state: "not_used", reason_code: "marketplace_order_invoice", reason: "The sale is already in its report." });
+    open("owner", "/b/b-1/uploads?bundle=bd-1");
+    server.reply(ONE, bundle("classified", [bill(), order, file(3, "sales.csv")]), bundle("staged", [bill({ upload_id: "u-7" }), order, file(3, "sales.csv", { upload_id: "u-8" })]));
+    server.reply(`${ONE}/stage`, { status: 202, body: { job_id: "j-1" } });
+    const c = await card();
+    expect(await c.findByText(/1 file is a bill/)).toBeInTheDocument();
+    expect(c.getAllByRole("row").slice(1).map((r) => r.querySelector("td")?.textContent)).toEqual([expect.stringContaining("sales.csv"), expect.stringContaining("fee.pdf"), expect.stringContaining("order.pdf")]);
+    expect(c.queryByRole("button", { name: "Add to Purchases" })).toBeNull();
+    fireEvent.click(c.getByRole("button", { name: "Read 1 file" }));
+    expect(await c.findByRole("button", { name: "Add to Purchases" }, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("can keep a zip of only bills (#946)", async () => {
+    open("owner", "/b/b-1/uploads?bundle=bd-1");
+    server.reply(ONE, bundle("classified", [file(1, "fee.pdf", { section: null, found_section: null, state: "not_used", reason_code: "bill_to_you", reason: "A bill." })]));
+    expect(await (await card()).findByRole("button", { name: "Keep the bills for Purchases" })).toBeEnabled();
+  });
 });

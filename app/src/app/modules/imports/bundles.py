@@ -33,12 +33,14 @@ from platform_common.uow import UnitOfWork
 
 from . import bundle as engine
 from . import uploads
+from .pdf_sort import pdf_kind
 from .readers import SECTIONS
 
 MAX_NAME = uploads.MAX_FILE_NAME
+BILL = "bill_to_you"  # left out of the sales, but kept as an upload so it can be added to Purchases (#905, #946)
 PARSE_JOB = "imports.parse"  # the single-upload parse job (`jobs.PARSE`); named here so this module need not import it
 # Why a file cannot be moved to a section: there is nothing readable in it to move.
-IMMOVABLE = ("empty", "too_large", "system_file", "old_excel", "not_a_report", "utf16", "unreadable")
+IMMOVABLE = ("empty", "too_large", "system_file", "old_excel", "not_a_report", "photo", "utf16", "unreadable")
 BUNDLE_REJECTS = {
     **engine.REFUSALS,
     "upload_changed": "The file in storage isn't the one you chose. Upload it again.",
@@ -199,7 +201,7 @@ def process(uow: UnitOfWork, bundle_id: uuid.UUID, today: date) -> Bundle:
     except engine.BundleRefused as refused:
         _reject(uow, bundle_id, refused.code)
         return get(uow, bundle_id)
-    outcomes = engine.classify(files, selected=selected_sections(uow))
+    outcomes = engine.classify(files, selected=selected_sections(uow), pdf_kind=pdf_kind(uow, today))
     uow.tx.execute(
         text("insert into imports.bundle_files (bundle_id, business_id, n, file_name, size_bytes, section, state, reason_code)"
              " values (:i, :b, :n, :name, :size, :section, :state, :code)"),
@@ -271,7 +273,8 @@ def choose(uow: UnitOfWork, bundle_id: uuid.UUID, n: int, section: str | None) -
 
 
 def to_stage(views: list[FileView]) -> list[FileView]:
-    return [f for f in views if f.state == "used" and f.upload_id is None]
+    """The files that get an upload: those to read, and the bills, kept for Purchases."""
+    return [f for f in views if f.upload_id is None and (f.state == "used" or f.reason_code == BILL)]
 
 
 def request_stage(uow: UnitOfWork, bundle_id: uuid.UUID) -> Bundle:
@@ -288,7 +291,8 @@ def request_stage(uow: UnitOfWork, bundle_id: uuid.UUID) -> Bundle:
 
 
 def stage(uow: UnitOfWork, bundle_id: uuid.UUID, today: date) -> Bundle:
-    """The stage job's body: one ordinary upload per file that is going to be read, each with its own parse job.
+    """The stage job's body: one ordinary upload per file that is going to be read, each with its own parse job. A bill
+    to the business (#946) gets its upload too, already refused as a bill, so "Add to Purchases" works without a read.
     The zip is opened again, and a file must be the one that was listed (same name and size) or the bundle is refused."""
     b = get(uow, bundle_id, lock=True)
     if b.status != "staging":
@@ -315,7 +319,7 @@ def stage(uow: UnitOfWork, bundle_id: uuid.UUID, today: date) -> Bundle:
         uow.tx.execute(
             text("insert into imports.uploads (id, business_id, section, s3_key, file_name, size_bytes, status,"
                  " checksum_sha256, created_by) values (:i, :b, :s, :k, :n, :z, 'received', :h, :me)"),
-            {"i": upload_id, "b": business, "s": v.section, "k": key, "n": v.file_name, "z": f.size,
+            {"i": upload_id, "b": business, "s": v.section or "own_invoices_pdf", "k": key, "n": v.file_name, "z": f.size,
              "h": hashlib.sha256(f.data).hexdigest(), "me": uow.principal.user_id},
         )
         uow.tx.execute(
@@ -323,8 +327,11 @@ def stage(uow: UnitOfWork, bundle_id: uuid.UUID, today: date) -> Bundle:
             {"i": bundle_id, "b": business, "n": v.n, "u": upload_id},
         )
         audit.record(uow, "imports.upload_received", "upload", upload_id,
-                     data={"section": v.section, "upload_id": str(upload_id)})
-        jobs.create(uow, PARSE_JOB, natural_key=str(upload_id))
+                     data={"section": v.section or "own_invoices_pdf", "upload_id": str(upload_id)})
+        if v.state == "used":
+            jobs.create(uow, PARSE_JOB, natural_key=str(upload_id))
+        else:
+            uploads.reject(uow, upload_id, BILL)
     _set(uow, bundle_id, status="staged")
     audit.record(uow, "imports.bundle_staged", "bundle", bundle_id, data={"bundle_id": str(bundle_id), "uploads": len(views)})
     return get(uow, bundle_id)

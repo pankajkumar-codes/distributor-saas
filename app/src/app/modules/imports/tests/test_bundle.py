@@ -125,7 +125,10 @@ def test_a_file_that_two_reports_claim_is_not_used_and_never_guessed(monkeypatch
     ("data", "code"),
     [
         (b"", "empty"),
-        (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "not_a_report"),
+        (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "photo"),
+        (b"\xff\xd8\xff\xe0" + b"\x00" * 64, "photo"),
+        (b"\x00\x00\x00\x18ftypheic" + b"\x00" * 64, "photo"),
+        (b"GIF89a" + b"\x00" * 64, "not_a_report"),
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "old_excel"),
         (b"not a table at all", "no_match"),
         (b"PK\x03\x04" + b"\x00" * 30, "not_a_report"),
@@ -354,3 +357,20 @@ def test_meeshos_invoice_list_goes_to_the_meesho_card_for_its_document_numbers()
     data = workbook(*ROWS)
     (o,) = classify([BundleFile(1, "Tax_invoice_details.xlsx", data, len(data))])
     assert (o.section, o.state) == ("meesho", "used")
+
+
+def test_a_pdf_that_is_not_a_sale_is_left_out_only_when_someone_looked_inside():  # #946
+    looked = []
+
+    def kind(data):
+        looked.append(data)
+        return "bill_to_you"
+
+    o = one([("INV-1.pdf", pdf.one_invoice())], pdf_kind=kind)
+    assert (o.section, o.state, o.reason_code) == (None, "not_used", "bill_to_you") and len(looked) == 1
+    assert one([("INV-1.pdf", pdf.one_invoice())], pdf_kind=lambda data: None).section == "own_invoices_pdf"
+
+
+def test_a_marketplaces_stock_transfer_report_is_named():  # #911, #946
+    o = one([("st.csv", b"Gstin Of Supplier,Gstin Of Receiver,Invoice Number\nx,y,1\n")])
+    assert (o.state, o.reason_code) == ("not_used", "stock_transfer_report") and "GSTIN" in o.reason

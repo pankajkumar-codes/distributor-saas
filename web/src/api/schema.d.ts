@@ -3643,10 +3643,31 @@ export interface paths {
         put?: never;
         /**
          * Upload To Purchases
-         * @description A bill uploaded on the sales screen (#905), added to Purchases under Setup and business use and queued to read.
+         * @description A bill uploaded on the sales screen (#905), added to Purchases and queued to read: as goods to sell or, unless told,
+         *     as setup and business use (#946).
          *     Calling it again returns the same purchase file and job.
          */
         post: operations["upload_to_purchases_api_v1_b__business_id__uploads__upload_id__to_purchases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/uploads/{upload_id}/try-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Upload Again
+         * @description Sends a file that is still waiting to be read to the reader again (#945). 409 once it has been read or refused.
+         */
+        post: operations["try_upload_again_api_v1_b__business_id__uploads__upload_id__try_again_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9556,6 +9577,15 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** PurchaseFromUploadIn */
+        PurchaseFromUploadIn: {
+            /**
+             * Purpose
+             * @default business_use
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+        };
         /** PurchaseGroupOut */
         PurchaseGroupOut: {
             /** Bills */
@@ -11359,6 +11389,11 @@ export interface components {
             section: "amazon" | "flipkart" | "meesho" | "own_invoices_excel" | "own_invoices_pdf";
             /** Size Bytes */
             size_bytes: number;
+            /**
+             * Slow
+             * @default false
+             */
+            slow: boolean;
             /**
              * Staged Run Ids
              * @default []
@@ -18884,7 +18919,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseFromUploadIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
@@ -18893,6 +18932,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseFileMovedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_upload_again_api_v1_b__business_id__uploads__upload_id__try_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             /** @description Validation Error */

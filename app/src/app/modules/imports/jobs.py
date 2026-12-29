@@ -34,7 +34,12 @@ def _upload_id(ctx: jobs.JobContext) -> uuid.UUID:
     return uuid.UUID(view.natural_key.split(":")[0])
 
 
-@jobs.handler(PARSE)
+def _parse_gave_up(ctx: jobs.JobContext) -> None:
+    """Every attempt ended without an answer (#945): the file is refused in plain words rather than left "Reading"."""
+    _settle(ctx, _upload_id(ctx), "gave_up")
+
+
+@jobs.handler(PARSE, gave_up=_parse_gave_up)
 def parse(ctx: jobs.JobContext) -> dict:
     upload_id = _upload_id(ctx)
     p = ctx.uow.principal
@@ -62,7 +67,7 @@ def parse(ctx: jobs.JobContext) -> dict:
     return {"upload_id": str(upload_id), "status": done.status}
 
 
-@jobs.handler(reread.JOB)
+@jobs.handler(reread.JOB, gave_up=_parse_gave_up)
 def read_again(ctx: jobs.JobContext) -> dict:
     """An upload an older version read, read again (#935): the same work under its own job, since the first one is done."""
     return parse(ctx)
@@ -106,17 +111,32 @@ def _bundle_job(ctx: jobs.JobContext, work, wait_for: str) -> dict:
     return {"bundle_id": str(bundle_id), "status": done.status}
 
 
-@jobs.handler(CLASSIFY_BUNDLE)
+def _bundle_gave_up(ctx: jobs.JobContext) -> None:
+    bundle_id = _upload_id(ctx)
+    if bundles.get(ctx.uow, bundle_id).status in ("received", "staging"):
+        bundles._reject(ctx.uow, bundle_id, "read_failed")
+
+
+def _file_gave_up(files):
+    """The same for a file with its own page (a purchase bill, a GSTR-2B, a payout file, an invoice photo)."""
+    def gave_up(ctx: jobs.JobContext) -> None:
+        file_id = _upload_id(ctx)
+        if files.get_file(ctx.uow, file_id).status == "received":
+            files.reject(ctx.uow, file_id, "read_failed")
+    return gave_up
+
+
+@jobs.handler(CLASSIFY_BUNDLE, gave_up=_bundle_gave_up)
 def classify_bundle(ctx: jobs.JobContext) -> dict:
     return _bundle_job(ctx, bundles.process, "received")
 
 
-@jobs.handler(STAGE_BUNDLE)
+@jobs.handler(STAGE_BUNDLE, gave_up=_bundle_gave_up)
 def stage_bundle(ctx: jobs.JobContext) -> dict:
     return _bundle_job(ctx, bundles.stage, "staging")
 
 
-@jobs.handler(PURCHASE_PARSE)
+@jobs.handler(PURCHASE_PARSE, gave_up=_file_gave_up(purchases))
 def parse_purchase(ctx: jobs.JobContext) -> dict:
     """Reads one purchase file into drafts, like `parse` does for an upload: the queuing user's role is re-checked, a
     file we cannot use is settled as rejected, an unexpected fault is retried and on the last attempt settled."""
@@ -145,7 +165,7 @@ def parse_purchase(ctx: jobs.JobContext) -> dict:
     return {"file_id": str(file_id), "status": done.status}
 
 
-@jobs.handler(OWN_AI_PARSE)
+@jobs.handler(OWN_AI_PARSE, gave_up=_file_gave_up(own_ai))
 def parse_own_ai(ctx: jobs.JobContext) -> dict:
     """Reads one own sales invoice file with AI into drafts (#732), like `parse_purchase`: the queuing user's role is
     re-checked, a file we cannot use is settled as rejected, an unexpected fault is retried and on the last attempt
@@ -175,7 +195,7 @@ def parse_own_ai(ctx: jobs.JobContext) -> dict:
     return {"file_id": str(file_id), "status": done.status}
 
 
-@jobs.handler(GSTR2B_PARSE)
+@jobs.handler(GSTR2B_PARSE, gave_up=_file_gave_up(gstr2b))
 def parse_gstr2b(ctx: jobs.JobContext) -> dict:
     """Reads one GSTR-2B file (#597), like `parse_purchase`: the queuing user's role is re-checked, a file we cannot
     use is settled as rejected, an unexpected fault is retried and on the last attempt settled."""
@@ -204,7 +224,7 @@ def parse_gstr2b(ctx: jobs.JobContext) -> dict:
     return {"file_id": str(file_id), "status": done.status}
 
 
-@jobs.handler(PAYOUT_PARSE)
+@jobs.handler(PAYOUT_PARSE, gave_up=_file_gave_up(payouts))
 def parse_payout(ctx: jobs.JobContext) -> dict:
     """Reads one marketplace payout file (#647), like `parse_gstr2b`: the queuing user's role is re-checked, a file we
     cannot use is settled as rejected, an unexpected fault is retried and on the last attempt settled."""

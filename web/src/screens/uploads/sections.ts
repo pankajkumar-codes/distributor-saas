@@ -71,6 +71,7 @@ export function statusText(u: Upload): string {
       return "Waiting for the file to arrive.";
     case "received":
     case "parsing":
+      if (u.slow) return "This is taking longer than usual. Kartaa keeps trying on its own, and you can also try again now."; // #945
       return "Reading your file. You can leave this page; it keeps going.";
     case "parsed":
       // #903: Meesho's invoice list is read for its document numbers only, so it makes no run.
@@ -94,6 +95,9 @@ export function statusText(u: Upload): string {
  */
 export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you"]);
 export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.has(u.reject_reason ?? "");
+
+/** Files that are not the seller's sales and need nothing on this card fold away together (#946); a bill keeps its button. */
+export const foldsAway = (u: Upload) => notNeeded(u) || Boolean(u.repeat_of);
 
 /** The short chip beside a section's name (mock v13): the state of its latest upload, in the server's own status. */
 export function statusChip(u: Upload): { label: string; tone: string } {

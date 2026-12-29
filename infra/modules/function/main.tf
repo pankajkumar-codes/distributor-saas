@@ -223,4 +223,5 @@ output "invoke_arn" { value = aws_lambda_function.this.invoke_arn }
 output "source_code_hash" { value = aws_lambda_function.this.source_code_hash }
 output "role_name" { value = aws_iam_role.this.name }
 output "statement_timeout_ms" { value = lookup(aws_lambda_function.this.environment[0].variables, "DB_STATEMENT_TIMEOUT_MS", "") }
+output "max_concurrency" { value = try(var.sqs_trigger.maximum_concurrency, null) }
 output "log_format" { value = aws_lambda_function.this.logging_config[0].log_format }
