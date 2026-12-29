@@ -115,6 +115,7 @@ export const HELP_GROUPS: HelpGroup[] = [
           "Flipkart: the Sales Report workbook for the month (Excel). Meesho: the monthly GST report (the zip from the Supplier Panel, or the Excel files in it). Amazon: the monthly Merchant Tax Report files, B2C and B2B (CSV, or a zip of them).",
           "You can also send one zip with several reports. We sort them and read them only after you check the list.",
           "Each marketplace and your own invoices have their own page. A file from a zip is listed on the page it belongs to.",
+          "Press Preview invoice beside a file to look at it. Purchase bills found among your files can be added to Purchase invoices together.",
         ],
         link: { label: "Upload your reports", to: "/uploads" },
       },

@@ -14,6 +14,7 @@ import { TopBar } from "../../kit/TopBar";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { PURPOSE_NAME, alreadyConfirmed, codeAvailable, useActiveProducts, useAddNoteWithoutBill, useConfirmDraft, useDiscardDraft, useDraft, type Confirmed, type Draft, type Purpose } from "./usePurchases";
+import { PreviewButton } from "../preview/PreviewButton";
 import { NoAccess } from "../../kit/NoAccess";
 import { Dialog } from "../../kit/Dialog";
 import { TEXT_MAX } from "../../kit/limits";
@@ -204,7 +205,9 @@ export function ReviewPage() {
               </Button>
             </>
           )}</>}
-        />
+        >
+          {draft.data && <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: draft.data.file_id }} name={draft.data.file_name} className="" />}
+        </PageHead>
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         {draft.data && readByAi(draft.data.reader) && !draft.data.decision && (
           <Banner>

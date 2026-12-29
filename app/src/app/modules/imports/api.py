@@ -22,7 +22,7 @@ from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
 from . import jobs as import_jobs
-from . import bundles, confirm, contents, coverage, crosscheck, doc_numbers, reread, runs, sections, summaries, template, uploads
+from . import bundles, confirm, contents, coverage, crosscheck, doc_numbers, purchases, reread, runs, sections, summaries, template, uploads
 
 router = APIRouter(tags=["imports"])
 CREATE = [Depends(require(Permission.UPLOADS_CREATE))]
@@ -67,6 +67,12 @@ class FromZipOut(BaseModel):
     file_name: str
 
 
+class InPurchasesOut(BaseModel):
+    file_id: str
+    purpose: Literal["resale", "business_use"]
+    state: Literal["reading", "not_read", "to_check", "confirmed", "noted", "discarded"]
+
+
 class UploadOut(BaseModel):
     id: str
     section: Section
@@ -84,6 +90,8 @@ class UploadOut(BaseModel):
     warnings: list[str] = []  # #936: files of a zip nothing was used from, that the seller has to look at
     repeat_of: RepeatOut | None = None  # #935, #949: what this file holds was added before, by this earlier file
     from_zip: FromZipOut | None = None  # #949: the zip of reports it came in
+    purchase: InPurchasesOut | None = None  # #951: where this bill stands in Purchase invoices, once it is there
+    can_add_to_purchases: bool = False  # #951: a purchase bill, or a photo or scan the seller may say is one
     can_mark_non_gst: bool = False  # #949: Kartaa could not look inside, so the seller may say it is a non-GST invoice
     read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
     slow: bool = False  # #945: it has waited minutes to be read; POST uploads/{id}/try-again sends it again
@@ -102,11 +110,12 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
     numbers, summary = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
     again, repeats = reread.due(uow, ids, today), uploads.repeats(uow, found)
     slow, zips = uploads.slow(uow, found), uploads.zips(uow, ids)
+    bought = purchases.of_uploads(uow, [u.id for u in found if u.status == "rejected"])
 
     def out(up: uploads.Upload) -> UploadOut:
         used, warnings = contents.notes(up.contents)
         note = " ".join(n for n in (used, summary.get(up.id)) if n) or None
-        same, zipped = repeats.get(up.id), zips.get(up.id)
+        same, zipped, bill = repeats.get(up.id), zips.get(up.id), bought.get(up.id)
         return UploadOut(
             doc_numbers=numbers.get(up.id, 0), note=note, warnings=warnings, read_again=up.id in again,
             slow=up.id in slow,
@@ -114,7 +123,9 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
                 file_name=same.file_name, created_at=same.created_at, upload_id=str(same.upload_id), section=same.section,
                 zip_name=same.zip_name, kind=same.kind),
             from_zip=None if zipped is None else FromZipOut(bundle_id=str(zipped.id), file_name=zipped.file_name),
-            can_mark_non_gst=(up.status == "rejected" and up.reject_reason in uploads.UNSEEN
+            purchase=None if bill is None else InPurchasesOut(file_id=str(bill.file_id), purpose=bill.purpose, state=bill.state),
+            can_add_to_purchases=bill is None and same is None and purchases.may_move(up),
+            can_mark_non_gst=(bill is None and up.status == "rejected" and up.reject_reason in uploads.UNSEEN
                               and up.section.startswith("own_invoices")),
             run_ids=[str(r) for r in every[up.id]], staged_run_ids=[str(r) for r in staged[up.id]],
             id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,

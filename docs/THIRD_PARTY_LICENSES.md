@@ -14,6 +14,12 @@ All three are bundled by Vite from npm (and copied into the landing page by `lan
 |---|---|---|---|
 | `segno` | 1.6.6 | BSD-3-Clause | Makes the UPI QR matrix for invoice PDFs (#599); pure Python, no dependencies, runs in the API worker. |
 
+# JavaScript shown to the browser
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| `pdfjs-dist` (pdf.js, Mozilla) | 6.5.438 | Apache-2.0 | Draws a PDF's pages in Preview (#950). Its fonts and picture decoders are served beside it under `/pdf-<version>/` with their own licence files (`LICENSE*`). |
+
 # Programs used by tests only (not shipped)
 
 | Program | Licence | Use |

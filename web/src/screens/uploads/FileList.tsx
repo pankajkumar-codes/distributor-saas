@@ -11,6 +11,7 @@ import { SearchBox } from "../../kit/PageHead";
 import { Pager } from "../../kit/Pager";
 import { useUrlPage, useUrlSearch } from "../../kit/lists";
 import { Panel } from "../filing/ledger";
+import { PreviewButton } from "../preview/PreviewButton";
 import { HeldLink } from "./HeldLink";
 import { fileChip, groupOf, leftOut, settled, statusText, type Group, type Upload } from "./sections";
 import { ToPurchases } from "./ToPurchases";
@@ -109,7 +110,8 @@ function FileLine({ businessId, upload: u, canUpload }: RowProps) {
   const [open, setOpen] = useState(false);
   const chip = fileChip(u);
   return (
-    <li>
+    <li className="ufile-li">
+      <Look businessId={businessId} upload={u} className="btn-sm on-line" />
       <details className="ufile-line" onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <b>{shownName(u.file_name)}</b>
@@ -147,6 +149,12 @@ function LineWhy({ businessId, upload: u }: { businessId: string; upload: Upload
   return leftOut(u) || !(u.status === "parsed") || u.note ? statusText(u) : null;
 }
 
+/** Opens the file itself: the invoice, or the rows read from a sheet (#950). */
+function Look({ businessId, upload: u, className }: { businessId: string; upload: Upload; className?: string }) {
+  if (u.status === "pending") return null;
+  return <PreviewButton businessId={businessId} source={{ of: "upload", id: u.id }} name={u.file_name} runIds={u.run_ids} className={className} />;
+}
+
 function Added({ upload: u }: { upload: Upload }) {
   return (
     <span className="sub2">
@@ -175,6 +183,9 @@ function FileBody({ businessId, upload: u, canUpload }: RowProps) {
       <ToPurchases businessId={businessId} upload={u} canUpload={canUpload} />
       <TryAgain businessId={businessId} upload={u} canUpload={canUpload} />
       {canUpload && u.can_mark_non_gst && <NonGst businessId={businessId} upload={u} />}
+      <div className="row-actions look">
+        <Look businessId={businessId} upload={u} />
+      </div>
     </>
   );
 }

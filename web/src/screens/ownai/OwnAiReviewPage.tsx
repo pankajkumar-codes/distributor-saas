@@ -13,6 +13,7 @@ import { NotFound } from "../../kit/NotFound";
 import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { TopBar } from "../../kit/TopBar";
+import { PreviewButton } from "../preview/PreviewButton";
 import { isoDate } from "../purchases/ReviewPage";
 import { PRACTICE_READER, TEXT_READER, checkInvoice, useAiDraft, useConfirmAiDraft, useSetAsideAiDraft, type AiDraft, type CheckOut, type Confirmed, type InvoiceIn } from "./useOwnAi";
 import { TEXT_MAX } from "../../kit/limits";
@@ -129,7 +130,9 @@ export function OwnAiReviewPage() {
                 ? "Fields in amber are blank or unclear in the PDF. Nothing goes into your return until you confirm."
                 : "Compare every field with the paper. Fields in amber were hard to read. Nothing goes into your return until you confirm."
           }
-        />
+        >
+          {d && <PreviewButton businessId={businessId} source={{ of: "own-ai-file", id: d.file_id }} name={d.file_name} className="" />}
+        </PageHead>
         {draft.error && <Banner tone="error">{errorText(draft.error)}</Banner>}
         {d && d.reader === "none" && d.skip_message && <Banner>{d.skip_message}</Banner>}
         {d && d.reader !== "none" && !d.decision && (

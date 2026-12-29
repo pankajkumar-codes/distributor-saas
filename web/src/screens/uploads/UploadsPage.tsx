@@ -5,6 +5,7 @@ import { Panel } from "../filing/ledger";
 import { BundleCard } from "./BundleCard";
 import { NextSteps, UploadSteps } from "./NextSteps";
 import { groupOf, listsOf, sectionChip, uploadsPath } from "./sections";
+import { BillsFound } from "./ToPurchases";
 import { UploadsFrame, type FrameData } from "./UploadsFrame";
 import { shownName, useBundles } from "./useBundle";
 
@@ -36,6 +37,7 @@ export function UploadsPage() {
         <>
           {data.shown.length > 0 && data.uploads.length === 0 && <UploadSteps />}
           <NextSteps businessId={data.businessId} uploads={data.uploads} canUpload={data.canUpload} />
+          <BillsFound businessId={data.businessId} uploads={data.uploads} canUpload={data.canUpload} />
           <div className="cardgrid places">
             {data.shown.map((s) => (
               <Place key={s.id} data={data} section={s} />

@@ -39,13 +39,13 @@ function open(role = "owner", path = "/b/b-1/uploads", chosen: Record<string, bo
   window.history.replaceState(null, "", path);
   render(<App />);
 }
-function openWith(files: Record<string, unknown>[], page = "", times = 12) {
+function openWith(files: Record<string, unknown>[], page = "", times = 12, empty = 0) {
   resetSessionForTests();
   server = fakeApi();
   server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
   server.reply(ME, me("owner"));
   server.reply(CHANNELS, channels());
-  server.reply(`GET ${BASE}`, ...Array.from({ length: times }, () => ({ status: 200, body: { uploads: files } })));
+  server.reply(`GET ${BASE}`, ...Array.from({ length: times }, () => ({ status: 200, body: { uploads: files } })), ...Array.from({ length: empty }, () => ({ status: 200, body: { uploads: [] } })));
   window.history.replaceState(null, "", `/b/b-1/uploads${page}`);
   render(<App />);
 }
@@ -303,7 +303,7 @@ describe("upload card status chip", () => {
   });
 
   it("offers a fee invoice uploaded with the sales reports to Purchases in one press (#905)", async () => {
-    openWith([upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." })], "/meesho");
+    openWith([upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business.", can_add_to_purchases: true })], "/meesho");
     server.reply("/api/v1/b/b-1/uploads/u-9/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
     const meesho = within(await file());
     expect(await meesho.findByText("A purchase bill")).toBeInTheDocument();
@@ -319,7 +319,7 @@ describe("upload card status chip", () => {
       own("u-1", "INV-1.pdf", "parsed", { run_ids: ["r-1"], staged_run_ids: [] }),
       own("u-2", "INV-1-again.pdf", "parsed", { run_ids: ["r-2"], staged_run_ids: ["r-2"], from_zip: zip, repeat_of: { upload_id: "u-1", file_name: "INV-1.pdf", created_at: "2026-11-02T10:00:00Z", section: "own_invoices_pdf", zip_name: null, kind: "same_invoices" } }),
       own("u-3", "INV-2.pdf", "rejected", { reject_reason: "non_gst_invoice", reject_message: "Not included, because this is a non-GST invoice." }),
-      own("u-4", "bill.pdf", "rejected", { reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." }),
+      own("u-4", "bill.pdf", "rejected", { reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business.", can_add_to_purchases: true }),
     ], "/own-invoices");
     const files = within(await file());
     fireEvent.click(await files.findByRole("button", { name: "Left out 3" }));
@@ -331,15 +331,35 @@ describe("upload card status chip", () => {
     await list.findByLabelText("What bill.pdf was bought for");
     expect(again2).toHaveTextContent("from november.zip");
     expect(again2).toHaveTextContent(/Every invoice in it is already in INV-1\.pdf, added .* Nothing is counted twice\./);
-    expect(within(again2).queryByRole("button")).toBeNull();
+    expect(within(again2).queryByRole("button", { name: /Purchases|returns/ })).toBeNull();
     expect(list.getByText("INV-2.pdf").closest("li")).toHaveTextContent("Not included, because this is a non-GST invoice.");
     expect(list.getByText("Non-GST, not included")).toBeInTheDocument();
     expect(sent(`/api/v1/b/b-1/runs/r-2/confirm-check`, "GET")).toHaveLength(0);
     fireEvent.change(list.getByLabelText("What bill.pdf was bought for"), { target: { value: "resale" } });
     server.reply("/api/v1/b/b-1/uploads/u-4/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
     fireEvent.click(list.getByRole("button", { name: "Add to Purchases" }));
-    expect(await list.findByRole("link", { name: "Check it in Goods to sell" })).toHaveAttribute("href", "/b/b-1/purchases?section=resale");
+    expect(await list.findByRole("link", { name: "Check it in Goods to sell" })).toHaveAttribute("href", "/b/b-1/purchases");
     expect(sent("/api/v1/b/b-1/uploads/u-4/to-purchases")[0].body).toEqual({ purpose: "resale" });
+  });
+
+  it("adds the purchase bills found among the files together, and a photo only when it is ticked (#951)", async () => {
+    const own = (id: string, name: string, reason: string, over: Record<string, unknown> = {}) => upload("rejected", { id, section: "own_invoices_pdf", file_name: name, reject_reason: reason, reject_message: "x", can_add_to_purchases: true, ...over });
+    openWith([own("u-1", "fee.pdf", "bill_to_you"), own("u-2", "stock.pdf", "bill_to_you"), own("u-3", "photo.jpg", "photo"), own("u-4", "done.pdf", "bill_to_you", { can_add_to_purchases: false, purchase: { file_id: "f-9", purpose: "resale", state: "to_check" } })], "/own-invoices", 1, 20);
+    const found = within(await screen.findByRole("list", { name: "Files to add" }));
+    expect(found.getAllByRole("listitem")).toHaveLength(3);
+    expect(found.getByLabelText("photo.jpg")).not.toBeChecked();
+    openLine(screen.getByText("done.pdf"));
+    expect(await screen.findByText(/It counts once you check and confirm it there/)).toBeInTheDocument();
+    server.reply("/api/v1/b/b-1/uploads/u-1/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
+    server.reply("/api/v1/b/b-1/uploads/u-2/to-purchases", { status: 409, body: { error: { code: "upload_not_a_bill", message: "Only a zip holding one bill can be added" } } });
+    server.reply("/api/v1/b/b-1/uploads/u-3/to-purchases", { status: 202, body: { file_id: "f-3", job_id: "j-3" } });
+    expect(screen.getByRole("button", { name: "Add 2 to Purchases" })).toBeInTheDocument();
+    fireEvent.click(found.getByLabelText("photo.jpg"));
+    fireEvent.change(screen.getByLabelText("What these bills were for"), { target: { value: "resale" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 to Purchases" }));
+    expect(await screen.findByText(/2 bills added to Purchase invoices/)).toBeInTheDocument();
+    expect(screen.getByText("stock.pdf: Only a purchase bill can be added, and a zip only when it holds one bill.")).toBeInTheDocument();
+    expect(sent("/api/v1/b/b-1/uploads/u-3/to-purchases")[0].body).toEqual({ purpose: "resale" });
   });
 
   it("lists a month of 120 invoices a line each, a page at a time, and finds one by name (#949)", async () => {

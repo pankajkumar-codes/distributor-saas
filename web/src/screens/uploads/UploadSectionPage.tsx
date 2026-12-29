@@ -11,6 +11,7 @@ import { FileList } from "./FileList";
 import { FilesForm } from "./FilesForm";
 import { NextSteps } from "./NextSteps";
 import { listsOf, SECTIONS, type Section, type Upload } from "./sections";
+import { BillsFound } from "./ToPurchases";
 import { UploadsFrame, type FrameData } from "./UploadsFrame";
 import { useCrosscheck } from "./useCrosscheck";
 import { LIST_LIMIT, useOlderUploads } from "./useUpload";
@@ -45,6 +46,7 @@ function SectionBody({ data, section, label }: { data: FrameData; section: Secti
       </Panel>
       {own && <OwnAiCard businessId={businessId} canUpload={canUpload} />}
       <NextSteps businessId={businessId} uploads={recent} canUpload={canUpload} onItsPage />
+      <BillsFound businessId={businessId} uploads={recent} canUpload={canUpload} />
       {failed && (
         <Banner tone="error">
           We couldn't load your files.{" "}

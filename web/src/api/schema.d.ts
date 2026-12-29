@@ -1655,6 +1655,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/own-ai-files/{file_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Own Ai File */
+        get: operations["preview_own_ai_file_api_v1_b__business_id__own_ai_files__file_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/own-ai-status": {
         parameters: {
             query?: never;
@@ -2457,6 +2474,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/purchase-files/{file_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Purchase File */
+        get: operations["preview_purchase_file_api_v1_b__business_id__purchase_files__file_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/purchase-invoices": {
         parameters: {
             query?: never;
@@ -2509,6 +2543,26 @@ export interface paths {
          * @description Records a supplier's credit or debit note. It changes no stock; the GSTR-3B purchase-bills tab nets it.
          */
         post: operations["add_purchase_note_api_v1_b__business_id__purchase_invoices__review_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/purchase-invoices/{review_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Purchase Invoice
+         * @description The bill a confirmed purchase invoice was typed or read from.
+         */
+        get: operations["preview_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3650,6 +3704,23 @@ export interface paths {
          * @description The seller says a file Kartaa couldn't look into is a non-GST invoice (#949): it stays out, with that reason.
          */
         post: operations["mark_upload_non_gst_api_v1_b__business_id__uploads__upload_id__non_gst_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/uploads/{upload_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Upload */
+        get: operations["preview_upload_api_v1_b__business_id__uploads__upload_id__preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6757,6 +6828,18 @@ export interface components {
              */
             signature: boolean;
         };
+        /** FilePreviewOut */
+        FilePreviewOut: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "image" | "other" | "rows" | "gone";
+            /** Url */
+            url: string | null;
+        };
         /** FiledIn */
         FiledIn: {
             accept_changed?: components["schemas"]["AcceptChangedIn"] | null;
@@ -7458,6 +7541,21 @@ export interface components {
             /** Import Id */
             import_id: string;
             upload: components["schemas"]["app__modules__catalog__api_imports__UploadOut"];
+        };
+        /** InPurchasesOut */
+        InPurchasesOut: {
+            /** File Id */
+            file_id: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "resale" | "business_use";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "not_read" | "to_check" | "confirmed" | "noted" | "discarded";
         };
         /** InterStateOut */
         InterStateOut: {
@@ -9524,6 +9622,11 @@ export interface components {
         PurchaseDraftOut: {
             /** Ai Outcome */
             ai_outcome?: string | null;
+            /**
+             * Already Confirmed
+             * @default false
+             */
+            already_confirmed: boolean;
             /** Decision */
             decision: ("confirmed" | "discarded" | "noted") | null;
             /** Doc Date */
@@ -11426,6 +11529,11 @@ export interface components {
         /** UploadOut */
         app__modules__imports__api__UploadOut: {
             /**
+             * Can Add To Purchases
+             * @default false
+             */
+            can_add_to_purchases: boolean;
+            /**
              * Can Mark Non Gst
              * @default false
              */
@@ -11447,6 +11555,7 @@ export interface components {
             id: string;
             /** Note */
             note?: string | null;
+            purchase?: components["schemas"]["InPurchasesOut"] | null;
             /** Raw Available */
             raw_available: boolean;
             /**
@@ -14860,6 +14969,38 @@ export interface operations {
             };
         };
     };
+    preview_own_ai_file_api_v1_b__business_id__own_ai_files__file_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     status_api_v1_b__business_id__own_ai_status_get: {
         parameters: {
             query?: never;
@@ -16590,6 +16731,38 @@ export interface operations {
             };
         };
     };
+    preview_purchase_file_api_v1_b__business_id__purchase_files__file_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_purchase_invoices_api_v1_b__business_id__purchase_invoices_get: {
         parameters: {
             query?: {
@@ -16715,6 +16888,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseNoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_purchase_invoice_api_v1_b__business_id__purchase_invoices__review_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePreviewOut"];
                 };
             };
             /** @description Validation Error */
@@ -19043,6 +19248,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__modules__imports__api__UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_upload_api_v1_b__business_id__uploads__upload_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePreviewOut"];
                 };
             };
             /** @description Validation Error */

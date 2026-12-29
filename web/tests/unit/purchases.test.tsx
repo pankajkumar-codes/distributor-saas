@@ -90,6 +90,23 @@ describe("purchase invoices", () => {
     expect(await screen.findByLabelText(/Choose a bill for goods you'll sell/)).toBeInTheDocument();
   });
 
+  it("sends several bills one after the other, names the one that failed, and marks a bill already confirmed (#951)", async () => {
+    server.reply(`GET ${B}/purchase-files`, noFiles, noFiles);
+    server.reply(`GET ${B}/purchase-drafts`, { status: 200, body: { drafts: [draft({ already_confirmed: true })], has_more: false } }, noDrafts);
+    server.reply(`GET ${B}/purchase-invoices`, noInvoices, noInvoices);
+    open("/b/b-1/purchases");
+    expect(await screen.findByText("Duplicate: already confirmed")).toBeInTheDocument();
+    server.reply(`POST ${B}/purchase-files`, { status: 422, body: { error: { code: "file_type_not_allowed", message: "Upload a PDF, or a JPG, PNG or HEIC photo" } } }, { status: 201, body: { file_id: "f-2", upload: { url: "https://store.test/up", fields: {}, expires_at: "2026-11-18T10:00:00Z" } } });
+    server.reply("https://store.test/up", { status: 204 });
+    server.reply("/up", { status: 204 });
+    server.reply(`${B}/purchase-files/f-2/complete`, { status: 202, body: { job_id: "j-1" } });
+    const file = (n: string) => new File(["%PDF-"], n);
+    fireEvent.change(screen.getByLabelText(/Choose a bill for goods/), { target: { files: [file("a.txt"), file("b.pdf"), new File([], "empty.pdf")] } });
+    expect(await screen.findByText(/a\.txt: That didn't work/)).toBeInTheDocument();
+    expect(screen.getByText(/empty\.pdf: /)).toBeInTheDocument();
+    expect(server.paths()).toContain(`${B}/purchase-files/f-2/complete`);
+  });
+
   it("a line named like one of your products goes into it, and you can change that (#546)", async () => {
     const matched = { ...draft().lines[0], description: "Cotton tee", match: { product_id: "p-7", code: "TEE-1", name: "Cotton tee" } };
     server.reply(`${B}/purchase-drafts/d-1`, { status: 200, body: draft({ lines: [matched] }) });

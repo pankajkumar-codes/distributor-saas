@@ -242,32 +242,83 @@ def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date, purpose
     return get_file(uow, file_id)
 
 
-MOVABLE = ("bill_to_you",)  # upload reject reasons that are a bill to the business (#905)
+MOVABLE = ("bill_to_you", "bill_by_seller")  # upload reject reasons that are a bill to the business (#905)
+SELLER_MAY_SAY = ("no_text_layer", "photo")  # Kartaa could not look inside: only the seller knows it is a bill (#951)
+
+
+def may_move(up: uploads.Upload) -> bool:
+    """Whether an upload can be added to Purchases: a bill Kartaa recognised, or one of the seller's own files it could not
+    read, which the seller says is a bill."""
+    return (up.status == "rejected" and up.raw_deleted_at is None
+            and (up.reject_reason in MOVABLE
+                 or up.reject_reason in SELLER_MAY_SAY and up.section.startswith("own_invoices")))
 
 
 def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str = "business_use") -> PurchaseFile:
     """A bill uploaded on the sales screen (#905), added to Purchases under the section the seller says (#946; Setup and
     business use unless told): the stored file is copied into a new purchase file, received and ready to read. Pressing it
-    again gives the same purchase file. Only an upload refused as a bill to the business moves; a zip moves only when it
-    holds exactly one PDF."""
+    again gives the same purchase file, and a bill already uploaded in Purchases gives that one, never a second (#951). An
+    upload refused as a bill to the business moves, and so does a photo or a scan when the seller says it is a bill; a
+    zip moves only when it holds exactly one PDF."""
     up = uploads.get(uow, upload_id, lock=True)
     found = uow.tx.execute(text("select id from imports.purchase_files where business_id = :b and source_upload_id = :u"),
                            {"b": _business(uow), "u": upload_id}).first()
     if found:
         return get_file(uow, found[0])
-    if up.status != "rejected" or up.reject_reason not in MOVABLE or up.raw_deleted_at is not None:
+    if not may_move(up):
         raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
     content = storage.get_store().get_bytes(_business(uow), storage.check_key(_business(uow), up.s3_key))
     name = up.file_name
     if name.lower().endswith(".zip"):
         name, content = _one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", today)))
-    if not content.startswith(PDF_MAGIC):
+    if not (content.startswith(PDF_MAGIC) or _is_image(content)):
         raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
+    if up.reject_reason in SELLER_MAY_SAY:
+        uploads.mark_bill(uow, upload_id)
+    have = uow.tx.execute(text("select id from imports.purchase_files where business_id = :b and checksum_sha256 = :s"
+                               " and status = 'read'"),
+                          {"b": _business(uow), "s": hashlib.sha256(content).hexdigest()}).scalar()
+    if have:
+        return get_file(uow, have)
     f = start(uow, name, len(content), today, purpose)
-    storage.get_store().put(_business(uow), storage.check_key(_business(uow), f.s3_key), content, "application/pdf")
+    storage.get_store().put(_business(uow), storage.check_key(_business(uow), f.s3_key), content,
+                            content_type_for(f.file_name))
     _set(uow, f.id, status="received", source_upload_id=upload_id)
     audit.record(uow, "imports.purchase_file_received", "purchase_file", f.id, data={"file_id": str(f.id)})
     return get_file(uow, f.id)
+
+
+@dataclass(frozen=True)
+class InPurchases:
+    """Where a bill from the sales screen stands in Purchases (#951)."""
+
+    file_id: uuid.UUID
+    purpose: str
+    state: str  # reading, not_read, to_check, confirmed, noted or discarded
+
+
+def of_uploads(uow: UnitOfWork, ids: list[uuid.UUID]) -> dict[uuid.UUID, InPurchases]:
+    """The purchase file each of these uploads was added as, or the one that holds the very same file."""
+    if not ids:
+        return {}
+    rows = uow.tx.execute(
+        text("select distinct on (u.id) u.id, f.id, f.purpose, case"
+             " when f.status = 'rejected' then 'not_read' when f.status <> 'read' then 'reading'"
+             " when exists (select 1 from imports.purchase_drafts d where d.file_id = f.id and d.business_id = :b"
+             "   and not exists (select 1 from imports.purchase_reviews r where r.draft_id = d.id and r.business_id = :b)"
+             "   and not exists (select 1 from imports.purchase_notes n where n.draft_id = d.id and n.business_id = :b))"
+             " then 'to_check'"
+             " when exists (select 1 from imports.purchase_drafts d join imports.purchase_reviews r on r.draft_id = d.id"
+             "   and r.business_id = :b and r.decision = 'confirmed' where d.file_id = f.id and d.business_id = :b)"
+             " then 'confirmed'"
+             " when exists (select 1 from imports.purchase_drafts d join imports.purchase_notes n on n.draft_id = d.id"
+             "   and n.business_id = :b where d.file_id = f.id and d.business_id = :b) then 'noted'"
+             " else 'discarded' end"
+             " from imports.uploads u join imports.purchase_files f on f.business_id = u.business_id"
+             " and (f.source_upload_id = u.id or f.checksum_sha256 = u.checksum_sha256 and f.status = 'read')"
+             " where u.business_id = :b and u.id = any(:ids) order by u.id, (f.source_upload_id = u.id) desc nulls last"),
+        {"b": _business(uow), "ids": ids}).all()
+    return {upload_id: InPurchases(*rest) for upload_id, *rest in rows}
 
 
 def _one_pdf(content: bytes, most: int) -> tuple[str, bytes]:
@@ -714,6 +765,21 @@ def already_confirmed(uow: UnitOfWork, *, supplier_gstin: str, doc_number: str, 
     if not found.ok or not number:
         return False
     return _already_confirmed(uow.tx, _business(uow), found.normalised, fy_of(doc_date), _fold(number))
+
+
+def duplicates(uow: UnitOfWork, drafts: list[Draft]) -> set[uuid.UUID]:
+    """The open drafts whose bill, as read, is already confirmed (#951): the list says so before the seller opens one."""
+    out = set()
+    for d in drafts:
+        if d.decision is not None or not (d.supplier_gstin and d.doc_number and d.doc_date):
+            continue
+        try:
+            on = datetime.strptime(d.doc_date, "%d-%m-%Y").date()
+        except ValueError:
+            continue  # not a date as read: the review screen asks for it, and checks again
+        if already_confirmed(uow, supplier_gstin=d.supplier_gstin, doc_number=d.doc_number, doc_date=on):
+            out.add(d.id)
+    return out
 
 
 def _already_confirmed(tx, business_id: uuid.UUID, gstin: str, fy: str, key: str) -> bool:

@@ -15,7 +15,14 @@ export default defineConfig({
   root: join(here, "team"),
   plugins: [react()],
   define: { __SUPPORT_CONTACT__: JSON.stringify(supportContact), __TEAM_SITE__: "true" },
-  build: { outDir: join(here, "dist-team"), emptyOutDir: true, assetsInlineLimit: 0, sourcemap: false }, // as vite.config.ts
+  build: {
+    // As vite.config.ts. Preview is never offered here (#950), so pdf.js's own files are not published on this site.
+    outDir: join(here, "dist-team"),
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    sourcemap: false,
+    rollupOptions: { output: { chunkFileNames: (c) => `assets/${c.facadeModuleId?.includes("/pdfjs-dist/") ? "vendor-pdfjs" : "[name]"}-[hash].js` } },
+  },
   server: { port: 5174, strictPort: true, proxy: api, fs: { allow: [here] } },
   preview: { port: 5174, strictPort: true, proxy: api },
 });

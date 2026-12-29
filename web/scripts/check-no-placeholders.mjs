@@ -24,11 +24,14 @@ export function findPlaceholders(text) {
   });
 }
 
+// pdf.js (#950, named in vite.config.ts) writes its makers' own notes to the browser console, never on a page.
+const LIBRARY = /^vendor-pdfjs-[\w-]+\.js$/;
+
 function walk(dir, root, found) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path, root, found);
-    else if (/\.(m?js|html|json|txt|webmanifest)$/.test(name))
+    else if (!LIBRARY.test(name) && /\.(m?js|html|json|txt|webmanifest)$/.test(name))
       for (const hit of findPlaceholders(readFileSync(path, "utf8"))) found.push(`${relative(root, path)}: ${hit}`);
   }
 }
