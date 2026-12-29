@@ -45,11 +45,12 @@ def sold(taxable="231.35999999999999", igst="21.650000000000013", cgst="9.99", g
     return [gstin, "x", FLIPKART_GSTIN, taxable, "0.5", igst, cgst, cgst]
 
 
-def amazon(own=OWN, units=("PCS", "PCS")) -> bytes:
-    return workbook(**{
+def amazon(own=OWN, units=("PCS", "PCS"), b2b=(["10AAAAA0000A1Z9", "IN-1", AMAZON_GSTIN],), notes=None) -> bytes:
+    """`notes` are the rows of the B2B CN sheet, which is left out when None."""
+    cn = {} if notes is None else {"B2B CN (cdnr)": [["Summary For CDNR"], ["GSTIN/UIN of Recipient", "Note Number"], *notes]}
+    return workbook(**cn, **{
         "GSTIN": [["Merchant GSTIN"], [own], ["This report pools together information"]],
-        "B2B": [["Summary For B2B"], ["GSTIN/UIN of Recipient", "Invoice Number", "E-Commerce GSTIN"],
-                ["10AAAAA0000A1Z9", "IN-1", AMAZON_GSTIN]],
+        "B2B": [["Summary For B2B"], ["GSTIN/UIN of Recipient", "Invoice Number", "E-Commerce GSTIN"], *b2b],
         "B2C Small": [["Summary For B2CS"], ["Type", "Place Of Supply", "E-Commerce GSTIN"], ["E", "23-MP", AMAZON_GSTIN]],
         "HSN Summary": [["Summary for HSN"], ["HSN", "UQC", "Total Value", "Taxable Value", "Integrated Tax Amount", "Central Tax Amount",
                                               "State/UT Tax Amount"],
@@ -88,6 +89,15 @@ def test_amazons_totals_come_from_its_hsn_summary_and_the_zip_is_read_too():
 def test_amazons_unit_is_kept_only_when_every_row_states_the_same_one(units, unit):  # #934
     assert read("a.xlsx", amazon(units=units)).unit == unit
     assert read("f.xlsx", flipkart(sold())).unit is None  # Flipkart's report states none
+
+
+@pytest.mark.parametrize(("b2b", "notes", "none"), [
+    ((), (), True), ((["10AAAAA0000A1Z9", "IN-1", ""],), (), False), ((), (["10AAAAA0000A1Z9", "CN-1"],), False),
+    ((), None, None),  # a sheet that isn't there proves nothing
+])
+def test_amazons_workbook_says_there_were_no_business_sales_only_when_both_sheets_are_there_and_empty(b2b, notes, none):  # #943
+    assert read("a.xlsx", amazon(b2b=b2b, notes=notes)).no_b2b is none
+    assert read("f.xlsx", flipkart(sold())).no_b2b is None
 
 
 @pytest.mark.parametrize(("name", "period"), [

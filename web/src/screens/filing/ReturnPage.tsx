@@ -63,6 +63,17 @@ const CHECKS: Record<string, string> = {
   "A-03": "CGST and SGST are not equal",
   "A-04": "Invoice number also used in another financial year",
 };
+/** The same check when it found only rounding: nothing is wrong, so it must not read as an error (#944). */
+const ROUNDING: Record<string, string> = {
+  "A-01": "Tax rounded to the paisa on a line",
+  "C-17": "Tax rounded to the paisa, added up",
+};
+/** Reasons to pick instead of typing. Nothing is chosen for the seller. */
+const READY_REASON: Record<string, string> = {
+  "A-01": "This is the tax printed on the invoice.",
+  "C-17": "I am filing the tax on my invoices.",
+  "C-24": "There was no such report for this month.",
+};
 /** Blocks that are not fixed in the uploads or invoices (#527). */
 const BLOCK_NOTE: Record<string, string> = {
   "C-07": "This is on our side, not in your data. Don't use this return; we have been told.",
@@ -149,16 +160,15 @@ function TotalsPanel({ totals, banner }: { totals: ReturnDetail["totals"]; banne
   );
 }
 
-const PAISA = /\ba paisa from rounding\b/;
-
 /** One check: what is wrong, how to fix it here, and the invoices or rows it is about. */
 function FindingGroup({ group, findings, businessId, instanceId, canAccept, canFix, fill, first }: { group: Group; findings: Finding[]; businessId: string; instanceId: string; canAccept: boolean; canFix: boolean; fill: ReturnDetail["to_fill"]; first: boolean }) {
   const level = LEVEL[group.level] ?? LEVEL.info;
   const support = useSupportView() !== undefined; // the forms below are for whoever can change the settings
   const mine = findings.filter((f) => f.code === group.code && f.level === group.level); // a check has a group per level (#885)
   const accept = useAccept(businessId, instanceId);
-  // A paisa from rounding is settled: the return carries the invoice's tax (D-124). The reason is filled in, to accept or change.
-  const [note, setNote] = useState(() => (group.code === "C-17" && mine.length > 0 && mine.every((f) => PAISA.test(f.message)) ? "A paisa from rounding. I am filing the tax on my invoices." : ""));
+  const [note, setNote] = useState("");
+  // A report that is uploaded but not added does exist, so "no such report" is not offered for it.
+  const ready = mine.some((f) => f.code === "C-24" && f.message.includes("not added")) ? undefined : READY_REASON[group.code];
   const waiting = group.level === "warn" ? group.count - (group.accepted ?? 0) : 0;
   const done = group.level === "warn" && waiting === 0;
   const units = group.code === "C-18" ? fill.units : [];
@@ -170,7 +180,7 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept, canF
       {mine.map((f) => (
         <li key={f.subject_fp}>
           {f.message}
-          {f.source_refs.length > 0 && <span className="hint"> From {f.source_refs.join(", ")}.</span>}
+          {f.source_refs.some((r) => !f.message.includes(r)) && <span className="hint"> From {f.source_refs.join(", ")}.</span>}
           {f.level === "warn" && f.accepted && <span className="chip chip-ok">Accepted</span>}
         </li>
       ))}
@@ -184,7 +194,7 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept, canF
         </span>
         <span className="tx">
           <b>
-            {CHECKS[group.code] ?? "Check"} <Code>{group.code}</Code>
+            {(group.level === "info" && ROUNDING[group.code]) || (CHECKS[group.code] ?? "Check")} <Code>{group.code}</Code>
           </b>
           <span className="chips">
             <span className={done ? "chip chip-ok" : level.chip}>{done ? "Accepted" : level.label}</span> <span className="sub2">{group.count === 1 ? "1 item" : `${group.count} items`}</span>
@@ -223,6 +233,13 @@ function FindingGroup({ group, findings, businessId, instanceId, canAccept, canF
             }}
           >
             <Field maxLength={TEXT_MAX.reason} label="Why is this fine to file as it is?" value={note} onChange={(e) => setNote(e.target.value)} hint="Your reason is kept with the return. If these rows change later you will be asked again." />
+            {ready && note.trim() !== ready && (
+              <p>
+                <button type="button" className="btn btn-link btn-sm" onClick={() => setNote(ready)}>
+                  Use “{ready}”
+                </button>
+              </p>
+            )}
             {accept.isError && <Banner tone="error">{errorText(accept.error)}</Banner>}
             <Button type="submit" variant="secondary" className="btn-sm" busy={accept.isPending} disabled={!note.trim()}>
               Accept as shown

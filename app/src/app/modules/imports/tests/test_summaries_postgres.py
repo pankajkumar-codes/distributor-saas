@@ -1,6 +1,7 @@
 """A marketplace's own GSTR-1 summary from the upload to check C-25 (#910), and a price-cut note's printed date (#907), on
 PostgreSQL. Skipped unless PG_ADMIN_URL is set. Made-up figures."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -8,7 +9,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.filing.interface import run_checks
-from app.modules.imports.interface import summary_unit
+from app.modules.imports.interface import platform_report_gaps, summary_unit
+from app.modules.imports.summaries import months_without_b2b
 
 from .conftest import PG_ADMIN_URL, as_user, ctx, new_business, scalar, user_id
 from .fixtures import amazon as fxa
@@ -144,3 +146,52 @@ def test_amazons_unit_and_gstin_come_from_its_workbook_and_the_seller_can_choose
     with pg.app_rw.begin() as c:
         ctx(c, user_id(pg.owner, "olga"), other)
         assert summary_unit(Session(bind=c), "amazon") is None
+
+
+def gaps(shop, platforms=("amazon", "flipkart")):  # noqa: F811
+    pg, biz, _ = shop
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "alice"), biz)
+        return [(g.platform, g.reports, g.not_added) for g in platform_report_gaps(Session(bind=c), platforms, [date(2026, 7, 1)])]
+
+
+def test_an_empty_cash_back_sheet_is_not_a_report_left_to_add(shop):  # noqa: F811  # #942
+    on_day(shop, FROM)
+    monthly(shop)
+    runs = flipkart(shop, [fxf.sale("1", gstin=GSTIN, hsn=FULL)], [])
+    ok(shop, runs["orders"])
+    assert gaps(shop, ["flipkart"]) == []
+
+
+def test_a_cash_back_sheet_with_a_row_is_still_named_until_it_is_added(shop):  # noqa: F811
+    on_day(shop, FROM)
+    monthly(shop)
+    runs = flipkart(shop, [fxf.sale("1", gstin=GSTIN, hsn=FULL)], [fxf.note("LY1", gstin=GSTIN)])
+    ok(shop, runs["orders"])
+    assert gaps(shop, ["flipkart"]) == [("flipkart", ("cashback",), True)]
+
+
+def test_amazons_b2b_report_is_not_asked_for_when_its_workbook_shows_no_business_sale(shop, monkeypatch):  # noqa: F811  # #943
+    pg, _, _ = shop
+    on_day(shop, (2026, 12, 8))
+    switch_on(monkeypatch)
+    monthly(shop)
+    sale = fxa.sale("1", gstin=GSTIN, hsn=FULL, inv="IN-1", intra=False, state="MAHARASHTRA")
+    run_id = stage_amazon(shop, "MTR_B2C-JULY-2026-1.csv", fxa.csv_bytes(fxa.B2C_HEADERS, [sale]))
+    assert confirm(shop, run_id).status_code == 200
+    asked, settled = [("amazon", ("mtr_b2b",), False)], []
+
+    def after(name, **sheets):
+        upload(shop, "amazon", name, amazon_summary(GSTIN, **sheets), XLSX)
+        run_jobs(shop)
+        return gaps(shop, ["amazon"])
+
+    assert gaps(shop, ["amazon"]) == asked
+    assert after("GSTR1-AUGUST-2026-A1-X.xlsx", b2b=(), notes=()) == asked  # another month's workbook
+    assert after("GSTR1-JULY-2026-A1-X.xlsx", b2b=(), notes=()) == settled
+    assert after("GSTR1-JULY-2026-A2-X.xlsx", notes=()) == asked  # the newest one lists a business sale
+    other = new_business(pg, "olga")
+    with pg.app_rw.begin() as c:
+        ctx(c, user_id(pg.owner, "olga"), other)
+        assert months_without_b2b(Session(bind=c), ["2026-07"]) == set()  # another business never sees it
+
