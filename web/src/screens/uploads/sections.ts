@@ -96,7 +96,7 @@ export function statusText(u: Upload): string {
  * Files a marketplace gives beside its sales report, which the server names for what they are (#853): not a failure, just
  * not needed. The codes are the server's reject reasons.
  */
-export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you", "bill_by_seller", "non_gst_invoice", "non_gst_named", "non_gst_by_seller"]);
+export const NOT_NEEDED = new Set(["gstr1_summary", "fee_report", "order_invoices_list", "invoice_pdfs_zip", "marketplace_order_invoice", "bill_to_you", "bill_marketplace_fee", "bill_by_seller", "non_gst_invoice", "non_gst_named", "non_gst_by_seller"]);
 export const notNeeded = (u: Upload) => u.status === "rejected" && NOT_NEEDED.has(u.reject_reason ?? "");
 
 /** Files kept in the list with a reason and never counted in a return (#949): duplicates, bills, non-GST invoices, side files. */

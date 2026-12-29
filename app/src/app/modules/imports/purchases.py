@@ -261,7 +261,7 @@ def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date, purpose
     return get_file(uow, file_id)
 
 
-MOVABLE = ("bill_to_you", "bill_by_seller")  # upload reject reasons that are a bill to the business (#905)
+MOVABLE = ("bill_to_you", "bill_marketplace_fee", "bill_by_seller")  # upload reject reasons that are a bill to the business (#905)
 SELLER_MAY_SAY = ("no_text_layer", "photo")  # Kartaa could not look inside: only the seller knows it is a bill (#951)
 
 
@@ -309,9 +309,10 @@ def move(uow: UnitOfWork, file_ids: list[uuid.UUID], purpose: str) -> list[Purch
     return moved
 
 
-def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str = "business_use") -> PurchaseFile:
-    """A bill uploaded on the sales screen (#905), added to Purchases under the section the seller says (#946; Setup and
-    business use unless told): the stored file is copied into a new purchase file, received and ready to read. Pressing it
+def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str | None = None) -> PurchaseFile:
+    """A bill uploaded on the sales screen (#905), added to Purchases under the section the seller says (#946). Unless
+    told, a marketplace's bill for its own fees goes under Marketplace fees (D-226) and any other under Setup and business
+    use: the stored file is copied into a new purchase file, received and ready to read. Pressing it
     again gives the same purchase file, and a bill already uploaded in Purchases gives that one, never a second (#951). An
     upload refused as a bill to the business moves, and so does a photo or a scan when the seller says it is a bill; a
     zip moves only when it holds exactly one PDF."""
@@ -335,6 +336,8 @@ def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str
                           {"b": _business(uow), "s": hashlib.sha256(content).hexdigest()}).scalar()
     if have:
         return get_file(uow, have)
+    if purpose is None:
+        purpose = "marketplace_fees" if up.reject_reason == "bill_marketplace_fee" else "business_use"
     f = start(uow, name, len(content), today, purpose)
     storage.get_store().put(_business(uow), storage.check_key(_business(uow), f.s3_key), content,
                             content_type_for(f.file_name))

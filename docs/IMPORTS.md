@@ -143,7 +143,8 @@ claims a job, so asking twice reads the file once. When a job uses its five atte
 `bundles.process` gives `bundle.classify` a look inside each PDF (`pdf_sort.pdf_kind`): the own-invoice reading, then the
 supplier-bill reading when the split is ambiguous, exactly as `reading.read_pdf`. `marketplace_order_invoice` is left out;
 `bill_to_you` is staged as an upload already refused as a bill, with no parse job, so `to-purchases` works on it (its optional
-`purpose` is `resale` or `business_use`). A scan, a PDF of the seller's own that can't be split, and every PDF after 240 s stay
+`purpose` is any section). `bill_marketplace_fee` (D-226) is the same bill when every supplier in the PDF is on the fee
+list (`purchases.is_marketplace_fee`): with no `purpose` it goes under Marketplace fees. A scan, a PDF of the seller's own that can't be split, and every PDF after 240 s stay
 own invoices, and the reader says what they are.
 
 ### A page per place, and files left out (D-222, #949)
@@ -508,7 +509,8 @@ Two more layouts are read since slice 4c (D-079). **Tax over "Rate" and "Amt":**
 ### Own-invoice PDFs in uploads (R1-M6 slice 2b, `readers/own_pdf.py`, `reading.read_pdf`)
 
 **#853, files that are not sales.** `reading.not_a_sale`, before staging a PDF: a bill made out to the business (its GSTIN
-in a buyer block, or printed after another business's letterhead GSTIN) is refused `bill_to_you`; an invoice that prints an
+in a buyer block, or printed after another business's letterhead GSTIN) is refused `bill_to_you`, or
+`bill_marketplace_fee` when a marketplace on the fee list made it (D-226); an invoice that prints an
 order number and "Sold by" (the per-order invoices Amazon, Flipkart and Meesho make) is refused
 `marketplace_order_invoice`, since the sale is in the marketplace's report. "Original for recipient" is no longer read as a
 buyer label. On a marketplace card, a file no reader takes is named by `side_files.recognise` (sheet and file names only):

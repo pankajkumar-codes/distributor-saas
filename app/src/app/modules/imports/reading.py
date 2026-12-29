@@ -58,25 +58,26 @@ def read_upload(uow: UnitOfWork, *, upload_id: uuid.UUID, section: str, file_nam
     except Refused as refused:
         # A file the card can't read may be one a marketplace gives beside its sales report: say what it is (#853).
         if refused.code in ("unknown_layout", "unreadable_file", "bad_zip") and (code := recognise(file_name, content)):
-            if code == "invoice_pdfs_zip" and _zipped_bill(uow, content, today):
-                raise Refused("bill_to_you") from None  # one fee invoice, zipped (Meesho, #905)
+            if code == "invoice_pdfs_zip" and (bill := _zipped_bill(uow, content, today)):
+                raise Refused(bill) from None  # one fee invoice, zipped (Meesho, #905)
             raise Refused(code) from None
         raise
 
 
-def _zipped_bill(uow: UnitOfWork, content: bytes, today) -> bool:
-    """A zip holding exactly one PDF, which is a bill made out to the business (#905)."""
+def _zipped_bill(uow: UnitOfWork, content: bytes, today) -> str | None:
+    """Which bill made out to the business a zip holding exactly one PDF is (#905), or None."""
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as z:
             items = [i for i in z.infolist() if not i.is_dir()]
             if len(items) != 1 or not items[0].filename.lower().endswith(".pdf"):
-                return False
+                return None
             if items[0].file_size > int(value_on(uow.tx, "imports.max_file_bytes", today)):
-                return False
+                return None
             pdf = z.read(items[0])
     except (zipfile.BadZipFile, OSError, ValueError):
-        return False
-    return _kind_of_pdf(uow, pdf, today) == "bill_to_you"
+        return None
+    code = _kind_of_pdf(uow, pdf, today)
+    return code if code in BILLS else None
 
 
 def _marketplace_pdf(uow: UnitOfWork, content: bytes, today) -> str:
@@ -94,7 +95,8 @@ def _kind_of_pdf(uow: UnitOfWork, pdf: bytes, today) -> str | None:
     card = business_card(tx, [uow.principal.business_id])
     memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
     hsn = value_on(tx, "hsn.pattern", today).pattern
-    return _bill_kind(pdf, pdf_limits(tx, today), hsn, memory, card[0].gstin if card else None)
+    return _bill_kind(pdf, pdf_limits(tx, today), hsn, memory, card[0].gstin if card else None,
+                      _fee_pans(uow, today))
 
 
 # What a refused PDF is called on the upload, never what the file held. A file that ran out of time or memory fails the
@@ -123,16 +125,17 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
     memory = int(value_on(tx, "imports.pdf.max_memory_mb", today)) * MB
     card = business_card(tx, [uow.principal.business_id])
     own_gstin = card[0].gstin if card else None
+    pans = _fee_pans(uow, today)
     try:
         result = read_sandboxed(content, limits, hsn, max_memory_bytes=memory)
     except PdfRefused as refused:
         if refused.code == "ambiguous_split":  # a fee bill's page 2 repeats the title (#853): say what the file is
-            if code := _bill_kind(content, limits, hsn, memory, own_gstin):
+            if code := _bill_kind(content, limits, hsn, memory, own_gstin, pans):
                 raise Refused(code) from None
         raise Refused(PDF_REJECTS.get(refused.code, "read_failed")) from None
     if result.unreadable_pages or not result.invoices:
         raise Refused("no_text_layer")
-    if code := not_a_sale(result.invoices, own_gstin):
+    if code := not_a_sale(result.invoices, own_gstin, pans):
         raise Refused(code)
     if all(_no_gst_on(inv) for inv in result.invoices):
         raise Refused("non_gst_invoice")
@@ -150,7 +153,8 @@ def note_dates(uow: UnitOfWork, pdfs: list[bytes], today) -> dict:
     return read_note_dates(pdfs, pdf_limits(uow.tx, today), max_memory_bytes=memory)
 
 
-def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin: str | None) -> str | None:
+def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin: str | None,
+               pans: frozenset[str]) -> str | None:
     """Why a PDF the own-invoice reader could not split is not a sale, if it is a bill: read again as a supplier's bill
     (a page that only repeats the title continues it, #851). Only the refusal's code comes from this read; nothing from
     it is staged, and own sales keep the strict split."""
@@ -158,7 +162,7 @@ def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin:
         bill = read_sandboxed(content, limits, hsn, max_memory_bytes=memory, supplier_bill=True)
     except PdfRefused:
         return None
-    return not_a_sale(bill.invoices, own_gstin) if bill.invoices and not bill.unreadable_pages else None
+    return not_a_sale(bill.invoices, own_gstin, pans) if bill.invoices and not bill.unreadable_pages else None
 
 
 def _no_gst_on(inv) -> bool:
@@ -168,18 +172,31 @@ def _no_gst_on(inv) -> bool:
         (v or "").strip(" 0.") for ln in inv.lines for v in (ln.gst_rate, ln.igst, ln.cgst, ln.sgst)))
 
 
-def not_a_sale(invoices, own_gstin: str | None) -> str | None:
+BILLS = ("bill_to_you", "bill_marketplace_fee")
+
+
+def _fee_pans(uow: UnitOfWork, today) -> frozenset[str]:
+    from .purchases import fee_pans
+
+    return fee_pans(uow.tx, today)
+
+
+def not_a_sale(invoices, own_gstin: str | None, pans: frozenset[str] = frozenset()) -> str | None:
     """Why a PDF of invoices is not the seller's own sales (#853), or None. A bill made out to the business by someone
     else (a purchase, or a marketplace's fee invoice) is `bill_to_you`; an invoice the marketplace made for an order the
     seller sold through it is `marketplace_order_invoice`, already in that marketplace's report, so reading it here would
-    count the sale twice. Anything else goes on to the usual checks."""
+    count the sale twice. Anything else goes on to the usual checks. A bill whose every page is from a marketplace on the
+    fee list (`pans`) is `bill_marketplace_fee` (D-226), so it can go to its own section without a question."""
+    from .purchases import is_marketplace_fee
+
     own = (own_gstin or "").strip().upper()
     for inv in invoices:
         seller, buyer = (inv.seller_gstin or "").upper(), (inv.buyer_gstin or "").upper()
         printed = [g.upper() for g in (inv.gstins or "").split(",") if g]
         billed = {g.upper() for g in (inv.buyer_gstins or "").split(",") if g}
         if own and seller != own and (buyer == own or own in billed or (printed and printed[0] != own and own in printed)):
-            return "bill_to_you"  # made out to the business, or the business's GSTIN printed after another's letterhead
+            fees = all(is_marketplace_fee(i.seller_gstin or (i.gstins or "").split(",")[0], pans) for i in invoices)
+            return "bill_marketplace_fee" if fees else "bill_to_you"  # made out to the business, or the business's GSTIN printed after another's letterhead
     if any(inv.kind_hint == "marketplace_order" for inv in invoices):
         return "marketplace_order_invoice"
     return None

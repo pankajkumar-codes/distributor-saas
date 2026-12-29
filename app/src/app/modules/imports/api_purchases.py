@@ -59,6 +59,7 @@ class PurchaseFileStartOut(BaseModel):
 class PurchaseFileMovedOut(BaseModel):
     file_id: str
     job_id: str
+    purpose: Purpose  # the section it is in
 
 
 class PurchaseJobRef(BaseModel):
@@ -91,7 +92,7 @@ def _file_out(f: purchases.PurchaseFile) -> PurchaseFileOut:
 class PurchaseFromUploadIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    purpose: Purpose = "business_use"
+    purpose: Purpose | None = None  # None: Marketplace fees for a marketplace's fee bill (D-226), else business use
 
 
 @router.post("/b/{business_id}/purchase-files", status_code=http.HTTP_201_CREATED, response_model=PurchaseFileStartOut,
@@ -127,13 +128,13 @@ def complete_file(file_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depend
              response_model=PurchaseFileMovedOut, dependencies=CREATE)
 def upload_to_purchases(upload_id: str, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)],
                         body: PurchaseFromUploadIn | None = None):
-    """A bill uploaded on the sales screen (#905), added to Purchases and queued to read: as goods to sell or, unless told,
-    as setup and business use (#946).
+    """A bill uploaded on the sales screen (#905), added to Purchases and queued to read: under the section told
+    (#946), or, when none is, under Marketplace fees for a marketplace's fee bill and Setup and business use for any other.
     Calling it again returns the same purchase file and job."""
     f = purchases.from_upload(uow, parse_id(upload_id), clock.today(),
-                              body.purpose if body else "business_use")
+                              body.purpose if body else None)
     job = jobs.create(uow, import_jobs.PURCHASE_PARSE, natural_key=str(f.id))
-    return PurchaseFileMovedOut(file_id=str(f.id), job_id=str(job))
+    return PurchaseFileMovedOut(file_id=str(f.id), job_id=str(job), purpose=f.purpose)
 
 
 class PurchaseFilesMoveIn(BaseModel):

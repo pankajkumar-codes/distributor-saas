@@ -15873,11 +15873,21 @@
           "job_id": {
             "title": "Job Id",
             "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use",
+              "marketplace_fees"
+            ],
+            "title": "Purpose",
+            "type": "string"
           }
         },
         "required": [
           "file_id",
-          "job_id"
+          "job_id",
+          "purpose"
         ],
         "title": "PurchaseFileMovedOut",
         "type": "object"
@@ -16067,14 +16077,20 @@
         "additionalProperties": false,
         "properties": {
           "purpose": {
-            "default": "business_use",
-            "enum": [
-              "resale",
-              "business_use",
-              "marketplace_fees"
+            "anyOf": [
+              {
+                "enum": [
+                  "resale",
+                  "business_use",
+                  "marketplace_fees"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Purpose",
-            "type": "string"
+            "title": "Purpose"
           }
         },
         "title": "PurchaseFromUploadIn",
@@ -34854,7 +34870,7 @@
     },
     "/api/v1/b/{business_id}/uploads/{upload_id}/to-purchases": {
       "post": {
-        "description": "A bill uploaded on the sales screen (#905), added to Purchases and queued to read: as goods to sell or, unless told,\nas setup and business use (#946).\nCalling it again returns the same purchase file and job.",
+        "description": "A bill uploaded on the sales screen (#905), added to Purchases and queued to read: under the section told\n(#946), or, when none is, under Marketplace fees for a marketplace's fee bill and Setup and business use for any other.\nCalling it again returns the same purchase file and job.",
         "operationId": "upload_to_purchases_api_v1_b__business_id__uploads__upload_id__to_purchases_post",
         "parameters": [
           {

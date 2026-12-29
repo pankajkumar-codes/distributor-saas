@@ -29,7 +29,7 @@ from platform_common.uow import UnitOfWork
 from . import bundle, contents, doc_numbers, summaries
 from .parsing import FileRejected
 from .readers import PLATFORM_SECTIONS, SECTIONS
-from .reading import Refused, file_tables, note_dates, read_pdf, read_upload, stage_tables
+from .reading import BILLS, Refused, file_tables, note_dates, read_pdf, read_upload, stage_tables
 
 MAX_FILE_NAME = 255
 CONTENT_TYPES = {
@@ -84,6 +84,8 @@ REJECT_MESSAGES = {
     "non_gst_by_seller": "Not included: you said this is a non-GST invoice, so it isn't added to your returns.",
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
     "bill_by_seller": "You said this is a bill you received, so it is in Purchase invoices and not in your sales.",
+    "bill_marketplace_fee": "This is a marketplace's bill (or credit note) for its own fees, not one of your sales. Add"
+                            " it to Purchases and it goes under Marketplace fees.",
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
                    " sales. Its GST is input tax credit you can claim: add it to Purchases.",
     "marketplace_order_invoice": "This is a marketplace order invoice. If it is for one of your sales, that sale is already in"
@@ -276,7 +278,7 @@ class Repeat:
 
 
 # A refused file whose second copy is a duplicate, not another try at reading it: what the file is was settled.
-SETTLED_AS = ("bill_to_you", "marketplace_order_invoice", "photo", "fee_report", "order_invoices_list", "invoice_pdfs_zip",
+SETTLED_AS = ("bill_to_you", "bill_marketplace_fee", "marketplace_order_invoice", "photo", "fee_report", "order_invoices_list", "invoice_pdfs_zip",
               "bill_by_seller", "gstr1_summary", "stock_transfer_report", "non_gst_invoice", "non_gst_named", "non_gst_by_seller")
 _EARLIER = "o.id, o.file_name, o.created_at, o.section, z.file_name"
 _FROM_ZIP = (" left join imports.bundle_uploads bu on bu.upload_id = o.id and bu.business_id = o.business_id"
@@ -536,7 +538,7 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
         code = refused.code
         if code == "no_text_layer" and up.section == "own_invoices_pdf" and _named_non_gst(uow, up):
             code = "non_gst_named"
-        if code == "bill_to_you" and up.file_name.lower().endswith(".zip"):
+        if code in BILLS and up.file_name.lower().endswith(".zip"):
             _keep_bill(uow, up, content)
         reject(uow, upload_id, code)
         if code == "no_text_layer" and up.section == "own_invoices_pdf":

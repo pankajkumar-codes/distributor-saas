@@ -18,7 +18,7 @@ from platform_common.uow import UnitOfWork
 
 from .pdf import PdfRefused
 from .pdf.sandbox import SandboxUnavailable, read_sandboxed
-from .reading import MB, _bill_kind, not_a_sale, pdf_limits
+from .reading import MB, _bill_kind, _fee_pans, not_a_sale, pdf_limits
 
 SORT_SECONDS = 240
 
@@ -30,6 +30,7 @@ def pdf_kind(uow: UnitOfWork, today: date) -> Callable[[bytes], str | None]:
     memory = int(value_on(uow.tx, "imports.pdf.max_memory_mb", today)) * MB
     card = business_card(uow.tx, [uow.principal.business_id])
     own_gstin = card[0].gstin if card else None
+    pans = _fee_pans(uow, today)
     until = time.monotonic() + SORT_SECONDS
 
     def kind(pdf: bytes) -> str | None:
@@ -38,11 +39,11 @@ def pdf_kind(uow: UnitOfWork, today: date) -> Callable[[bytes], str | None]:
         try:
             read = read_sandboxed(pdf, limits, hsn, max_memory_bytes=memory)
         except PdfRefused as refused:
-            return _bill_kind(pdf, limits, hsn, memory, own_gstin) if refused.code == "ambiguous_split" else None
+            return _bill_kind(pdf, limits, hsn, memory, own_gstin, pans) if refused.code == "ambiguous_split" else None
         except SandboxUnavailable:
             return None
         if read.unreadable_pages or not read.invoices:
             return None  # a scan: reading says so on its card, where the seller sees it
-        return not_a_sale(read.invoices, own_gstin)
+        return not_a_sale(read.invoices, own_gstin, pans)
 
     return kind
