@@ -357,7 +357,7 @@ function FeeSuggestion({ businessId, drafts }: { businessId: string; drafts: Dra
   return (
     <div className="pad">
       <Banner>
-        {n} like a marketplace's fee invoice (Amazon or Meesho). They belong under {PURPOSE_NAME.marketplace_fees}. Moving them changes no tax figure.{" "}
+        {n} like a marketplace's fee invoice (Amazon, Flipkart or Meesho). They belong under {PURPOSE_NAME.marketplace_fees}. Moving them changes no tax figure.{" "}
         <Button type="button" variant="secondary" className="btn-sm" busy={move.isPending} onClick={() => move.mutate({ fileIds, purpose: "marketplace_fees" })}>
           Move {fileIds.length === 1 ? "it" : "them"} to {PURPOSE_NAME.marketplace_fees}
         </Button>

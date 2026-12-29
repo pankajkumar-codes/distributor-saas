@@ -67,7 +67,7 @@ REJECT_MESSAGES = {
 # D-129: goods the business will sell, or setup and business use (no stock); D-226: a marketplace's own fee invoices
 # (no stock either, counted for the GSTR-3B credit exactly like setup and business use)
 PURPOSES = ("resale", "business_use", "marketplace_fees")
-FEE_MARKETPLACES = ("amazon", "meesho")  # refdata purchases.marketplace_fee_pan.<name>: only PANs seen on real fee invoices
+FEE_MARKETPLACES = ("amazon", "flipkart", "meesho")  # refdata purchases.marketplace_fee_pan.<name>: only PANs seen on real fee invoices
 DOC_FIELDS = ("seller_gstin", "doc_number", "doc_date", "invoice_total")  # what a draft must show, read or not
 _FIELD_NAME = {"seller_gstin": "supplier_gstin"}
 
