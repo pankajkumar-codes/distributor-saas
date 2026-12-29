@@ -94,6 +94,28 @@ describe("held rows screen", () => {
     expect(sent(resolve("row-1"))[0].headers.get("Idempotency-Key")).toBeTruthy();
   });
 
+  it("takes the quantity typed for a line whose invoice prints none, with nothing filled in (#955)", async () => {
+    const TYPE = { action: "enter_quantity", label: "Enter the quantity", effect_note: "The quantity you type is used for this line." };
+    open("owner", [row(1, { hold_reason: "pdf_unclear", reason_label: "Quantity missing", allowed_actions: [ASIDE, TYPE] })]);
+    server.reply(resolve("row-1"), { status: 422, body: { error: { code: "quantity_invalid", message: "Enter the quantity as a number above zero, for example 1 or 2.5.", field: "value" } } }, decided(1, "enter_quantity", "3", "Counted"));
+    await screen.findByText("Row 1 of b2b-oct.csv");
+    fireEvent.click(screen.getByRole("button", { name: "Enter the quantity" }));
+    const form = await screen.findByRole("form", { name: "Enter the quantity" });
+    const box = within(form).getByLabelText("Quantity sold");
+    expect(box).toHaveValue("");
+    expect(within(form).getByLabelText("Note (why)")).toHaveValue("");
+    fireEvent.click(within(form).getByRole("button", { name: "Use this quantity" }));
+    expect(await within(form).findByText("Enter the quantity.")).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "0" } });
+    fireEvent.change(within(form).getByLabelText("Note (why)"), { target: { value: "Counted" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Use this quantity" }));
+    expect(await within(form).findByText(/a number above zero/)).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "3" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Use this quantity" }));
+    await waitFor(() => expect(sent(resolve("row-1"))).toHaveLength(2));
+    expect(sent(resolve("row-1"))[1].body).toEqual({ action: "enter_quantity", note: "Counted", value: "3" });
+  });
+
   it("needs a state and a note before sending anything", async () => {
     open("owner", [row(1, { hold_reason: "unknown_state", reason_label: "Place of supply not recognised" })]);
     await screen.findByText("Row 1 of b2b-oct.csv");

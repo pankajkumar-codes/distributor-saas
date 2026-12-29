@@ -648,3 +648,9 @@
 - path: app/src/app/modules/imports/pdf_sort.py
   value: "240"
   reason: "seconds spent looking inside a zip's PDFs before the rest are left to the reader (#946), well inside the worker's 900 s; not a tax rule"
+- path: app/src/app/modules/imports/api.py
+  value: "13"
+  reason: "#955: the longest value a held row's fix takes, in characters (a quantity: 9 digits, a point, 3 digits)"
+- path: app/src/app/modules/imports/runs.py
+  value: "1"
+  reason: "#955: a stand-in quantity to ask the reader whether anything else holds the row; never stored or used"

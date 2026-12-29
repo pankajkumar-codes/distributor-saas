@@ -270,7 +270,7 @@ def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str
     content = storage.get_store().get_bytes(_business(uow), storage.check_key(_business(uow), up.s3_key))
     name = up.file_name
     if name.lower().endswith(".zip"):
-        name, content = _one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", today)))
+        name, content = one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", today)))
     if not (content.startswith(PDF_MAGIC) or _is_image(content)):
         raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
     if up.reject_reason in SELLER_MAY_SAY:
@@ -298,7 +298,8 @@ class InPurchases:
 
 
 def of_uploads(uow: UnitOfWork, ids: list[uuid.UUID]) -> dict[uuid.UUID, InPurchases]:
-    """The purchase file each of these uploads was added as, or the one that holds the very same file."""
+    """The purchase file each of these uploads was added as, or the one that holds the very same file (for a zip,
+    the bill inside it, #956)."""
     if not ids:
         return {}
     rows = uow.tx.execute(
@@ -315,13 +316,14 @@ def of_uploads(uow: UnitOfWork, ids: list[uuid.UUID]) -> dict[uuid.UUID, InPurch
              "   and n.business_id = :b where d.file_id = f.id and d.business_id = :b) then 'noted'"
              " else 'discarded' end"
              " from imports.uploads u join imports.purchase_files f on f.business_id = u.business_id"
-             " and (f.source_upload_id = u.id or f.checksum_sha256 = u.checksum_sha256 and f.status = 'read')"
+             " and (f.source_upload_id = u.id or f.checksum_sha256 in (u.checksum_sha256, u.inner_sha256) and f.status = 'read')"
              " where u.business_id = :b and u.id = any(:ids) order by u.id, (f.source_upload_id = u.id) desc nulls last"),
         {"b": _business(uow), "ids": ids}).all()
     return {upload_id: InPurchases(*rest) for upload_id, *rest in rows}
 
 
-def _one_pdf(content: bytes, most: int) -> tuple[str, bytes]:
+def one_pdf(content: bytes, most: int) -> tuple[str, bytes]:
+    """The name and bytes of the only file in a zip, a PDF."""
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as z:
             pdfs = [i for i in z.infolist() if not i.is_dir() and i.filename.lower().endswith(".pdf")]

@@ -120,6 +120,7 @@ class Upload:
     raw_deleted_at: datetime | None
     created_at: datetime
     contents: list[dict] | None = None  # a sorted zip's files and what each was for (#936)
+    inner_name: str | None = None  # the one purchase bill a zip holds (#956)
 
     @property
     def reject_message(self) -> str | None:
@@ -129,7 +130,7 @@ class Upload:
 
 
 _COLUMNS = ("id, section, s3_key, file_name, size_bytes, status, reject_reason, checksum_sha256, run_id,"
-            " raw_deleted_at, created_at, contents")
+            " raw_deleted_at, created_at, contents, inner_name")
 
 
 def _business(uow: UnitOfWork) -> uuid.UUID:
@@ -363,6 +364,17 @@ def mark_bill(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
     audit.record(uow, "imports.upload_is_bill", "upload", upload_id, data={"upload_id": str(upload_id), "was": was})
 
 
+def _keep_bill(uow: UnitOfWork, up: Upload, content: bytes) -> None:
+    """Keeps the one bill a zip holds beside the zip (#956), so the seller can look at it and Purchases can recognise it. It
+    is one of the business's uploaded files, so it is deleted with them, and reading the zip again replaces it."""
+    from .purchases import one_pdf
+
+    name, pdf = one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", get_clock().today())))
+    key = storage.key_for(_business(uow), "uploads", uuid.uuid5(up.id, "bill"))
+    storage.get_store().put(_business(uow), key, pdf, CONTENT_TYPES[".pdf"])
+    _set(uow, up.id, inner_key=key, inner_name=name, inner_sha256=hashlib.sha256(pdf).hexdigest())
+
+
 def _named_non_gst(uow: UnitOfWork, up: Upload) -> bool:
     folder = uow.tx.execute(
         text("select f.folder from imports.bundle_uploads bu join imports.bundle_files f on f.bundle_id = bu.bundle_id"
@@ -383,7 +395,8 @@ def slow(uow: UnitOfWork, uploads: list[Upload]) -> set[uuid.UUID]:
 
 def back_to_received(uow: UnitOfWork, upload_id: uuid.UUID) -> None:
     """An upload is about to be read again (#935): nothing the last reading said stays on it."""
-    _set(uow, upload_id, status="received", reject_reason=None, run_id=None, contents=None)
+    _set(uow, upload_id, status="received", reject_reason=None, run_id=None, contents=None, inner_key=None,
+         inner_name=None, inner_sha256=None)
 
 
 def reject(uow: UnitOfWork, upload_id: uuid.UUID, reason: str) -> None:
@@ -517,6 +530,8 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
         code = refused.code
         if code == "no_text_layer" and up.section == "own_invoices_pdf" and _named_non_gst(uow, up):
             code = "non_gst_named"
+        if code == "bill_to_you" and up.file_name.lower().endswith(".zip"):
+            _keep_bill(uow, up, content)
         reject(uow, upload_id, code)
         return get(uow, upload_id)
     _set(uow, upload_id, status="parsed", run_id=runs[0].id)  # a zip may hold several runs; the first is linked

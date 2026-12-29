@@ -91,6 +91,7 @@ class UploadOut(BaseModel):
     repeat_of: RepeatOut | None = None  # #935, #949: what this file holds was added before, by this earlier file
     from_zip: FromZipOut | None = None  # #949: the zip of reports it came in
     purchase: InPurchasesOut | None = None  # #951: where this bill stands in Purchase invoices, once it is there
+    inside: str | None = None  # #956: the one bill this zip holds; its preview shows that bill
     can_add_to_purchases: bool = False  # #951: a purchase bill, or a photo or scan the seller may say is one
     can_mark_non_gst: bool = False  # #949: Kartaa could not look inside, so the seller may say it is a non-GST invoice
     read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
@@ -124,6 +125,7 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
                 zip_name=same.zip_name, kind=same.kind),
             from_zip=None if zipped is None else FromZipOut(bundle_id=str(zipped.id), file_name=zipped.file_name),
             purchase=None if bill is None else InPurchasesOut(file_id=str(bill.file_id), purpose=bill.purpose, state=bill.state),
+            inside=up.inner_name,
             can_add_to_purchases=bill is None and same is None and purchases.may_move(up),
             can_mark_non_gst=(bill is None and up.status == "rejected" and up.reject_reason in uploads.UNSEEN
                               and up.section.startswith("own_invoices")),
@@ -264,7 +266,7 @@ class RunOut(BaseModel):
     columns_not_stored: list[str]
 
 
-ACTIONS = Literal["set_aside", "accept", "enter_hsn", "pick_state"]
+ACTIONS = Literal["set_aside", "accept", "enter_hsn", "pick_state", "enter_quantity"]
 
 
 class ActionOut(BaseModel):
@@ -347,7 +349,7 @@ class ResolveIn(BaseModel):
 
     action: ACTIONS
     note: Annotated[str, Field(max_length=1000)]  # outer guard (#739); runs.resolve says "500 characters" in words
-    value: Annotated[str | None, Field(max_length=10)] = None  # the HSN or the state code, for `enter_hsn` and `pick_state`
+    value: Annotated[str | None, Field(max_length=13)] = None  # the HSN, the state code or the quantity, for a fix
 
 
 @router.post("/b/{business_id}/rows/{row_id}/resolve", response_model=RowOut, dependencies=CREATE)

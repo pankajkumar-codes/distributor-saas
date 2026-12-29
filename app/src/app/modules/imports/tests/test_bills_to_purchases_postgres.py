@@ -1,13 +1,16 @@
 """Bills found among the uploaded files, added to Purchase invoices (#951), on PostgreSQL as app_rw. Skipped unless
 PG_ADMIN_URL is set. Made-up bills only."""
 
+import io
+import zipfile
+
 import pytest
 
 from .conftest import PG_ADMIN_URL, scalar
 from .test_bundles_postgres import month_of_pdfs, shop, staged, uploads_of  # noqa: F401  (shop is a fixture)
 from .test_purchase_sections_postgres import read_as
 from .test_purchases_postgres import confirm_body, invoice
-from .test_uploads_postgres import get, post, run_jobs
+from .test_uploads_postgres import get, post, run_jobs, upload
 from .test_uploads_postgres import shop as plain_shop  # noqa: F401  (a fixture shop needs)
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
@@ -63,6 +66,39 @@ def test_a_bill_already_in_purchases_is_not_added_twice(shop):  # noqa: F811
     assert fee["purchase"] == {"file_id": draft["file_id"], "purpose": "business_use", "state": "to_check"}
     assert not fee["can_add_to_purchases"]
     assert move(shop, fee).json()["file_id"] == draft["file_id"]
+    assert scalar(pg.owner, "select count(*) from imports.purchase_files") == 1
+
+
+def zipped(shop_, bill, name="rqxdz_Nov.pdf"):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(f"invoices/{name}", bill)
+    upload(shop_, "meesho", "invoice-rqxdz.zip", buf.getvalue(), "application/zip")
+    run_jobs(shop_)
+    return one(shop_, "invoice-rqxdz.zip")
+
+
+def test_a_zipped_bill_is_named_and_its_preview_shows_the_bill(shop):  # noqa: F811  # #956
+    pg, biz, _ = shop
+    bill = dict(month_of_pdfs())["bills/fee.pdf"]
+    up = zipped(shop, bill)
+    assert (up["reject_reason"], up["inside"], up["can_add_to_purchases"]) == ("bill_to_you", "rqxdz_Nov.pdf", True)
+    look = get(pg, f"/api/v1/b/{biz}/uploads/{up['id']}/preview").json()
+    assert (look["kind"], look["file_name"]) == ("pdf", "rqxdz_Nov.pdf")
+    assert pg.client.get(look["url"]).content == bill
+    file_id = move(shop, up, purpose="resale").json()["file_id"]
+    (f,) = get(pg, f"/api/v1/b/{biz}/purchase-files").json()["files"]
+    assert (f["id"], f["file_name"], f["purpose"]) == (file_id, "rqxdz_Nov.pdf", "resale")
+
+
+def test_a_zip_whose_bill_is_already_in_purchases_is_not_offered(shop):  # noqa: F811  # #956
+    pg, _, _ = shop
+    bill = dict(month_of_pdfs())["bills/fee.pdf"]
+    (draft,) = read_as(shop, "from-email.pdf", bill, "business_use")
+    up = zipped(shop, bill)
+    assert up["purchase"] == {"file_id": draft["file_id"], "purpose": "business_use", "state": "to_check"}
+    assert not up["can_add_to_purchases"]
+    assert move(shop, up).json()["file_id"] == draft["file_id"]
     assert scalar(pg.owner, "select count(*) from imports.purchase_files") == 1
 
 

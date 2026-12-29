@@ -1,7 +1,7 @@
 """Looking at a file that was uploaded (#950): the seller opens the bill or invoice itself before deciding about it.
 
-A PDF or a picture gets a short-lived link to the stored file, which the browser draws. A sheet or a zip has no picture;
-the page shows the rows Kartaa read from it instead (GET /runs/{id}/rows). Nothing is read or changed here."""
+A PDF or a picture gets a short-lived link to the stored file, which the browser draws, and a zip holding one purchase bill
+a link to that bill (#956). A sheet or another zip has no picture; the page shows the rows Kartaa read from it instead (GET /runs/{id}/rows). Nothing is read or changed here."""
 
 import uuid
 from dataclasses import dataclass
@@ -27,7 +27,8 @@ class Preview:
 
 def of(uow: UnitOfWork, table: str, file_id: uuid.UUID) -> Preview:
     business = uow.principal.business_id
-    row = uow.tx.execute(text(f"select file_name, s3_key from {_TABLES[table]} where business_id = :b and id = :id"),
+    held = "coalesce(inner_name, file_name) as file_name, coalesce(inner_key, s3_key) as s3_key" if table == "upload" else "file_name, s3_key"
+    row = uow.tx.execute(text(f"select {held} from {_TABLES[table]} where business_id = :b and id = :id"),
                          {"b": business, "id": file_id}).one_or_none()
     if row is None:
         raise Deny("not_found")

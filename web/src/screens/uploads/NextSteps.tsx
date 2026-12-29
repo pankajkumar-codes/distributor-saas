@@ -73,6 +73,7 @@ export function NextSteps({ businessId, uploads: every, canUpload, onItsPage = f
 
   const months = [...new Set(inReturns.flatMap((r) => r.data?.months ?? []))].sort();
   const nothingReady = !reading && !checking && ready.length === 0;
+  if (nothingReady && addedFiles === 0 && needs.length === 0) return null; // only bills or side files: an empty panel says nothing (#956)
   return (
     <Panel title="What to do next" className="next-steps">
       <div role="status">
