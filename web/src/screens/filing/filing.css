@@ -346,6 +346,11 @@ main.ledger .head h1 { margin: 0; }
 }
 
 /* The purchase bills found among the files (#951). */
+.purpose { display: inline-flex; flex-direction: column; gap: 2px; }
+.row-actions:has(> .purpose) { align-items: flex-start; }
+.purpose select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--control); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; }
+@media (max-width: 700px) { .purpose select { min-height: 44px; font-size: 16px; } }
+.purpose .error { font-size: 12.5px; }
 .bill-ticks { list-style: none; margin: 8px 0; padding: 0; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
 .bill-ticks li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .bill-ticks li:last-child { border-bottom: 0; }

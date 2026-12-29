@@ -17,6 +17,7 @@ Short UI spec. The API already exists (D-102, docs/MARKETPLACE_POS.md, docs/IMPO
 
 - **Pick the state** (`pick_state`): state list (refdata, same list as addresses) and a required note (max 500). Button "Use this state".
 - **Enter HSN** (`enter_hsn`): 4, 6 or 8 digits and a required note.
+- **Enter the quantity** (`enter_quantity`, D-225, #955): only when the quantity is all that a line of the seller's own invoice lacks. A number above zero, up to 3 decimals, and a required note; both boxes start empty. Button "Use this quantity".
 - **Use as the file states it** (`accept`): only where the server offers it (shipped off); note required.
 - **Leave this row out** (`set_aside`): note required, and a second "Yes, leave it out" step that repeats the server's effect note, because it cannot be undone.
 - **Bulk**: tick rows of the same offered action. "Pick one state for N rows" (state and one note) and "Leave N rows out" (one note, with a second "Yes, leave N rows out" step like a single row, because it cannot be undone). Each row is its own decision call with its own idempotency key, sent one after another; the result says how many were done and lists any the server refused with its words. Rows already decided are not tickable.

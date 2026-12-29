@@ -28,7 +28,14 @@ import { TEXT_MAX } from "../../kit/limits";
 const NOTE_MAX = 500;
 /** The server's own sentence for a refused decision (its rules are written in plain words); the generic text for anything else. */
 const said = (e: ApiError) => (e.status >= 400 && e.status < 500 && e.status !== 429 && e.code !== "session_invalid" && e.message ? e.message : errorText(e));
-const ACTION_NAME: Record<string, string> = { set_aside: "Left out", accept: "Used as the file states it", enter_hsn: "HSN entered", pick_state: "State picked" };
+const ACTION_NAME: Record<string, string> = { set_aside: "Left out", accept: "Used as the file states it", enter_hsn: "HSN entered", pick_state: "State picked", enter_quantity: "Quantity typed" };
+
+/** The fixes that take a value (#955 adds the quantity): what to say when it is missing, and the button that uses it. */
+const TAKES_VALUE: Partial<Record<Action, { missing: string; use: string }>> = {
+  pick_state: { missing: "Choose a state.", use: "Use this state" },
+  enter_hsn: { missing: "Enter an HSN.", use: "Use this HSN" },
+  enter_quantity: { missing: "Enter the quantity.", use: "Use this quantity" },
+};
 
 /** Reuses one Idempotency-Key for an unchanged decision (a retry after a dropped answer), a new one when anything changes. */
 function useKey() {
@@ -303,7 +310,8 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
 
   const pick = (a: Action) => {
     setAction(a);
-    if (a === "pick_state" && both?.ship && both.bill && !value) {
+    if (a !== action) setValue(""); // a value typed for one choice is never sent as another
+    if (a === "pick_state" && both?.ship && both.bill && (!value || a !== action)) {
       // Suggest Ship To (IGST Act s.10(1)(a)); the seller can change it. Only with Pankaj's approval (D-201 card).
       setWent("ship");
       setValue(both.ship.code);
@@ -315,13 +323,13 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!action) return;
-    const needsValue = action === "pick_state" || action === "enter_hsn";
-    if (needsValue && !value.trim()) return setProblem({ field: "value", message: action === "pick_state" ? "Choose a state." : "Enter an HSN." });
+    const takes = TAKES_VALUE[action];
+    if (takes && !value.trim()) return setProblem({ field: "value", message: takes.missing });
     if (!note.trim()) return setProblem({ field: "note", message: "Add a note saying why." });
     if (note.length > NOTE_MAX) return setProblem({ field: "note", message: `Keep the note to ${NOTE_MAX} characters.` });
     if (action === "set_aside" && !sure) return setSure(true);
     setProblem(undefined);
-    const v = needsValue ? value.trim() : undefined;
+    const v = takes ? value.trim() : undefined;
     decide.mutate({ rowId: row.row_id, action, note: note.trim(), value: v, key: keyFor(`${row.row_id}|${action}|${v ?? ""}|${note.trim()}`) });
   };
   const err = decide.error as ApiError | null;
@@ -357,12 +365,13 @@ function Decide({ businessId, runId, row, states }: { businessId: string; runId:
             <SelectField label="Place of supply" placeholder="Choose a state…" options={stateOptions(states)} value={value} onChange={(e) => { setValue(e.target.value); setWent(e.target.value === both?.ship?.code ? "ship" : e.target.value === both?.bill?.code ? "bill" : ""); }} error={fieldErr("value")} />
           )}
           {action === "enter_hsn" && <Field maxLength={TEXT_MAX.hsn} label="HSN" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} hint="4, 6 or 8 digits." error={fieldErr("value")} />}
-          <Field label="Note (why)" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} error={fieldErr("note")} />
+          {action === "enter_quantity" && <Field maxLength={TEXT_MAX.quantity} label="Quantity sold" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} hint="How many you sold. The invoice doesn't show it." error={fieldErr("value")} />}
+          <Field label="Note (why)" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} hint={action === "enter_quantity" ? "For example, where you found the quantity." : undefined} error={fieldErr("note")} />
           <p className="hint">{offered.effect_note}</p>
           {err && !err.field && <Banner tone="error">{said(err)}</Banner>}
           {err && err.field && !["value", "note"].includes(err.field) && <Banner tone="error">{said(err)}</Banner>}
           <Button type="submit" variant={action === "set_aside" ? "danger" : "primary"} busy={decide.isPending}>
-            {action === "set_aside" ? (sure ? "Yes, leave it out" : "Leave this row out") : action === "pick_state" ? "Use this state" : action === "enter_hsn" ? "Use this HSN" : "Use the row as it is"}
+            {action === "set_aside" ? (sure ? "Yes, leave it out" : "Leave this row out") : (TAKES_VALUE[action]?.use ?? "Use the row as it is")}
           </Button>
         </form>
       )}

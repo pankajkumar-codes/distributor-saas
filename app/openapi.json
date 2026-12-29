@@ -151,7 +151,8 @@
               "set_aside",
               "accept",
               "enter_hsn",
-              "pick_state"
+              "pick_state",
+              "enter_quantity"
             ],
             "title": "Action",
             "type": "string"
@@ -17244,7 +17245,8 @@
               "set_aside",
               "accept",
               "enter_hsn",
-              "pick_state"
+              "pick_state",
+              "enter_quantity"
             ],
             "title": "Action",
             "type": "string"
@@ -17286,7 +17288,8 @@
               "set_aside",
               "accept",
               "enter_hsn",
-              "pick_state"
+              "pick_state",
+              "enter_quantity"
             ],
             "title": "Action",
             "type": "string"
@@ -17299,7 +17302,7 @@
           "value": {
             "anyOf": [
               {
-                "maxLength": 10,
+                "maxLength": 13,
                 "type": "string"
               },
               {
@@ -20719,6 +20722,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "inside": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inside"
           },
           "note": {
             "anyOf": [

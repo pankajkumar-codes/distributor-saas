@@ -2,6 +2,8 @@
 Synthetic PDFs only."""
 
 import sys
+import uuid
+from datetime import datetime
 
 import pytest
 from sqlalchemy import text
@@ -9,12 +11,14 @@ from sqlalchemy import text
 from app.modules.imports import readers
 from app.modules.imports.readers import register_readers
 
+from platform_common.clock import IST, FrozenClock, get_clock
+
 from .conftest import PG_ADMIN_URL, new_business, scalar
 from .fixtures import own_excel as xl
 from .fixtures.pdf import bomb, invoice_page, pdf
 from .test_own_excel_postgres import XLSX, book
 from .test_parse_postgres import GSTIN, state
-from .test_uploads_postgres import get, run_jobs, shop, upload  # noqa: F401  (the shop fixture)
+from .test_uploads_postgres import get, post, run_jobs, shop, upload  # noqa: F401  (the shop fixture)
 
 pytestmark = pytest.mark.skipif(not PG_ADMIN_URL, reason="PG_ADMIN_URL not set")
 APP_PDF = "application/pdf"
@@ -65,6 +69,66 @@ def test_the_hold_wording_comes_from_refdata_and_the_row_cannot_be_accepted(shop
     assert row["reason_label"] == "Check this against your invoice"
     assert [a["action"] for a in row["allowed_actions"]] == ["set_aside"]  # accept is off for this reason
     assert row["values"]["Unclear fields"] == "hsn"  # the field names only, never a value from the file
+
+
+@pytest.fixture()
+def dec30(shop):  # noqa: F811
+    """The day typing a quantity starts (#955); the shop's API is frozen on an earlier one."""
+    from app import api
+
+    api.app.dependency_overrides[get_clock] = lambda: FrozenClock(datetime(2026, 12, 30, 12, tzinfo=IST))
+    return shop
+
+
+NO_QUANTITY = ("61091000", "", "PCS", "200.00", "18", "18.00", "18.00", "")
+
+
+def held_line(shop_, line, name="inv.pdf"):
+    pg, biz, _ = shop_
+    run_id = settle(shop_, name, pdf([page("INV-3", lines=(line,), date="05-12-2026")]))["run_id"]
+    (row,) = get(pg, f"/api/v1/b/{biz}/runs/{run_id}/rows?status=held").json()["rows"]
+    return run_id, row
+
+
+def decide(shop_, row, **body):
+    pg, biz, _ = shop_
+    return post(pg, f"/api/v1/b/{biz}/rows/{row['row_id']}/resolve", {"note": "Counted from my stock book", **body}, key=uuid.uuid4().hex)
+
+
+def test_a_line_that_only_lacks_its_quantity_takes_the_one_typed(shop, dec30):  # noqa: F811  # #955
+    pg, biz, _ = shop
+    run_id, row = held_line(shop, NO_QUANTITY)
+    assert row["reason_label"] == "Quantity missing" and "quantity" not in row["shown"]
+    assert [a["action"] for a in row["allowed_actions"]] == ["set_aside", "enter_quantity"]
+    for bad, code in (("0", "quantity_invalid"), ("0.000", "quantity_invalid"), ("-1", "quantity_invalid"),
+                      ("two", "quantity_invalid"), ("1e3", "quantity_invalid"), ("\u0967", "quantity_invalid"), ("", "value_required")):
+        out = decide(shop, row, action="enter_quantity", value=bad)
+        assert (out.status_code, out.json()["error"]["code"]) == (422, code), bad
+    assert scalar(pg.owner, "select count(*) from imports.row_resolutions") == 0
+    done = decide(shop, row, action="enter_quantity", value="2.5").json()
+    assert (done["resolution"]["action"], done["resolution"]["value"]) == ("enter_quantity", "2.5")
+    assert done["resolution"]["note"] == "Counted from my stock book" and done["resolution"]["at"]
+    assert "quantity" not in done["shown"]  # the row as the file said it is not changed
+    kept = pg.owner.connect().execute(text(
+        "select fix_field, fix_value, created_by = (select created_by from imports.uploads) as mine from imports.row_resolutions")).one()
+    assert tuple(kept) == ("quantity", "2.5", True)
+    assert post(pg, f"/api/v1/b/{biz}/filing-profile/frequency", {"frequency": "monthly", "effective_from": "2026-10-01"},
+                key=uuid.uuid4().hex).status_code in (200, 201)
+    check = get(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm-check").json()
+    assert check["can_confirm"], check["blockers"]
+    assert post(pg, f"/api/v1/b/{biz}/runs/{run_id}/confirm", {"changed": []}, key=uuid.uuid4().hex).status_code in (200, 201)
+    line = pg.owner.connect().execute(text("select quantity, taxable_value from imports.document_lines")).one()
+    assert (str(line.quantity.normalize()), str(line.taxable_value)) == ("2.5", "200.00")
+
+
+@pytest.mark.parametrize("line", [
+    ("", "", "PCS", "200.00", "18", "18.00", "18.00", ""),  # no HSN either
+    ("6109", "", "PCS", "200.00", "18", "18.00", "11.00", ""),  # CGST and SGST that differ
+])
+def test_a_line_with_a_second_problem_takes_no_quantity(shop, dec30, line):  # noqa: F811  # #955
+    _, row = held_line(shop, line)
+    assert [a["action"] for a in row["allowed_actions"]] == ["set_aside"]
+    assert decide(shop, row, action="enter_quantity", value="1").json()["error"]["code"] == "action_not_allowed"
 
 
 def test_a_scan_with_no_text_is_refused_whole_in_plain_words(shop):  # noqa: F811
@@ -190,8 +254,6 @@ def test_a_bill_uploaded_with_the_sales_reports_goes_to_purchases_in_one_press(s
     import io
     import zipfile
 
-    from .test_uploads_postgres import post
-
     pg, biz, _ = shop
     fee = pdf([invoice_page("FEE-5", seller=xl.OTHER, buyer=GSTIN)])
     upload_id, _ = upload(shop, "own_invoices_pdf", "fee.pdf", fee, APP_PDF)
@@ -219,8 +281,6 @@ def test_a_bill_uploaded_with_the_sales_reports_goes_to_purchases_in_one_press(s
 
 
 def test_a_pdf_on_a_marketplace_card_is_said_for_what_it_is(shop):  # noqa: F811  # #905
-    from .test_uploads_postgres import post
-
     pg, biz, _ = shop
     fee, _ = upload(shop, "meesho", "fee.pdf", pdf([invoice_page("FEE-7", seller=xl.OTHER, buyer=GSTIN)]), APP_PDF)
     own, _ = upload(shop, "amazon", "inv.pdf", pdf([page("INV-8")]), APP_PDF)

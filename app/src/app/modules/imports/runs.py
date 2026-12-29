@@ -7,9 +7,11 @@ as well as relying on row-level security; an unknown or foreign id is a 404.
 """
 
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import text
 
@@ -22,9 +24,10 @@ from .readers import HOLD_REASONS
 ROW_STATUSES = ("new", "already_imported", "changed", "duplicate", "conflict", "invalid", "held", "skipped_zero")
 COUNT_KEYS = ROW_STATUSES
 # A value fix names the field it fills; each is offered only on the hold reason that is missing that value.
-FIX_ACTION = {"hsn": "enter_hsn", "state": "pick_state"}
-FIX_FIELD = {"enter_hsn": "hsn", "pick_state": "state"}
+FIX_ACTION = {"hsn": "enter_hsn", "state": "pick_state", "quantity": "enter_quantity"}
+FIX_FIELD = {"enter_hsn": "hsn", "pick_state": "state", "enter_quantity": "quantity"}
 FIX_REASON = {"enter_hsn": ("blank_hsn",), "pick_state": ("unknown_state", "bill_ship_diff")}
+_QUANTITY = re.compile(r"[0-9]{1,9}(\.[0-9]{1,3})?")  # as many places as a GSTR-1 quantity needs; never a sign
 SKIPPED_ZERO_LABEL = "Zero value: nothing to file."
 
 
@@ -122,8 +125,9 @@ def list_rows(uow: UnitOfWork, run_id: uuid.UUID, status: str | None, limit: int
 
 _ROW_SELECT = ("select w.id, w.run_id, r.filename, w.row_number, w.status, w.hold_reason, w.raw, w.normalized, w.errors,"
                " l.kind as res_kind, l.note as res_note, l.created_at as res_at, l.fix_field, l.fix_value,"
-               " r.status as run_status"
+               " r.status as run_status, r.report_type, w.dedup_key, u.section"
                " from imports.import_rows w join imports.import_runs r on r.id = w.run_id and r.business_id = w.business_id"
+               " left join imports.uploads u on u.id = r.upload_id and u.business_id = r.business_id"
                " left join latest l on l.row_id = w.id")
 
 
@@ -137,6 +141,29 @@ def get_row(uow: UnitOfWork, row_id: uuid.UUID, today: date) -> Row:
     return _build(uow, found, today)[0]
 
 
+def quantity_missing(uow: UnitOfWork, w, today: date) -> bool:
+    """Is the quantity the only thing this held row of the seller's own invoices lacks (#955)? The row is put through its
+    reader's own hold rules as if a quantity were there, so a row with a second problem still can't be used."""
+    from .parsing import FieldKind, ParsedRow
+    from .readers import reader_for_run
+    from .reading import _context
+
+    if w.status != "held" or w.hold_reason not in ("pdf_unclear", "blank_qty") or not (w.section or "").startswith("own_"):
+        return False
+    if not _has_words(uow, "imports.action.enter_quantity.label", today):
+        return False
+    n = json.loads(w.normalized) if isinstance(w.normalized, str) else dict(w.normalized or {})
+    if {f.strip() for f in str(n.pop("pdf_unclear", None) or "quantity").split(",")} != {"quantity"}:
+        return False
+    if (reader := reader_for_run(w.section, w.report_type)) is None:
+        return False
+    for spec in reader.profile().fields:  # stored as text; the rules compare numbers
+        if spec.kind == FieldKind.decimal and n.get(spec.name) not in (None, ""):
+            n[spec.name] = Decimal(str(n[spec.name]))
+    row = ParsedRow(w.row_number, {}, {**n, "quantity": Decimal(1)}, w.dedup_key)
+    return reader.classify(row, _context(uow, reader, today)) is None
+
+
 def _words(uow: UnitOfWork, key: str, today: date) -> str:
     return str(value_on(uow.tx, key, today))
 
@@ -147,10 +174,11 @@ def _has_words(uow: UnitOfWork, key: str, today: date) -> bool:
 
 
 def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status: str, today: date,
-                    clash: bool = False) -> list[dict]:
+                    clash: bool = False, only_quantity: bool = False) -> list[dict]:
     """What the user may do with a row: only a held row of a staged run. `set_aside` is always
     there; `accept` only where refdata `imports.held.<reason>.accept_allowed` is true (shipped
     false: whether an inconsistent row may be used as the file states it is the PO's and the CA's).
+    `enter_quantity` is there when the quantity is all the row lacks (`only_quantity`, #955).
     A new or changed row that clashes with a live row of another file (`clash`, R1-M7 confirm check) may be set aside."""
     if run_status == "staged" and clash and status in ("new", "changed"):
         return [{"action": "set_aside", "label": _words(uow, "imports.action.set_aside.label", today),
@@ -158,6 +186,8 @@ def allowed_actions(uow: UnitOfWork, status: str, reason: str | None, run_status
     if status != "held" or run_status != "staged" or reason not in HOLD_REASONS:
         return []
     actions = ["set_aside"] + [a for a, r in FIX_REASON.items() if reason in r]
+    if only_quantity:
+        actions.append("enter_quantity")
     # Until 27 Dec 2026 cash back rows stayed held until the seller said they paid (refdata imports.cashback_treatment,
     # D-124): `accept` with its own wording, "I paid for this cash back". From 28 Dec 2026 the treatment is hold_always:
     # Flipkart's own report says its cash back is bank-funded, so the seller is not asked (#866).
@@ -193,8 +223,9 @@ def _build(uow: UnitOfWork, found, today: date) -> list[Row]:
     rows = []
     for w in found:
         label, ca = None, False
+        no_quantity = quantity_missing(uow, w, today)
         if w.status == "held" and w.hold_reason in HOLD_REASONS:
-            label, ca = held_words(w.hold_reason)
+            label, ca = held_words("blank_qty" if no_quantity else w.hold_reason)
         elif w.status == "skipped_zero":
             label = SKIPPED_ZERO_LABEL
         resolution = None
@@ -204,7 +235,7 @@ def _build(uow: UnitOfWork, found, today: date) -> list[Row]:
                           "value": w.fix_value if w.res_kind == "fixed" else None}
         # A resolved row has nothing more to decide.
         actions = [] if resolution else allowed_actions(uow, w.status, w.hold_reason, w.run_status, today,
-                                                        w.id in clashing)
+                                                        w.id in clashing, no_quantity)
         rows.append(Row(w.id, w.run_id, w.filename, w.row_number, w.status, w.hold_reason,
                         {k: "" if v is None else str(v) for k, v in (w.raw or {}).items()},
                         _errors(w.errors), label, ca, None, actions, resolution, shown(w.normalized)))
@@ -293,6 +324,10 @@ def _checked_value(uow: UnitOfWork, action: str, value: str | None, today: date)
             # Wording mirrors refdata `hsn.pattern` (4, 6 or 8 digits); update it if that pattern changes.
             raise Invalid("hsn_invalid", "That isn't a valid HSN. Use 4, 6 or 8 digits, with no spaces.", field="value")
         return text_value
+    if action == "enter_quantity":
+        if not _QUANTITY.fullmatch(text_value) or Decimal(text_value) == 0:
+            raise Invalid("quantity_invalid", "Enter the quantity as a number above zero, for example 1 or 2.5.", field="value")
+        return text_value
     codes = {code for code, _ in state_codes(uow.tx, today)}
     if text_value not in codes:
         raise Invalid("state_unknown", "Choose a state from the list.", field="value")
@@ -303,8 +338,8 @@ def resolve(uow: UnitOfWork, row_id: uuid.UUID, action: str, note: str, today: d
     """Record the user's decision on a held row (insert-only; the latest decision wins).
     404 for another business's row; 409 once the run is no longer staged; 422 for an action
     the row doesn't offer, a blank note, or a bad value for a fix. The same decision twice records
-    nothing new. A fix (`enter_hsn`, `pick_state`) keeps the value chosen beside the decision; the row as the
-    file said it is never changed."""
+    nothing new. A fix (`enter_hsn`, `pick_state`, `enter_quantity`) keeps the value chosen beside the decision; the row as
+    the file said it is never changed."""
     from platform_common import audit
     from platform_common.errors import Conflict
     from platform_common.ids import uuid7

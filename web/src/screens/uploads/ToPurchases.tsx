@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api, call } from "../../api/client";
@@ -34,13 +34,23 @@ function useRefresh(businessId: string) {
   return () => Promise.all([queryClient.invalidateQueries({ queryKey: uploadsKey(businessId) }), queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) })]);
 }
 
-function PurposeSelect({ label, value, onChange, disabled }: { label: string; value: Purpose; onChange: (p: Purpose) => void; disabled: boolean }) {
+/** Which section a bill goes to. Nothing is chosen for the seller (#956): a wrong section is easy to miss and slow to put right. */
+function PurposeSelect({ label, value, onChange, disabled, missing }: { label: string; value: Purpose | ""; onChange: (p: Purpose | "") => void; disabled: boolean; missing: boolean }) {
+  const id = useId();
   return (
-    <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Purpose)}>
-      <option value="business_use">{WORDS.business_use}</option>
-      <option value="resale">{WORDS.resale}</option>
-      <option value="marketplace_fees">{WORDS.marketplace_fees}</option>
-    </select>
+    <span className="purpose">
+      <select aria-label={label} aria-invalid={missing || undefined} aria-describedby={missing ? id : undefined} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Purpose | "")}>
+        <option value="">Choose what it is for…</option>
+        <option value="resale">{WORDS.resale}</option>
+        <option value="business_use">{WORDS.business_use}</option>
+        <option value="marketplace_fees">{WORDS.marketplace_fees}</option>
+      </select>
+      {missing && (
+        <span id={id} className="error" role="alert">
+          Choose what it is for first.
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -50,9 +60,10 @@ function PurposeSelect({ label, value, onChange, disabled }: { label: string; va
  * stands. A photo or scan Kartaa couldn't read is added when the seller says it is a bill (#951).
  */
 export function ToPurchases({ businessId, upload, canUpload }: { businessId: string; upload: Pick<Upload, "id" | "file_name" | "reject_reason" | "can_add_to_purchases" | "purchase">; canUpload: boolean }) {
-  const [purpose, setPurpose] = useState<Purpose>("business_use");
+  const [purpose, setPurpose] = useState<Purpose | "">("");
+  const [asked, setAsked] = useState(false);
   const refresh = useRefresh(businessId);
-  const move = useMutation<unknown, ApiError, void>({ mutationFn: () => add(businessId, upload.id, purpose), onSuccess: refresh });
+  const move = useMutation<unknown, ApiError, Purpose>({ mutationFn: (to) => add(businessId, upload.id, to), onSuccess: refresh });
   if (upload.purchase) {
     const at = STANDS[upload.purchase.state];
     return (
@@ -66,12 +77,12 @@ export function ToPurchases({ businessId, upload, canUpload }: { businessId: str
     <div className="pad-x row-actions">
       {move.isSuccess ? (
         <span>
-          Added to Purchases. <Link to={inPurchases(businessId, purpose)}>Check it in {WORDS[purpose]}</Link>
+          Added to Purchases. <Link to={inPurchases(businessId, move.variables)}>Check it in {WORDS[move.variables]}</Link>
         </span>
       ) : (
         <>
-          <PurposeSelect label={`What ${upload.file_name} was bought for`} value={purpose} disabled={move.isPending} onChange={setPurpose} />{" "}
-          <Button type="button" variant="secondary" className="btn-sm" busy={move.isPending} onClick={() => move.mutate()}>
+          <PurposeSelect label={`What ${upload.file_name} was bought for`} value={purpose} disabled={move.isPending} onChange={setPurpose} missing={asked && !purpose} />{" "}
+          <Button type="button" variant="secondary" className="btn-sm" busy={move.isPending} onClick={() => (purpose ? move.mutate(purpose) : setAsked(true))}>
             {isBill(upload) ? "Add to Purchases" : "It's a bill I received, add to Purchases"}
           </Button>
         </>
@@ -91,13 +102,14 @@ export function BillsFound({ businessId, uploads, canUpload }: { businessId: str
   const waiting = uploads.filter((u) => u.can_add_to_purchases);
   const known = waiting.filter(isBill);
   const [changed, setChanged] = useState<Record<string, boolean>>({});
-  const [purpose, setPurpose] = useState<Purpose>("business_use");
+  const [purpose, setPurpose] = useState<Purpose | "">("");
+  const [asked, setAsked] = useState(false);
   const refresh = useRefresh(businessId);
   const ticked = waiting.filter((u) => changed[u.id] ?? isBill(u));
-  const send = useMutation<{ added: number; failed: string[]; purpose: Purpose }, ApiError, void>({
-    mutationFn: async () => {
-      const done = await Promise.allSettled(ticked.map((u) => perFile(() => add(businessId, u.id, purpose))));
-      return { added: done.filter((d) => d.status === "fulfilled").length, failed: done.flatMap((d, i) => (d.status === "rejected" ? [`${shownName(ticked[i].file_name)}: ${errorText(d.reason as ApiError)}`] : [])), purpose };
+  const send = useMutation<{ added: number; failed: string[]; purpose: Purpose }, ApiError, Purpose>({
+    mutationFn: async (to) => {
+      const done = await Promise.allSettled(ticked.map((u) => perFile(() => add(businessId, u.id, to))));
+      return { added: done.filter((d) => d.status === "fulfilled").length, failed: done.flatMap((d, i) => (d.status === "rejected" ? [`${shownName(ticked[i].file_name)}: ${errorText(d.reason as ApiError)}`] : [])), purpose: to };
     },
     onSettled: refresh,
   });
@@ -126,15 +138,15 @@ export function BillsFound({ businessId, uploads, canUpload }: { businessId: str
               {waiting.map((u) => (
                 <li key={u.id}>
                   <label>
-                    <input type="checkbox" checked={changed[u.id] ?? isBill(u)} disabled={send.isPending} onChange={(e) => setChanged({ ...changed, [u.id]: e.target.checked })} /> <span>{shownName(u.file_name)}</span>
+                    <input type="checkbox" checked={changed[u.id] ?? isBill(u)} disabled={send.isPending} onChange={(e) => setChanged({ ...changed, [u.id]: e.target.checked })} /> <span>{shownName(u.file_name)}{u.inside && <span className="hint"> holds {shownName(u.inside)}</span>}</span>
                   </label>
-                  <PreviewButton businessId={businessId} source={{ of: "upload", id: u.id }} name={u.file_name} label="Preview" />
+                  <PreviewButton businessId={businessId} source={{ of: "upload", id: u.id }} name={u.inside ?? u.file_name} label="Preview" />
                 </li>
               ))}
             </ul>
             <div className="row-actions">
-              <PurposeSelect label="What these bills were for" value={purpose} disabled={send.isPending} onChange={setPurpose} />
-              <Button type="button" className="btn-sm" busy={send.isPending} disabled={ticked.length === 0} onClick={() => send.mutate()}>
+              <PurposeSelect label="What these bills were for" value={purpose} disabled={send.isPending} onChange={setPurpose} missing={asked && !purpose} />
+              <Button type="button" className="btn-sm" busy={send.isPending} disabled={ticked.length === 0} onClick={() => (purpose ? send.mutate(purpose) : setAsked(true))}>
                 Add {ticked.length} to Purchases
               </Button>
             </div>
