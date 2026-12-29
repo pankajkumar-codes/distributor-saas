@@ -191,6 +191,16 @@ Alarms email `BUDGET_ALERT_EMAILS` through the SNS topic `distsaas-prod-alarms`:
 | `*-retention-errors` | A retention run failed | The retention log names the rule |
 | Budget | Spend forecast above 80% or actual above 100% of USD 60 | Billing > Cost Explorer by service |
 
+**Files that stay on "Reading" (#945).** The worker takes at most 5 jobs at once. A try that fails logs "message ... failed
+on try N (reason); next try in S s". The sweep logs "sending N waiting job(s) again". This lists both for the last hour, with
+error names only:
+
+```
+aws logs filter-log-events --region ap-south-1 --log-group-name /aws/lambda/distsaas-prod-worker \
+  --start-time $(( ($(date +%s) - 3600) * 1000 )) --filter-pattern '{ $.level = "ERROR" || $.level = "WARNING" }' \
+  --output json | jq -r '.events[].message | fromjson | [.timestamp, .message, (.errorMessage // "")] | @tsv'
+```
+
 **Slow answers (`*-api-p95-latency`).** With few users, a handful of requests set this number, so new Lambda instances
 after a quiet spell or a deploy can trip it (#788). To tell them from a slow request, run this in CloudShell (Mumbai),
 which prints time, start-up ms, answer ms and memory used for each request of the last hour. It shows no customer data.

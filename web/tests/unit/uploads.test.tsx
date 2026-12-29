@@ -297,6 +297,52 @@ describe("upload card status chip", () => {
     expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(1);
   });
 
+  const openWith = (files: unknown[]) => {
+    resetSessionForTests();
+    server = fakeApi();
+    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply(ME, me("owner"));
+    server.reply(CHANNELS, channels());
+    server.reply(BASE, ...Array.from({ length: 12 }, () => ({ status: 200, body: { uploads: files } })));
+    window.history.replaceState(null, "", "/b/b-1/uploads");
+    render(<App />);
+  };
+
+  it("says a file is held up and sends it again (#945)", async () => {
+    openWith([upload("received", { id: "u-8", slow: true })]);
+    server.reply("/api/v1/b/b-1/uploads/u-8/try-again", { status: 202, body: { job_id: "j-1" } });
+    const amazon = await card("Amazon");
+    expect(await within(amazon).findByText(/taking longer than usual/)).toBeInTheDocument();
+    fireEvent.click(within(amazon).getByRole("button", { name: "Try again" }));
+    expect(await within(amazon).findByText("Sent again. Its answer shows here.")).toBeInTheDocument();
+    expect(sent("/api/v1/b/b-1/uploads/u-8/try-again")).toHaveLength(1);
+  });
+
+  it("offers no Try again while a file is being read in the usual time (#945)", async () => {
+    openWith([upload("received", { id: "u-8", slow: false })]);
+    const amazon = await card("Amazon");
+    expect(await within(amazon).findByText(/Reading your file/)).toBeInTheDocument();
+    expect(within(amazon).queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("folds files that are not sales away from your own invoices (#946)", async () => {
+    const own = (id: string, name: string, status: string, over: Record<string, unknown> = {}) => upload(status, { id, section: "own_invoices_pdf", file_name: name, ...over });
+    openWith([
+      own("u-1", "INV-1.pdf", "parsed"),
+      own("u-2", "fee.pdf", "rejected", { reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." }),
+      own("u-3", "order.pdf", "rejected", { reject_reason: "marketplace_order_invoice", reject_message: "A marketplace order invoice." }),
+    ]);
+    const mine = await card("Your own sales invoices");
+    const fold = (await within(mine).findAllByText(/Not counted as your sales/))[0].closest("details") as HTMLElement;
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold).queryByText("INV-1.pdf")).toBeNull();
+    fireEvent.change(within(fold).getAllByLabelText("What fee.pdf was bought for")[0], { target: { value: "resale" } });
+    server.reply("/api/v1/b/b-1/uploads/u-2/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
+    fireEvent.click(within(fold).getAllByRole("button", { name: "Add to Purchases" })[0]);
+    expect((await within(fold).findAllByRole("link", { name: "Check it in Goods to sell" }))[0]).toHaveAttribute("href", "/b/b-1/purchases?section=resale");
+    expect(sent("/api/v1/b/b-1/uploads/u-2/to-purchases")[0].body).toEqual({ purpose: "resale" });
+  });
+
   it("says only the last Amazon file was not read when earlier ones were", async () => {
     resetSessionForTests();
     server = fakeApi();

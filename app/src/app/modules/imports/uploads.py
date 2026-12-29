@@ -61,6 +61,7 @@ REJECT_MESSAGES = {
     "no_text_layer": "This looks like a scan or a photo, so we can't read it. Type the rows or upload the Excel.",
     "upload_changed": "The file in storage isn't the one you chose. Upload it again.",
     "read_failed": "We couldn't read this file. Try uploading it again, or contact support.",
+    "gave_up": "We tried several times and couldn't finish reading this file. Upload it again, or contact support.",
     "unreadable_file": "We couldn't open this file. Save it as .xlsx or CSV (UTF-8) and upload it again.",
     "bad_zip": "This zip holds files this card doesn't read. It should hold only the platform's own report files. To add"
                " several reports at once, use A zip of your reports.",
@@ -250,6 +251,16 @@ def repeats(uow: UnitOfWork, uploads: list[Upload]) -> dict[uuid.UUID, tuple[str
              " where u.business_id = :b and u.id = any(:ids) and not exists (select 1 from imports.import_runs m"
              " where m.upload_id = u.id and m.business_id = u.business_id)"),
         {"b": _business(uow), "ids": ids})}
+
+
+def slow(uow: UnitOfWork, uploads: list[Upload]) -> set[uuid.UUID]:
+    """Uploads that have waited five minutes or more to be read (#945): the screen says so and offers to try again."""
+    ids = [u.id for u in uploads if u.status == "received"]
+    if not ids:
+        return set()
+    return set(uow.tx.execute(text("select id from imports.uploads where business_id = :b and id = any(:ids)"
+                                   " and status = 'received' and updated_at <= now() - interval '5 minutes'"),
+                              {"b": _business(uow), "ids": ids}).scalars())
 
 
 def back_to_received(uow: UnitOfWork, upload_id: uuid.UUID) -> None:

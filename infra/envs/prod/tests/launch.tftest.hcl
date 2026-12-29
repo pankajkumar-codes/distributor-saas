@@ -164,6 +164,14 @@ run "every_database_function_has_a_statement_limit_and_json_logs" {
   }
 }
 
+run "a_big_zip_cannot_take_every_lambda" {
+  command = plan
+  assert {
+    condition     = module.stack.worker_max_concurrency == 5
+    error_message = "The jobs queue starts at most 5 workers at once, so a zip of many files does not open dozens of database connections at one moment (#945)."
+  }
+}
+
 run "a_normal_deploy_loads_refdata" {
   command = plan
   assert {

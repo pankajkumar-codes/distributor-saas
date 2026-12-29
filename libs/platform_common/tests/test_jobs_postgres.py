@@ -52,6 +52,25 @@ def _bad(ctx: jobs.JobContext) -> dict:
     raise jobs.JobFailed("bad_file")
 
 
+def _dead(ctx: jobs.JobContext) -> None:
+    CALLS.append(("gave_up", ctx.job_id, ctx.uow.principal.business_id))
+
+
+@jobs.handler("test.dies", gave_up=_dead)
+def _dies(ctx: jobs.JobContext) -> dict:
+    CALLS.append(("dies", ctx.job_id, ctx.attempt))
+    raise RuntimeError("no answer")
+
+
+def _broken(ctx: jobs.JobContext) -> None:
+    raise RuntimeError("can't settle")
+
+
+@jobs.handler("test.dies_badly", gave_up=_broken)
+def _dies_badly(ctx: jobs.JobContext) -> dict:
+    return {}
+
+
 @jobs.handler("test.progress")
 def _progress(ctx: jobs.JobContext) -> dict:
     ctx.progress(3, 10)
@@ -278,6 +297,106 @@ def test_the_sweep_resends_what_the_after_commit_send_lost(db, queue):
     assert handle(queue) == ["done"]
 
 
+# --- jobs still waiting are sent again (#945) ---------------------------------------
+
+
+def age(db, job_id, **cols):
+    """Sets when things happened to a job, in minutes ago, and clears every other job out of the way."""
+    sets = ", ".join(f"{k} = now() - make_interval(secs => {float(m) * 60})" for k, m in cols.items())
+    with db.connect() as c:
+        c.execute(text("update platform.jobs set status = 'done' where id <> :i"), {"i": job_id})
+        c.execute(text(f"update platform.jobs set {sets} where id = :i"), {"i": job_id})
+
+
+def held_up(db, queue, type_="test.ok"):
+    """A job whose message was sent and then lost."""
+    job_id = create(type_)
+    queue.sent.clear()
+    return job_id
+
+
+def test_a_job_whose_message_was_held_up_is_sent_again_and_runs_once(db, queue):
+    job_id = held_up(db, queue)
+    late = {"type": "job.run", "job_id": str(job_id), "request_id": "req-1"}  # SQS still has it, and gives it back later
+    age(db, job_id, created_at=1)
+    assert jobs.resend() == 0  # a minute is an ordinary wait
+    age(db, job_id, created_at=2.1)
+    assert jobs.resend() == 1
+    [m] = queue.sent
+    assert m == {"type": "job.run", "job_id": str(job_id), "business_id": str(A), "request_id": "jobs.resend"}
+    assert jobs.resend() == 0  # just sent
+    queue.sent.append(late)
+    assert handle(queue) == ["done", "skipped"]
+    assert len([c for c in CALLS if c[1] == job_id]) == 1
+    assert jobs.resend() == 0  # finished
+
+
+def test_the_gap_between_two_sends_doubles_and_an_old_job_is_left_alone(db, queue):
+    job_id = held_up(db, queue)
+    age(db, job_id, created_at=12, resent_at=5)  # sent 7 minutes in: the next is due 7 minutes after that
+    assert jobs.resend() == 0
+    age(db, job_id, created_at=15, resent_at=8)
+    assert jobs.resend() == 1
+    age(db, job_id, created_at=8 * 24 * 60, resent_at=7 * 24 * 60)
+    assert jobs.resend() == 0
+
+
+def test_a_job_whose_worker_died_is_picked_up_once_its_lease_runs_out_and_gives_one_result(db, queue):
+    job_id = held_up(db, queue)
+    with db.connect() as c:
+        c.execute(text("update platform.jobs set status = 'running', attempt = 1 where id = :i"), {"i": job_id})
+    age(db, job_id, created_at=20, lease_until=-1)  # still leased: the worker may be alive
+    assert jobs.resend() == 0
+    age(db, job_id, created_at=20, lease_until=1)
+    assert jobs.resend() == 1 and jobs.resend() == 0
+    queue.sent.append(dict(queue.sent[0]))
+    assert handle(queue) == ["done", "skipped"]
+    assert (job(db, job_id).status, job(db, job_id).attempt) == ("done", 2)
+    assert len([c for c in CALLS if c[1] == job_id]) == 1
+
+
+def test_a_failed_attempt_waits_longer_each_time(db, queue):
+    job_id = held_up(db, queue)
+    with db.connect() as c:
+        c.execute(text("update platform.jobs set status = 'failed_retryable', attempt = 2 where id = :i"), {"i": job_id})
+    age(db, job_id, created_at=30, updated_at=7)
+    assert jobs.resend() == 0  # 8 minutes after a second failure
+    age(db, job_id, created_at=30, updated_at=9)
+    assert jobs.resend() == 1
+
+
+def test_two_sweeps_at_once_send_a_job_once(db, queue):
+    job_id = held_up(db, queue)
+    age(db, job_id, created_at=5)
+    threads = [threading.Thread(target=jobs.resend) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(queue.sent) == 1
+
+
+def test_a_job_that_never_answers_ends_and_settles_what_it_was_about(db, queue):
+    job_id = held_up(db, queue, "test.dies")
+    for _ in range(jobs.MAX_ATTEMPTS - 1):
+        assert jobs.run(job_id) == "retry"
+    with db.connect() as c:  # the last attempt's worker was killed, so nothing was written down
+        c.execute(text("update platform.jobs set status = 'running', attempt = :n, lease_until = now() - interval '1 minute'"
+                       " where id = :i"), {"n": jobs.MAX_ATTEMPTS, "i": job_id})
+    age(db, job_id, created_at=60)
+    assert jobs.resend() == 1 and handle(queue) == ["failed"]
+    assert ("gave_up", job_id, A) in CALLS
+    assert (job(db, job_id).status, job(db, job_id).error_code) == ("failed", "attempts_exhausted")
+    assert jobs.resend() == 0
+
+
+def test_a_job_ends_even_when_giving_up_fails(db, queue):
+    job_id = held_up(db, queue, "test.dies_badly")
+    with db.connect() as c:
+        c.execute(text("update platform.jobs set status = 'failed_retryable', attempt = 5 where id = :i"), {"i": job_id})
+    assert jobs.run(job_id) == "failed" and job(db, job_id).status == "failed"
+
+
 # --- what app_rw and app_ro can do directly ---------------------------------------
 
 
@@ -310,9 +429,9 @@ def test_app_rw_cannot_claim_by_hand_or_change_attempts_and_app_ro_cannot_claim(
     with db.connect() as c:
         public = c.execute(text(
             "select count(*) from information_schema.routine_privileges where routine_schema = 'platform'"
-            " and routine_name in ('claim_job', 'sweep_outbox', 'mark_outbox_sent') and grantee = 'PUBLIC'"
+            " and routine_name in ('claim_job', 'sweep_outbox', 'mark_outbox_sent', 'resend_jobs') and grantee = 'PUBLIC'"
         )).scalar()
         owners = {r[0] for r in c.execute(text(
             "select pg_get_userbyid(proowner) from pg_proc where proname in"
-            " ('claim_job', 'sweep_outbox', 'mark_outbox_sent')"))}
+            " ('claim_job', 'sweep_outbox', 'mark_outbox_sent', 'resend_jobs')"))}
     assert public == 0 and owners == {"platform_ops"}

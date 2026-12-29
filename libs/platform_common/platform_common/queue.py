@@ -14,15 +14,22 @@ from typing import Protocol
 class Queue(Protocol):
     def send(self, body: dict) -> None: ...
 
+    def retry_in(self, receipt_handle: str, seconds: int) -> None:
+        """A delivered message that failed comes back after `seconds`, not after the queue's visibility timeout (#945)."""
+
 
 @dataclass
 class FakeQueue:
     """Records messages; a test delivers them with `drain`, as many times as it likes."""
 
     sent: list[dict] = field(default_factory=list)
+    retries: list[tuple[str, int]] = field(default_factory=list)
 
     def send(self, body: dict) -> None:
         self.sent.append(dict(body))
+
+    def retry_in(self, receipt_handle: str, seconds: int) -> None:
+        self.retries.append((receipt_handle, seconds))
 
     def drain(self, handle: Callable[[dict], object]) -> list[object]:
         messages, self.sent = self.sent, []
@@ -37,6 +44,9 @@ class InlineQueue:
 
     def send(self, body: dict) -> None:
         self.handle(dict(body))
+
+    def retry_in(self, receipt_handle: str, seconds: int) -> None:
+        """Nothing is delivered twice here."""
 
 
 _queue: Queue | None = None

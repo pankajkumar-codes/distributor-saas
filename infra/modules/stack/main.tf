@@ -102,6 +102,11 @@ variable "reserved_concurrency" {
   })
   default = null
 }
+variable "worker_max_concurrency" {
+  description = "Most jobs run at once, set on the jobs queue's trigger (#945, D-221). A zip of reports queues dozens of jobs together; without a cap one worker starts for each, and on 29-Dec-2026 25 of them timed out connecting to the database at once. It caps without reserving."
+  type        = number
+  default     = 5
+}
 variable "render_max_concurrency" {
   description = "Most PDF renders at once, set on the render queue's trigger (D-042). It caps without reserving, so TD-6's quota of 156 is unchanged."
   type        = number
@@ -295,7 +300,7 @@ locals {
   # RENDER_QUEUE_URL: the worker asks the PDF renderer for documents (D-042).
   # APP_ORIGIN: the link in the due-date reminder emails (#616).
   # The AI bill reader's India profile goes on the worker only (#595, #715); left out when none is set.
-  worker_env = merge(local.db_env, local.queue_env, local.after_migrations, { RENDER_QUEUE_URL = module.render.url, APP_ORIGIN = var.web_origins[0] },
+  worker_env = merge(local.db_env, local.queue_env, local.after_migrations, { DB_CONNECT_TIMEOUT_S = "30", RENDER_QUEUE_URL = module.render.url, APP_ORIGIN = var.web_origins[0] },
   var.bill_reader_profile == "" ? {} : { BILL_READER_PROFILE = var.bill_reader_profile })
   # Every area but render-input, which the worker writes and only the renderer reads
   # (D-042, worker_render_statements below).
@@ -426,7 +431,7 @@ module "worker" {
   db_user              = "app_rw"
   db_resource_id       = local.db.resource_id
   environment          = local.worker_env
-  sqs_trigger          = { arn = module.jobs.arn, batch_size = 1 }
+  sqs_trigger          = { arn = module.jobs.arn, batch_size = 1, maximum_concurrency = var.worker_max_concurrency }
   policy_statements    = concat(local.object_statements, local.send_statements, local.worker_render_statements, local.worker_erase_statements, local.worker_bedrock_statements)
 }
 
@@ -787,6 +792,7 @@ output "api_p95_latency_alarm" { value = aws_cloudwatch_metric_alarm.api_p95_lat
 output "db_statement_timeouts" {
   value = { for k, f in { api = module.api_function, worker = module.worker, retention = module.retention } : k => f.statement_timeout_ms }
 }
+output "worker_max_concurrency" { value = module.worker.max_concurrency }
 output "log_formats" {
   value = [for f in [module.api_function, module.worker, module.mailer, module.migrator, module.retention, module.renderer] : f.log_format]
 }

@@ -27,6 +27,8 @@ How a message is handled (`handle_message`, called by the worker for each SQS me
    exception rolls the handler's work back and marks it failed_retryable, or failed on
    the last attempt; the worker then reports the message as failed so SQS delivers it
    again after its visibility timeout. After five receives SQS moves it to the DLQ.
+5. A job that is still not finished is sent again by the 1-minute sweep (`resend`, #945):
+   one whose message was held up, one to retry, and one whose worker died.
 """
 
 import json
@@ -39,6 +41,7 @@ from sqlalchemy import text
 
 from . import outbox
 from .ids import uuid7
+from .queue import get_queue
 from .uow import Principal, UnitOfWork, _set_context, session_factory, unit_of_work
 
 log = logging.getLogger("platform_common.jobs")
@@ -49,6 +52,7 @@ MAX_ATTEMPTS = 5  # matches the jobs queue's maximum receive count (TD-3)
 DEFAULT_LEASE_SECONDS = 15 * 60 + 60
 RUN = "job.run"
 RECENT = 20
+RESEND_BATCH = 100
 
 SKIPPED, DONE, FAILED, RETRY = "skipped", "done", "failed", "retry"
 
@@ -80,11 +84,15 @@ class JobContext:
 
 
 Handler = Callable[[JobContext], dict | None]
+GaveUp = Callable[[JobContext], None]
 _handlers: dict[str, Handler] = {}
+_gave_up: dict[str, GaveUp] = {}
 
 
-def handler(type_: str) -> Callable[[Handler], Handler]:
-    """Register the handler for a job type.
+def handler(type_: str, *, gave_up: GaveUp | None = None) -> Callable[[Handler], Handler]:
+    """Register the handler for a job type. `gave_up` runs instead of the handler when the
+    job has used every attempt without an answer (its worker died each time), so what the
+    job was about doesn't wait for ever (#945).
 
     A handler runs as the job's business and the user who created the job, with no role:
     tenant policies apply, but a policy that checks the caller's role (for example
@@ -95,6 +103,8 @@ def handler(type_: str) -> Callable[[Handler], Handler]:
         if type_ in _handlers and _handlers[type_] is not fn:
             raise RuntimeError(f"job type {type_!r} already has a handler")
         _handlers[type_] = fn
+        if gave_up is not None:
+            _gave_up[type_] = gave_up
         return fn
 
     return register
@@ -155,6 +165,8 @@ def run(job_id: uuid.UUID, *, request_id: str = "job", lease_seconds: int = DEFA
     if fn is None or claim.attempt > MAX_ATTEMPTS:
         code = "no_handler" if fn is None else "attempts_exhausted"
         log.error("job %s (%s) failed: %s", job_id, claim.type, code, extra={"request_id": request_id})
+        if fn is not None and claim.type in _gave_up:
+            _run_gave_up(principal, job_id, claim)
         _finish(principal, job_id, "failed", error_code=code)
         return FAILED
     try:
@@ -171,6 +183,34 @@ def run(job_id: uuid.UUID, *, request_id: str = "job", lease_seconds: int = DEFA
                       extra={"request_id": request_id})
         _finish(principal, job_id, "failed" if last else "failed_retryable", error_code="error")
         return FAILED if last else RETRY
+
+
+def _run_gave_up(principal: Principal, job_id: uuid.UUID, claim) -> None:
+    try:
+        with unit_of_work(principal) as uow:
+            _gave_up[claim.type](JobContext(uow, job_id, claim.attempt))
+    except Exception:  # the job is failed either way
+        log.exception("job %s (%s): giving up could not be recorded", job_id, claim.type,
+                      extra={"request_id": principal.request_id})
+
+
+def resend(max_rows: int = RESEND_BATCH) -> int:
+    """Send again the jobs still waiting (EventBridge, every minute; #945). Which ones, and how
+    long between two sends, is platform.resend_jobs. Returns the count."""
+    with unit_of_work(Principal(user_sub=None, request_id="jobs.resend")) as uow:
+        rows = uow.tx.execute(text("select job_id, business_id from platform.resend_jobs(:n)"), {"n": max_rows}).all()
+    if rows:
+        log.warning("sending %d waiting job(s) again", len(rows))
+    queue = get_queue()
+    for r in rows:
+        queue.send({"type": RUN, "job_id": str(r.job_id), "business_id": None if r.business_id is None else str(r.business_id),
+                    "request_id": "jobs.resend"})
+    return len(rows)
+
+
+def send_again(uow: UnitOfWork, job_id: uuid.UUID) -> None:
+    """Another message for a job of the business, sent after commit: someone asked for it now."""
+    outbox.emit(uow, RUN, {"job_id": job_id})
 
 
 def handle_message(body: dict, *, lease_seconds: int = DEFAULT_LEASE_SECONDS) -> str:

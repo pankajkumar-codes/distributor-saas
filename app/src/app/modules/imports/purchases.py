@@ -245,10 +245,11 @@ def start(uow: UnitOfWork, file_name: str, size_bytes: int, today: date, purpose
 MOVABLE = ("bill_to_you",)  # upload reject reasons that are a bill to the business (#905)
 
 
-def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date) -> PurchaseFile:
-    """A bill uploaded on the sales screen (#905), added to Purchases under Setup and business use: the stored file is
-    copied into a new purchase file, received and ready to read. Pressing it again gives the same purchase file. Only an
-    upload refused as a bill to the business moves; a zip moves only when it holds exactly one PDF."""
+def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date, purpose: str = "business_use") -> PurchaseFile:
+    """A bill uploaded on the sales screen (#905), added to Purchases under the section the seller says (#946; Setup and
+    business use unless told): the stored file is copied into a new purchase file, received and ready to read. Pressing it
+    again gives the same purchase file. Only an upload refused as a bill to the business moves; a zip moves only when it
+    holds exactly one PDF."""
     up = uploads.get(uow, upload_id, lock=True)
     found = uow.tx.execute(text("select id from imports.purchase_files where business_id = :b and source_upload_id = :u"),
                            {"b": _business(uow), "u": upload_id}).first()
@@ -262,7 +263,7 @@ def from_upload(uow: UnitOfWork, upload_id: uuid.UUID, today: date) -> PurchaseF
         name, content = _one_pdf(content, int(value_on(uow.tx, "imports.max_file_bytes", today)))
     if not content.startswith(PDF_MAGIC):
         raise Conflict("upload_not_a_bill", "Only a file Kartaa found to be a bill to your business can be added")
-    f = start(uow, name, len(content), today, "business_use")
+    f = start(uow, name, len(content), today, purpose)
     storage.get_store().put(_business(uow), storage.check_key(_business(uow), f.s3_key), content, "application/pdf")
     _set(uow, f.id, status="received", source_upload_id=upload_id)
     audit.record(uow, "imports.purchase_file_received", "purchase_file", f.id, data={"file_id": str(f.id)})

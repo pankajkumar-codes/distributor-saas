@@ -51,11 +51,16 @@ def _iam_engine() -> Engine:
 
 
 def lambda_connect_args() -> dict:
-    """Connection settings on Lambda (item 29, #753). A connection attempt gives up after 5 seconds. Each statement,
+    """Connection settings on Lambda (item 29, #753). A connection attempt gives up after 5 seconds, or
+    DB_CONNECT_TIMEOUT_S: the worker waits longer, since no one is waiting for its answer and a try that gives up costs the
+    seller more (#945: 25 of a zip's files failed their first try on this limit). Each statement,
     and each transaction left idle, is stopped after DB_STATEMENT_TIMEOUT_MS, which the Terraform function module
     sets 4 seconds under the function's own timeout (25 s for the API, under API Gateway's 29 s). Without it a stuck
     query kept running, and kept its locks, after Lambda had already given up on the request."""
-    args: dict = {"sslmode": "require", "connect_timeout": 5}
+    wait = int(os.environ.get("DB_CONNECT_TIMEOUT_S") or 5)
+    if wait <= 0:
+        raise RuntimeError("DB_CONNECT_TIMEOUT_S must be a positive number of seconds")
+    args: dict = {"sslmode": "require", "connect_timeout": wait}
     ms = os.environ.get("DB_STATEMENT_TIMEOUT_MS", "")
     if ms:
         limit = int(ms)

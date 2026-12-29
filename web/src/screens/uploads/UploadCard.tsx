@@ -8,6 +8,7 @@ import { acceptFor, notNeeded, settled, sectionChip, statusText, SECTIONS, type 
 import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { ToPurchases } from "./ToPurchases";
+import { TryAgain } from "./TryAgain";
 import { useStartUpload, useUpload, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
@@ -86,6 +87,7 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
       {latest && <Result upload={latest} />}
       {latest && <HeldLink businessId={businessId} upload={latest} canConfirm={canUpload} />}
       {latest && <ToPurchases businessId={businessId} upload={latest} canUpload={canUpload} />}
+      {latest && <TryAgain businessId={businessId} upload={latest} canUpload={canUpload} />}
       {pinned.map((u) => (
         <Fragment key={u.id}>
           <Result upload={u} />
@@ -138,6 +140,7 @@ export function UploadCard({ businessId, section, label, hint, canUpload, upload
                 <br />
                 <span className="hint">{statusText(u)}</span>
                 <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
+                <TryAgain businessId={businessId} upload={u} canUpload={canUpload} />
               </li>
             ))}
           </ul>

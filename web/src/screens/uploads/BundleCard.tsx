@@ -5,6 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
+import { ToPurchases } from "./ToPurchases";
 import { FilePicker } from "../../kit/FilePicker";
 import { Loading } from "../../kit/Loading";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
@@ -167,7 +168,7 @@ function BundleView({
   if (bundle.status === "pending" || bundle.status === "received") {
     return (
       <p aria-busy="true" role="status">
-        {stopped ? "This is taking longer than usual. It is still going on our side. Reload this page in a few minutes to check." : "Sorting your files. You can leave this page; it keeps going."}
+        {stopped ? "This is taking longer than usual. It is still going on our side. Reload this page in a few minutes to check." : "Sorting your files. Many PDFs can take a minute or two. You can leave this page; it keeps going."}
       </p>
     );
   }
@@ -183,6 +184,7 @@ function BundleView({
   }
 
   const readable = bundle.files.filter((f) => f.state === "used");
+  const bills = bundle.files.filter(isBill);
   const working = bundle.status === "staging" || (staging && bundle.status === "classified");
 
   if (bundle.status === "staged") {
@@ -191,7 +193,7 @@ function BundleView({
         <p role="status">
           Sent for reading: {readable.length} {readable.length === 1 ? "file" : "files"} from {shownName(bundle.file_name)}. Each result shows in its own card on this page.
         </p>
-        <FileList bundle={bundle} locked choose={undefined} />
+        <FileList bundle={bundle} businessId={businessId} locked choose={undefined} />
         <Button type="button" onClick={onAgain}>
           Send another zip
         </Button>
@@ -206,6 +208,7 @@ function BundleView({
       </p>
       <FileList
         bundle={bundle}
+        businessId={businessId}
         locked={working}
         choose={(n, section) => {
           setMoved(undefined);
@@ -227,17 +230,18 @@ function BundleView({
           This is taking longer than usual. It is still going on our side. Reload this page in a few minutes to check.
         </p>
       )}
-      {readable.length === 0 && <p className="hint">None of these files can be read. Move one to a report, or send another zip.</p>}
+      {bills.length > 0 && <p className="hint">{bills.length === 1 ? "1 file is a bill" : `${bills.length} files are bills`} to your business. After this step, each one gets an Add to Purchases button here.</p>}
+      {readable.length === 0 && bills.length === 0 && <p className="hint">None of these files can be read. Move one to a report, or send another zip.</p>}
       <Button
         type="button"
         busy={working || stage.isPending}
-        disabled={readable.length === 0}
+        disabled={readable.length === 0 && bills.length === 0}
         onClick={() => {
           onStaging(true);
           stage.mutate(undefined, { onError: () => onStaging(false) });
         }}
       >
-        {working || stage.isPending ? "Sending them to be read…" : `Read ${readable.length} ${readable.length === 1 ? "file" : "files"}`}
+        {working || stage.isPending ? "Sending them to be read…" : readable.length === 0 && bills.length > 0 ? "Keep the bills for Purchases" : `Read ${readable.length} ${readable.length === 1 ? "file" : "files"}`}
       </Button>{" "}
       <Button type="button" variant="link" onClick={onAgain} disabled={working}>
         Send a different zip
@@ -246,13 +250,20 @@ function BundleView({
   );
 }
 
+/** A bill to the business: not a sale, kept so it can go to Purchases (#946). */
+const isBill = (f: BundleFile) => f.state === "not_used" && f.reason_code === "bill_to_you";
+/** What will be read first, then the bills, then the rest; the zip's own order within each. */
+const place = (f: BundleFile) => (f.state === "used" ? 0 : isBill(f) ? 1 : 2);
+
 function FileList({
   bundle,
+  businessId,
   locked,
   choose,
   problem,
 }: {
   bundle: Bundle;
+  businessId: string;
   locked: boolean;
   choose: ((n: number, section: BundleFile["section"]) => void) | undefined;
   problem?: { n: number; message: string };
@@ -267,7 +278,7 @@ function FileList({
         </tr>
       </thead>
       <tbody>
-        {bundle.files.map((f) => (
+        {[...bundle.files].sort((a, b) => place(a) - place(b) || a.n - b.n).map((f) => (
           <tr key={f.n}>
             <td data-label="File">
               {shownName(f.file_name)}
@@ -281,7 +292,7 @@ function FileList({
                   value={f.state === "dropped" ? "" : (f.section ?? "")}
                   onChange={(e) => choose(f.n, (e.target.value || null) as BundleFile["section"])}
                 >
-                  <option value="">Don't use this file</option>
+                  <option value="">{isBill(f) ? "A purchase bill" : "Don't use this file"}</option>
                   {bundle.selectable_sections.map((s) => (
                     <option key={s} value={s}>
                       {SECTION_WORDS[s]}
@@ -289,7 +300,7 @@ function FileList({
                   ))}
                 </select>
               ) : (
-                (f.section && SECTION_WORDS[f.section]) || "—"
+                (f.section && SECTION_WORDS[f.section]) || (isBill(f) ? "A purchase bill" : "—")
               )}
               {problem?.n === f.n && (
                 <p className="error" role="alert">
@@ -299,6 +310,7 @@ function FileList({
             </td>
             <td data-label="What happens">
               <FileOutcome file={f} />
+              {isBill(f) && f.upload_id && <ToPurchases businessId={businessId} upload={{ id: f.upload_id, file_name: shownName(f.file_name), status: "rejected", reject_reason: "bill_to_you" }} canUpload />}
             </td>
           </tr>
         ))}
@@ -322,6 +334,7 @@ function FileOutcome({ file }: { file: BundleFile }) {
       </>
     );
   }
+  if (isBill(file)) return <>{file.reason}</>;
   if (file.state === "dropped") return <>Left out. You chose not to use it.</>;
   return <>Not used. {file.reason ?? ""}</>;
 }

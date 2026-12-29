@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from app.modules.imports import jobs, reading, readers, reread, summaries, uploads
 from app.modules.imports.readers import register_readers
+from platform_common import jobs as platform_jobs
 from platform_common.clock import IST, FrozenClock
 
 from .conftest import PG_ADMIN_URL, as_user, new_business, scalar
@@ -232,3 +233,110 @@ def test_a_summary_for_another_gstin_in_the_zip_is_named_and_not_kept(shop):
     assert out["status"] == "parsed"
     assert out["warnings"] == ["GSTR1-JULY-2026-A1.xlsx is for a different GSTIN than your business, so it isn't used."]
     assert scalar(pg.owner, "select count(*) from imports.marketplace_summaries") == 0
+
+
+# --- a file that waits is tried again (#945) ---------------------------------------------------------------------
+
+
+def ask(shop, upload_id, sub="alice", biz=None):
+    pg, own, _ = shop
+    return post(pg, f"/api/v1/b/{biz or own}/uploads/{upload_id}/try-again", sub=sub)
+
+
+def sql(pg, statement, **params):
+    with pg.owner.begin() as c:
+        c.execute(text(statement), params)
+
+
+def waiting(shop, minutes=20):
+    """An invoice PDF whose message was lost, some minutes ago."""
+    pg, _, queue = shop
+    upload_id, job_id = upload(shop, "own_invoices_pdf", "INV-1.pdf", invoice(), APP_PDF)
+    queue.sent.clear()
+    sql(pg, "update imports.uploads set updated_at = now() - make_interval(mins => :m) where id = :u", m=minutes, u=upload_id)
+    sql(pg, "update platform.jobs set created_at = now() - make_interval(mins => :m) where id = :j", m=minutes, j=job_id)
+    return upload_id, job_id
+
+
+def test_a_file_that_waits_says_so_and_can_be_tried_again_without_a_second_copy(shop):
+    pg, _, queue = shop
+    fresh, _ = upload(shop, "own_invoices_pdf", "INV-2.pdf", invoice("INV-2"), APP_PDF)
+    assert state(shop, fresh)["slow"] is False
+    upload_id, job_id = waiting(shop)
+    assert state(shop, upload_id)["slow"] is True
+    assert ask(shop, upload_id).json()["job_id"] == job_id  # the same job, sent again
+    assert ask(shop, upload_id).status_code == 202 and len(queue.sent) == 2
+    assert run_jobs(shop) == ["done", "skipped"]  # pressed twice: read once
+    out = state(shop, upload_id)
+    assert (out["status"], out["slow"], len(out["run_ids"])) == ("parsed", False, 1)
+    assert ask(shop, upload_id).status_code == 409
+    assert scalar(pg.owner, "select count(*) from platform.audit_log where action = 'imports.upload_try_again'") == 2
+
+
+def test_a_file_that_waits_is_sent_again_by_itself(shop):
+    upload_id, _ = waiting(shop)
+    assert platform_jobs.resend() == 1 and run_jobs(shop) == ["done"]
+    assert state(shop, upload_id)["status"] == "parsed" and platform_jobs.resend() == 0
+
+
+@pytest.mark.parametrize("ended", ["failed", "done"])
+def test_a_file_left_behind_by_a_job_that_ended_gets_a_new_job_once(shop, ended):
+    """What an earlier version could leave: the job is over and the file still says it is being read."""
+    pg, _, _ = shop
+    upload_id, job_id = waiting(shop)
+    sql(pg, "update platform.jobs set status = :s where id = :j", s=ended, j=job_id)
+    assert platform_jobs.resend() == 0
+    new = ask(shop, upload_id).json()["job_id"]
+    assert new != job_id and ask(shop, upload_id).json()["job_id"] == new
+    run_jobs(shop)
+    assert state(shop, upload_id)["status"] == "parsed"
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 1
+
+
+def test_a_file_whose_worker_died_every_time_ends_in_plain_words(shop):
+    pg, _, _ = shop
+    upload_id, job_id = waiting(shop)
+    sql(pg, "update platform.jobs set status = 'running', attempt = :n, lease_until = now() - interval '1 minute' where id = :j",
+        n=platform_jobs.MAX_ATTEMPTS, j=job_id)
+    assert platform_jobs.resend() == 1 and run_jobs(shop) == ["failed"]
+    out = state(shop, upload_id)
+    assert (out["status"], out["reject_reason"], out["slow"]) == ("rejected", "gave_up", False)
+    assert "Upload it again" in out["reject_message"]
+
+
+@pytest.mark.parametrize("status", ["received", "staging"])
+def test_a_zip_whose_worker_died_every_time_ends_in_plain_words(shop, status):
+    from .test_bundle import zip_of
+    from .test_bundles_postgres import upload_bundle
+
+    pg, biz, queue = shop
+    bundle_id, job_id = upload_bundle(shop, zip_of([("INV-1.pdf", invoice())]))
+    if status == "staging":
+        assert run_jobs(shop) == ["done"]
+        job_id = post(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}/stage").json()["job_id"]
+    sql(pg, "update platform.jobs set status = 'failed_retryable', attempt = :n where id = :j", n=platform_jobs.MAX_ATTEMPTS, j=job_id)
+    assert run_jobs(shop) == ["failed"]
+    out = get(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}").json()
+    assert (out["status"], out["reject_reason"]) == ("rejected", "read_failed")
+
+
+def test_a_purchase_bill_whose_worker_died_every_time_ends_in_plain_words(shop):
+    pg, biz, queue = shop
+    bill = pdf([invoice_page("FEE-1", seller="29AABCD0000D1Z5", buyer=GSTIN)])
+    started = post(pg, f"/api/v1/b/{biz}/purchase-files", {"file_name": "b.pdf", "size_bytes": len(bill)}, key="k-bill").json()
+    up = started["upload"]
+    assert pg.client.post(up["url"], data=up["fields"], files={"file": ("b.pdf", bill, APP_PDF)}).status_code == 204
+    job_id = post(pg, f"/api/v1/b/{biz}/purchase-files/{started['file_id']}/complete").json()["job_id"]
+    sql(pg, "update platform.jobs set status = 'failed_retryable', attempt = :n where id = :j", n=platform_jobs.MAX_ATTEMPTS, j=job_id)
+    assert run_jobs(shop) == ["failed"]
+    out = get(pg, f"/api/v1/b/{biz}/purchase-files/{started['file_id']}").json()
+    assert (out["status"], out["reject_reason"]) == ("rejected", "read_failed")
+
+
+def test_only_someone_who_can_upload_tries_again_and_only_for_their_own_business(shop):
+    pg, biz, _ = shop
+    upload_id, _ = waiting(shop)
+    assert ask(shop, upload_id, sub="cathy").status_code in (403, 404)
+    other = new_business(pg, "mallory")
+    assert ask(shop, upload_id, sub="mallory", biz=other).status_code == 404
+    assert ask(shop, upload_id, sub="mallory").status_code == 404

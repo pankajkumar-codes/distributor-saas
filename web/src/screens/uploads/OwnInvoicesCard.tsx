@@ -8,7 +8,8 @@ import { Button } from "../../kit/Button";
 import { Panel } from "../filing/ledger";
 import { HeldLink } from "./HeldLink";
 import { ToPurchases } from "./ToPurchases";
-import { notNeeded, OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, sectionChip, settled, statusText, type Upload } from "./sections";
+import { TryAgain } from "./TryAgain";
+import { foldsAway, notNeeded, OWN_INVOICE_TYPES, ownInvoiceProblem, ownInvoiceSection, sectionChip, settled, statusText, type Upload } from "./sections";
 import { sendFile, uploadsKey, useUploads } from "./useUpload";
 import { FilePicker } from "../../kit/FilePicker";
 import { MembersOnly } from "../../kit/SupportView";
@@ -38,6 +39,8 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
   const pdfs = useUploads(businessId, "own_invoices_pdf");
   const uploads = [...(sheets.data ?? []), ...(pdfs.data ?? [])].sort((a, b) => waits(b) - waits(a) || b.created_at.localeCompare(a.created_at));
   const chip = sectionChip(uploads);
+  const mine = uploads.filter((u) => !foldsAway(u));
+  const aside = uploads.filter(foldsAway); // bills, a marketplace's own invoices, second copies: not sales to look at here (#946)
 
   const choose = (picked: FileList | null) => {
     const chosen = Array.from(picked ?? []);
@@ -75,17 +78,25 @@ export function OwnInvoicesCard({ businessId, label, hint, canUpload, note }: Pr
       <FileLine upload={u} />
       <HeldLink businessId={businessId} upload={u} canConfirm={canUpload} />
       <ToPurchases businessId={businessId} upload={u} canUpload={canUpload} />
+      <TryAgain businessId={businessId} upload={u} canUpload={canUpload} />
     </li>
   );
   return (
     <Panel title={label} aside={chip ? <span className={`chip ${chip.tone}`}>{chip.label}</span> : undefined}>
       <p className="pad-x hint">{hint}</p>
 
-      {uploads.length > 0 && <ul className="list files">{uploads.slice(0, SHOWN).map(line)}</ul>}
-      {uploads.length > SHOWN && (
+      {mine.length > 0 && <ul className="list files">{mine.slice(0, SHOWN).map(line)}</ul>}
+      {mine.length > SHOWN && (
         <details className="earlier">
-          <summary>More files ({uploads.length - SHOWN})</summary>
-          <ul className="list files">{uploads.slice(SHOWN).map(line)}</ul>
+          <summary>More files ({mine.length - SHOWN})</summary>
+          <ul className="list files">{mine.slice(SHOWN).map(line)}</ul>
+        </details>
+      )}
+      {aside.length > 0 && (
+        <details className="earlier" open={mine.length === 0 && aside.length === 1}>
+          <summary>Not counted as your sales ({aside.length})</summary>
+          <p className="pad-x hint">Bills, a marketplace's own invoices and second copies. Nothing here is added to your returns.</p>
+          <ul className="list files">{aside.map(line)}</ul>
         </details>
       )}
       {note}

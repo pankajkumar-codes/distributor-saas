@@ -7,7 +7,8 @@ import { uploadTo } from "../../api/upload";
 import { pollDelay } from "../../api/useJob";
 import { settled, type Section, type Upload } from "./sections";
 
-const POLL_GIVE_UP_MS = 10 * 60 * 1000;
+const POLL_FAST_MS = 10 * 60 * 1000;
+const SLOW_POLL_MS = 30 * 1000; // after that the page still looks, less often, so it never shows "Reading" for a file that is done (#945)
 
 export const uploadsKey = (businessId: string) => ["b", businessId, "uploads"];
 
@@ -26,13 +27,13 @@ export function useUpload(businessId: string, uploadId: string | null) {
 // When this page first saw each file still being read. A file read again after an update (#935) can be weeks old, so its
 // own age says nothing about how long the page has waited.
 const firstSeen = new Map<string, number>();
-const stillReading = (u: Upload) => {
+const nextLook = (u: Upload): number | null => {
   if (settled(u)) {
     firstSeen.delete(u.id);
-    return false;
+    return null;
   }
   if (!firstSeen.has(u.id)) firstSeen.set(u.id, Date.now());
-  return Date.now() - firstSeen.get(u.id)! < POLL_GIVE_UP_MS;
+  return Date.now() - firstSeen.get(u.id)! < POLL_FAST_MS ? 3000 : SLOW_POLL_MS;
 };
 
 /** The recent uploads of one section, newest first. */
@@ -43,8 +44,11 @@ export function useUploads(businessId: string, section: Section | null, enabled 
       (await call(() => api.GET("/api/v1/b/{business_id}/uploads", { params: { path: { business_id: businessId }, query: { section: section ?? undefined } } }))).uploads,
     enabled: enabled && Boolean(businessId),
     // While a file in the list is still being read, look again every few seconds, so its answer appears on its own.
-    // Only while the tab is showing, and not for a file that has sat unsettled for ten minutes (a lost job).
-    refetchInterval: (q) => (q.state.data?.map(stillReading).some(Boolean) ? 3000 : false),
+    // Only while the tab is showing, and every half minute once a file has sat unsettled for ten minutes.
+    refetchInterval: (q) => {
+      const waits = (q.state.data ?? []).map(nextLook).filter((ms): ms is number => ms !== null);
+      return waits.length > 0 ? Math.min(...waits) : false;
+    },
     refetchIntervalInBackground: false,
   });
 }

@@ -166,6 +166,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("PUT", f"{P}/turnover-bands/{{fy}}"): "write",
     ("PATCH", f"{P}/upload-bundles/{{bundle_id}}/files/{{n}}"): "write",
     ("POST", f"{P}/uploads/none-this-month"): "write",
+    ("POST", f"{P}/uploads/{{upload_id}}/try-again"): "write",  # #945: no new file, the stored one is sent to be read again
     ("POST", f"{P}/uploads/read-again"): "write",  # #935: no new file, only stored ones an update can read better
     # write: the signed-in user's own account
     ("POST", "/api/v1/identity/tenants"): "write",

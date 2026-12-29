@@ -75,6 +75,7 @@ class UploadOut(BaseModel):
     warnings: list[str] = []  # #936: files of a zip nothing was used from, that the seller has to look at
     repeat_of: RepeatOut | None = None  # #935: the same file was added before; everything about it shows there
     read_again: bool = False  # #935: read by an earlier version; POST uploads/read-again reads it once more
+    slow: bool = False  # #945: it has waited minutes to be read; POST uploads/{id}/try-again sends it again
     doc_numbers: int = 0  # #903: document numbers read from Meesho's invoice list (no run: the list is never a sale)
 
 
@@ -89,6 +90,7 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
     no_run = [u.id for u in found if u.status == "parsed" and u.run_id is None]
     numbers, summary = doc_numbers.counts(uow, no_run), summaries.notes(uow, no_run)
     again, repeats = reread.due(uow, ids, today), uploads.repeats(uow, found)
+    slow = uploads.slow(uow, found)
 
     def out(up: uploads.Upload) -> UploadOut:
         used, warnings = contents.notes(up.contents)
@@ -96,6 +98,7 @@ def _uploads_out(uow, found: list[uploads.Upload], today: date) -> list[UploadOu
         same = repeats.get(up.id)
         return UploadOut(
             doc_numbers=numbers.get(up.id, 0), note=note, warnings=warnings, read_again=up.id in again,
+            slow=up.id in slow,
             repeat_of=None if same is None else RepeatOut(file_name=same[0], created_at=same[1]),
             run_ids=[str(r) for r in every[up.id]], staged_run_ids=[str(r) for r in staged[up.id]],
             id=str(up.id), section=up.section, file_name=up.file_name, size_bytes=up.size_bytes, status=up.status,
@@ -161,6 +164,13 @@ def read_uploads_again(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clo
     """Reads again, once, each stored file an earlier version read and that is not in a return or decided on (#935).
     Declared before the upload id routes. Repeating it finds nothing to do."""
     return ReadAgainOut(files=reread.read_again(uow, clock.today()))
+
+
+@router.post("/b/{business_id}/uploads/{upload_id}/try-again", status_code=http.HTTP_202_ACCEPTED, response_model=JobRef,
+             dependencies=CREATE)
+def try_upload_again(upload_id: str, uow: BusinessUoW):
+    """Sends a file that is still waiting to be read to the reader again (#945). 409 once it has been read or refused."""
+    return JobRef(job_id=str(reread.try_again(uow, parse_id(upload_id))))
 
 
 class NoneIn(BaseModel):

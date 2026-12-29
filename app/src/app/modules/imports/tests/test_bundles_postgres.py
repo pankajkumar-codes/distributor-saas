@@ -111,7 +111,7 @@ def test_a_mixed_zip_is_sorted_by_content_and_nothing_is_read_or_staged(shop):
         "invoices.xlsx": ("own_invoices_excel", "used"), "INV-1.pdf": ("own_invoices_pdf", "used"),
         "photo.png": (None, "not_used"), "notes.txt": (None, "not_used"),
     }
-    assert files["photo.png"]["reason"] == "This file type is not used."
+    assert files["photo.png"]["reason"].startswith("This is a photo.")
     assert files["INV-1.pdf"]["note"].startswith("Will be read as your invoices")
     assert files["MTR_B2C.csv"]["note"] is None
     assert out["selectable_sections"] == ["amazon", "flipkart", "meesho", "own_invoices_excel", "own_invoices_pdf"]
@@ -413,3 +413,71 @@ def test_a_read_only_role_and_a_support_grant_read_but_do_not_write(shop):
         with pytest.raises(DBAPIError, match="permission denied"):
             c.execute(text("insert into imports.bundle_choices (id, bundle_id, business_id, n, section, chosen_by)"
                            " values (gen_random_uuid(), :i, :b, 1, null, gen_random_uuid())"), {"i": bundle_id, "b": biz})
+
+
+# --- PDFs that are not sales (#946) ------------------------------------------------------------------------------
+
+
+def month_of_pdfs():
+    from .fixtures import own_excel as xl
+    from .test_parse_postgres import GSTIN
+
+    order = [(330, 600, "Order Number: 1234-5678"), (40, 380, "Sold by: Demo Seller")]
+    terms = [(40, 760, "TAX INVOICE"), (40, 700, "Terms and conditions apply."), (40, 680, "Authorised signatory")]
+    return [
+        ("mine/INV-1.pdf", pdf.pdf([pdf.invoice_page("INV-1", seller=GSTIN)])),
+        ("bills/fee.pdf", pdf.pdf([pdf.invoice_page("FEE-1", seller=xl.OTHER, buyer=GSTIN)])),
+        ("bills/fee-2.pdf", pdf.pdf([pdf.invoice_page("FEE-2", seller=xl.OTHER, buyer=GSTIN), terms])),
+        ("meesho/order.pdf", pdf.pdf([pdf.invoice_page("ORD-1", seller=GSTIN, header_extra=order)])),
+        ("mine/scan.pdf", pdf.pdf([[]])),
+        ("mine/two.pdf", pdf.pdf([pdf.invoice_page("INV-9", seller=GSTIN), terms])),
+    ]
+
+
+def test_bills_and_a_marketplaces_invoices_are_named_before_anything_is_read(shop):
+    pg, biz, _ = shop
+    bundle_id, out = classified(shop, month_of_pdfs())
+    assert {n: (f["section"], f["state"], f["reason_code"]) for n, f in by_name(out).items()} == {
+        "INV-1.pdf": ("own_invoices_pdf", "used", None),
+        "fee.pdf": (None, "not_used", "bill_to_you"), "fee-2.pdf": (None, "not_used", "bill_to_you"),
+        "order.pdf": (None, "not_used", "marketplace_order_invoice"),
+        # never left out on a doubt: reading says what is wrong with these, on the card
+        "scan.pdf": ("own_invoices_pdf", "used", None), "two.pdf": ("own_invoices_pdf", "used", None),
+    }
+    assert "twice" in by_name(out)["order.pdf"]["reason"] and "Purchases" in by_name(out)["fee.pdf"]["reason"]
+
+    assert post(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}/stage").status_code == 202
+    assert run_jobs(shop) == ["done"] and run_jobs(shop) == ["done"] * 3  # the three files to read; a bill needs no read
+    files = by_name(get(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}").json())
+    ups = {u["id"]: u for u in get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]}
+    assert len(ups) == 5 and files["order.pdf"]["upload_id"] is None
+    assert ups[files["INV-1.pdf"]["upload_id"]]["status"] == "parsed"
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 1  # one sale, once
+    fee = files["fee.pdf"]["upload_id"]
+    assert (ups[fee]["status"], ups[fee]["reject_reason"]) == ("rejected", "bill_to_you")
+
+    # the seller says what the bill was for; asking again gives the same purchase file
+    path = f"/api/v1/b/{biz}/uploads/{fee}/to-purchases"
+    moved, again = post(pg, path, {"purpose": "resale"}), post(pg, path)
+    assert moved.status_code == again.status_code == 202 and moved.json()["file_id"] == again.json()["file_id"]
+    assert [f["file_name"] for f in get(pg, f"/api/v1/b/{biz}/purchase-files?purpose=resale").json()["files"]] == ["fee.pdf"]
+    assert post(pg, path, {"purpose": "gift"}).status_code == 422
+
+
+def test_a_zip_of_only_bills_can_be_kept_for_purchases_and_a_dropped_one_is_not(shop):
+    pg, biz, _ = shop
+    entries = month_of_pdfs()
+    bundle_id, out = classified(shop, [entries[1], entries[2]])
+    n = by_name(out)["fee-2.pdf"]["n"]
+    assert patch(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}/files/{n}", {"section": None}).status_code == 200
+    assert post(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}/stage").status_code == 202
+    assert run_jobs(shop) == ["done"] and run_jobs(shop) == []
+    assert [u["file_name"] for u in get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]] == ["fee.pdf"]
+
+
+def test_past_the_time_limit_the_rest_of_the_pdfs_are_left_to_the_reader(shop, monkeypatch):
+    from app.modules.imports import pdf_sort
+
+    monkeypatch.setattr(pdf_sort, "SORT_SECONDS", 0)
+    _, out = classified(shop, month_of_pdfs())
+    assert {(f["section"], f["state"]) for f in out["files"]} == {("own_invoices_pdf", "used")}
