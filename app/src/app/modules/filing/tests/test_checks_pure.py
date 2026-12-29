@@ -176,9 +176,9 @@ def test_a_paisa_of_difference_between_the_tables_and_the_hsn_summary_blocks_wit
 
 def test_a_paisa_difference_needs_nothing_and_a_bigger_one_says_to_check_the_invoice():  # D-124, D-220
     (soft,) = c17(sections(b2b=(b2b("1339.39", "120.54", "120.54"),)))
-    assert "This is rounding" in soft.message and "check the invoice" not in soft.message
+    assert soft.level == "info" and "check the invoice" not in soft.message
     (big,) = c17(sections(b2b=(b2b("1339.39", "120.50", "120.54"),)))  # CGST is four paise off, SGST one
-    assert "check the invoice too" in big.message and "This is rounding" not in big.message
+    assert "check the invoice too" in big.message
     assert "CGST: your invoice has 120.50, the tool will work out 120.55" in big.message
     # Neither blocks, and the figure the return carries is the invoice's. Only the bigger one asks the seller for anything.
     assert (soft.level, big.level) == ("info", "warn") and not soft.needs_ca_check and not big.needs_ca_check
@@ -189,7 +189,7 @@ def test_a_paisa_difference_needs_nothing_and_a_bigger_one_says_to_check_the_inv
 
 def test_a_difference_of_exactly_the_tolerance_is_soft_and_one_paisa_more_is_not():
     (at,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.08"),)))  # tool 241.09: 0.01 off
-    assert "This is rounding" in at.message
+    assert at.level == "info" and at.message.endswith("will work out 241.09.")
     (over,) = c17(sections(b2b=(b2b("1339.39", "0", "0", igst="241.07"),)))  # 0.02 off
     assert "check the invoice too" in over.message
 
@@ -214,18 +214,18 @@ def test_a1_a_line_a_few_paise_off_still_warns_in_plain_paise():  # #944
     assert f.level == "warn" and "tax is 36.04 but 18% of 200.00 is 36.00 (difference 0.04). Check the invoice." in f.message
 
 
-def test_a1_a_paisa_from_per_head_rounding_is_worded_as_rounding_and_a_bigger_gap_says_check_the_invoice():  # D-124, #529
+def test_a1_a_paisa_from_per_head_rounding_is_for_information_and_a_bigger_gap_says_check_the_invoice():  # D-124, #529
     # 499.00 at 5%: CGST 12.48 and SGST 12.48 against 24.95 (issue #529)
     rounded = ln(taxable_value=Decimal("499.00"), rate=Decimal("5"), cgst=Decimal("12.48"), sgst=Decimal("12.48"),
                  igst=Decimal("0"))
     (soft,) = checks.a1_findings(build(rounded), TOLERANCE)
     assert soft.code == "A-01" and soft.level == "info" and not soft.needs_ca_check  # reported, no acceptance needed
-    assert "tax is 24.96" in soft.message and "gives 24.95" in soft.message and "a paisa from rounding" in soft.message
+    assert "tax is 24.96" in soft.message and "gives 24.95" in soft.message
     assert "Check the invoice" not in soft.message
     off = replace(rounded, cgst=Decimal("12.50"), sgst=Decimal("12.50"))  # 0.05 off
     (big,) = checks.a1_findings(build(off), TOLERANCE)
     assert big.level == "warn" and not big.needs_ca_check
-    assert "Check the invoice." in big.message and "a paisa from rounding" not in big.message
+    assert "Check the invoice." in big.message
     (strict,) = checks.a1_findings(build(rounded), Decimal("0"))
     assert strict.level == "warn" and "Check the invoice." in strict.message  # the tolerance is the refdata value
     exact = replace(rounded, cgst=Decimal("12.475"), sgst=Decimal("12.475"))

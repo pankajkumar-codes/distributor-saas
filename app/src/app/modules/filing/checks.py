@@ -393,13 +393,12 @@ def c17_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
             lines = max(1, len(set(r.source_refs)))
             ref = ", ".join(r.source_refs) if lines == 1 else f"{lines} lines added up"
             soft = all(abs(ours - tool) <= tolerance * lines for _, ours, tool in off)
-            if soft:
-                advice = ("This is rounding: the tax on each line is rounded to the paisa. The file has the tax on your "
-                          "invoices.")
+            if soft:  # the page says once, for all of them, that this is rounding (#958)
+                advice = ""
             else:
                 advice = ("The tool works tax out again for each row, so edit this row's tax in the tool to match your "
                           "invoice. The difference is more than rounding, so check the invoice too.")
-            out.append(Finding("C-17", "info" if soft else "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}", r.source_refs,
+            out.append(Finding("C-17", "info" if soft else "warn", f"{table}, {ref} at {r.rate}%: {figures}. {advice}".rstrip(), r.source_refs,
                                _fp("C-17", table, str(r.rate), str(a.taxable_value), str(a.igst), str(a.cgst), str(a.sgst),
                                    *r.source_refs)))
     return out
@@ -503,8 +502,7 @@ def a1_findings(b: ReturnBuild, tolerance: Decimal) -> list[Finding]:
         if expected != tax:
             soft = abs(tax - expected) <= tolerance
             if soft:
-                says = (f"tax is {tax} but taxable value x rate gives {expected} (difference {tax - expected}). This is a "
-                        "paisa from rounding each tax head, so the invoice's figure stands.")
+                says = (f"tax is {tax} but taxable value x rate gives {expected} (difference {tax - expected}).")
             else:
                 says = (f"tax is {tax} but {ln.rate}% of {ln.taxable_value} is {_paise(expected)} (difference "
                         f"{_paise(tax - expected)}). Check the invoice. If it prints the taxable value in two places, see "

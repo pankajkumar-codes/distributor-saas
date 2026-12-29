@@ -82,6 +82,10 @@
 .ledger .affected > summary { cursor: pointer; font-size: 13px; color: var(--accent); margin-bottom: 4px; }
 .ledger details.rest { padding: 0; }
 .ledger details.rest > summary { padding: 10px 16px; }
+.ledger .issue-body p > .btn-link { padding-inline: 0; text-align: left; }
+.ledger details.rounding .tick { color: var(--ok); font-weight: 600; }
+.ledger details.rounding > p { margin: 0 16px 6px; max-width: 75ch; }
+.ledger details.rounding > ul { margin: 0 16px 12px; padding-left: 18px; max-height: 128px; overflow-y: auto; }
 .ledger .left-out ul { margin: 6px 0 8px; padding-left: 18px; }
 .ledger .left-out p { margin: 0; }
 
