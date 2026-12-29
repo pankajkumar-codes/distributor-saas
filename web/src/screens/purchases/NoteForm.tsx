@@ -5,7 +5,7 @@ import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { Field } from "../../kit/Field";
 import { TEXT_MAX } from "../../kit/limits";
-import { PURPOSE_NAME, type NoteWithoutBillIn, type Purpose } from "./usePurchases";
+import { PURPOSES, PURPOSE_NAME, type NoteWithoutBillIn, type Purpose } from "./usePurchases";
 
 type Kind = NoteWithoutBillIn["kind"];
 export const KIND_NAME: Record<Kind, string> = { credit: "Credit note", debit: "Debit note" };
@@ -146,7 +146,7 @@ export function NoteForm({
           <fieldset className="seg2-field">
             <legend className="visually-hidden">This note is for</legend>
             <div className="seg2">
-              {(["resale", "business_use"] as const).map((p) => (
+              {PURPOSES.map((p) => (
                 <label key={p}>
                   <input type="radio" name="note-purpose" value={p} checked={v.purpose === p} onChange={() => setV({ ...v, purpose: p })} />
                   <span>{PURPOSE_NAME[p]}</span>

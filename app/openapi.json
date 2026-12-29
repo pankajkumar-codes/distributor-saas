@@ -9091,7 +9091,8 @@
           "purpose": {
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15286,7 +15287,8 @@
             "default": "resale",
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15395,7 +15397,8 @@
             "default": "resale",
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15744,7 +15747,8 @@
           "purpose": {
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15752,6 +15756,18 @@
           "reader": {
             "title": "Reader",
             "type": "string"
+          },
+          "suggested_purpose": {
+            "anyOf": [
+              {
+                "const": "marketplace_fees",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Purpose"
           },
           "supplier_gstin": {
             "anyOf": [
@@ -15881,7 +15897,8 @@
           "purpose": {
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15949,7 +15966,8 @@
             "default": "resale",
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -15999,7 +16017,8 @@
           "purpose": {
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -16040,7 +16059,8 @@
             "default": "business_use",
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -16537,7 +16557,8 @@
               {
                 "enum": [
                   "resale",
-                  "business_use"
+                  "business_use",
+                  "marketplace_fees"
                 ],
                 "type": "string"
               },
@@ -16688,7 +16709,8 @@
           "purpose": {
             "enum": [
               "resale",
-              "business_use"
+              "business_use",
+              "marketplace_fees"
             ],
             "title": "Purpose",
             "type": "string"
@@ -29403,7 +29425,8 @@
                 {
                   "enum": [
                     "resale",
-                    "business_use"
+                    "business_use",
+                    "marketplace_fees"
                   ],
                   "type": "string"
                 },
@@ -29836,7 +29859,8 @@
                 {
                   "enum": [
                     "resale",
-                    "business_use"
+                    "business_use",
+                    "marketplace_fees"
                   ],
                   "type": "string"
                 },
@@ -30194,7 +30218,8 @@
                 {
                   "enum": [
                     "resale",
-                    "business_use"
+                    "business_use",
+                    "marketplace_fees"
                   ],
                   "type": "string"
                 },

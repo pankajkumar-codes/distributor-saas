@@ -46,3 +46,39 @@
   last_checked: 2026-12-14
   status: provisional
   note: "The GSTR-2B matching screen and its routes are open."
+
+# Marketplace fees section (#962, D-226): the PANs of marketplaces whose own fee invoices Kartaa suggests moving to
+# "Marketplace fees". One row per marketplace, each from a real fee invoice the business received. A bill whose
+# supplier GSTIN carries one of these PANs (characters 3 to 12) is suggested; the seller decides. Only the section
+# changes: the credit is counted the same in every section.
+
+- key: purchases.marketplace_fee_pan.amazon
+  value: "AAICA3918J"
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/962
+  source_title: "Amazon Seller Services fee invoices received by the first tenant (supplier GSTIN 29AAICA3918J1ZE)"
+  last_checked: 2026-12-29
+  status: provisional
+  note: "The PAN printed on the Amazon seller-fee invoices. Another Amazon company has its own PAN and is not suggested."
+
+- key: purchases.marketplace_fee_pan.meesho
+  value: "AACCF6368D"
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/962
+  source_title: "Meesho fee invoices received by the first tenant (supplier GSTIN 29AACCF6368D1ZI)"
+  last_checked: 2026-12-29
+  status: provisional
+
+- key: purchases.marketplace_fee_pan.flipkart
+  value: "AACCF0683K"
+  type: text
+  kind: product
+  valid_from: 2017-07-01
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/962
+  source_title: "Flipkart Internet Private Limited commission invoice and credit note received by the first tenant (supplier GSTIN 29AACCF0683K1ZD)"
+  last_checked: 2026-12-29
+  status: provisional

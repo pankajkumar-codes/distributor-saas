@@ -69,7 +69,7 @@ class FromZipOut(BaseModel):
 
 class InPurchasesOut(BaseModel):
     file_id: str
-    purpose: Literal["resale", "business_use"]
+    purpose: Literal["resale", "business_use", "marketplace_fees"]
     state: Literal["reading", "not_read", "to_check", "confirmed", "noted", "discarded"]
 
 
