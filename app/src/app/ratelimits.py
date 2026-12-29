@@ -170,6 +170,7 @@ LIMITS: dict[tuple[str, str], str] = {
     ("POST", f"{P}/uploads/{{upload_id}}/try-again"): "write",  # #945: no new file, the stored one is sent to be read again
     ("POST", f"{P}/uploads/{{upload_id}}/non-gst"): "write",  # #949
     ("POST", f"{P}/uploads/read-again"): "write",  # #935: no new file, only stored ones an update can read better
+    ("POST", f"{P}/uploads/ask-ai"): "write",  # #957: no new file; each AI read is capped apart (D-168, D-227)
     # write: the signed-in user's own account
     ("POST", "/api/v1/identity/tenants"): "write",
     ("PATCH", "/api/v1/me"): "write",
