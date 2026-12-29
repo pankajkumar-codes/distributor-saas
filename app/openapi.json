@@ -15864,6 +15864,35 @@
         "title": "PurchaseFileStartOut",
         "type": "object"
       },
+      "PurchaseFilesMoveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "file_ids": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "File Ids",
+            "type": "array"
+          },
+          "purpose": {
+            "enum": [
+              "resale",
+              "business_use"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_ids",
+          "purpose"
+        ],
+        "title": "PurchaseFilesMoveIn",
+        "type": "object"
+      },
       "PurchaseFilesOut": {
         "properties": {
           "files": {
@@ -29804,6 +29833,59 @@
           }
         },
         "summary": "Start File",
+        "tags": [
+          "purchases"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/purchase-files/move": {
+      "post": {
+        "description": "Moves bills not confirmed yet to the other section (#954): all of them, or none and the reason.",
+        "operationId": "move_files_api_v1_b__business_id__purchase_files_move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseFilesMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseFilesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Files",
         "tags": [
           "purchases"
         ]

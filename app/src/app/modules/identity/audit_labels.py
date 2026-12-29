@@ -130,6 +130,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "imports.purchase_file_received": ("Uploaded a purchase invoice", "gst_filing"),
     "imports.purchase_file_rejected": ("A purchase invoice could not be read", "gst_filing"),
     "imports.purchase_file_read": ("Read a purchase invoice", "gst_filing"),
+    "imports.purchase_file_moved": ("Moved a purchase invoice to the other section", "gst_filing"),
     "imports.purchase_ai_read_skipped": ("AI could not read a purchase bill; it was typed in", "gst_filing"),
     "imports.own_ai_file_received": ("Uploaded own sales invoices for AI reading", "gst_filing"),
     "imports.own_ai_file_rejected": ("A file of own sales invoices could not be read", "gst_filing"),

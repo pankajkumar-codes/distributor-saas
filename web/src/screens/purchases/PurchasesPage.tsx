@@ -5,6 +5,7 @@ import { errorText } from "../../api/errors";
 import { canUpload, canViewPurchases, canViewReturns } from "../../auth/roles";
 import { useMyBusinesses } from "../../auth/useMyBusinesses";
 import { Banner } from "../../kit/Banner";
+import { Button } from "../../kit/Button";
 import { EmptyState } from "../../kit/EmptyState";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
 import { NotFound } from "../../kit/NotFound";
@@ -16,7 +17,7 @@ import { PageHead } from "../../kit/PageHead";
 import { Tabs } from "../../kit/Tabs";
 import { formatDate, formatDateTimeIst } from "../../format/dates";
 import { formatRupees } from "../../format/money";
-import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useOpenDrafts, usePurchaseFiles, useSendPurchaseFiles, type Purpose } from "./usePurchases";
+import { PURPOSE_NAME, readByAi, useConfirmedPurchases, useMovePurchaseFiles, useOpenDrafts, usePurchaseFiles, useSendPurchaseFiles, type Purpose } from "./usePurchases";
 import { NoAccess } from "../../kit/NoAccess";
 import { PreviewButton } from "../preview/PreviewButton";
 import { shrinkPhoto } from "./shrinkPhoto";
@@ -142,6 +143,23 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
     if (good.length > 0) send.mutate(good);
   };
   const notRead = files.data?.filter((f) => f.status === "rejected" || f.status === "pending" || f.status === "received") ?? [];
+  // #954: bills not confirmed yet can be ticked and moved to another section; a file's bills move together.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const shownFiles = new Set([...(drafts.data ?? []).map((d) => d.file_id), ...notRead.map((f) => f.id)]);
+  const ticked = [...picked].filter((id) => shownFiles.has(id));
+  const tick = (fileId: string, on: boolean) =>
+    setPicked((was) => {
+      const next = new Set(was);
+      if (on) next.add(fileId);
+      else next.delete(fileId);
+      return next;
+    });
+  const tickCell = (fileId: string, name: string) =>
+    mayUpload && (
+      <td className="tick" data-label="">
+        <input type="checkbox" aria-label={`Tick ${name}`} checked={picked.has(fileId)} onChange={(e) => tick(fileId, e.target.checked)} />
+      </td>
+    );
   const inputId = `purchase-file-${purpose}`;
   return (
     <>
@@ -209,6 +227,11 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
               <table className="rowcards ltable">
                 <thead>
                   <tr>
+                    {mayUpload && (
+                      <th scope="col">
+                        <span className="visually-hidden">Tick</span>
+                      </th>
+                    )}
                     <th scope="col">Invoice</th>
                     <th scope="col">Read</th>
                   </tr>
@@ -216,6 +239,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 <tbody>
                   {drafts.data?.map((d) => (
                     <tr key={d.id}>
+                      {tickCell(d.file_id, d.doc_number ? `invoice ${d.doc_number}` : d.file_name)}
                       <td data-label="Invoice">
                         <Link className="pname" to={`/b/${businessId}/purchases/${d.id}`}>
                           {d.doc_number ? `Invoice ${d.doc_number}` : "Invoice to type in"}
@@ -243,6 +267,7 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                   ))}
                   {notRead.map((f) => (
                     <tr key={f.id}>
+                      {tickCell(f.id, f.file_name)}
                       <td data-label="Invoice">
                         {f.file_name}
                         <div className="sub2">{formatDateTimeIst(f.created_at)} <PreviewButton businessId={businessId} source={{ of: "purchase-file", id: f.id }} name={f.file_name} label="Preview" inRow /></div>
@@ -253,6 +278,9 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
                 </tbody>
               </table>
             </div>
+          )}
+          {mayUpload && (!!drafts.data?.length || notRead.length > 0) && (
+            <MoveBills key={purpose} businessId={businessId} from={purpose} fileIds={ticked} onMoved={() => setPicked(new Set())} />
           )}
         </section>
 
@@ -307,5 +335,34 @@ function Section({ businessId, purpose, mayUpload }: { businessId: string; purpo
         </section>
       </div>
     </>
+  );
+}
+
+/** #954: moves the ticked bills, not confirmed yet, to another section. A goods bill then adds its products when confirmed. */
+function MoveBills({ businessId, from, fileIds, onMoved }: { businessId: string; from: Purpose; fileIds: string[]; onMoved: () => void }) {
+  const others = PURPOSES.filter((p) => p !== from);
+  const [to, setTo] = useState<Purpose>(others[0]);
+  const move = useMovePurchaseFiles(businessId);
+  const n = fileIds.length;
+  return (
+    <div className="pad move-bills">
+      <div className="row-actions">
+        {others.length > 1 && (
+          <select aria-label="Move to" value={to} onChange={(e) => setTo(e.target.value as Purpose)}>
+            {others.map((p) => (
+              <option key={p} value={p}>
+                {PURPOSE_NAME[p]}
+              </option>
+            ))}
+          </select>
+        )}
+        <Button type="button" variant="secondary" className="btn-sm" disabled={n === 0} busy={move.isPending}
+          onClick={() => move.mutate({ fileIds, purpose: to }, { onSuccess: onMoved })}>
+          {n === 0 ? `Tick bills to move them to ${PURPOSE_NAME[to]}` : `Move ${n === 1 ? "1 bill" : `${n} bills`} to ${PURPOSE_NAME[to]}`}
+        </Button>
+      </div>
+      {move.isSuccess && n === 0 && <p className="hint" role="status">Moved. They are now under {PURPOSE_NAME[to]}, still to check.</p>}
+      {move.error && <Banner tone="error">{errorText(move.error)}</Banner>}
+    </div>
   );
 }

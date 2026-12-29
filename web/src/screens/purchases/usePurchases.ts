@@ -118,6 +118,16 @@ export function useConfirmDraft(businessId: string, draftId: string) {
   });
 }
 
+/** #954: bills not confirmed yet, moved to another section. All or none; the server says which one stopped it. */
+export function useMovePurchaseFiles(businessId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, ApiError, { fileIds: string[]; purpose: Purpose }>({
+    mutationFn: ({ fileIds, purpose }) =>
+      call(() => api.POST("/api/v1/b/{business_id}/purchase-files/move", { params: { path: { business_id: businessId } }, body: { file_ids: fileIds, purpose } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: purchasesKey(businessId) }),
+  });
+}
+
 export function useDiscardDraft(businessId: string, draftId: string) {
   const queryClient = useQueryClient();
   return useMutation<unknown, ApiError, void>({
