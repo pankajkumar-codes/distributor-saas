@@ -17,6 +17,7 @@ later step that reuses the upload pipeline unchanged, so dedup, holds, review an
 """
 
 import io
+import re
 import stat
 import unicodedata
 import zipfile
@@ -120,6 +121,7 @@ class BundleFile:
     name: str  # the base name only
     data: bytes  # empty for a file over the per-file cap (not inflated)
     size: int  # its real size in bytes
+    folder: str = ""  # every folder it was in, zips inside the zip included; only `place_of` and `says_non_gst` read it
 
 
 @dataclass(frozen=True)
@@ -133,38 +135,41 @@ class Outcome:
     reason: str | None
 
 
+Entry = tuple[str, str, bytes, int, str]  # (nearest folder, base name, data, size, every folder)
+
+
 def open_bundle(content: bytes, limits: Limits) -> list[BundleFile]:
     """The files of the zip, flat, in archive order. Raises BundleRefused when a guard fails.
 
     Two files with one base name in different folders (`Jan/report.xlsx`, `Feb/report.xlsx`) are a normal way to zip a
     month of reports, not a safety matter: each gets its folder's name in front (`Jan - report.xlsx`). The same
     name in the same place twice, or a clash that remains after that, still refuses the zip."""
-    entries: list[tuple[str, str, bytes, int]] = []  # (folder, base name, data, size)
+    entries: list[Entry] = []
     budget = [limits.max_total_bytes]  # shared by every level, so a zip of zips cannot get round the cap
     _open(content, limits, 0, "", entries, budget)
     if not entries:
         raise BundleRefused("empty_zip")
     names = _unique_names(entries)
-    return [BundleFile(n=i, name=name, data=data, size=size)
-            for i, (name, (_, _, data, size)) in enumerate(zip(names, entries, strict=True), 1)]
+    return [BundleFile(n=i, name=name, data=data, size=size, folder=path)
+            for i, (name, (_, _, data, size, path)) in enumerate(zip(names, entries, strict=True), 1)]
 
 
 def _key(name: str) -> str:
     return unicodedata.normalize("NFC", name).casefold()
 
 
-def _unique_names(entries: list[tuple[str, str, bytes, int]]) -> list[str]:
+def _unique_names(entries: list[Entry]) -> list[str]:
     counts: dict[str, int] = {}
-    for _, base, _, _ in entries:
+    for _, base, *_ in entries:
         counts[_key(base)] = counts.get(_key(base), 0) + 1
-    names = [f"{folder} - {base}" if folder and counts[_key(base)] > 1 else base for folder, base, _, _ in entries]
+    names = [f"{folder} - {base}" if folder and counts[_key(base)] > 1 else base for folder, base, *_ in entries]
     if len({_key(n) for n in names}) != len(names):
         raise BundleRefused("duplicate_name")
     return names
 
 
-def _open(content: bytes, limits: Limits, depth: int, label: str, entries: list[tuple[str, str, bytes, int]],
-          budget: list[int]) -> None:
+def _open(content: bytes, limits: Limits, depth: int, label: str, entries: list[Entry],
+          budget: list[int], above: str = "") -> None:
     try:
         archive = zipfile.ZipFile(io.BytesIO(content))
     except zipfile.BadZipFile as exc:
@@ -180,22 +185,23 @@ def _open(content: bytes, limits: Limits, depth: int, label: str, entries: list[
         if stat.S_ISLNK(info.external_attr >> 16):
             raise BundleRefused("symlink")
         folder, base = _folder_and_base(info.filename)
+        path = "/".join(p for p in (above, info.filename.replace("\\", "/").rpartition("/")[0]) if p)
         folder = folder or label  # a file at the top of an inner zip is told apart by that zip's name
         if len(entries) + 1 > limits.max_files:
             raise BundleRefused("too_many_files")
         if info.file_size > limits.max_file_bytes:
             # Listed as too large and never inflated. The declared size is only trusted to say "too big": a file that
             # claims to be small and inflates past the cap is stopped by `_inflate`.
-            entries.append((folder, base, b"", info.file_size))
+            entries.append((folder, base, b"", info.file_size, path))
             continue
         data = _inflate(archive, info, min(limits.max_file_bytes, budget[0]))
         budget[0] -= len(data)
         if _is_nested_zip(data):
             if depth + 1 > limits.max_depth:
                 raise BundleRefused("too_deep")
-            _open(data, limits, depth + 1, _stem(base), entries, budget)
+            _open(data, limits, depth + 1, _stem(base), entries, budget, f"{path}/{base}".lstrip("/"))
             continue
-        entries.append((folder, base, data, len(data)))
+        entries.append((folder, base, data, len(data), path))
 
 
 def _stem(name: str) -> str:
@@ -289,6 +295,25 @@ def _classify_one(f: BundleFile, selected: frozenset[str] | None, pdf_kind: PdfK
     if selected is not None and section not in selected:
         return _out(f, section, "not_selected", "not_selected")
     return _out(f, section, "used", None)
+
+
+MARKETPLACES = ("amazon", "flipkart", "meesho")
+_NON_GST = re.compile(r"non[\s_-]*gst", re.IGNORECASE)
+
+
+def place_of(folder: str, name: str) -> str:
+    """The upload page a file that is left out is listed on (#949): the one marketplace its folders or its name mention,
+    else your own invoices. Only where the file is shown; what a file is, and whether it is read, never rests on a name."""
+    said = f"{folder}/{name}".casefold()
+    named = [m for m in MARKETPLACES if m in said]
+    if len(named) == 1:
+        return named[0]
+    return "own_invoices_excel" if name.lower().endswith((".csv", ".xlsx", ".xls")) else "own_invoices_pdf"
+
+
+def says_non_gst(folder: str, name: str) -> bool:
+    """The seller filed it under a name such as "Non-GST". Asked only about a scan nothing can read (#949)."""
+    return _NON_GST.search(f"{folder}/{name}") is not None
 
 
 def _is_photo(data: bytes) -> bool:

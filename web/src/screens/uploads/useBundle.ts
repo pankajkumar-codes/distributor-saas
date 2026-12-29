@@ -11,6 +11,15 @@ export type Bundle = components["schemas"]["BundleOut"];
 export type BundleFile = components["schemas"]["BundleFileOut"];
 type Section = components["schemas"]["BundleChoiceIn"]["section"];
 
+/** The zips sent so far, newest first (#949). */
+export function useBundles(businessId: string, enabled: boolean) {
+  return useQuery<components["schemas"]["BundleRowOut"][], ApiError>({
+    queryKey: ["b", businessId, "bundles"],
+    queryFn: async () => (await call(() => api.GET("/api/v1/b/{business_id}/upload-bundles", { params: { path: { business_id: businessId }, query: { limit: 20 } } }))).bundles,
+    enabled,
+  });
+}
+
 const bundleKey = (businessId: string, bundleId: string | null) => ["b", businessId, "bundle", bundleId];
 // The server is still working on the zip in these states; the user waits.
 const BUSY = new Set<Bundle["status"]>(["pending", "received", "staging"]);

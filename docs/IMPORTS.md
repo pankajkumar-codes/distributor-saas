@@ -146,6 +146,20 @@ supplier-bill reading when the split is ambiguous, exactly as `reading.read_pdf`
 `purpose` is `resale` or `business_use`). A scan, a PDF of the seller's own that can't be split, and every PDF after 240 s stay
 own invoices, and the reader says what they are.
 
+### A page per place, and files left out (D-222, #949)
+
+`/uploads` shows what to do next, a card per place and the zip option; `/uploads/amazon`, `/flipkart`, `/meesho` and
+`/own-invoices` list every file of that place. A zip's files become ordinary uploads, also the ones left out: those are
+stored as already rejected, with no job, under the page `bundle.place_of` names (their folder, their name, else own
+invoices). `UploadOut.from_zip` names the zip and `GET /upload-bundles` lists the zips sent.
+
+- **Duplicates:** `uploads.repeats` marks an upload `same_file` (equal bytes) or `same_invoices` (an earlier file holds
+  every invoice in it) and names the earlier file. It offers nothing to add.
+- **Non-GST:** `non_gst_invoice` (the PDF prints no GSTIN and no tax), `non_gst_named` (its folder or name says so) and
+  `non_gst_by_seller` (`POST .../non-gst`, only where `can_mark_non_gst`, for a file that could not be read).
+- **Many files:** the own-invoices page shows one line per file and asks the server about a file only when its line is
+  opened; the checks behind "What to do next" run at most 6 at a time (`web/src/api/fewAtOnce.ts`).
+
 ### Reading again after an update, and mixed zips (D-218, `reread.py`, `contents.py`)
 
 `imports.uploads.read_version` is a digest of the reader source files and the `imports.` reference data in force that day.

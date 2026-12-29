@@ -89,6 +89,7 @@ ROUTES: dict[str, Readable] = {
         "/uploads/none-this-month": _UPLOADS,
         "/uploads/{upload_id}": _UPLOADS,
         "/upload-sections": _UPLOADS,
+        "/upload-bundles": _UPLOADS,
         "/upload-bundles/{bundle_id}": _UPLOADS,
         "/marketplace-coverage": _UPLOADS,
         "/runs/{run_id}": _RUN,

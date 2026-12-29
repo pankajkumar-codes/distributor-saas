@@ -18,6 +18,7 @@ export function AddAllReady({ businessId, runs }: { businessId: string; runs: { 
   const queryClient = useQueryClient();
   const keys = useRef(new Map<string, string>()); // one idempotency key per run, kept across a retry
   const [busy, setBusy] = useState(false);
+  const [at, setAt] = useState(0); // how far a long list has got (#949)
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const count = new Set(runs.map((r) => r.file)).size; // one file can hold two reports, such as Meesho's sales and returns
   if (runs.length === 0 && !busy && outcome === null) return null;
@@ -26,7 +27,8 @@ export function AddAllReady({ businessId, runs }: { businessId: string; runs: { 
     setBusy(true);
     const done = new Set<string>();
     const out: Outcome = { added: 0, waiting: [], failed: [] };
-    for (const { id, file, name } of runs) {
+    for (const [i, { id, file, name }] of runs.entries()) {
+      setAt(i + 1);
       const path = { business_id: businessId, run_id: id };
       try {
         const run = await call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}", { params: { path } }));
@@ -58,7 +60,7 @@ export function AddAllReady({ businessId, runs }: { businessId: string; runs: { 
     <div className="pad-x add-all">
       {(runs.length > 0 || busy) && (
         <Button type="button" variant="primary" className="btn-sm" busy={busy} onClick={() => void addAll()}>
-          {busy ? "Adding…" : `Add ${count === 1 ? "it" : `all ${count}`} to my returns`}
+          {busy ? (count > 1 ? `Adding ${at} of ${runs.length}…` : "Adding…") : `Add ${count === 1 ? "it" : `all ${count}`} to my returns`}
         </Button>
       )}
       {outcome && (

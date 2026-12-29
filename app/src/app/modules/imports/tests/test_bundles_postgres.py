@@ -224,16 +224,17 @@ def test_staging_makes_one_ordinary_upload_per_file_that_is_read_and_asking_twic
     done = get(pg, base).json()
     assert done["status"] == "staged"
     staged = {f["file_name"]: f for f in done["files"] if f["upload_id"]}
-    assert set(staged) == {"MTR_B2C.csv", "sales.xlsx", "invoices.xlsx", "INV-1.pdf"}
-    assert scalar(pg.owner, "select count(*) from imports.uploads") == 4
-    assert scalar(pg.owner, "select count(*) from imports.bundle_uploads") == 4
+    assert set(staged) == {"MTR_B2C.csv", "sales.xlsx", "invoices.xlsx", "INV-1.pdf", "photo.png", "notes.txt"}
+    assert scalar(pg.owner, "select count(*) from imports.uploads") == 6
+    assert scalar(pg.owner, "select count(*) from imports.bundle_uploads") == 6
     # each is a normal upload, in the section it was sent to, and the usual parse job reads it
     run_jobs(shop)
     rows = pg.owner.connect().execute(
         text("select section, file_name, status, reject_reason from imports.uploads order by file_name")).all()
     assert {(r.section, r.file_name) for r in rows} == {
         ("amazon", "MTR_B2C.csv"), ("amazon", "sales.xlsx"), ("own_invoices_excel", "invoices.xlsx"),
-        ("own_invoices_pdf", "INV-1.pdf")}
+        ("own_invoices_pdf", "INV-1.pdf"),
+        ("own_invoices_pdf", "photo.png"), ("own_invoices_pdf", "notes.txt")}  # left out, listed with the reason (#949)
     state = {r.file_name: (r.status, r.reject_reason) for r in rows}
     # the usual parse job ran on every one, and a file the business's reader will not take is refused in that
     # reader's own words (these made-up files carry another GSTIN than the test business)
@@ -244,12 +245,12 @@ def test_staging_makes_one_ordinary_upload_per_file_that_is_read_and_asking_twic
             c.execute(text(sql))
     # staging again after it finished changes nothing
     assert post(pg, f"{base}/stage").json()["job_id"] == one.json()["job_id"]
-    assert scalar(pg.owner, "select count(*) from imports.uploads") == 4
+    assert scalar(pg.owner, "select count(*) from imports.uploads") == 6
 
 
 def test_the_same_bundle_cannot_be_changed_after_staging_and_nothing_to_stage_is_said(shop):
     pg, biz, _ = shop
-    bundle_id, out = classified(shop, [("photo.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 20)])
+    bundle_id, out = classified(shop, [("empty.csv", b"")])
     base = f"/api/v1/b/{biz}/upload-bundles/{bundle_id}"
     r = post(pg, f"{base}/stage")
     assert r.status_code == 422 and r.json()["error"]["code"] == "nothing_to_stage"
@@ -450,7 +451,7 @@ def test_bills_and_a_marketplaces_invoices_are_named_before_anything_is_read(sho
     assert run_jobs(shop) == ["done"] and run_jobs(shop) == ["done"] * 3  # the three files to read; a bill needs no read
     files = by_name(get(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}").json())
     ups = {u["id"]: u for u in get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]}
-    assert len(ups) == 5 and files["order.pdf"]["upload_id"] is None
+    assert len(ups) == 6 and ups[files["order.pdf"]["upload_id"]]["reject_reason"] == "marketplace_order_invoice"
     assert ups[files["INV-1.pdf"]["upload_id"]]["status"] == "parsed"
     assert scalar(pg.owner, "select count(*) from imports.import_runs") == 1  # one sale, once
     fee = files["fee.pdf"]["upload_id"]
@@ -481,3 +482,90 @@ def test_past_the_time_limit_the_rest_of_the_pdfs_are_left_to_the_reader(shop, m
     monkeypatch.setattr(pdf_sort, "SORT_SECONDS", 0)
     _, out = classified(shop, month_of_pdfs())
     assert {(f["section"], f["state"]) for f in out["files"]} == {("own_invoices_pdf", "used")}
+
+
+def staged(shop, entries, name="reports.zip"):
+    pg, biz, _ = shop
+    bundle_id, _ = classified(shop, entries)
+    assert post(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}/stage").status_code == 202
+    while run_jobs(shop):
+        pass
+    return bundle_id
+
+
+def uploads_of(shop):
+    pg, biz, _ = shop
+    return get(pg, f"/api/v1/b/{biz}/uploads").json()["uploads"]
+
+
+def test_a_file_left_out_is_listed_on_the_page_its_folder_names_and_never_counted(shop):
+    pg, biz, _ = shop
+    entries = dict(month_of_pdfs())
+    bundle_id = staged(shop, [("Nov/Meesho/order.pdf", entries["meesho/order.pdf"]),
+                              ("Nov/Amazon/fee.pdf", entries["bills/fee.pdf"]),
+                              ("Nov/bills/bill.jpeg", b"\xff\xd8\xff" + b"\x00" * 20)])
+    listed = {u["file_name"]: u for u in uploads_of(shop)}
+    assert {n: (u["section"], u["reject_reason"]) for n, u in listed.items()} == {
+        "order.pdf": ("meesho", "marketplace_order_invoice"), "fee.pdf": ("amazon", "bill_to_you"),
+        "bill.jpeg": ("own_invoices_pdf", "photo")}
+    assert listed["order.pdf"]["from_zip"] == {"bundle_id": bundle_id, "file_name": "reports.zip"}
+    assert all(u["reject_message"] and u["run_ids"] == [] and u["repeat_of"] is None for u in listed.values())
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 0
+    files = by_name(get(pg, f"/api/v1/b/{biz}/upload-bundles/{bundle_id}").json())
+    assert files["order.pdf"]["listed_in"] == "meesho"
+
+
+def test_the_same_zip_twice_keeps_a_record_of_each_file_as_a_duplicate(shop):
+    pg, biz, _ = shop
+    entries = dict(month_of_pdfs())
+    month = [("mine/INV-1.pdf", entries["mine/INV-1.pdf"]), ("bills/fee.pdf", entries["bills/fee.pdf"])]
+    staged(shop, month)
+    first = {u["file_name"]: u["id"] for u in uploads_of(shop)}
+    staged(shop, month)
+    again = [u for u in uploads_of(shop) if u["id"] not in first.values()]
+    assert {u["file_name"]: (u["repeat_of"]["upload_id"], u["repeat_of"]["kind"], u["repeat_of"]["zip_name"]) for u in again} == {
+        n: (i, "same_file", "reports.zip") for n, i in first.items()}
+    assert all(u["staged_run_ids"] == [] for u in again)
+    assert scalar(pg.owner, "select count(*) from imports.import_runs") == 1  # one sale, once
+    # the zips stay reachable, for this business only
+    page = get(pg, f"/api/v1/b/{biz}/upload-bundles").json()
+    assert [(b["files"], b["read"], b["status"]) for b in page["bundles"]] == [(2, 1, "staged")] * 2
+    assert get(pg, f"/api/v1/b/{biz}/upload-bundles", sub="mallory").status_code == 404
+
+
+def test_another_copy_of_the_same_invoice_says_which_file_already_has_it(shop):
+    from .test_parse_postgres import GSTIN
+
+    pg, biz, _ = shop
+    page = [pdf.invoice_page("INV-1", seller=GSTIN)]
+    staged(shop, [("INV-1.pdf", pdf.pdf(page))])
+    first = uploads_of(shop)[0]["id"]
+    staged(shop, [("INV-1 (1).pdf", pdf.pdf(page) + b"\n% another download\n")])
+    copy = next(u for u in uploads_of(shop) if u["id"] != first)
+    assert (copy["repeat_of"]["upload_id"], copy["repeat_of"]["kind"]) == (first, "same_invoices")
+    assert next(u for u in uploads_of(shop) if u["id"] == first)["repeat_of"] is None
+    check = get(pg, f"/api/v1/b/{biz}/runs/{copy['staged_run_ids'][0]}/confirm-check").json()
+    assert check["included"] == 0  # nothing of it can reach a return
+
+
+def test_an_invoice_without_gst_says_so_and_only_the_seller_can_say_it_of_a_scan(shop):
+    pg, biz, _ = shop
+    plain = [(40, 760, "INVOICE"), (40, 740, "Demo Salon Supplies"), (40, 700, "Invoice No: N-1"), (40, 680, "Date: 01-11-2026"),
+             (40, 640, "Hair serum"), (300, 640, "2"), (400, 640, "500.00"), (40, 600, "Total"), (400, 600, "500.00")]
+    staged(shop, [("GST/plain.pdf", pdf.pdf([plain])), ("Non-GST/old.pdf", pdf.pdf([[]])), ("GST/scan.pdf", pdf.pdf([[], []]))])
+    ups = {u["file_name"]: u for u in uploads_of(shop)}
+    assert {n: u["reject_reason"] for n, u in ups.items()} == {
+        "plain.pdf": "non_gst_invoice", "old.pdf": "non_gst_named", "scan.pdf": "no_text_layer"}
+    assert all(ups[n]["reject_message"].startswith("Not included:") for n in ("plain.pdf", "old.pdf"))
+    assert [n for n, u in ups.items() if u["can_mark_non_gst"]] == ["scan.pdf"]
+
+    path = f"/api/v1/b/{biz}/uploads/{{}}/non-gst"
+    scan = path.format(ups["scan.pdf"]["id"])
+    assert post(pg, scan, sub="cathy").status_code in (403, 404) and post(pg, scan, sub="mallory").status_code == 404
+    assert post(pg, scan).json()["reject_reason"] == post(pg, scan).json()["reject_reason"] == "non_gst_by_seller"
+    assert post(pg, path.format(ups["plain.pdf"]["id"])).status_code == 409  # already known for what it is
+    assert scalar(pg.owner, "select count(*) from platform.audit_log where action = 'imports.upload_non_gst'") == 1
+    # an update reads the others again, never the one the seller settled
+    with pg.owner.begin() as c:
+        c.execute(text("update imports.uploads set read_version = 'older'"))
+    assert {u["file_name"] for u in uploads_of(shop) if u["read_again"]} == {"plain.pdf", "old.pdf"}

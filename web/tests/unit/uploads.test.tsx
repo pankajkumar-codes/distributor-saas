@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../src/App";
 import { resetSessionForTests } from "../../src/auth/session";
-import { sectionChip, statusChip } from "../../src/screens/uploads/sections";
+import { groupOf, sectionChip, statusChip } from "../../src/screens/uploads/sections";
 import { fakeApi } from "./fakeApi";
 
 const REFRESH = "/api/v1/auth/refresh";
@@ -39,20 +39,48 @@ function open(role = "owner", path = "/b/b-1/uploads", chosen: Record<string, bo
   window.history.replaceState(null, "", path);
   render(<App />);
 }
+function openWith(files: Record<string, unknown>[], page = "", times = 12) {
+  resetSessionForTests();
+  server = fakeApi();
+  server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+  server.reply(ME, me("owner"));
+  server.reply(CHANNELS, channels());
+  server.reply(`GET ${BASE}`, ...Array.from({ length: times }, () => ({ status: 200, body: { uploads: files } })));
+  window.history.replaceState(null, "", `/b/b-1/uploads${page}`);
+  render(<App />);
+}
 afterEach(() => vi.unstubAllGlobals());
 beforeEach(() => window.history.replaceState(null, "", "/"));
 
 const sent = (path: string, method = "POST") => server.sent.filter((s) => s.path === path && s.method === method);
+/** jsdom does not fire a <details> toggle in time for a test, so this opens it and says so. */
+const openLine = (at: HTMLElement) => {
+  const line = at.closest("details")!;
+  line.open = true;
+  fireEvent(line, new Event("toggle"));
+};
+const file = (name = "Your files") => screen.findByRole("region", { name });
+const again = (...files: unknown[]) => server.reply(`GET ${BASE}`, ...Array.from({ length: 6 }, () => ({ status: 200, body: { uploads: files } })));
 const card = async (name: string) => (await screen.findByRole("region", { name })) as HTMLElement;
 const pick = (input: HTMLElement, name: string, body = "a,b\n1,2\n") => fireEvent.change(input, { target: { files: [new File([body], name)] } });
 
 describe("upload page", () => {
-  it("has one heading, a labelled card per section, and labelled file inputs", async () => {
+  it("leads to a page for each place, each with one labelled upload (#949)", async () => {
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Upload your reports" })).toBeInTheDocument();
-    for (const name of ["Amazon", "Flipkart", "Meesho", "Your own sales invoices"]) expect(await card(name)).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Choose a file")).toHaveLength(3);
-    expect(screen.getAllByLabelText("Choose files")).toHaveLength(1); // your own invoices: several files
+    for (const [name, path] of [["Amazon", "amazon"], ["Flipkart", "flipkart"], ["Meesho", "meesho"], ["Your own sales invoices", "own-invoices"]])
+      expect(within(await card(name)).getByRole("link", { name: `Add files ${name}` })).toHaveAttribute("href", `/b/b-1/uploads/${path}`);
+    expect(screen.queryByLabelText("Choose files")).toBeNull(); // a file is added on its own page
+    fireEvent.click(within(await card("Meesho")).getByRole("link"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Meesho" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Choose files")).toHaveLength(1);
+    expect(within(screen.getByRole("navigation", { name: "Upload pages" })).getByRole("link", { name: "Meesho" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("has no page for a platform the business doesn't sell on (#949)", async () => {
+    open("owner", "/b/b-1/uploads/flipkart", { flipkart: false });
+    expect(await screen.findByRole("heading", { name: /find/i })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your files" })).toBeNull();
   });
 
   it("offers only the platforms chosen at setup", async () => {
@@ -92,27 +120,27 @@ describe("upload page", () => {
   });
 
   it("sends the file straight to storage, completes it, and shows the server's reading of it", async () => {
-    open();
-    server.reply(BASE, started);
+    open("owner", "/b/b-1/uploads/amazon");
+    const amazon = await card("Add your Amazon files");
+    await screen.findByText("No files yet. Add one above.");
+    server.reply(`POST ${BASE}`, started);
     server.reply(STORE, { status: 204 });
     server.reply(`${BASE}/u-1/complete`, { status: 202, body: { job_id: "j-1" } });
-    server.reply(`${BASE}/u-1`, { status: 200, body: upload("parsed") });
-    const amazon = await card("Amazon");
+    again(upload("parsed"));
     pick(amazon.querySelector("input")!, "amazon-oct.csv");
     fireEvent.click(amazon.querySelector("button")!);
-    expect(await screen.findByText("Read.")).toBeInTheDocument();
+    expect(await within(await file()).findByText("Read.")).toBeInTheDocument();
     expect(sent(BASE)[0].body).toEqual({ section: "amazon", file_name: "amazon-oct.csv", size_bytes: 8 });
     expect(sent(BASE)[0].headers.get("Idempotency-Key")).toBeTruthy();
     expect(sent(STORE)).toHaveLength(1);
     expect(sent(`${BASE}/u-1/complete`)).toHaveLength(1);
-    expect(window.location.search).toBe("?amazon=u-1"); // a reload resumes here
   });
 
   it("keeps the idempotency key when the server asked for a retry, and uses a new one after a failed send or a new file", async () => {
-    open();
-    server.reply(BASE, { status: 503 }, started, started);
+    open("owner", "/b/b-1/uploads/amazon");
+    server.reply(`POST ${BASE}`, { status: 503 }, started, started);
     server.reply(STORE, { status: 403 });
-    const amazon = await card("Amazon");
+    const amazon = await card("Add your Amazon files");
     const input = amazon.querySelector("input")!;
     const button = amazon.querySelector("button")!;
     pick(input, "a.csv");
@@ -130,64 +158,59 @@ describe("upload page", () => {
   });
 
   it("shows the server's plain reason for a rejected file", async () => {
-    open("owner", "/b/b-1/uploads?amazon=u-1");
-    server.reply(`${BASE}/u-1`, { status: 200, body: upload("rejected", { reject_message: "This file is for a different GSTIN." }) });
-    expect(await screen.findByText("This file is for a different GSTIN.")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("amazon-oct.csv");
+    openWith([upload("rejected", { reject_reason: "wrong_gstin", reject_message: "This file is for a different GSTIN." })], "/amazon");
+    const row = (await within(await file()).findByText("amazon-oct.csv")).closest("li")!;
+    expect(row).toHaveTextContent("This file is for a different GSTIN.");
+    expect(within(row).getByText("Not read")).toBeInTheDocument();
   });
 
   it("polls a file that is still being read, and ends on the server's answer", async () => {
-    open("owner", "/b/b-1/uploads?amazon=u-1");
-    server.reply(`${BASE}/u-1`, { status: 200, body: upload("parsing") }, { status: 200, body: upload("parsed") });
-    expect(await screen.findByText(/Reading your file/)).toBeInTheDocument();
-    expect(await screen.findByText("Read.", {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(sent(`${BASE}/u-1`, "GET")).toHaveLength(2);
-  });
+    openWith([upload("parsing")], "/amazon", 5);
+    again(upload("parsed"));
+    expect(await within(await file()).findByText(/Reading your file/)).toBeInTheDocument();
+    expect(await within(await file()).findByText("Read.", {}, { timeout: 8000 })).toBeInTheDocument();
+  }, 12000);
 
   it("lists your own invoice files, Excel and PDF, with the server's word on each", async () => {
-    resetSessionForTests();
-    server = fakeApi();
-    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply(ME, me("owner"));
-    server.reply(CHANNELS, channels());
-    const empty = { status: 200, body: { uploads: [] } };
-    server.reply(BASE, empty, empty, empty, { status: 200, body: { uploads: [upload("stored", { id: "u-2", section: "own_invoices_excel", file_name: "sales.xlsx" })] } }, { status: 200, body: { uploads: [upload("rejected", { id: "u-3", section: "own_invoices_pdf", file_name: "inv-1.pdf", reject_message: "This looks like a scan or a photo, so we can't read it. Type the rows or upload the Excel." })] } });
-    window.history.replaceState(null, "", "/b/b-1/uploads");
-    render(<App />);
-    expect(await screen.findByText("Saved, not read yet.")).toBeInTheDocument();
-    expect(screen.getByText("sales.xlsx")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("This looks like a scan or a photo");
-    expect(within(await card("Your own sales invoices")).getByText("inv-1.pdf")).toBeInTheDocument();
-    expect(within(await card("What to do next")).getByText("inv-1.pdf")).toBeInTheDocument(); // the newest file was refused (#937)
+    openWith([
+      upload("stored", { id: "u-2", section: "own_invoices_excel", file_name: "sales.xlsx" }),
+      upload("rejected", { id: "u-3", section: "own_invoices_pdf", file_name: "inv-1.pdf", reject_reason: "no_text_layer", reject_message: "This looks like a scan or a photo, so we can't read it. Type the rows or upload the Excel." }),
+    ], "/own-invoices");
+    const list = within(await file());
+    expect(await list.findByText("Saved, not read yet.")).toBeInTheDocument(); // the reason is on the line itself
+    expect(list.getByText("sales.xlsx")).toBeInTheDocument();
+    expect(list.getByText("inv-1.pdf").closest("li")).toHaveTextContent("This looks like a scan or a photo");
+    expect(within(await card("What to do next")).getAllByText("inv-1.pdf").length).toBeGreaterThan(0); // #937
   });
 
   it("refuses a wrong type or an empty file in the browser before sending anything", async () => {
-    open();
-    const amazon = await card("Amazon");
+    open("owner", "/b/b-1/uploads/amazon");
+    const amazon = await card("Add your Amazon files");
     pick(amazon.querySelector("input")!, "notes.txt");
-    expect(await screen.findByText("Choose a CSV, Excel, zip or PDF file.")).toBeInTheDocument();
+    expect(await screen.findByText("notes.txt: Choose a CSV, Excel, zip or PDF file.")).toBeInTheDocument();
     fireEvent.click(amazon.querySelector("button")!);
     pick(amazon.querySelector("input")!, "empty.csv", "");
-    expect(await screen.findByText("That file is empty.")).toBeInTheDocument();
+    expect(await screen.findByText("empty.csv: That file is empty.")).toBeInTheDocument();
     expect(sent(BASE)).toHaveLength(0);
   });
 
   it("offers platforms CSV, Excel, zip and a PDF (a fee invoice, #905), and your own invoices Excel and PDF but no zip", async () => {
-    open();
-    const own = await card("Your own sales invoices");
+    open("owner", "/b/b-1/uploads/own-invoices");
+    const own = await card("Add your invoices");
     expect(own.querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.pdf");
     expect(own.querySelector("input")!.hasAttribute("multiple")).toBe(true);
-    expect((await card("Amazon")).querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.zip,.pdf");
     fireEvent.change(own.querySelector("input")!, { target: { files: [new File(["x"], "invoices.zip"), new File(["x"], "notes.txt")] } });
     expect(await screen.findByText("invoices.zip: Choose a CSV, Excel or PDF file.")).toBeInTheDocument();
     expect(screen.getByText("notes.txt: Choose a CSV, Excel or PDF file.")).toBeInTheDocument();
     fireEvent.click(own.querySelector("button")!);
     expect(sent(BASE)).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Upload pages" })).getByRole("link", { name: "Amazon" }));
+    expect((await card("Add your Amazon files")).querySelector("input")!.getAttribute("accept")).toBe(".csv,.xlsx,.zip,.pdf");
   });
 
   it("sends each own-invoice file to the reader for its type, and retries only the one that failed", async () => {
-    open();
-    const own = await card("Your own sales invoices");
+    open("owner", "/b/b-1/uploads/own-invoices");
+    const own = await card("Add your invoices");
     server.reply(`POST ${BASE}`, started, { status: 503 }, { status: 503 }, started);
     server.reply(STORE, { status: 204 }, { status: 204 });
     server.reply(`${BASE}/u-1/complete`, { status: 202, body: { job_id: "j-1" } }, { status: 202, body: { job_id: "j-2" } });
@@ -200,7 +223,7 @@ describe("upload page", () => {
       expect.objectContaining({ section: "own_invoices_excel", file_name: "sales.xlsx" }),
       expect.objectContaining({ section: "own_invoices_pdf", file_name: "inv-1.pdf" }),
     ]);
-    expect(screen.getByText(/Press Upload to send these again/)).toBeInTheDocument();
+    expect(screen.getByText(/Press Upload to send it again/)).toBeInTheDocument();
     const firstKey = sent(BASE)[1].headers.get("Idempotency-Key");
     fireEvent.click(own.querySelector("button")!);
     await vi.waitFor(() => expect(sent(BASE)).toHaveLength(3));
@@ -209,9 +232,9 @@ describe("upload page", () => {
   });
 
   it("lets a CA look but not upload", async () => {
-    open("ca");
-    expect(await screen.findByRole("heading", { level: 1, name: "Upload your reports" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Choose a file")).toBeNull();
+    open("ca", "/b/b-1/uploads/amazon");
+    expect(await screen.findByRole("heading", { level: 1, name: "Amazon" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose files")).toBeNull();
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     expect((await screen.findAllByText("Only an owner or admin can upload files.")).length).toBeGreaterThan(0);
   });
@@ -280,38 +303,81 @@ describe("upload card status chip", () => {
   });
 
   it("offers a fee invoice uploaded with the sales reports to Purchases in one press (#905)", async () => {
-    resetSessionForTests();
-    server = fakeApi();
-    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply(ME, me("owner"));
-    server.reply(CHANNELS, channels());
-    const bill = upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." });
-    server.reply(BASE, ...Array.from({ length: 8 }, () => ({ status: 200, body: { uploads: [bill] } })));
+    openWith([upload("rejected", { id: "u-9", section: "meesho", file_name: "fee.zip", reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." })], "/meesho");
     server.reply("/api/v1/b/b-1/uploads/u-9/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
-    window.history.replaceState(null, "", "/b/b-1/uploads");
-    render(<App />);
-    const meesho = await card("Meesho");
-    expect(await within(meesho).findByText("A purchase bill")).toBeInTheDocument();
-    fireEvent.click(within(meesho).getByRole("button", { name: "Add to Purchases" }));
-    expect(await within(meesho).findByRole("link", { name: "Check it in Setup and business use" })).toHaveAttribute("href", "/b/b-1/purchases?section=business_use");
+    const meesho = within(await file());
+    expect(await meesho.findByText("A purchase bill")).toBeInTheDocument();
+    fireEvent.click(meesho.getByRole("button", { name: "Add to Purchases" }));
+    expect(await meesho.findByRole("link", { name: "Check it in Setup and business use" })).toHaveAttribute("href", "/b/b-1/purchases?section=business_use");
     expect(sent("/api/v1/b/b-1/uploads/u-9/to-purchases")).toHaveLength(1);
   });
 
-  const openWith = (files: unknown[]) => {
-    resetSessionForTests();
-    server = fakeApi();
-    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply(ME, me("owner"));
-    server.reply(CHANNELS, channels());
-    server.reply(BASE, ...Array.from({ length: 12 }, () => ({ status: 200, body: { uploads: files } })));
-    window.history.replaceState(null, "", "/b/b-1/uploads");
-    render(<App />);
-  };
+  it("keeps every file left out in the list with its reason: duplicate, non-GST, purchase bill (#949)", async () => {
+    const zip = { bundle_id: "bd-1", file_name: "november.zip" };
+    const own = (id: string, name: string, status: string, over: Record<string, unknown> = {}) => upload(status, { id, section: "own_invoices_pdf", file_name: name, ...over });
+    openWith([
+      own("u-1", "INV-1.pdf", "parsed", { run_ids: ["r-1"], staged_run_ids: [] }),
+      own("u-2", "INV-1-again.pdf", "parsed", { run_ids: ["r-2"], staged_run_ids: ["r-2"], from_zip: zip, repeat_of: { upload_id: "u-1", file_name: "INV-1.pdf", created_at: "2026-11-02T10:00:00Z", section: "own_invoices_pdf", zip_name: null, kind: "same_invoices" } }),
+      own("u-3", "INV-2.pdf", "rejected", { reject_reason: "non_gst_invoice", reject_message: "Not included, because this is a non-GST invoice." }),
+      own("u-4", "bill.pdf", "rejected", { reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." }),
+    ], "/own-invoices");
+    const files = within(await file());
+    fireEvent.click(await files.findByRole("button", { name: "Left out 3" }));
+    expect(window.location.search).toBe("?show=out");
+    const list = within(files.getByRole("list", { name: "Files: Left out" }));
+    expect(list.queryByText("INV-1.pdf")).toBeNull();
+    for (const name of ["INV-1-again.pdf", "INV-2.pdf", "bill.pdf"]) openLine(await list.findByText(name));
+    const again2 = list.getByText("INV-1-again.pdf").closest("li")!;
+    await list.findByLabelText("What bill.pdf was bought for");
+    expect(again2).toHaveTextContent("from november.zip");
+    expect(again2).toHaveTextContent(/Every invoice in it is already in INV-1\.pdf, added .* Nothing is counted twice\./);
+    expect(within(again2).queryByRole("button")).toBeNull();
+    expect(list.getByText("INV-2.pdf").closest("li")).toHaveTextContent("Not included, because this is a non-GST invoice.");
+    expect(list.getByText("Non-GST, not included")).toBeInTheDocument();
+    expect(sent(`/api/v1/b/b-1/runs/r-2/confirm-check`, "GET")).toHaveLength(0);
+    fireEvent.change(list.getByLabelText("What bill.pdf was bought for"), { target: { value: "resale" } });
+    server.reply("/api/v1/b/b-1/uploads/u-4/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
+    fireEvent.click(list.getByRole("button", { name: "Add to Purchases" }));
+    expect(await list.findByRole("link", { name: "Check it in Goods to sell" })).toHaveAttribute("href", "/b/b-1/purchases?section=resale");
+    expect(sent("/api/v1/b/b-1/uploads/u-4/to-purchases")[0].body).toEqual({ purpose: "resale" });
+  });
+
+  it("lists a month of 120 invoices a line each, a page at a time, and finds one by name (#949)", async () => {
+    const many = Array.from({ length: 120 }, (_, i) => upload("parsed", { id: `u-${i}`, section: "own_invoices_pdf", file_name: `INV-${String(i + 1).padStart(4, "0")}.pdf`, run_ids: [`r-${i}`], staged_run_ids: i < 40 ? [`r-${i}`] : [] }));
+    openWith(many, "/own-invoices");
+    const files = within(await file());
+    expect(await files.findByText("1–25 of 120 files")).toBeInTheDocument();
+    expect(files.getAllByRole("listitem")).toHaveLength(25);
+    fireEvent.change(files.getByLabelText("Search by file name"), { target: { value: "inv-0117" } });
+    expect(await files.findByText("INV-0117.pdf")).toBeInTheDocument();
+    await vi.waitFor(() => expect(files.getAllByRole("listitem")).toHaveLength(1));
+  });
+
+  it("lets the seller say an unreadable file is a non-GST invoice (#949)", async () => {
+    const scan = upload("rejected", { id: "u-5", section: "own_invoices_pdf", file_name: "scan.pdf", reject_reason: "no_text_layer", reject_message: "A scan.", can_mark_non_gst: true });
+    openWith([scan], "/own-invoices", 5);
+    const said = { ...scan, reject_reason: "non_gst_by_seller", reject_message: "Not included, because you said this is a non-GST invoice.", can_mark_non_gst: false };
+    server.reply(`${BASE}/u-5/non-gst`, { status: 200, body: said });
+    again(said);
+    const files = within(await file());
+    openLine(await files.findByText("scan.pdf"));
+    fireEvent.click(await files.findByRole("button", { name: "It's a non-GST invoice, leave it out" }));
+    expect((await files.findAllByText("Not included, because you said this is a non-GST invoice."))[0]).toBeInTheDocument();
+    expect(files.getByRole("button", { name: "Left out 1" })).toBeInTheDocument();
+  });
+
+  it("counts every unread invoice PDF as needing the seller, but an old marketplace report only until a newer one (#949)", () => {
+    const f = (id: string, section: string, day: string, status = "rejected") => ({ ...base, id, section, file_name: `${id}.pdf`, status, created_at: `2026-11-${day}T10:00:00Z` }) as never;
+    const pdfs = [f("1", "own_invoices_pdf", "01"), f("2", "own_invoices_pdf", "02", "parsed")];
+    expect(groupOf(pdfs[0], pdfs)).toBe("todo");
+    const reports = [f("1", "amazon", "01"), f("2", "amazon", "02", "parsed")];
+    expect(groupOf(reports[0], reports)).toBe("other");
+  });
 
   it("says a file is held up and sends it again (#945)", async () => {
-    openWith([upload("received", { id: "u-8", slow: true })]);
+    openWith([upload("received", { id: "u-8", slow: true })], "/amazon");
     server.reply("/api/v1/b/b-1/uploads/u-8/try-again", { status: 202, body: { job_id: "j-1" } });
-    const amazon = await card("Amazon");
+    const amazon = await file();
     expect(await within(amazon).findByText(/taking longer than usual/)).toBeInTheDocument();
     fireEvent.click(within(amazon).getByRole("button", { name: "Try again" }));
     expect(await within(amazon).findByText("Sent again. Its answer shows here.")).toBeInTheDocument();
@@ -319,28 +385,10 @@ describe("upload card status chip", () => {
   });
 
   it("offers no Try again while a file is being read in the usual time (#945)", async () => {
-    openWith([upload("received", { id: "u-8", slow: false })]);
-    const amazon = await card("Amazon");
+    openWith([upload("received", { id: "u-8", slow: false })], "/amazon");
+    const amazon = await file();
     expect(await within(amazon).findByText(/Reading your file/)).toBeInTheDocument();
     expect(within(amazon).queryByRole("button", { name: "Try again" })).toBeNull();
-  });
-
-  it("folds files that are not sales away from your own invoices (#946)", async () => {
-    const own = (id: string, name: string, status: string, over: Record<string, unknown> = {}) => upload(status, { id, section: "own_invoices_pdf", file_name: name, ...over });
-    openWith([
-      own("u-1", "INV-1.pdf", "parsed"),
-      own("u-2", "fee.pdf", "rejected", { reject_reason: "bill_to_you", reject_message: "This is a bill made out to your business." }),
-      own("u-3", "order.pdf", "rejected", { reject_reason: "marketplace_order_invoice", reject_message: "A marketplace order invoice." }),
-    ]);
-    const mine = await card("Your own sales invoices");
-    const fold = (await within(mine).findAllByText(/Not counted as your sales/))[0].closest("details") as HTMLElement;
-    expect(fold).not.toHaveAttribute("open");
-    expect(within(fold).queryByText("INV-1.pdf")).toBeNull();
-    fireEvent.change(within(fold).getAllByLabelText("What fee.pdf was bought for")[0], { target: { value: "resale" } });
-    server.reply("/api/v1/b/b-1/uploads/u-2/to-purchases", { status: 202, body: { file_id: "f-1", job_id: "j-1" } });
-    fireEvent.click(within(fold).getAllByRole("button", { name: "Add to Purchases" })[0]);
-    expect((await within(fold).findAllByRole("link", { name: "Check it in Goods to sell" }))[0]).toHaveAttribute("href", "/b/b-1/purchases?section=resale");
-    expect(sent("/api/v1/b/b-1/uploads/u-2/to-purchases")[0].body).toEqual({ purpose: "resale" });
   });
 
   it("says only the last Amazon file was not read when earlier ones were", async () => {
@@ -358,21 +406,11 @@ describe("upload card status chip", () => {
     expect(within(amazon).queryByText("Not read")).toBeNull();
   });
 
-  it("keeps the newest file that was read in view when a later one is a side file (#853)", async () => {
-    resetSessionForTests();
-    server = fakeApi();
-    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
-    server.reply(ME, me("owner"));
-    server.reply(CHANNELS, channels());
-    const side = upload("rejected", { id: "u-2", file_name: "summary.zip", reject_reason: "gstr1_summary", reject_message: "This is a GSTR-1 summary the marketplace made." });
-    const files = [side, upload("parsed", { id: "u-1", file_name: "mtr.zip" })];
-    server.reply(BASE, ...Array.from({ length: 8 }, () => ({ status: 200, body: { uploads: files } })));
-    window.history.replaceState(null, "", "/b/b-1/uploads");
-    render(<App />);
-    const amazon = await card("Amazon");
-    expect(await within(amazon).findByText("This is a GSTR-1 summary the marketplace made.")).toBeInTheDocument();
-    expect(within(amazon).getByText("mtr.zip")).toBeVisible(); // not folded under Earlier files
-    expect(within(amazon).getByText("Read")).toBeInTheDocument();
+  it("shows a report that was read and a side file that isn't needed, each as what it is (#853)", async () => {
+    openWith([upload("rejected", { id: "u-2", file_name: "summary.zip", reject_reason: "gstr1_summary", reject_message: "This is a GSTR-1 summary the marketplace made." }), upload("parsed", { id: "u-1", file_name: "mtr.zip" })], "/amazon");
+    const files = within(await file());
+    expect((await files.findByText("summary.zip")).closest("li")).toHaveTextContent("Not needed");
+    expect(files.getByText("mtr.zip").closest("li")).toHaveTextContent("Read");
   });
 
   it("makes no empty claim while the list is loading or after it failed", async () => {

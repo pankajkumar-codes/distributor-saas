@@ -69,6 +69,8 @@ export const screens = (businessId: string, s: Seeded): [string, string][] => {
     ["Annual returns", `${b}/annual-returns`],
     ["Annual return for a year", `${b}/annual-returns/2025-26`],
     ["Upload your reports", `${b}/uploads`],
+    ["Upload: Amazon", `${b}/uploads/amazon`],
+    ["Upload: own invoices", `${b}/uploads/own-invoices`],
     ["PDFs against the Excel sheet", `${b}/uploads/crosscheck`],
     ["File from own invoices", `${b}/file-period`],
     ["Monthly and quarterly files", `${b}/period-files`],

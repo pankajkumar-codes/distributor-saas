@@ -37,6 +37,11 @@ CONTENT_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ".zip": "application/zip",
     ".pdf": "application/pdf",
+    # only from a zip (#949): a photo kept in the list
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".heic": "image/heic",
 }
 # Which extensions each section takes. Platform reports may come zipped (Amazon, Meesho);
 # the own-invoice Excel sheet and the PDF invoices may not.
@@ -70,6 +75,13 @@ REJECT_MESSAGES = {
     "gstin_missing": "We couldn't find the seller's GSTIN in this file.",
     "wrong_gstin": "This file is for a different GSTIN than your business.",
     "not_allowed": "Whoever started this upload can no longer upload files.",
+    # #949: an invoice made without GST is not in the returns, and says so
+    "non_gst_invoice": "Not included: this is a non-GST invoice. It shows no GSTIN and no GST, so it isn't added to your"
+                       " returns. If the sale should carry GST, upload its GST invoice instead.",
+    "non_gst_named": "Not included: its name or folder says it is a non-GST invoice, so it isn't added to your returns."
+                     " It is a scan, so Kartaa couldn't check. If it carries GST, upload it as a photo or scan of your"
+                     " invoice.",
+    "non_gst_by_seller": "Not included: you said this is a non-GST invoice, so it isn't added to your returns.",
     # #853: files a marketplace gives you that are not your sales report, said in plain words.
     "bill_to_you": "This is a bill made out to your business (a purchase, or a marketplace's fee invoice), not one of your"
                    " sales. Its GST is input tax credit you can claim: add it to Purchases.",
@@ -110,7 +122,9 @@ class Upload:
 
     @property
     def reject_message(self) -> str | None:
-        return None if self.reject_reason is None else REJECT_MESSAGES.get(self.reject_reason, "We couldn't read this file.")
+        if self.reject_reason is None:
+            return None
+        return REJECT_MESSAGES.get(self.reject_reason) or bundle.REASONS.get(self.reject_reason, "We couldn't read this file.")
 
 
 _COLUMNS = ("id, section, s3_key, file_name, size_bytes, status, reject_reason, checksum_sha256, run_id,"
@@ -123,7 +137,7 @@ def _business(uow: UnitOfWork) -> uuid.UUID:
 
 def content_type_for(file_name: str) -> str:
     dot = file_name.rfind(".")
-    return CONTENT_TYPES[file_name[dot:].lower()]
+    return CONTENT_TYPES.get(file_name[dot:].lower() if dot >= 0 else "", "application/octet-stream")
 
 
 def get(uow: UnitOfWork, upload_id: uuid.UUID, *, lock: bool = False) -> Upload:
@@ -239,18 +253,114 @@ def _run_in_a_return(uow: UnitOfWork, upload_id: uuid.UUID) -> uuid.UUID | None:
                           {"u": upload_id, "b": _business(uow)}).scalar()
 
 
-def repeats(uow: UnitOfWork, uploads: list[Upload]) -> dict[uuid.UUID, tuple[str, datetime]]:
-    """Uploads that made no preview because the same file was here already: that file's name and when it was added."""
-    ids = [u.id for u in uploads if u.status == "parsed" and u.run_id is not None]
+@dataclass(frozen=True)
+class Zip:
+    """The zip of reports a file came in (#949)."""
+
+    id: uuid.UUID
+    file_name: str
+
+
+@dataclass(frozen=True)
+class Repeat:
+    """The earlier file an upload repeats (#935, #949)."""
+
+    upload_id: uuid.UUID
+    file_name: str
+    created_at: datetime
+    section: str
+    zip_name: str | None  # the earlier file came in this zip
+    kind: str  # same_file: byte for byte; same_invoices: another file, every row of which is already here
+
+
+# A refused file whose second copy is a duplicate, not another try at reading it: what the file is was settled.
+SETTLED_AS = ("bill_to_you", "marketplace_order_invoice", "photo", "fee_report", "order_invoices_list", "invoice_pdfs_zip",
+              "gstr1_summary", "stock_transfer_report", "non_gst_invoice", "non_gst_named", "non_gst_by_seller")
+_EARLIER = "o.id, o.file_name, o.created_at, o.section, z.file_name"
+_FROM_ZIP = (" left join imports.bundle_uploads bu on bu.upload_id = o.id and bu.business_id = o.business_id"
+             " left join imports.bundles z on z.id = bu.bundle_id and z.business_id = bu.business_id")
+
+
+def repeats(uow: UnitOfWork, uploads: list[Upload]) -> dict[uuid.UUID, Repeat]:
+    """The uploads that add nothing because what they hold was here already, each with the earlier file. A file whose
+    earlier copy could not be read is another try, not a duplicate. Nothing is decided here: the reading already gave such
+    a file no rows of its own, or rows that are all marked as already here."""
+    b = _business(uow)
+    done = [u.id for u in uploads if u.status in ("parsed", "rejected")]
+    if not done:
+        return {}
+    out: dict[uuid.UUID, Repeat] = {}
+    # Another file's rows: every row waiting to be added is one an earlier file already gave.
+    for r in uow.tx.execute(
+        text(f"with mine as (select r.upload_id, r.id, r.marketplace, r.report_type, r.uploaded_at,"
+             "   coalesce((r.summary ->> 'total')::int, 0) as total, coalesce((r.summary ->> 'already_imported')::int, 0)"
+             "   + coalesce((r.summary ->> 'duplicate')::int, 0) as known, r.status"
+             "  from imports.import_runs r where r.business_id = :b and r.upload_id = any(:ids) and r.status <> 'discarded'),"
+             " whole as (select upload_id from mine group by upload_id"
+             "  having sum(total) > 0 and sum(total) = sum(known) and bool_and(status = 'staged'))"
+             f" select distinct on (m.upload_id) m.upload_id as mine, {_EARLIER} from whole h join mine m on m.upload_id = h.upload_id"
+             " join imports.import_rows w on w.run_id = m.id and w.business_id = :b"
+             " join imports.import_rows e on e.business_id = :b and e.dedup_key = w.dedup_key and e.run_id <> m.id"
+             " join imports.import_runs er on er.id = e.run_id and er.business_id = :b and er.status <> 'discarded'"
+             "  and er.marketplace = m.marketplace and er.report_type = m.report_type and er.uploaded_at < m.uploaded_at"
+             f" join imports.uploads o on o.id = er.upload_id and o.business_id = :b and o.id <> m.upload_id{_FROM_ZIP}"
+             " order by m.upload_id, er.uploaded_at, er.id"), {"b": b, "ids": done}):
+        out[r[0]] = Repeat(*r[1:], kind="same_invoices")
+    # The same bytes: a refused file settled the same way, or a file read with no rows because its first copy has them.
+    for r in uow.tx.execute(
+        text(f"select distinct on (u.id) u.id as mine, {_EARLIER} from imports.uploads u join imports.uploads o"
+             " on o.business_id = u.business_id and o.checksum_sha256 = u.checksum_sha256 and o.id <> u.id"
+             f" and (o.created_at, o.id) < (u.created_at, u.id){_FROM_ZIP}"
+             " where u.business_id = :b and u.id = any(:ids) and ((u.status = 'rejected' and o.status = 'rejected'"
+             "  and u.reject_reason = any(:settled) and o.reject_reason = any(:settled))"
+             "  or (u.status = 'parsed' and o.status = 'parsed' and not exists (select 1 from imports.import_runs m"
+             "   where m.upload_id = u.id and m.business_id = u.business_id)))"
+             " order by u.id, o.created_at, o.id"), {"b": b, "ids": done, "settled": list(SETTLED_AS)}):
+        out[r[0]] = Repeat(*r[1:], kind="same_file")
+    # A zip's inner file sent on its own, or the other way round: the run it was answered with belongs to the earlier file.
+    for r in uow.tx.execute(
+        text(f"select u.id as mine, {_EARLIER} from imports.uploads u"
+             " join imports.import_runs r on r.id = u.run_id and r.business_id = u.business_id"
+             f" join imports.uploads o on o.id = r.upload_id and o.business_id = r.business_id and o.id <> u.id{_FROM_ZIP}"
+             " where u.business_id = :b and u.id = any(:ids) and not exists (select 1 from imports.import_runs m"
+             " where m.upload_id = u.id and m.business_id = u.business_id)"), {"b": b, "ids": done}):
+        out[r[0]] = Repeat(*r[1:], kind="same_file")
+    return out
+
+
+def zips(uow: UnitOfWork, ids: list[uuid.UUID]) -> dict[uuid.UUID, Zip]:
+    """The zip each of these uploads came in; an upload sent on its own is not in the answer."""
     if not ids:
         return {}
-    return {r.id: (r.file_name, r.created_at) for r in uow.tx.execute(
-        text("select u.id, o.file_name, o.created_at from imports.uploads u"
-             " join imports.import_runs r on r.id = u.run_id and r.business_id = u.business_id"
-             " join imports.uploads o on o.id = r.upload_id and o.business_id = r.business_id and o.id <> u.id"
-             " where u.business_id = :b and u.id = any(:ids) and not exists (select 1 from imports.import_runs m"
-             " where m.upload_id = u.id and m.business_id = u.business_id)"),
-        {"b": _business(uow), "ids": ids})}
+    return {upload_id: Zip(*z) for upload_id, *z in uow.tx.execute(
+        text("select bu.upload_id, z.id, z.file_name from imports.bundle_uploads bu join imports.bundles z"
+             " on z.id = bu.bundle_id and z.business_id = bu.business_id"
+             " where bu.business_id = :b and bu.upload_id = any(:ids)"), {"b": _business(uow), "ids": ids})}
+
+
+# Refusals of a file Kartaa could not look into, so only the seller can say it is a non-GST invoice.
+UNSEEN = ("no_text_layer", "photo", "gstin_missing", "pdf_too_complex", "pdf_ambiguous", "pdf_encrypted", "read_failed")
+
+
+def mark_non_gst(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
+    """The seller says a file nothing could read is a non-GST invoice (#949). It was left out already; now its reason is
+    kept, and an update doesn't read it again. Saying it twice changes nothing."""
+    up = get(uow, upload_id, lock=True)
+    if up.reject_reason == "non_gst_by_seller":
+        return up
+    if up.status != "rejected" or up.reject_reason not in UNSEEN or not up.section.startswith("own_invoices"):
+        raise Conflict("upload_not_unread", "Only one of your own invoices that Kartaa couldn't read can be marked non-GST")
+    _set(uow, upload_id, reject_reason="non_gst_by_seller")
+    audit.record(uow, "imports.upload_non_gst", "upload", upload_id, data={"upload_id": str(upload_id), "was": up.reject_reason})
+    return get(uow, upload_id)
+
+
+def _named_non_gst(uow: UnitOfWork, up: Upload) -> bool:
+    folder = uow.tx.execute(
+        text("select f.folder from imports.bundle_uploads bu join imports.bundle_files f on f.bundle_id = bu.bundle_id"
+             " and f.n = bu.n and f.business_id = bu.business_id where bu.upload_id = :u and bu.business_id = :b"),
+        {"u": up.id, "b": _business(uow)}).scalar()
+    return bundle.says_non_gst(folder or "", up.file_name)
 
 
 def slow(uow: UnitOfWork, uploads: list[Upload]) -> set[uuid.UUID]:
@@ -396,7 +506,10 @@ def process(uow: UnitOfWork, upload_id: uuid.UUID) -> Upload:
             runs = read_upload(uow, upload_id=upload_id, section=up.section, file_name=up.file_name, content=content,
                                today=get_clock().today())
     except Refused as refused:
-        reject(uow, upload_id, refused.code)
+        code = refused.code
+        if code == "no_text_layer" and up.section == "own_invoices_pdf" and _named_non_gst(uow, up):
+            code = "non_gst_named"
+        reject(uow, upload_id, code)
         return get(uow, upload_id)
     _set(uow, upload_id, status="parsed", run_id=runs[0].id)  # a zip may hold several runs; the first is linked
     return get(uow, upload_id)

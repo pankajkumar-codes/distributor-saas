@@ -28,11 +28,23 @@
   type: integer
   kind: product
   valid_from: 2017-07-01
+  valid_to: 2026-12-30
   source_url: team/staff-engineer/rate-limit-plan-2026-11-26.md
   source_title: "Rate limits for every API: review and plan (Staff Engineer, approved by Pankaj 2026-11-26)"
   last_checked: 2026-11-26
   status: provisional
   note: "Calls one user may make in an hour for one business: upload steps (start and complete count one each, so about 60 files an hour). Past it: 429 with Retry-After."
+
+- key: ratelimit.upload_per_user_per_business_per_hour
+  value: "600"
+  type: integer
+  kind: product
+  valid_from: 2026-12-30
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/949
+  source_title: "#949: a seller can have 100 or more invoice PDFs a month (Pankaj, 2026-12-29), and 60 files an hour stopped the upload half way"
+  last_checked: 2026-12-29
+  status: provisional
+  note: "Calls one user may make in an hour for one business: upload steps (start and complete count one each, so about 300 files an hour). Past it: 429 with Retry-After."
 
 - key: ratelimit.rebuild_per_user_per_business_per_hour
   value: "60"

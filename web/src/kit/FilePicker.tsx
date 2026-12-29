@@ -30,7 +30,7 @@ export const FilePicker = forwardRef<HTMLInputElement, Props>(function FilePicke
         {button ?? (multiple ? "Choose files" : "Choose a file")}
       </span>
       <span className="filepick-name" aria-hidden="true">
-        {shown || "or drop it here"}
+        {shown || (multiple ? "or drop them here" : "or drop it here")}
       </span>
     </div>
   );

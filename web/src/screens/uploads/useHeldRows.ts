@@ -2,6 +2,7 @@ import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient }
 
 import { api, call } from "../../api/client";
 import type { ApiError } from "../../api/errors";
+import { perFile } from "../../api/fewAtOnce";
 import type { components } from "../../api/schema";
 
 export type Run = components["schemas"]["RunOut"];
@@ -14,7 +15,7 @@ export const runKey = (businessId: string, runId: string) => ["b", businessId, "
 export const runQuery = (businessId: string, runId: string) =>
   queryOptions<Run, ApiError>({
     queryKey: runKey(businessId, runId),
-    queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}", { params: { path: { business_id: businessId, run_id: runId } } })),
+    queryFn: () => perFile(() => call(() => api.GET("/api/v1/b/{business_id}/runs/{run_id}", { params: { path: { business_id: businessId, run_id: runId } } }))),
   });
 
 /** GET /b/{id}/runs/{run_id}: the counts, and whether the preview is still open (`staged`). */

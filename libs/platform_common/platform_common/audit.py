@@ -131,6 +131,7 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "imports.upload_received": frozenset({"section", "upload_id"}),
     # #935: what the reading being replaced said (a status and a reject code), by which version, and when.
     "imports.upload_try_again": frozenset({"upload_id"}),
+    "imports.upload_non_gst": frozenset({"upload_id", "was"}),
     "imports.upload_read_again": frozenset({"upload_id", "was", "reason", "read_version", "read_at", "new_version"}),
     "imports.rejected": frozenset({"section", "upload_id", "reason"}),
     "imports.marketplace_summary_read": frozenset({"marketplace", "dated", "amended_rows"}),  # #910

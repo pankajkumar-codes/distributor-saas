@@ -1451,9 +1451,20 @@
   type: integer
   kind: product
   valid_from: 2026-11-17
+  valid_to: 2026-12-30
   source_url: team/engineering/bundle-upload-plan.md
   source_title: "Bundle plan, decision 4: the most files in one bundle zip, nested zips included (a month of reports from three marketplaces plus invoices)"
   last_checked: 2026-11-17
+  status: provisional
+
+- key: imports.bundle.max_files
+  value: "300"
+  type: integer
+  kind: product
+  valid_from: 2026-12-30
+  source_url: https://github.com/pankajkumar-codes/distributor-saas/issues/949
+  source_title: "#949: a seller can have 100 or more invoice PDFs a month (Pankaj, 2026-12-29), so one zip of the month must hold more than 100 files"
+  last_checked: 2026-12-29
   status: provisional
 
 - key: imports.bundle.max_total_bytes

@@ -134,6 +134,8 @@ def read_pdf(uow: UnitOfWork, *, upload_id: uuid.UUID, file_name: str, content: 
         raise Refused("no_text_layer")
     if code := not_a_sale(result.invoices, own_gstin):
         raise Refused(code)
+    if all(_no_gst_on(inv) for inv in result.invoices):
+        raise Refused("non_gst_invoice")
     invoices = tuple(derive(inv) for inv in result.invoices)  # a per-half rate and an unprinted intra-state place (#852)
     table = to_table(invoices, filename=file_name, pdf=content)
     return stage_tables(uow, upload_id=upload_id, readers=readers_for("own_invoices_pdf"), tables=[table],
@@ -157,6 +159,13 @@ def _bill_kind(content: bytes, limits: Limits, hsn: str, memory: int, own_gstin:
     except PdfRefused:
         return None
     return not_a_sale(bill.invoices, own_gstin) if bill.invoices and not bill.unreadable_pages else None
+
+
+def _no_gst_on(inv) -> bool:
+    """An invoice that prints no GSTIN at all and no tax or rate: one made without GST (#949). It was always refused, for
+    want of the seller's GSTIN; this only says why in the seller's words."""
+    return not (inv.gstins or inv.seller_gstin or inv.buyer_gstin or any(
+        (v or "").strip(" 0.") for ln in inv.lines for v in (ln.gst_rate, ln.igst, ln.cgst, ln.sgst)))
 
 
 def not_a_sale(invoices, own_gstin: str | None) -> str | None:

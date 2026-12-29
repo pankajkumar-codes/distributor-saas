@@ -1,11 +1,14 @@
 import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "react";
 
+import { Link } from "react-router-dom";
+
 import { errorText, type ApiError } from "../../api/errors";
 import { Banner } from "../../kit/Banner";
 import { Button } from "../../kit/Button";
 import { ErrorDetail } from "../../kit/ErrorDetail";
 import { GIVE_UP_MS, pollingGaveUp, sendBundle, shownName, useBundle, useChooseFile, useStageBundle, type Bundle, type BundleFile } from "./useBundle";
 import { ToPurchases } from "./ToPurchases";
+import { uploadsPath } from "./sections";
 import { FilePicker } from "../../kit/FilePicker";
 import { Loading } from "../../kit/Loading";
 import { FILE_MAX, fileProblem } from "../../kit/limits";
@@ -19,6 +22,7 @@ const SECTION_WORDS: Record<NonNullable<BundleFile["section"]>, string> = {
   own_invoices_excel: "Your invoices (Excel)",
   own_invoices_pdf: "Your invoices (PDF)",
 };
+const PAGE_WORDS = { ...SECTION_WORDS, own_invoices_excel: "Your own invoices", own_invoices_pdf: "Your own invoices" };
 const PDF_NOTE = "Will be read as your invoices. Any we can't read clearly are held for you to look at.";
 
 function sizeWords(bytes: number): string {
@@ -30,7 +34,7 @@ function sizeWords(bytes: number): string {
 /**
  * One zip of mixed reports. The server sorts the files by what is inside them; the seller sees the list
  * before anything is read, can move a file to another report or leave it out, then asks for the files to be
- * read. Reading goes through the ordinary uploads, so every result shows in the cards below. Which zip the
+ * read. Reading goes through the ordinary uploads, so every file, also one left out, is listed on its own page (#949). Which zip the
  * card follows lives in the URL (`?bundle=<id>`), so a reload picks up where it was.
  */
 export function BundleCard({ businessId, bundleId, onBundle }: Props) {
@@ -191,7 +195,7 @@ function BundleView({
     return (
       <>
         <p role="status">
-          Sent for reading: {readable.length} {readable.length === 1 ? "file" : "files"} from {shownName(bundle.file_name)}. Each result shows in its own card on this page.
+          Sent for reading: {readable.length} {readable.length === 1 ? "file" : "files"} from {shownName(bundle.file_name)}. Each file is listed on the page it belongs to.
         </p>
         <FileList bundle={bundle} businessId={businessId} locked choose={undefined} />
         <Button type="button" onClick={onAgain}>
@@ -310,6 +314,12 @@ function FileList({
             </td>
             <td data-label="What happens">
               <FileOutcome file={f} />
+              {locked && f.listed_in && (
+                <>
+                  {" "}
+                  <Link to={uploadsPath(businessId, f.listed_in)}>See it under {PAGE_WORDS[f.listed_in]}</Link>
+                </>
+              )}
               {isBill(f) && f.upload_id && <ToPurchases businessId={businessId} upload={{ id: f.upload_id, file_name: shownName(f.file_name), status: "rejected", reject_reason: "bill_to_you" }} canUpload />}
             </td>
           </tr>

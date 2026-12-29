@@ -9,7 +9,8 @@ import zipfile
 import pytest
 
 from app.modules.imports import bundle, reading
-from app.modules.imports.bundle import BundleFile, BundleRefused, Limits, classify, open_bundle
+from app.modules.imports.bundle import (BundleFile, BundleRefused, Limits, classify, open_bundle, place_of,
+                                        says_non_gst)
 from app.modules.imports.parsing import read_table
 from app.modules.imports.readers import SECTIONS, clear_for_tests, readers_for, register_readers
 
@@ -245,10 +246,21 @@ def test_the_same_name_in_two_inner_zips_is_told_apart_by_the_zip_names():
     assert [f.name for f in files] == ["jan - r.csv", "feb - r.csv"]
 
 
-def test_folders_are_fine_and_only_the_base_name_is_kept():
+def test_folders_are_fine_and_the_name_is_the_base_name():
     files = open_bundle(zip_of([("Q2 folder/amazon/MTR_B2C-July.csv", amazon.b2c_good()), ("Q2 folder/", b"")]), LIMITS)
     assert [f.name for f in files] == ["MTR_B2C-July.csv"]
-    assert "Q2" not in repr(files)  # the path the person zipped is not kept anywhere (only a clash uses a folder name)
+    assert files[0].folder == "Q2 folder/amazon"  # kept apart from the name, for where a file left out is listed (#949)
+    inner = zip_of([("x/bill.pdf", b"%PDF-1")])
+    assert [f.folder for f in open_bundle(zip_of([("Meesho/fees.zip", inner)]), LIMITS)] == ["Meesho/fees.zip/x"]
+
+
+def test_a_folder_says_only_where_a_file_left_out_is_listed():
+    assert place_of("Nov/Online/Meesho/invoices.zip", "a1.pdf") == "meesho"
+    assert place_of("Nov/Online", "Flipkart-Commission.xlsx") == "flipkart"
+    assert place_of("Amazon and Flipkart", "fees.pdf") == "own_invoices_pdf"  # two names: no guess
+    assert place_of("", "combined.xlsx") == "own_invoices_excel"
+    assert says_non_gst("Selling/Non-GST", "2. Shop.pdf") and says_non_gst("", "Non GST bill.pdf")
+    assert not says_non_gst("Selling/GST", "gst-bill.pdf")
 
 
 def test_too_many_files_is_refused_nested_ones_counted():

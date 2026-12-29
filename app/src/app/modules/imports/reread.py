@@ -31,8 +31,9 @@ JOB = "imports.read_again"
 AT_ONCE = 100  # files one request sends back to be read; the page asks again while any is left
 _HERE = Path(__file__).parent
 _READING = ("parsing", "pdf", "readers", "contents.py", "doc_numbers.py", "reading.py", "side_files.py", "summaries.py")
-# Not the file's fault, so reading it again can't help: who uploaded it, or bytes that aren't the ones chosen.
-_FINAL = ("not_allowed", "upload_changed")
+# Reading it again can't help: who uploaded it, bytes that aren't the ones chosen, a photo no reader here takes, or a file
+# the seller has said is not a GST invoice (#949).
+_FINAL = ("not_allowed", "upload_changed", "photo", "non_gst_by_seller")
 
 
 @lru_cache(maxsize=1)
