@@ -1,7 +1,7 @@
 # Local PostgreSQL for development only. Never point this at real data.
 services:
   postgres:
-    image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: local-only
@@ -14,7 +14,7 @@ services:
       timeout: 3s
       retries: 20
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql  # the version 18 image keeps its data in a folder per version under this
 
 volumes:
-  pgdata:
+  pgdata18:  # a new name: version 18 can't open the files version 16 left in pgdata

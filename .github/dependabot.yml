@@ -87,7 +87,7 @@ updates:
       compose-images:
         patterns: ["*"]
     ignore:
-      # Held 2026-12-06 (#590): local Postgres stays on the major RDS runs (infra/modules/database engine_version 16)
+      # Held 2026-12-06 (#590): local Postgres stays on the major RDS runs (infra/modules/database engine_version 18)
       # and the ci.yml service uses. Move all three together by hand; minor and digest bumps still arrive.
       - dependency-name: postgres
         update-types: [version-update:semver-major]

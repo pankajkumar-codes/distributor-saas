@@ -144,11 +144,51 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
   existed is refused if its refdata differs from main's; use the revert below for those.
   An earlier commit that asks for version 5 of the AWS Terraform provider is deployed with version 6 (D-230): the
   state can't be read by 5 any more, and the workflow makes that change itself.
+  The database keeps its version and settings from `main` on a rollback, because AWS can't take a PostgreSQL version
+  back ("Database version upgrade" below).
 - **Web files:** revert the change on `main` (a normal PR), then deploy. The web bucket keeps old hashed files, so
   only `index.html` and the landing page change.
 - **Backend:** revert the change on `main` (`git revert`, a normal PR), then deploy. Migrations only go forward:
   a revert never undoes one, which is why every migration is additive (destructive ones need an approval
   header, CI checks it). If a migration itself damaged data, restore (below).
+
+## Database version upgrade
+
+Raising `engine_version` in `infra/modules/database` upgrades the live database during the deploy (D-230: 16 to 18).
+AWS can't undo it: "After an upgrade is complete, you can't revert to the previous version of the DB engine"
+([AWS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.PostgreSQL.html)). Going back
+means restoring a snapshot, which loses everything entered after it. So this deploy carries nothing else and needs
+Pankaj's go-ahead once the snapshot below shows "Available".
+
+**Before the deploy** (AWS console, Mumbai):
+
+1. RDS > Databases > `distsaas-prod`: status "Available". Note the engine version, such as 16.16.
+2. Check that AWS offers an upgrade from it. In CloudShell, with your version in place of 16.16:
+
+   ```sh
+   aws rds describe-db-engine-versions --engine postgres --engine-version 16.16 \
+     --query 'DBEngineVersions[0].ValidUpgradeTarget[].EngineVersion' --output text
+   ```
+
+   The list must hold at least one 18 version. If it is empty, stop.
+3. RDS > Snapshots > Take snapshot: instance `distsaas-prod`, name `before-pg18-<date>`. Wait for "Available".
+4. Ask for the go-ahead, then deploy.
+
+**In the plan:** the database instance is updated in place (`engine_version`, `parameter_group_name`) and one parameter
+group is added and one removed. If the plan says the database instance is destroyed or replaced, do not approve it.
+
+**During the deploy:** the site opens, but signing in, saving and reading fail until the upgrade ends. AWS states that
+upgrades need downtime and gives no length for a database like ours; allow an hour with nobody working. The deploy
+waits for it. RDS also takes its own snapshot before it starts.
+
+**After:** the RDS page says "Available" and 18.x. Sign in, open an old invoice, make a practice invoice and download
+its PDF.
+
+**If the upgrade fails:** AWS runs checks first and writes what stopped it to `pg_upgrade_precheck.log`, under the
+instance's "Logs & events". Look at the version and status shown there, and don't deploy again until the cause is known.
+
+**To go back after it succeeded:** restore the snapshot as a new instance ("Restore a database" below). It never
+replaces the live one. Then a reviewed PR points the app at it with `engine_version` 16.
 
 ## Backups and restore
 
