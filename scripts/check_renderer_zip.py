@@ -85,7 +85,7 @@ def check(zip_path: Path, arch_name: str, task: Path) -> list[str]:
 
     for py in sorted(n for n in names if n.endswith(".py")):
         folder, _, stem = py.rpartition("/")
-        pyc = f"{folder}/__pycache__/{stem[:-3]}.cpython-312.pyc".lstrip("/")
+        pyc = f"{folder}/__pycache__/{stem[:-3]}.cpython-315.pyc".lstrip("/")
         if pyc not in names:
             errors.append(f"{py} has no bytecode")
             continue

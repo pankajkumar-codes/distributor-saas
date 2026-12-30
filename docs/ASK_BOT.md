@@ -143,7 +143,7 @@ Mock: `seller-portal-mocks-v15.html`, control row **Ask Kartaa** (13 states, des
 ## 7. Technical shape for the EM (non-binding, decided at build)
 - Module `app/src/app/modules/ask/` (or `support`), no new service. Route `POST /api/v1/b/{id}/ask`, body `{question, history?: [{q,a_id}], screen?: enum}`, response `{answer, long, sources: [{kind, title, ref, url|route}], id}`. The `screen` hint is a fixed enum (for example `filing.uploads`) used only to bias retrieval; it is not tenant data. `POST /api/v1/b/{id}/ask/{id}/feedback`.
 - Idempotency: a question is a read; no `Idempotency-Key` needed, but a retry must not double-count against the rate limit (use the client request id).
-- Route changes need `make openapi` and committed `app/openapi.json` and `web/src/api/schema.d.ts` (CI runs Python 3.12).
+- Route changes need `make openapi` and committed `app/openapi.json` and `web/src/api/schema.d.ts` (CI runs Python 3.15).
 - Tests needed (definition of done): tenant isolation (a user of business A cannot post to business B's route), flag off returns 404, rate limits, no-tenant-data-in-prompt test, region guard test (model id and ARN), URL allowlist, output checks, golden-set run (retrieval only; generative runs are manual and recorded), web states from the mock, accessibility checks (axe) on the panel, phone layout with the sticky bar.
 - CI scan `india_only.py` already blocks non-India hosts; add the Bedrock call site to its allowlist review.
 

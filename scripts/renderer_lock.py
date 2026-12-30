@@ -28,7 +28,7 @@ from build_renderer import ARCHES, closure  # noqa: E402
 
 WEASYPRINT = "weasyprint==70.0"
 NATIVE_SPECS = ["pango ==1.58.3"]  # pulls glib, harfbuzz, fontconfig, freetype, fribidi
-# AL2023, which the python3.12 Lambda runtime runs on, has glibc 2.34; only packages built
+# AL2023, which the python3.15 Lambda runtime runs on, has glibc 2.34; only packages built
 # for that or older can be chosen.
 GLIBC = "2.34"
 
@@ -39,7 +39,7 @@ def lock_wheels() -> str:
         with tempfile.TemporaryDirectory() as d:
             subprocess.run(
                 [sys.executable, "-m", "pip", "download", "--quiet", "--only-binary=:all:",
-                 "--implementation", "cp", "--python-version", "3.12",
+                 "--implementation", "cp", "--python-version", "3.15",
                  *[a for tag in arch["wheel"] for a in ("--platform", tag)], "-d", d, WEASYPRINT],
                 check=True,
             )

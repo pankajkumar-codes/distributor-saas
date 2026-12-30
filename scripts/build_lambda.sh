@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/<name>.zip for the arm64 Python 3.12 Lambda runtime (LLD-0 §8).
+# Builds build/<name>.zip for the arm64 Python 3.15 Lambda runtime (LLD-0 §8).
 #   app.zip       the API, worker and mailer Lambdas (one artefact, three handlers:
 #                 app.api.handler, app.worker.handler and app.mailer.handler)
 #   migrator.zip  migrator.handler.handler, with every module's migrations,
@@ -11,10 +11,10 @@ TARGETS=(app migrator)
 MAX_ZIP_BYTES=$((40 * 1000 * 1000)) # 80% of Lambda's 50 MB direct-upload limit
 
 deps() {
-  # manylinux_2_28 too: psycopg-binary 3.3 ships aarch64 wheels for glibc 2.28 only (#559). The Lambda Python 3.12
+  # manylinux_2_28 too: psycopg-binary 3.3 ships aarch64 wheels for glibc 2.28 only (#559). The Lambda Python 3.15
   # runtime is Amazon Linux 2023 (glibc 2.34), so both tags run there.
   python3 -m pip install --quiet --platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64 --implementation cp \
-    --python-version 3.12 --only-binary=:all: -t "$1" "${@:2}"
+    --python-version 3.15 --only-binary=:all: -t "$1" "${@:2}"
 }
 
 build() {
@@ -36,6 +36,8 @@ build() {
     deps "$out" $(python3 -c "import tomllib; print(' '.join(tomllib.load(open('$ROOT/app/pyproject.toml','rb'))['project']['dependencies']))")
     # botocore carries every AWS service's model; keep only the ones the app calls (issue #558).
     python3 "$ROOT/scripts/trim_botocore.py" "$out"
+    # SQLAlchemy's test kit and three databases' drivers we don't use, for the size budget (D-230).
+    rm -rf "$out"/sqlalchemy/testing "$out"/sqlalchemy/dialects/{mssql,mysql,oracle}
     cp -r "$ROOT/app/src/app" "$out/"
     find "$out/app" -type d \( -name tests -o -name migrations \) -prune -exec rm -rf {} +
     cp -r "$ROOT/libs/platform_common/platform_common" "$out/"
@@ -45,12 +47,10 @@ build() {
   find "$out" -name '__pycache__' -prune -exec rm -rf {} +
   # Ship Python's compiled files. Lambda's code folder is read-only, so without them every new instance compiled the
   # whole app again before its first answer, more than half of its start-up time. unchecked-hash: Python uses them
-  # whatever file times the zip carries. The parts of SQLAlchemy the app never loads stay source only, for the size
-  # budget; they would still work. The compiled files only count for the Python that made them, so check that too.
-  python3 -m compileall -q -j 0 --invalidation-mode unchecked-hash -s "$out" -p /var/task \
-    -x '/sqlalchemy/(testing|dialects/(mssql|mysql|oracle|sqlite))/' "$out"
-  if ! ls "$out/$name"/__pycache__/*.cpython-312.pyc >/dev/null 2>&1; then
-    echo "build/$name has no Python 3.12 compiled files: run this script with Python 3.12, the Lambda runtime." >&2
+  # whatever file times the zip carries. The compiled files only count for the Python that made them, so check that too.
+  python3 -m compileall -q -j 0 --invalidation-mode unchecked-hash -s "$out" -p /var/task "$out"
+  if ! ls "$out/$name"/__pycache__/*.cpython-315.pyc >/dev/null 2>&1; then
+    echo "build/$name has no Python 3.15 compiled files: run this script with Python 3.15, the Lambda runtime." >&2
     exit 1
   fi
   (cd "$out" && python3 -c "import shutil; shutil.make_archive('$out', 'zip', '.')")

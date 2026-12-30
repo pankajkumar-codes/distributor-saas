@@ -101,10 +101,18 @@ jobs:
       # that asks for 5 therefore runs with 6; that commit's own settings are unchanged. New commits don't match this.
       - name: Use AWS provider 6 for an earlier commit too
         run: sed -i 's/version = "~> 5\.80"/version = "~> 6.75"/' infra/envs/*/main.tf
+      # D-230: the zips must be built with the Python their Lambda runtime has, and a rollback to a commit from before
+      # Python 3.15 runs on 3.12. So the versions come from the picked commit (PYTHON_PIN and PIP_PIN, renderer/README.md).
+      - name: The Python this commit is built with
+        id: toolchain
+        run: |
+          pins=$(sed -nE 's/^PYTHON_PIN, PIP_PIN = "([0-9.]+)", "([0-9.]+)"$/python=\1\npip=\2/p' scripts/build_renderer.py)
+          test -n "$pins" || { echo "scripts/build_renderer.py names no Python and pip version" >&2; exit 1; }
+          echo "$pins" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12.15" # the renderer zip's pinned toolchain (renderer/README.md)
-      - run: python -m pip install pip==26.3.1
+          python-version: ${{ steps.toolchain.outputs.python }}
+      - run: python -m pip install pip==${{ steps.toolchain.outputs.pip }}
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
