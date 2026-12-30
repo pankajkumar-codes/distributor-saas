@@ -87,6 +87,17 @@ cd android && ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-d
 
 `npx cap open android` opens the project in Android Studio.
 
+### Library versions (D-229)
+
+Dependabot does not see these, so check them by hand at each upgrade: it never reads `mobile/android/variables.gradle`,
+and it takes 2.3.0 as the newest Android Gradle plugin.
+
+- AndroidX: https://developer.android.com/jetpack/androidx/versions/stable-channel. Set the versions in `variables.gradle`.
+- Android Gradle plugin, with the Gradle and JDK it needs: https://developer.android.com/build/releases/gradle-plugin. Set it
+  in `mobile/android/build.gradle`.
+
+`cap sync` does not change either file. The `apk` check builds both debug targets and the release build with them.
+
 ## Release (not done yet)
 
 A release to Google Play needs, in this order:
