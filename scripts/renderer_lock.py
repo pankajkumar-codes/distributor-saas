@@ -8,7 +8,7 @@ locks and needs neither the solver nor a resolver.
     renderer/natives.lock      the conda-forge packages that hold the shared objects
                                WeasyPrint loads, and everything they link to, per platform
 
-Needs py-rattler (pip install py-rattler==0.28.1) and network access to PyPI and
+Needs py-rattler (pip install py-rattler==0.30.2) and network access to PyPI and
 conda.anaconda.org. Usage: python scripts/renderer_lock.py
 """
 
@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from build_renderer import ARCHES, closure  # noqa: E402
 
 WEASYPRINT = "weasyprint==70.0"
-NATIVE_SPECS = ["pango ==1.58.2"]  # pulls glib, harfbuzz, fontconfig, freetype, fribidi
+NATIVE_SPECS = ["pango ==1.58.3"]  # pulls glib, harfbuzz, fontconfig, freetype, fribidi
 # AL2023, which the python3.12 Lambda runtime runs on, has glibc 2.34; only packages built
 # for that or older can be chosen.
 GLIBC = "2.34"

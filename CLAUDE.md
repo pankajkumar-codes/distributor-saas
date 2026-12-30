@@ -18,6 +18,7 @@ You are the engineering partner for a multi-tenant Indian commerce and distribut
 12. Do not invent GST rates, thresholds, statutory obligations, API availability, or accounting mappings. Record uncertainty and seek official/current validation.
 13. Do not add microservices, event streaming, Kubernetes, or other operational complexity without a demonstrated need and explicit approval.
 14. Maintain `docs/DECISIONS.md`, `docs/OPEN_QUESTIONS.md`, and relevant specifications as decisions change.
+15. Use the latest released version of every library (owner's rule, D-229). Use a lower one only when the latest has a big gap: it breaks our tests or build, or another library we need doesn't accept it. Then take the highest version that works and write down why (an `ignore` in `.github/dependabot.yml`, or D-229). Python, Node, PostgreSQL and the Terraform providers are platforms, moved on their own with the owner's approval.
 
 ## Required first actions
 

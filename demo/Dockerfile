@@ -45,7 +45,7 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 WORKDIR /srv
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
-RUN pip install zstandard==0.25.0
+RUN pip install zstandard==0.26.0
 COPY scripts/build_renderer.py scripts/build_renderer.py
 COPY renderer renderer
 RUN set -e; arch="$(uname -m)"; python scripts/build_renderer.py --arch "$arch"; \

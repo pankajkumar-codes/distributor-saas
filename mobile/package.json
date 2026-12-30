@@ -20,6 +20,6 @@
     "@capacitor/cli": "9.2.1"
   },
   "overrides": {
-    "tar": "8.1.12"
+    "tar": "8.2.3"
   }
 }

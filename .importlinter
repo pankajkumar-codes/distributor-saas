@@ -2,7 +2,7 @@
 ;   PYTHONPATH=app/src:libs/platform_common:migrator lint-imports
 ; LLD-0's rule is that a module imports other modules only through their
 ; `interface` package, and any module may import app.modules.refdata. Each allowed
-; interface import is listed under ignore_imports below; everything else between
+; interface import is listed under ignored_imports below; everything else between
 ; modules is refused.
 
 [importlinter]
@@ -23,7 +23,7 @@ modules =
     app.modules.sales
     app.modules.filing
 ; identity creates the profile with a new business and shows business cards (LLD-1 §9).
-ignore_imports =
+ignored_imports =
     app.modules.identity.** -> app.modules.business.interface
 ; catalog checks customer GSTINs and states through business (LLD-3 §4, §8.3).
     app.modules.catalog.** -> app.modules.business.interface
@@ -79,7 +79,7 @@ forbidden_modules =
     app.api
     app.worker
 ; Module tests drive the mounted app, so they may.
-ignore_imports =
+ignored_imports =
     app.modules.*.tests.** -> app.api
 
 ; Home composes modules through their interfaces only (LLD-1 L1-16).
@@ -95,7 +95,7 @@ forbidden_modules =
     app.api
     app.worker
 allow_indirect_imports = True
-ignore_imports =
+ignored_imports =
     app.home.** -> app.modules.*.interface
 
 [importlinter:contract:home-is-a-leaf]
@@ -106,7 +106,7 @@ source_modules =
 forbidden_modules =
     app.home
 ; Module tests drive the mounted app, which mounts Home.
-ignore_imports =
+ignored_imports =
     app.modules.*.tests.** -> app.api
 
 ; The client view (D-135) composes modules through their interfaces only, like Home.
@@ -125,7 +125,7 @@ forbidden_modules =
     app.api
     app.worker
 allow_indirect_imports = True
-ignore_imports =
+ignored_imports =
     app.workspace.** -> app.modules.*.interface
 
 [importlinter:contract:workspace-is-a-leaf]
@@ -135,7 +135,7 @@ source_modules =
     app.modules
 forbidden_modules =
     app.workspace
-ignore_imports =
+ignored_imports =
     app.modules.*.tests.** -> app.api
 
 ; Account actions (issue #699) compose modules through their interfaces only, like Home.
@@ -154,7 +154,7 @@ forbidden_modules =
     app.api
     app.worker
 allow_indirect_imports = True
-ignore_imports =
+ignored_imports =
     app.account.** -> app.modules.*.interface
 
 [importlinter:contract:account-is-a-leaf]
@@ -164,7 +164,7 @@ source_modules =
     app.modules
 forbidden_modules =
     app.account
-ignore_imports =
+ignored_imports =
     app.modules.*.tests.** -> app.api
 
 [importlinter:contract:platform-common-standalone]
