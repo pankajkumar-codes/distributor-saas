@@ -261,7 +261,7 @@ so you create a business through the sign-up page.
    - **Python 3.12:** the project needs it. Ubuntu's own Python may be newer (3.14 at the time of writing) and is too new,
      so install 3.12 from the deadsnakes archive:
      `sudo add-apt-repository ppa:deadsnakes/ppa && sudo apt update && sudo apt install python3.12 python3.12-venv`.
-   - **Node.js 22 or newer** for the web app (`node -v`).
+   - **Node.js 22 or newer** for the web app (CI and the deploy use 26) (`node -v`).
 3. Get the code **inside the Linux home folder** (`cd ~`, not under `/mnt/c`, which is slow). The repository is private, so
    sign in with GitHub's own tool: install `gh` (`sudo apt install gh`), run `gh auth login`, follow its browser steps, then
    `gh repo clone pankajkumar-codes/distributor-saas && cd distributor-saas`. Never paste a password or token into a chat or a file.

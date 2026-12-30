@@ -77,7 +77,7 @@ http is allowed in the demo build only.
 
 ## Build it yourself
 
-Needs Node 24, JDK 21 and the Android SDK (Android Studio installs it).
+Needs Node 24 or newer (CI uses 26), JDK 21 and the Android SDK (Android Studio installs it).
 
 ```sh
 npm ci --prefix web && VITE_API_ORIGIN=https://api.<domain> npm --prefix web run build

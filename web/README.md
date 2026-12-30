@@ -45,14 +45,14 @@ origin `http://localhost:5173` locally.
 - Install scripts are off in CI (`npm ci --ignore-scripts`). A dependency that needs one
   has to be named in its PR.
 
-**Regenerating the lockfile:** npm 10 (bundled with Node 22) crashes while resolving this
-tree's optional peers (`Cannot read properties of null (reading 'edgesOut')`), so
-regenerate with npm 11:
+**Regenerating the lockfile:** use Node 26, which CI uses and which brings npm 11:
 
 ```
-npx npm@11.6.2 install --package-lock-only --ignore-scripts
+npm install --package-lock-only --ignore-scripts
 ```
 
+npm 10 (bundled with Node 22) crashes while resolving this tree's optional peers
+(`Cannot read properties of null (reading 'edgesOut')`). On Node 22, run it as `npx npm@11.6.2 install ...`.
 `npm ci` with npm 10 installs from the lockfile without trouble.
 
 ## Rules

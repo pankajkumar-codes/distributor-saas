@@ -69,8 +69,8 @@ updates:
       docker-images:
         patterns: ["*"]
     ignore:
-      # Held 2026-11-28 (#566): the demo's web build image stays on the Node major that CI (setup-node "22") and
-      # web/package.json engines use. Move all three together by hand when the project changes Node major; minor,
+      # Held 2026-11-28 (#566): the demo's web build image stays on the Node major that CI (setup-node "26") uses.
+      # Move both together by hand, with the owner's approval, when the project changes Node major; minor,
       # patch and digest bumps still arrive.
       - dependency-name: node
         update-types: [version-update:semver-major]
