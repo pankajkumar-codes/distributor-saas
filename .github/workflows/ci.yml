@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install
         run: pip install -e libs/platform_common -e "app[dev]"
       - name: Install OCR programs for the scan-reader tests (local and CI only; not shipped)
@@ -60,7 +60,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install
         run: pip install -r migrator/requirements.txt pytest pytest-cov
       - name: Test
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install ruff==0.17.8 pytest pyyaml
       - name: Ruff (includes the clock rule, TID251 in ruff.toml)
         run: ruff check app migrator libs tests scripts renderer
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install pyyaml
       - name: Migration structure
         run: PYTHONPATH=migrator python -m migrator.checks $(git ls-files 'app/src/app/modules/*/migrations/*.sql' 'libs/platform_common/migrations/*.sql')
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install pyyaml
       - run: python scripts/ci_checks/tax_literals.py
 
@@ -186,7 +186,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
@@ -241,7 +241,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install -r migrator/requirements.txt
       - name: Check refdata files
         working-directory: migrator
@@ -254,7 +254,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install pyyaml
       - run: python scripts/gen_permissions_doc.py --check
 
@@ -266,7 +266,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install -e libs/platform_common -e app
       - run: python scripts/export_openapi.py --check
 
@@ -278,7 +278,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - run: pip install import-linter==2.18 -e libs/platform_common -e app -r migrator/requirements.txt
       - name: Module boundaries
         env:
@@ -318,7 +318,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install
         working-directory: libs/platform_common
         run: pip install -e . "psycopg[binary]==3.3.11" pytest httpx pytest-cov
@@ -343,7 +343,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install
         run: pip install -r migrator/requirements.txt pytest
       - name: Role guards
@@ -367,7 +367,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: Install
         run: |
           pip install -e libs/platform_common -e "app[dev]"
@@ -407,7 +407,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12.15"
+          python-version: "3.15.3"
       - run: scripts/build_lambda.sh all
 
   renderer:
@@ -422,7 +422,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12.15"
+          python-version: "3.15.3"
       - run: python -m pip install pip==26.3.1
       - uses: actions/cache@v6
         with:

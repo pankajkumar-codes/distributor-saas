@@ -3,7 +3,7 @@
 # nginx serves the built web app and passes /api through to the API; the renderer image
 # draws PDF previews with the cloud renderer's own code (demo/render_watch.py, #387).
 
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS api
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS api
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY libs/platform_common libs/platform_common
@@ -41,7 +41,7 @@ EXPOSE 5173 5174
 # The PDF renderer, built by scripts/build_renderer.py from the same locks as the Lambda zip (same WeasyPrint, pango,
 # Noto fonts and templates), for this computer's processor. The build downloads the pinned, hash-checked packages and
 # fonts the first time; Docker caches the result.
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS rendererbuild
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS rendererbuild
 WORKDIR /srv
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
@@ -52,7 +52,7 @@ RUN set -e; arch="$(uname -m)"; python scripts/build_renderer.py --arch "$arch";
     case "$arch" in aarch64) zip=build/renderer.zip ;; *) zip="build/renderer-$arch.zip" ;; esac; \
     python -c "import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$zip" /srv/renderer-task
 
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS renderer
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS renderer
 WORKDIR /srv
 ENV PYTHONUNBUFFERED=1 RENDERER_TASK=/srv/renderer-task
 COPY --from=rendererbuild /srv/renderer-task /srv/renderer-task

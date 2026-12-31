@@ -163,7 +163,7 @@ resource "aws_cloudwatch_log_group" "this" {
 resource "aws_lambda_function" "this" {
   function_name                  = var.name
   role                           = aws_iam_role.this.arn
-  runtime                        = "python3.12"
+  runtime                        = "python3.15"
   architectures                  = ["arm64"]
   handler                        = var.handler
   filename                       = var.package_path

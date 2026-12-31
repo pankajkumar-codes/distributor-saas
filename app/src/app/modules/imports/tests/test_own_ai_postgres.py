@@ -2,13 +2,15 @@
 a fake reader: no AWS. Skipped unless PG_ADMIN_URL is set. Made-up photos and synthetic invoices only."""
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
 
-from app.modules.imports import bill_reader, readers
+from app.modules.imports import bill_reader, own_ai, readers
 from app.modules.imports.pdf import ExtractedInvoice, ExtractedLine, PdfRefused, ReadResult
 from app.modules.imports.readers import register_readers
+from platform_common.clock import FrozenClock
 
 from .conftest import PG_ADMIN_URL, new_business, scalar
 from .fixtures.pdf import invoice_page, pdf
@@ -168,6 +170,19 @@ def test_heic_is_not_sent(ai):
     shop_, fake = ai
     _, (d,) = read(shop_, "inv.heic", HEIC, "image/heic")
     assert fake.calls == [] and d["skip_reason"] == "file_kind_not_read"
+
+
+def test_a_read_just_after_midnight_on_the_1st_counts_for_the_new_month(ai, monkeypatch):
+    """#987: 00:30 in India on 1 January is 19:00 UTC on 31 December. The read made then is gone from January's limit, also
+    after 05:30, when the daily counters start again."""
+    shop_, fake = ai
+    switch(shop_[0], "imports.own_invoices.ai_reads_per_month", "1")
+    seen = []
+    for at in (datetime(2026, 12, 31, 19, 0, tzinfo=UTC), datetime(2027, 1, 1, 6, 0, tzinfo=UTC)):
+        monkeypatch.setattr(own_ai, "get_clock", lambda at=at: FrozenClock(at))
+        _, (d,) = read(shop_, f"{at:%d%H}.jpg", JPEG + f"{at:%d%H}".encode(), "image/jpeg")
+        seen.append(d["skip_reason"])
+    assert seen == [None, "monthly_reads_used"] and len(fake.calls) == 1
 
 
 def test_the_monthly_cap_is_separate_from_purchase_bills_and_counts_failed_reads(ai):

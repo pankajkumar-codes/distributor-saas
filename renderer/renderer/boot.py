@@ -1,7 +1,7 @@
 """Makes the bundled native libraries and fonts the ones WeasyPrint uses. Import this
 before weasyprint, and only in the renderer: nothing else should load these libraries.
 
-The python3.12 runtime's LD_LIBRARY_PATH puts the base image's /lib64 before
+The python3.15 runtime's LD_LIBRARY_PATH puts the base image's /lib64 before
 /var/task/lib, and AL2023's glib 2.74 there is too old for the bundled pango 1.58
 (undefined symbol g_hash_table_get_values_as_ptr_array). Loading every file in lib/ by
 absolute path with RTLD_GLOBAL first means WeasyPrint's dlopen by soname finds the
