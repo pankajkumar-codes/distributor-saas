@@ -18,6 +18,7 @@ from platform_common.queue import FakeQueue, set_queue
 from platform_common.storage import LocalObjectStore, set_store
 
 from .conftest import PG_ADMIN_URL, new_business, seed_member, stock_on
+from ..document_pdf import file_name
 from .test_drafts_api_postgres import KOLKATA, create, draft_body, h, make_product
 from .test_finalize_postgres import fin, ready_draft, switch
 
@@ -80,6 +81,27 @@ def test_the_pdf_is_made_from_the_stored_document_and_says_it_is_practice(shop):
     store.put(biz, render.document_key(biz, uuid.UUID(job_id)), b"%PDF-1.7 test", "application/pdf")
     ready = _status(pg, biz, doc, job_id).json()
     assert ready["status"] == "ready" and ready["url"]
+
+
+@pytest.mark.parametrize(
+    ("number", "buyer", "practice", "expected"),
+    [
+        ("INV/26-12/000003", "Sharma Traders", False, "INV-26-12-000003 Sharma Traders.pdf"),
+        ("CN/26-12/000001", "Sharma Traders", False, "CN-26-12-000001 Sharma Traders.pdf"),
+        ("PR-0002", "Sharma Traders", True, "Practice PR-0002 Sharma Traders.pdf"),
+        ("INV/26-12/000003", None, False, "INV-26-12-000003.pdf"),
+        ("INV/26-12/000003", " ... ", False, "INV-26-12-000003.pdf"),
+        ("INV/26-12/000003", 'M/s A*B: "Best" <Shop>?\n|x\\y Pvt. Ltd.', False, "INV-26-12-000003 M s A B Best Shop x y Pvt. Ltd.pdf"),
+        ("INV/26-12/000003", "शर्मा ट्रेडर्स", False, "INV-26-12-000003 शर्मा ट्रेडर्स.pdf"),
+    ],
+)
+def test_the_file_is_named_by_number_and_buyer(number, buyer, practice, expected):
+    assert file_name(number, buyer, practice) == expected
+
+
+def test_a_long_buyer_name_still_makes_a_name_every_device_can_save():
+    name = file_name("INV/26-12/000003", "शर्मा " * 60, True)
+    assert len(name.encode()) <= 255 and name.endswith(".pdf")
 
 
 def test_asking_twice_gives_one_job_and_one_audit_row(shop):
@@ -185,7 +207,7 @@ def test_a_reload_finds_the_document_its_pdf_state_and_its_stock_movements(shop)
     assert line["description"] and line["hsn"] and line["taxes"]  # stored lines carry their tax split
     assert line["total"] == str(Decimal(line["taxable"]) + sum(Decimal(t["amount"]) for t in line["taxes"]))
     assert body["amount_in_words"] and body["gross_total"] and body["charges_total"] == "0.00"
-    assert body["pdf"] == {"status": "none", "job_id": None, "attempt": None, "url": None, "error_code": None}
+    assert body["pdf"] == {"status": "none", "job_id": None, "attempt": None, "url": None, "name": None, "error_code": None}
     job_id = _ask(pg, biz, doc).json()["job_id"]
     assert _get(pg, biz, doc["id"]).json()["pdf"]["status"] == "queued"
     jobs_q.drain(jobs.handle_message)
@@ -193,6 +215,10 @@ def test_a_reload_finds_the_document_its_pdf_state_and_its_stock_movements(shop)
     store.put(biz, render.document_key(biz, uuid.UUID(job_id)), b"%PDF-1.7 test", "application/pdf")
     pdf = _get(pg, biz, doc["id"]).json()["pdf"]
     assert (pdf["status"], pdf["job_id"], pdf["attempt"]) == ("ready", job_id, 1) and pdf["url"]
+    # #978: the link saves the file under the number and the buyer, and the page is told the same name for sharing.
+    assert pdf["name"] == f"Practice {doc['doc_number']} {body['buyer']['name']}.pdf"
+    saved = pg.client.get(pdf["url"].split("testserver")[-1]).headers["content-disposition"]
+    assert pdf["name"] in saved
     with pg.owner.connect() as c:  # reading never queues anything
         assert c.execute(text("select count(*) from platform.jobs where type = 'sales.document_pdf'")).scalar() == 1
 

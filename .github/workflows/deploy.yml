@@ -97,6 +97,10 @@ jobs:
         env:
           WANTED: ${{ inputs.commit }}
         run: scripts/deploy/pick_commit.sh "$WANTED"
+      # D-230: once version 6 of the AWS provider has written the state, version 5 can't read it. A rollback to a commit
+      # that asks for 5 therefore runs with 6; that commit's own settings are unchanged. New commits don't match this.
+      - name: Use AWS provider 6 for an earlier commit too
+        run: sed -i 's/version = "~> 5\.80"/version = "~> 6.75"/' infra/envs/*/main.tf
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12.15" # the renderer zip's pinned toolchain (renderer/README.md)
@@ -165,6 +169,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.commit }} # the commit the plan was made from
+      # The same change as in the plan job, or init would refuse the plan's lock file.
+      - name: Use AWS provider 6 for an earlier commit too
+        run: sed -i 's/version = "~> 5\.80"/version = "~> 6.75"/' infra/envs/*/main.tf
       - run: scripts/deploy/install_terraform.sh
       - run: scripts/deploy/aws_oidc_login.sh
 

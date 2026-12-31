@@ -25,7 +25,7 @@ export function shareText(d: ShareDoc, upiId?: string | null): string {
   ].join("\n");
 }
 
-/** The PDF's name in the share menu and in the customer's chat: INV-26-11-000007.pdf. */
+/** The PDF's name in the share menu when the server sent none: INV-26-11-000007.pdf. */
 export function pdfFileName(docNumber: string): string {
   return `${docNumber.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "invoice"}.pdf`;
 }
@@ -40,11 +40,11 @@ export function canSharePdf(): boolean {
   return navigator.canShare({ files: [new File([""], "invoice.pdf", { type: "application/pdf" })] });
 }
 
-/** Reads the PDF from its one-minute link into a file the share menu can take. */
-export async function pdfFile(url: string, docNumber: string): Promise<File> {
+/** Reads the PDF from its one-minute link into a file the share menu can take, named as the server names the download (#978). */
+export async function pdfFile(url: string, name: string): Promise<File> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`the PDF link answered ${r.status}`);
-  return new File([await r.blob()], pdfFileName(docNumber), { type: "application/pdf" });
+  return new File([await r.blob()], name, { type: "application/pdf" });
 }
 
 /** A plain email address, or null. The mail app checks it again; this only catches a typing slip before it opens. */

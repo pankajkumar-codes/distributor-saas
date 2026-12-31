@@ -153,7 +153,7 @@ locals {
   vpc      = { subnet_ids = module.network.private_subnet_ids, security_group_ids = [module.network.lambda_security_group_id] }
   reserved = var.reserved_concurrency == null ? { api = -1, worker = -1, mailer = -1, migrator = -1 } : var.reserved_concurrency
   # The presigned POST goes to the bucket's regional host (R1-M3), so the web CSP names it (CloudFront's policy).
-  upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.name}.amazonaws.com"
+  upload_origin = "https://${module.storage.bucket}.s3.${data.aws_region.current.region}.amazonaws.com"
   # The static web files and the landing page are on CloudFront + S3 (D-148); the emulator has no CloudFront.
   cloudfront = !var.emulator
   # The company's own area (D-187): its origin is told to the API (its own sign-in cookie, CORS) and to nothing else.
@@ -264,7 +264,7 @@ locals {
     resource_id                   = "db-emulator-local"
     master_username               = "postgres"
     master_password_parameter     = "/${local.name}/db/master-password"
-    master_password_parameter_arn = "arn:aws:ssm:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/db/master-password"
+    master_password_parameter_arn = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/db/master-password"
     } : {
     address                       = module.database[0].address
     port                          = module.database[0].port
@@ -331,7 +331,7 @@ locals {
       Effect = "Allow"
       Action = ["bedrock:InvokeModel"]
       Resource = concat(
-        ["arn:aws:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:inference-profile/${var.bill_reader_profile}"],
+        ["arn:aws:bedrock:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:inference-profile/${var.bill_reader_profile}"],
         [for r in ["ap-south-1", "ap-south-2"] : "arn:aws:bedrock:${r}::foundation-model/${trimprefix(var.bill_reader_profile, "in.")}"],
       )
     },
@@ -457,7 +457,7 @@ module "mailer" {
     var.mail_domain == "" ? [] : [{
       Effect    = "Allow"
       Action    = ["ses:SendEmail"]
-      Resource  = ["arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:identity/*"]
+      Resource  = ["arn:aws:ses:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:identity/*"]
       Condition = { StringEquals = { "ses:FromAddress" = "no-reply@${var.mail_domain}" } }
     }],
   )
@@ -565,7 +565,7 @@ module "renderer" {
       Effect    = "Allow"
       Action    = ["kms:Decrypt", "kms:GenerateDataKey"]
       Resource  = [module.storage.kms_key_arn]
-      Condition = { StringEquals = { "kms:ViaService" = "s3.${data.aws_region.current.name}.amazonaws.com" } }
+      Condition = { StringEquals = { "kms:ViaService" = "s3.${data.aws_region.current.region}.amazonaws.com" } }
     },
   ]
 }

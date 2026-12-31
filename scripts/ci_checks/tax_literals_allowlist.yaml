@@ -651,3 +651,6 @@
 - path: app/src/app/modules/imports/runs.py
   value: "1"
   reason: "#955: a stand-in quantity to ask the reader whether anything else holds the row; never stored or used"
+- path: app/src/app/modules/sales/document_pdf.py
+  value: "60"
+  reason: "#978: characters of the buyer's name kept in the PDF's file name, a file system limit, not a tax rule"

@@ -75,14 +75,14 @@ export async function downloadDocumentPdf(
   documentId: string,
   ask: () => Promise<unknown>,
   alive: () => boolean,
-  save: (url: string) => void = saveUrl,
+  save: (url: string, name: string | null | undefined) => void = saveUrl,
 ): Promise<string | null> {
   await ask();
   const started = Date.now();
   while (alive()) {
     const d = await queryClient.fetchQuery<DocumentDetail, ApiError>({ ...documentQuery(businessId, documentId), staleTime: 0 });
     if (d.pdf.status === "ready" && d.pdf.url) {
-      if (alive()) save(d.pdf.url);
+      if (alive()) save(d.pdf.url, d.pdf.name);
       return d.pdf.url;
     }
     if (d.pdf.status === "failed" || d.pdf.status === "none" || Date.now() - started > PDF_WAIT_MS) return null;
@@ -91,7 +91,7 @@ export async function downloadDocumentPdf(
   return null;
 }
 
-/** Starts a browser download from a signed link. The link's own Content-Disposition names the file (practice-invoice.pdf). */
+/** Starts a browser download from a signed link. The link's own Content-Disposition names the file (INV-26-12-000003 Sharma Traders.pdf). */
 export function saveUrl(url: string) {
   const a = Object.assign(document.createElement("a"), { href: url, rel: "noopener", hidden: true });
   a.setAttribute("download", "");
