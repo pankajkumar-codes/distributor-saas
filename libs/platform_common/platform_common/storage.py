@@ -177,7 +177,13 @@ class LocalObjectStore:
         return doc
 
     def _path(self, key: str) -> Path:
-        return self.root / key
+        # Every public method checks the key first (check_key, or a key from our own signed token); this is the
+        # store's own guard that no key, however it got here, names a file outside its folder (#981).
+        root = os.path.realpath(self.root)
+        path = os.path.realpath(os.path.join(root, key))
+        if not path.startswith(root + os.sep):
+            raise UploadRefused("path")
+        return Path(path)
 
     # ObjectStore ---------------------------------------------------------------------
 

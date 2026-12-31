@@ -138,7 +138,7 @@ if (process.argv.includes("--check")) {
   const all = html + readFileSync(join(out, "styles.css"), "utf8") + js;
   // Scripts: only our own file, loaded by name from the same origin. No inline script, no second file, nothing
   // third-party (the production Content-Security-Policy, default-src 'self', would block those anyway).
-  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)];
   if (scripts.length !== 1 || !/^<script src="site\.js" defer>$/.test(scripts[0][0].slice(0, scripts[0][0].indexOf(">") + 1)) || scripts[0][1].trim())
     problems.push('a script other than <script src="site.js" defer></script> (only our own same-origin file may load)');
   if (/\beval\s*\(|new Function\b|innerHTML|document\.write|XMLHttpRequest|sendBeacon|document\.cookie|localStorage|sessionStorage|setAttribute\(\s*["']style/.test(js))
