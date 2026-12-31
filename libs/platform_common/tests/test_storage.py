@@ -203,3 +203,12 @@ def test_non_ascii_policy_signature_or_link_is_a_refusal_not_a_crash(store, text
         store.open_get(f"{text}.{text}")
     with pytest.raises(UploadRefused, match="signature"):
         store.open_get(text)
+
+
+@pytest.mark.parametrize("key", ["../outside", f"uploads/b/{A}/../../../../outside", "/etc/passwd"])
+def test_the_store_itself_refuses_a_path_outside_its_folder(store, key):  # #981: even past check_key
+    with pytest.raises(UploadRefused) as e:
+        store._path(key)
+    assert e.value.reason == "path"
+    obj = uuid.uuid4()
+    assert store._path(key_for(A, "uploads", obj)).is_relative_to(store.root.resolve())
