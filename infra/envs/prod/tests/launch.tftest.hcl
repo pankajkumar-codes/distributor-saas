@@ -4,7 +4,7 @@
 
 mock_provider "aws" {
   mock_data "aws_region" {
-    defaults = { name = "ap-south-1" }
+    defaults = { region = "ap-south-1" }
   }
   mock_data "aws_caller_identity" {
     defaults = { account_id = "123456789012" }

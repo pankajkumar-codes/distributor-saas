@@ -142,6 +142,8 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
   stay. To undo a bad switch or rate, add a new refdata entry on `main` and deploy. Then revert the bad change on
   `main` with a normal PR, so the next normal deploy does not bring it back. A commit from before this option
   existed is refused if its refdata differs from main's; use the revert below for those.
+  An earlier commit that asks for version 5 of the AWS Terraform provider is deployed with version 6 (D-230): the
+  state can't be read by 5 any more, and the workflow makes that change itself.
 - **Web files:** revert the change on `main` (a normal PR), then deploy. The web bucket keeps old hashed files, so
   only `index.html` and the landing page change.
 - **Backend:** revert the change on `main` (`git revert`, a normal PR), then deploy. Migrations only go forward:
