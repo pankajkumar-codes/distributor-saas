@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
+import { File as NodeFile } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tokenStore } from "../../src/auth/tokenStore";
@@ -93,7 +94,9 @@ describe("uploadTo", () => {
   it("sends the policy fields before the file, with no token and no cookies", async () => {
     tokenStore.set("secret-token", 3600);
     server.reply("/", { status: 204 });
-    await uploadTo(target, new File(["code,name\n"], "products.csv", { type: "text/csv" }));
+    const file = new File(["code,name\n"], "products.csv", { type: "text/csv" });
+    vi.stubGlobal("File", NodeFile); // Node 26 builds the form's parts with the global File; jsdom's comes out empty
+    await uploadTo(target, file);
     const [s] = server.sent;
     expect(s.url).toBe("https://bucket.example/");
     expect(s.headers.get("Authorization")).toBeNull();
