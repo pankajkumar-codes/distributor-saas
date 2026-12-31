@@ -72,7 +72,7 @@ def test_a_foreground_refresh_notes_way_and_device_once_per_month(env):
         ("asha@example.com", "installed", "android"),
         ("asha@example.com", "phone_browser", "android"),
     ]
-    assert one(admin, "select count(*) from identity.usage_months where month = date_trunc('month', now())::date") == 3
+    assert one(admin, "select count(*) from identity.usage_months where month = date_trunc('month', now() at time zone 'Asia/Kolkata')::date") == 3
 
 
 def test_background_polls_and_refused_refreshes_note_nothing(env):
@@ -127,7 +127,7 @@ def test_deleting_the_login_removes_its_rows_and_old_months_are_pruned(env):
         c.execute(
             text(
                 "insert into identity.usage_months (month, user_id, channel, os)"
-                " select (date_trunc('month', now()) - interval '25 months')::date, id, 'installed', 'ios'"
+                " select (date_trunc('month', now() at time zone 'Asia/Kolkata') - interval '25 months')::date, id, 'installed', 'ios'"
                 " from identity.users where email = 'bala@example.com'"
             )
         )

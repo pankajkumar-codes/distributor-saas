@@ -35,7 +35,7 @@ from sqlalchemy import text
 from app.modules.business.interface import business_card, check_gstin, fy_of, hsn_min_digits, marketplace_default_unit
 from app.modules.refdata import state_codes, value_on
 from platform_common import audit, jobs, storage
-from platform_common.clock import Clock, get_clock
+from platform_common.clock import Clock, get_clock, month_start
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.uow import UnitOfWork
@@ -303,7 +303,7 @@ def reads_left(uow: UnitOfWork, today: date, before: datetime | None = None) -> 
     used = uow.tx.execute(
         text("select coalesce(sum(greatest(ai_reads, 1)), 0) from imports.own_ai_files"
              " where business_id = :b and ai_read_at >= :m and (cast(:t as timestamptz) is null or ai_read_at < :t)"),
-        {"b": _business(uow), "m": today.replace(day=1), "t": before}).scalar_one()
+        {"b": _business(uow), "m": month_start(today), "t": before}).scalar_one()
     return max(int(value_on(uow.tx, "imports.own_invoices.ai_reads_per_month", today)) - int(used), 0)
 
 

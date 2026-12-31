@@ -1,8 +1,8 @@
 """Builds build/renderer.zip, the PDF renderer Lambda (TD-9; TD-1(b) amendment, D-042),
 from the locks in renderer/ only, so the same commit gives the same zip.
 
-    python3.12 scripts/build_renderer.py                 # arm64, for Lambda
-    python3.12 scripts/build_renderer.py --arch x86_64   # build/renderer-x86_64.zip, for
+    python3.15 scripts/build_renderer.py                 # arm64, for Lambda
+    python3.15 scripts/build_renderer.py --arch x86_64   # build/renderer-x86_64.zip, for
                                                          # the smoke render in CI only
 
 What goes in (renderer/README.md has the why of each step):
@@ -17,7 +17,7 @@ What goes in (renderer/README.md has the why of each step):
   so without it every cold start compiles WeasyPrint again.
 
 The zip is deterministic: sorted entries, fixed timestamps and modes. It needs Python
-3.12 (the bytecode must match the runtime), readelf, and zstandard or the zstd command.
+3.15 (the bytecode must match the runtime), readelf, and zstandard or the zstd command.
 """
 
 import argparse
@@ -43,7 +43,7 @@ CACHE = ROOT / "build" / ".cache" / "renderer"
 # The libraries WeasyPrint 70 opens by name (weasyprint/text/ffi.py).
 ROOTS = ["libgobject-2.0.so.0", "libpango-1.0.so.0", "libpangoft2-1.0.so.0", "libharfbuzz.so.0",
          "libharfbuzz-subset.so.0", "libharfbuzz-vector.so.0", "libfontconfig.so.1"]
-# Wheels built for glibc 2.34 or older: AL2023, under the python3.12 runtime, has 2.34.
+# Wheels built for glibc 2.34 or older: AL2023, under the python3.15 runtime, has 2.34.
 # Provided by the Lambda base image (glibc); never bundled.
 GLIBC_LIBS = {"libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "libresolv.so.2", "librt.so.1"}
 ARCHES = {
@@ -55,8 +55,8 @@ ARCHES = {
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 RETRY_WAITS = (2, 4, 8, 16)  # seconds between tries of one download
 # The toolchain the deployed zip is built with (CI and deploy.yml pin both). Another
-# 3.12 builds a working zip, but its bytes may differ.
-PYTHON_PIN, PIP_PIN = "3.12.15", "26.3.1"
+# 3.15 builds a working zip, but its bytes may differ.
+PYTHON_PIN, PIP_PIN = "3.15.3", "26.3.1"
 
 
 def needed(path: Path) -> list[str]:
@@ -193,8 +193,8 @@ def write_zip(task: Path, dest: Path) -> None:
 
 
 def build(arch_name: str) -> Path:
-    if sys.version_info[:2] != (3, 12):
-        sys.exit("run this with Python 3.12, the Lambda runtime's version, e.g. PY=python3.12 make renderer-zip")
+    if sys.version_info[:2] != (3, 15):
+        sys.exit("run this with Python 3.15, the Lambda runtime's version, e.g. PY=python3.15 make renderer-zip")
     pip_version = subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True, text=True,
                                  check=True).stdout.split()[1]
     python_version = ".".join(map(str, sys.version_info[:3]))
@@ -208,7 +208,7 @@ def build(arch_name: str) -> Path:
     task.mkdir(parents=True)
     subprocess.run(
         [sys.executable, "-m", "pip", "install", "--quiet", "--require-hashes", "--only-binary=:all:",
-         "--implementation", "cp", "--python-version", "3.12",
+         "--implementation", "cp", "--python-version", "3.15",
          *[a for tag in arch["wheel"] for a in ("--platform", tag)], "--no-compile", "-t", str(task), "-r", str(SRC / "requirements.txt")],
         check=True,
     )

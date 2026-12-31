@@ -74,8 +74,8 @@ updates:
       # patch and digest bumps still arrive.
       - dependency-name: node
         update-types: [version-update:semver-major]
-      # Held 2026-12-06 (#590): the demo's API and renderer images stay on the Python that CI (setup-python "3.12") and
-      # Lambda run. Python's 3.12 to 3.15 counts as a minor update to Dependabot, so minor is held too; patch and digest
+      # Held 2026-12-06 (#590): the demo's API and renderer images stay on the Python that CI (setup-python "3.15") and
+      # Lambda run. Python's 3.15 to 3.16 counts as a minor update to Dependabot, so minor is held too; patch and digest
       # bumps still arrive. Move CI, Lambda and the demo together by hand.
       - dependency-name: python
         update-types: [version-update:semver-major, version-update:semver-minor]

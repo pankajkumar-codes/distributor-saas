@@ -1,6 +1,6 @@
 # renderer: the PDF renderer Lambda
 
-WeasyPrint on the python3.12 arm64 Lambda runtime, from its own zip (TD-9; TD-1(b)
+WeasyPrint on the python3.15 arm64 Lambda runtime, from its own zip (TD-9; TD-1(b)
 amendment, D-042). The worker writes a render input under `render-input/b/<business>/<render>/input.json`
 (`platform_common.render`) and sends only that key to the `render` SQS queue, which
 triggers the renderer. The renderer renders the PDF in memory, writes it in one PutObject
@@ -31,9 +31,9 @@ make renderer-zip ARCH=x86_64        # build/renderer-x86_64.zip, for a local sm
 python scripts/check_renderer_zip.py --arch x86_64 --smoke build/renderer-x86_64.zip
 ```
 
-The build needs Python 3.12, `readelf`, and `zstandard` or the `zstd` command. The
-deployed zip is built with **Python 3.12.15 and pip 26.3.1**, pinned in both workflows
-(`PYTHON_PIN` and `PIP_PIN` in the build script). Another 3.12 builds a working zip, but
+The build needs Python 3.15, `readelf`, and `zstandard` or the `zstd` command. The
+deployed zip is built with **Python 3.15.3 and pip 26.3.1**, pinned in both workflows
+(`PYTHON_PIN` and `PIP_PIN` in the build script). Another 3.15 builds a working zip, but
 its bytes may differ, and the build says so. CI builds the zip twice and fails if the two
 sha256 values differ. It needs
 network access to PyPI, conda.anaconda.org and raw.githubusercontent.com. It reads only

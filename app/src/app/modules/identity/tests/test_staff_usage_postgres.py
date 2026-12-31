@@ -44,7 +44,7 @@ def test_counts_people_by_way_and_device_with_the_overlap(env):  # noqa: F811
         c.execute(
             text(
                 "insert into identity.usage_months (month, user_id, channel, os)"
-                " select date_trunc('month', now())::date, id, 'computer_browser', 'mac' from identity.users"
+                " select date_trunc('month', now() at time zone 'Asia/Kolkata')::date, id, 'computer_browser', 'mac' from identity.users"
                 " where staff_role is not null"
             )
         )
@@ -62,7 +62,7 @@ def test_months_older_than_twelve_are_not_shown_and_an_empty_list_is_fine(env): 
     client, *_, owner, _ = env
     assert client.get(USAGE, headers=owner).json() == {"months": []}
     admin = env[3]
-    with admin.begin() as c:
+    with admin.begin() as c:  # the UTC month, because the page's twelve months are counted back from it
         c.execute(
             text(
                 "insert into identity.usage_months (month, user_id, channel, os)"
@@ -86,7 +86,7 @@ def test_a_customer_gets_404_and_the_function_gives_them_nothing(env):  # noqa: 
     with admin.begin() as c:
         c.execute(
             text(
-                "insert into identity.usage_months select date_trunc('month', now())::date, id, 'installed', 'ios'"
+                "insert into identity.usage_months select date_trunc('month', now() at time zone 'Asia/Kolkata')::date, id, 'installed', 'ios'"
                 " from identity.users where email = :e"
             ),
             {"e": ASHA},

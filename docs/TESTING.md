@@ -95,7 +95,7 @@ unexpected pass and fails, and the marker must be removed in the same PR.
 
 ## 2. Run it on your machine
 
-Needs Docker and Python 3.12.
+Needs Docker and Python 3.15.
 
 ```bash
 make db-up          # PostgreSQL 16 in Docker on localhost:5432

@@ -16,5 +16,5 @@ def test_python_uses_them_whatever_file_times_the_zip_carries():
     assert "--invalidation-mode unchecked-hash" in SCRIPT
 
 
-def test_the_build_stops_without_python_312_compiled_files():
-    assert "__pycache__/*.cpython-312.pyc" in SCRIPT
+def test_the_build_stops_without_python_315_compiled_files():
+    assert "__pycache__/*.cpython-315.pyc" in SCRIPT

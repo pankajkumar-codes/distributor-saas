@@ -15,9 +15,13 @@ const HEADERS = [
   "Item Promo Discount", "Fulfillment Channel", "Payment Method Code", "Credit Note No", "Credit Note Date",
 ];
 
+/** Today in India (yyyy-mm-dd), the app's own day. In UTC it is still yesterday until 05:30 there, and on the first day of
+ * a quarter yesterday is before the quarter a new business starts with, so its file is refused (#985). */
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
 /** A made-up B2C file of three sales inside Maharashtra, dated today (never before the earliest date the app takes). */
 function amazonCsv(): string {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = today();
   const sale = (n: number): Record<string, string> => ({
     "Seller Gstin": GSTIN, "Invoice Number": `E2E-INV-${n}`, "Invoice Date": `${day} 10:00:00`, "Transaction Type": "Shipment",
     "Order Id": `E2E-ORD-${n}`, "Shipment Id": `E2E-SHP-${n}`, "Shipment Item Id": `E2E-ITEM-${n}`, "Shipment Date": `${day} 09:00:00`,
@@ -39,8 +43,7 @@ const OWN_HEADERS = [
 
 /** Two made-up invoices inside Maharashtra, dated today, with full eight-digit HSN codes. */
 function ownInvoicesCsv(): string {
-  const d = new Date();
-  const day = `${String(d.getUTCDate()).padStart(2, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${d.getUTCFullYear()}`;
+  const day = today().split("-").reverse().join("-");
   const invoice = (n: number) =>
     [GSTIN, "Invoice", `E2E/${n}`, day, "", "", "", "Maharashtra", "61091000", "2", "PCS", "1000", "5", "", "25", "25", "", "1050"];
   return [OWN_HEADERS, invoice(1), invoice(2)].map((r) => r.join(",")).join("\r\n") + "\r\n";

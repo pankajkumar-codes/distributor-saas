@@ -80,8 +80,8 @@ a month at Lambda list prices (not verified against an AWS bill).
 - The zip has no ECR cost (it is not an image) and no NAT: the renderer runs outside the
   VPC. The worker reaches it through SQS over the existing SQS endpoint, so there is no
   Lambda VPC endpoint (about USD 7-8 a month per AZ).
-- The deployed zip is built with Python 3.12.15 and pip 26.3.1, pinned in
-  `deploy-staging.yml` as in CI (`renderer/README.md`).
+- The deployed zip is built with Python 3.15.3 and pip 26.3.1, pinned in
+  `scripts/build_renderer.py`, which the deploy reads, and in CI (`renderer/README.md`).
 
 ## Launch prerequisites (AWS account actions, Pankaj)
 - **Lambda concurrency quota of at least 156 in ap-south-1 before the first prod apply.**

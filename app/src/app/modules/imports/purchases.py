@@ -29,7 +29,7 @@ from app.modules.catalog.interface import (ConfirmedPurchaseLine, NewCatalogItem
 from app.modules.business.interface import check_gstin, fy_of, gstin_message, gstin_pan
 from app.modules.refdata import value_on
 from platform_common import audit, storage
-from platform_common.clock import get_clock
+from platform_common.clock import get_clock, month_start
 from platform_common.errors import Conflict, Deny, Invalid
 from platform_common.ids import uuid7
 from platform_common.paging import order_by
@@ -542,7 +542,7 @@ def _ai_reserve(uow: UnitOfWork, file_id: uuid.UUID, today) -> str | None:
                {"b": _business(uow)})
     used = tx.execute(
         text("select count(*) from imports.purchase_files where business_id = :b and ai_read_at >= :m and id <> :f"),
-        {"b": _business(uow), "m": today.replace(day=1), "f": file_id}).scalar_one()
+        {"b": _business(uow), "m": month_start(today), "f": file_id}).scalar_one()
     if used >= int(value_on(tx, "imports.purchase.ai_reads_per_month", today)):
         return "monthly_reads_used"
     uploader = str(tx.execute(text("select created_by from imports.purchase_files where id = :f and business_id = :b"),
