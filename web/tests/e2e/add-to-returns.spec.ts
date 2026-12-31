@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { todayIst } from "../../src/format/dates";
 import { createBusiness, signUp } from "./helpers";
 
 // #521: an uploaded marketplace file is read into a preview ("staged") and only reaches GSTR-1 once the owner adds
@@ -17,7 +18,7 @@ const HEADERS = [
 
 /** A made-up B2C file of three sales inside Maharashtra, dated today (never before the earliest date the app takes). */
 function amazonCsv(): string {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = todayIst();
   const sale = (n: number): Record<string, string> => ({
     "Seller Gstin": GSTIN, "Invoice Number": `E2E-INV-${n}`, "Invoice Date": `${day} 10:00:00`, "Transaction Type": "Shipment",
     "Order Id": `E2E-ORD-${n}`, "Shipment Id": `E2E-SHP-${n}`, "Shipment Item Id": `E2E-ITEM-${n}`, "Shipment Date": `${day} 09:00:00`,
@@ -37,10 +38,12 @@ const OWN_HEADERS = [
   "Cess", "Invoice total",
 ];
 
-/** Two made-up invoices inside Maharashtra, dated today, with full eight-digit HSN codes. */
+/**
+ * Two made-up invoices inside Maharashtra, dated today, with full eight-digit HSN codes. Today is India's date, as on the
+ * server: on the last evening of a quarter the UTC date is still in the quarter before the business's first one (#984).
+ */
 function ownInvoicesCsv(): string {
-  const d = new Date();
-  const day = `${String(d.getUTCDate()).padStart(2, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${d.getUTCFullYear()}`;
+  const day = todayIst().split("-").reverse().join("-");
   const invoice = (n: number) =>
     [GSTIN, "Invoice", `E2E/${n}`, day, "", "", "", "Maharashtra", "61091000", "2", "PCS", "1000", "5", "", "25", "25", "", "1050"];
   return [OWN_HEADERS, invoice(1), invoice(2)].map((r) => r.join(",")).join("\r\n") + "\r\n";
