@@ -89,7 +89,7 @@ def test_the_renderer_reads_and_deletes_inputs_writes_documents_and_uses_the_key
         ('"kms:Decrypt", "kms:GenerateDataKey"', "module.storage.kms_key_arn"),
     ]
     assert "DeleteObject" not in policy and "ListBucket" not in policy  # EM, D-042: lifecycle expiry only
-    assert '"kms:ViaService" = "s3.${data.aws_region.current.name}.amazonaws.com"' in policy
+    assert '"kms:ViaService" = "s3.${data.aws_region.current.region}.amazonaws.com"' in policy
     assert "*" not in policy.replace("render-input/b/*", "").replace("documents/b/*", "")
     assert re.search(r"environment\s*=\s*\{\s*OBJECTS_BUCKET\s*=\s*module\.storage\.bucket,"
                      r"\s*RENDER_MAX_RECEIVES\s*=\s*tostring\(local\.render_max_receives\)\s*\}", module)

@@ -89,7 +89,7 @@ locals {
   db_statements = var.db_user == "" ? [] : [{
     Effect   = "Allow"
     Action   = ["rds-db:connect"]
-    Resource = ["arn:aws:rds-db:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:dbuser:${var.db_resource_id}/${var.db_user}"]
+    Resource = ["arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.db_resource_id}/${var.db_user}"]
   }]
   sqs_statements = var.sqs_trigger == null ? [] : [{
     Effect   = "Allow"
