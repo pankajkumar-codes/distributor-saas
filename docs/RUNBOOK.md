@@ -181,6 +181,11 @@ group is added and one removed. If the plan says the database instance is destro
 upgrades need downtime and gives no length for a database like ours; allow an hour with nobody working. The deploy
 waits for it. RDS also takes its own snapshot before it starts.
 
+**If the deploy stops while the upgrade is running:** its AWS sign-in lasts one hour, so a longer upgrade outlives it. The
+upgrade goes on without it. Wait until the RDS page says "Available" and 18.x, then run the deploy again: it finds the
+database on 18 and finishes the rest. If it says the state is locked, look first that no other deploy is running, then
+ask an engineer to release the lock; don't delete anything by hand.
+
 **After:** the RDS page says "Available" and 18.x. Sign in, open an old invoice, make a practice invoice and download
 its PDF.
 
