@@ -12,7 +12,7 @@ import { useSingleFlight } from "../../kit/singleFlight";
 import { useSupportView } from "../../kit/SupportView";
 import { PaymentsPanel } from "../payments/PaymentsPanel";
 import { usePaymentSettings } from "../payments/usePayments";
-import { pdfFile } from "./share";
+import { pdfFile, pdfFileName } from "./share";
 import { ShareDialog } from "./ShareDialog";
 import { useCreditState } from "./useCredit";
 import { downloadDocumentPdf, useDocumentPdfRequest, type DocumentDetail } from "./useFinalize";
@@ -91,9 +91,12 @@ export function FinalizedPanel({ businessId, businessName = "", doc, mayAdjust =
     );
   // #793: the same PDF read into the page for a phone's share menu, so nothing is saved to the device.
   const getFile = async () => {
-    const url = await downloadDocumentPdf(queryClient, businessId, doc.id, () => ask.mutateAsync(), () => alive.current, () => undefined);
+    let name = pdfFileName(doc.doc_number);
+    const url = await downloadDocumentPdf(queryClient, businessId, doc.id, () => ask.mutateAsync(), () => alive.current, (_, given) => {
+      name = given ?? name;
+    });
     if (!url) throw new Error("no PDF");
-    return pdfFile(url, doc.doc_number);
+    return pdfFile(url, name);
   };
   return (
     <>

@@ -20,7 +20,7 @@ const live = {
   invoice_discount: "0.00", charges_total: "0.00", charges_label: null, cess_total: "0.00", stock_movements: 1, pdf: { status: "none" }, original: null,
   reason: null, stock_treatment: null, original_document_id: null, reason_code: null, lines: [], amount_in_words: "One thousand one hundred eighty rupees only",
 }; // fmt: skip
-const ready = { ...live, pdf: { status: "ready", job_id: "j-1", attempt: 1, url: "https://files.example/inv.pdf" } };
+const ready = { ...live, pdf: { status: "ready", job_id: "j-1", attempt: 1, url: "https://files.example/inv.pdf", name: "INV-26-11-000007 Asha Traders.pdf" } };
 const credit = { invoice_id: "doc-1", doc_number: live.doc_number, is_practice: false, last_date: "2027-11-30", remaining_total: "1180.00", notes: [], reasons: {}, debit_reasons: {}, lines: [] };
 const OFF = { status: 200, body: { enabled: false } };
 const ON = { status: 200, body: { enabled: true, upi_id: "shop@okhdfc", upi_name: "Vashi Essentials", version: 1 } };
@@ -156,7 +156,7 @@ describe("Send to customer on an issued invoice", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Share PDF" }));
       const sent = share.mock.calls[0][0] as ShareData;
       expect(sent).toMatchObject({ text: "Your invoice", title: "Invoice INV/26-11/000007 from Vashi Essentials" });
-      expect(sent.files?.map((f) => [f.name, f.type])).toEqual([["INV-26-11-000007.pdf", "application/pdf"]]);
+      expect(sent.files?.map((f) => [f.name, f.type])).toEqual([["INV-26-11-000007 Asha Traders.pdf", "application/pdf"]]);
       expect(sent.files?.[0].size).toBeGreaterThan(0);
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(clicked).toEqual([]);

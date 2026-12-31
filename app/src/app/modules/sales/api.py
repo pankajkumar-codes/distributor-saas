@@ -542,6 +542,7 @@ class DocumentPdfState(BaseModel):
     job_id: str | None = None
     attempt: int | None = None
     url: str | None = None  # when ready: a link good for 60 seconds
+    name: str | None = None  # when ready: the file's name, as the link saves it
     error_code: str | None = None
 
 
