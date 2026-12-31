@@ -9,6 +9,12 @@ from datetime import date, datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 
+def month_start(day: date) -> datetime:
+    """The instant `day`'s month began in India, to compare a stored instant with. A bare date won't do: PostgreSQL reads it
+    as midnight UTC, 05:30 in India (#987)."""
+    return datetime(day.year, day.month, 1, tzinfo=IST)
+
+
 class Clock:
     def now(self) -> datetime:
         """The current instant, timezone-aware, in UTC."""

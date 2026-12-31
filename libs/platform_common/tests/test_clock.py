@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from platform_common.clock import IST, Clock, FrozenClock
+from platform_common.clock import IST, Clock, FrozenClock, month_start
 
 
 def test_23_oct_2000_utc_is_24_oct_in_india():
@@ -29,3 +29,9 @@ def test_frozen_clock_advances_and_refuses_naive_times():
     assert c.today() == date(2026, 10, 24)
     with pytest.raises(ValueError):
         FrozenClock(datetime(2026, 10, 23, 18, 0))
+
+
+def test_a_month_starts_at_midnight_in_india():
+    """#987: 1 January begins at 18:30 UTC on 31 December, not at midnight UTC."""
+    assert month_start(date(2027, 1, 1)) == datetime(2026, 12, 31, 18, 30, tzinfo=UTC)
+    assert month_start(date(2027, 1, 31)) == month_start(date(2027, 1, 1))

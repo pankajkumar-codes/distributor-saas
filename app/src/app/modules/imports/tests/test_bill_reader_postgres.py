@@ -2,12 +2,14 @@
 Skipped unless PG_ADMIN_URL is set. Made-up photos only."""
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
 
-from app.modules.imports import bill_reader
+from app.modules.imports import bill_reader, purchases
 from app.modules.imports.pdf import ExtractedInvoice, ExtractedLine, PdfRefused, ReadResult
+from platform_common.clock import FrozenClock
 
 from .conftest import PG_ADMIN_URL, new_business, scalar
 from .fixtures.pdf import pdf
@@ -126,6 +128,21 @@ def test_a_business_over_its_monthly_reads_gets_a_blank_draft(ai):
     _, (first,) = read(shop_, "one.jpg", JPEG, "image/jpeg")
     _, (second,) = read(shop_, "two.jpg", JPEG + b"2", "image/jpeg")
     assert (first["reader"], second["reader"]) == ("ai_bedrock_v1", "none") and fake.calls == ["jpeg"]
+
+
+def test_a_read_just_after_midnight_on_the_1st_counts_for_the_new_month(ai, monkeypatch):
+    """#987: 00:30 in India on 1 January is 19:00 UTC on 31 December. The month's limit starts at midnight in India."""
+    shop_, fake = ai
+    switch(shop_[0], "imports.purchase.ai_reads_per_month", "1")
+    seen = []
+    for at in (datetime(2026, 12, 31, 18, 0, tzinfo=UTC),   # 31 December, 23:30 in India: the old month's one read
+               datetime(2026, 12, 31, 19, 0, tzinfo=UTC),   # 1 January, 00:30: the new month's one read
+               datetime(2026, 12, 31, 20, 0, tzinfo=UTC),   # 01:30: used up
+               datetime(2027, 1, 1, 6, 0, tzinfo=UTC)):     # 11:30: still used up
+        monkeypatch.setattr(purchases, "get_clock", lambda at=at: FrozenClock(at))
+        _, (d,) = read(shop_, f"{at:%d%H}.jpg", JPEG + f"{at:%d%H}".encode(), "image/jpeg")
+        seen.append(d["reader"])
+    assert seen == ["ai_bedrock_v1", "ai_bedrock_v1", "none", "none"] and len(fake.calls) == 2
 
 
 def test_a_failed_reading_still_counts_against_the_monthly_cap(ai):

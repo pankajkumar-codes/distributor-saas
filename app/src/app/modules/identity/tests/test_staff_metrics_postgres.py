@@ -10,6 +10,8 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import text
 
+from platform_common.clock import Clock
+
 from .auth_env import sign_up, verify
 from .conftest import PG_ADMIN_URL
 from .test_staff_postgres import API, ASHA, env, hire  # noqa: F401  (env is a fixture)
@@ -78,14 +80,14 @@ def test_what_company_accounts_and_support_access_did_is_not_counted(env):  # no
 
 def test_filters_narrow_every_number(env):  # noqa: F811
     client, _, _, _, _, owner, _ = env
-    month = date.today().strftime("%Y-%m")
+    month = Clock().today().strftime("%Y-%m")
     assert kpis(client.get(METRICS, params={"cohort": month}, headers=owner).json())["new_businesses"][0] == 1
     assert kpis(client.get(METRICS, params={"cohort": "2020-01"}, headers=owner).json())["new_businesses"][0] == 0
     assert kpis(client.get(METRICS, params={"market": "meesho"}, headers=owner).json())["new_businesses"][0] == 0
     assert kpis(client.get(METRICS, params={"device": "installed"}, headers=owner).json())["new_signups"][0] == 0
     assert kpis(client.get(METRICS, params={"group": "no_business"}, headers=owner).json())["new_businesses"][0] == 0
     assert client.get(METRICS, params={"cohort": "26-12"}, headers=owner).status_code == 422
-    today = date.today()
+    today = Clock().today()
     bad = {"start": today.isoformat(), "end": (today - timedelta(days=1)).isoformat()}
     assert client.get(METRICS, params=bad, headers=owner).status_code == 422
     long = {"start": (today - timedelta(days=500)).isoformat(), "end": today.isoformat()}
@@ -129,7 +131,7 @@ def test_a_customer_gets_404_and_the_function_gives_app_rw_nothing(env):  # noqa
     assert client.get(f"{METRICS}/list", params={"metric": "active_people"}, headers=asha).status_code == 404
     with admin.begin() as c:
         c.execute(text("set local role app_rw"))
-        today = date.today()
+        today = Clock().today()
         n = c.execute(
             text("select count(*) from identity.auth_metrics_rows(:f, :t)"), {"f": today - timedelta(days=1), "t": today}
         ).scalar()
