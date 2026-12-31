@@ -5803,6 +5803,17 @@
             ],
             "title": "Job Id"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "status": {
             "enum": [
               "none",

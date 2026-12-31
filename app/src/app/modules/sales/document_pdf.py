@@ -45,6 +45,20 @@ JOB = "sales.document_pdf"
 _GSTIN_PAN = re.compile(r"[0-9]{2}([A-Z]{5}[0-9]{4}[A-Z])[0-9A-Z]{3}")
 
 
+# A file name can't hold these on Windows; Android and iPhones refuse some of them too.
+_NOT_IN_A_FILE_NAME = '<>:"/\\|?*'
+_BUYER_CHARS = 60  # with the number in front this stays under the 255 bytes a file name may have, in any script
+
+
+def file_name(doc_number: str, buyer: str | None, practice: bool = False) -> str:
+    """The name the PDF is saved and shared under (#978): the number, then the buyer, "INV-26-12-000003 Sharma
+    Traders.pdf". A practice document says so first. Without a buyer's name the number stands alone; it is unique by itself."""
+    number = re.sub(r"[^A-Za-z0-9]+", "-", doc_number).strip("-") or "invoice"
+    spaced = "".join(" " if c in _NOT_IN_A_FILE_NAME or c.isspace() else c for c in buyer or "")
+    name = " ".join("".join(c for c in spaced if c.isprintable()).split())[:_BUYER_CHARS].strip(" .")
+    return " ".join(p for p in ("Practice" if practice else "", number, name) if p) + ".pdf"
+
+
 def _exists(uow: UnitOfWork, document_id: uuid.UUID) -> None:
     found = uow.tx.execute(
         text("select 1 from sales.documents where id = :d and business_id = :b"),
@@ -101,14 +115,12 @@ def status(uow: UnitOfWork, document_id: uuid.UUID, job_id: uuid.UUID) -> dict:
     if not render.is_rendered(business, job_id):
         return {"status": "rendering"}
     row = uow.tx.execute(
-        text("select kind, is_practice from sales.documents where id = :d and business_id = :b"),
+        text("select doc_number, counterparty_name, is_practice from sales.documents where id = :d and business_id = :b"),
         {"d": document_id, "b": business},
     ).one()
-    name = {"credit_note": "credit-note.pdf", "debit_note": "debit-note.pdf"}.get(row.kind, "invoice.pdf")
-    if row.is_practice:
-        name = f"practice-{name}"
+    name = file_name(row.doc_number, row.counterparty_name, row.is_practice)
     url = get_store().presign_get(business, render.document_key(business, job_id), download_name=name)
-    return {"status": "ready", "url": url}
+    return {"status": "ready", "url": url, "name": name}
 
 
 def current(uow: UnitOfWork, document_id: uuid.UUID) -> dict:

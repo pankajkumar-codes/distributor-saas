@@ -6452,6 +6452,8 @@ export interface components {
             error_code?: string | null;
             /** Job Id */
             job_id?: string | null;
+            /** Name */
+            name?: string | null;
             /**
              * Status
              * @enum {string}
