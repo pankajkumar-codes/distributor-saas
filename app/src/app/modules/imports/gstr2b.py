@@ -209,8 +209,10 @@ def parse(content: bytes, business_gstin: str, max_records: int) -> Parsed:
     """The records of one GSTR-2B JSON file, or Refused with a reason code (REJECT_MESSAGES)."""
     try:
         doc = json.loads(content.decode("utf-8-sig"), parse_float=Decimal, parse_constant=_constant)
-    except (ValueError, UnicodeDecodeError, RecursionError):
+    except (ValueError, UnicodeDecodeError):
         raise Refused("not_json") from None
+    except RecursionError:  # lists inside lists, deeper than Python reads. How deep that is depends on the machine's stack
+        raise Refused("not_gstr2b") from None  # (3.15), so the code is the one the checks below give a depth it can read
     data = doc.get("data", doc) if isinstance(doc, dict) else None
     if not isinstance(data, dict) or not isinstance(data.get("docdata"), dict) or "rtnprd" not in data:
         raise Refused("not_gstr2b")

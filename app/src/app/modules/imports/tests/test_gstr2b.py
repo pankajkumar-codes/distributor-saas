@@ -88,7 +88,7 @@ def test_a_file_without_the_data_wrapper_is_read_too():
     (b'{"a": NaN}', "not_json"),
     (b"[1, 2]", "not_gstr2b"),
     (b'{"data": {"gstin": "19AAPFU0939F1ZS"}}', "not_gstr2b"),
-    (b"[" * 100000 + b"]" * 100000, "not_json"),
+    (b"[" * 100000 + b"]" * 100000, "not_gstr2b"),  # refused whether or not Python can read that deep
 ])
 def test_what_is_not_a_gstr2b_is_refused(content, code):
     with pytest.raises(Refused) as e:
