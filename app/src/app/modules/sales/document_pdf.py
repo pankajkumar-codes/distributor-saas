@@ -39,6 +39,7 @@ from platform_common.permissions import Permission, has_permission
 from platform_common.storage import get_store
 from platform_common.uow import UnitOfWork
 
+from . import bank_accounts
 from .cancel import cancellation
 
 JOB = "sales.document_pdf"
@@ -332,6 +333,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
         copies = ["Original for Recipient", "Duplicate for Supplier"]
     cancel = cancellation(tx, business_id, document_id)
     upi = upi_block(snap.get("upi"), doc["number"], doc["doc_total"]) if note is None and cancel is None else None
+    banks = bank_accounts.print_block(snap.get("banks")) if note is None and cancel is None else []
     out = {
         "template": "invoice-document",
         "practice": doc["is_practice"],
@@ -354,6 +356,7 @@ def build(tx, business_id: uuid.UUID, document_id: uuid.UUID) -> dict:
         if doc["charges_total"] else [],
         "invoice_discount": _money(doc["invoice_discount"]) if doc["invoice_discount"] else None,
         **({"upi": upi} if upi else {}),
+        **({"banks": banks} if banks else {}),
         "totals": {
             "taxable": _money(doc["taxable_total"]),
             "taxes": [{"component": c, "amount": _money(a)} for c, a in heads],

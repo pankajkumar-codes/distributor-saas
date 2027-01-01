@@ -34,6 +34,8 @@ const pick = async (name: string) => {
   fireEvent.click(await screen.findByRole("radio", { name }));
 };
 const upi = (upi_id: string | null) => server.reply(`GET ${B}/payments/settings`, ok({ enabled: true, upi_id, upi_name: upi_id && "Vashi", version: 1 }));
+const bank = (account_number: string | null) =>
+  server.reply(`GET ${B}/payments/settings`, ok({ enabled: true, upi_id: null, upi_name: null, version: 0, bank_accounts: account_number ? [{ position: 1, account_name: "Vashi", account_number, ifsc: "ABCD0123456", bank_name: "Test Bank", branch: null, account_type: null, version: 1 }] : [] }));
 const PICTURE = { image: "data:image/png;base64,iVBORw0KGgo=", saved_at: "2026-12-01T08:00:00Z" };
 const grant = { id: "g-1", given_at: "2026-10-24T08:50:00Z", expires_at: "2099-10-25T08:50:00Z", given_by: { user_id: "u-1", name: "A" }, reason: null, status: "active", ended_at: null, ended_by: null, pages_viewed: 0, sections: ["customers"] };
 
@@ -69,7 +71,7 @@ const CASES: Case[] = [
     ask: async () => {
       fireEvent.change(await screen.findByRole("textbox", { name: "Your UPI ID" }), { target: { value: "shop@okhdfc" } });
       fireEvent.change(screen.getByRole("textbox", { name: "Name the buyer sees when paying" }), { target: { value: "Vashi" } });
-      await press("Save");
+      await press("Save UPI details");
     },
   },
   {
@@ -78,9 +80,18 @@ const CASES: Case[] = [
       const id = await screen.findByRole("textbox", { name: "Your UPI ID" });
       await waitFor(() => expect(id).toHaveValue("shop@okhdfc"));
       fireEvent.change(id, { target: { value: "" } });
-      await press("Save");
+      await press("Save UPI details");
     },
   },
+  {
+    name: "bank details saved", path: "settings/payments", ready: () => bank(null), title: "Print these bank details on your invoices?", says: /Kartaa can't check that it is yours/,
+    ask: async () => {
+      for (const [name, value] of Object.entries({ "Account name": "Vashi", "Account number": "001234567890", IFSC: "ABCD0123456", "Bank name": "Test Bank" }))
+        fireEvent.change(await screen.findByRole("textbox", { name }), { target: { value } });
+      await press("Save bank details");
+    },
+  },
+  { name: "bank details removed", path: "settings/payments", ready: () => bank("001234567890"), ask: () => press("Remove bank details"), title: "Remove your bank details?", says: /keep their bank details/ },
   { name: "logo removed", path: "settings/logo", ready: () => server.reply(`${B}/logo`, ok({ available: true, logo: PICTURE })), ask: () => press("Remove"), title: "Remove your logo?", says: /print without your logo/ },
   { name: "signature removed", path: "settings/signature", ready: () => server.reply(`${B}/signature`, ok({ available: true, signature: PICTURE })), ask: () => press("Remove"), title: "Remove your signature?", says: /blank for a hand signature/ },
   {
@@ -145,7 +156,7 @@ describe("the pop-up before an on/off setting changes", () => {
     const id = await screen.findByRole("textbox", { name: "Your UPI ID" });
     await waitFor(() => expect(id).toHaveValue("shop@okhdfc"));
     fireEvent.change(id, { target: { value: "new@okicici" } });
-    await press("Save");
+    await press("Save UPI details");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });

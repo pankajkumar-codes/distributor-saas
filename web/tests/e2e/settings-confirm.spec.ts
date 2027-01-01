@@ -32,9 +32,20 @@ const ASK: [path: string, ask: (page: Page) => Promise<void>, title: string][] =
     async (p) => {
       await p.getByLabel("Your UPI ID").fill("shop@okhdfc");
       await p.getByLabel("Name the buyer sees when paying").fill("Asha Stores");
-      await button(p, "Save").click();
+      await button(p, "Save UPI details").click();
     },
     "Print a payment QR code on your invoices?",
+  ],
+  [
+    "settings/payments",
+    async (p) => {
+      await p.getByLabel("Account name").fill("Asha Stores");
+      await p.getByLabel("Account number").fill("001234567890");
+      await p.getByLabel("IFSC").fill("ABCD0123456");
+      await p.getByLabel("Bank name").fill("Test Bank");
+      await button(p, "Save bank details").click();
+    },
+    "Print these bank details on your invoices?",
   ],
   [
     "onboarding/marketplaces",

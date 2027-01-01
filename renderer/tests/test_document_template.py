@@ -307,6 +307,36 @@ def test_a_malformed_qr_is_refused(qr):
         document_template.render_html(doc(upi={"id": "a@b", "name": "", "amount": "1.00", "reference": "X", "qr": qr}))
 
 
+BANK = {"account_name": "Test Traders", "account_number": "001234567890", "ifsc": "ABCD0123456", "bank_name": "Test Bank"}
+
+
+def test_bank_details_print_with_or_without_the_qr():
+    """#990: each part prints when it is there, and only then."""
+    html = document_template.render_html(doc(banks=[BANK]))
+    for words in ("Pay by bank transfer (NEFT, RTGS or IMPS)", "Account name: Test Traders",
+                  "Account number: <b>001234567890</b>", "IFSC: <b>ABCD0123456</b>", "Bank: Test Bank</div>"):
+        assert words in html
+    assert "Scan to pay" not in html and "Account type" not in html
+    upi = {"id": "shop@okhdfc", "name": "T", "amount": "1.00", "reference": "X", "qr": QR}
+    html = document_template.render_html(doc(upi=upi, banks=[{**BANK, "branch": "Park Street", "account_type": "Current"}]))
+    assert "Scan to pay" in html and "Bank: Test Bank, Park Street</div>" in html and "Account type: Current" in html
+    assert "bank transfer" not in document_template.render_html(doc(upi=upi))
+
+
+def test_no_bank_details_on_a_note_or_a_cancelled_invoice():
+    note = {"kind": "credit_note", "original_number": "PR-1", "original_date": "2026-11-18", "reason": "Sales return"}
+    cancelled = {"date": "2026-11-19", "reason": "Entered by mistake"}
+    assert "bank transfer" not in document_template.render_html(doc(banks=[BANK], note=note))
+    assert "bank transfer" not in document_template.render_html(doc(banks=[BANK], cancelled=cancelled))
+
+
+def test_bank_text_is_escaped_and_a_malformed_bank_is_refused():
+    assert "<script>" not in document_template.render_html(doc(banks=[{**BANK, "account_name": "<script>", "branch": "<b>x"}]))
+    for bad in ([None], ["x"], [{}], [BANK] * 4, BANK):
+        with pytest.raises(ValueError):
+            document_template.render_html(doc(banks=bad))
+
+
 def test_upi_text_is_escaped():
     upi = {"id": "<b>x</b>@okhdfc", "name": "<script>", "amount": "1.00", "reference": "R", "qr": QR}
     html = document_template.render_html(doc(upi=upi))

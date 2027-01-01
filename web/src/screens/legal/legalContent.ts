@@ -13,10 +13,10 @@ export const OPERATOR = {
   grievanceOfficer: "Pankaj Kumar (Founder)",
   email: "support@kartaa.co.in",
   courts: "Sohna, Haryana",
-  updated: "30 December 2026",
+  updated: "1 January 2027",
   // The same day, stored with each sign-up as the version accepted (#833). A new one is added to TERMS_VERSIONS in
   // app/src/app/modules/identity/service/consent.py in the same change.
-  version: "2026-12-30",
+  version: "2027-01-01",
 } as const;
 
 export type Block = string | { list: string[] } | { pairs: [string, string][] };
@@ -61,14 +61,14 @@ export const PRIVACY: LegalDoc = {
         "About your business (business data):",
         {
           list: [
-            "business name, GSTIN (which contains the PAN), addresses, state, filing frequency, and the logo, signature picture and UPI ID if you add them;",
+            "business name, GSTIN (which contains the PAN), addresses, state, filing frequency, and the logo, signature picture, UPI ID and bank account details (account name and number, IFSC, bank, branch and account type) if you add them to print on your invoices;",
             "invoices, credit and debit notes, customers, products, prices, HSN codes, stock, purchases, and payments you record as received;",
             "files you upload: marketplace reports (Amazon, Flipkart, Meesho), purchase bills and photos of bills, and GST portal files such as GSTR-2B;",
             "the returns and worksheets Kartaa prepares from that data (GSTR-1, GSTR-3B and the annual return worksheet).",
           ],
         },
         "About other people in your business records: the names, GSTINs, addresses, phone numbers and email addresses of your customers and suppliers that you enter or upload. You confirm you are allowed to share this data with us for preparing your invoices and returns.",
-        "We do not collect card or bank account details (Kartaa takes no payments today), Aadhaar numbers, or data from your device beyond what your browser sends.",
+        "The bank account details you add are only printed on your invoices, so your buyers can pay you. We never use them to take or send money (Kartaa takes no payments today). We do not collect card details, bank passwords or PINs, Aadhaar numbers, or data from your device beyond what your browser sends.",
       ],
     },
     {

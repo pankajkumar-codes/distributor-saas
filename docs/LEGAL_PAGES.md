@@ -36,7 +36,7 @@ that changes the switch.
 | Logs kept one year | log retention 365 days (D-155) |
 | Database backups up to 35 days | `DB_BACKUP_DAYS` (1 on the AWS Free plan, 35 by default; "up to 35" covers both) |
 | AI bill reader: Claude on Amazon Bedrock in India (Mumbai or Hyderabad) | `imports.purchase.ai_reader_enabled`, the India inference profile (D-134, D-164) |
-| Logo, signature picture, UPI ID, payments recorded as received | `invoice.logo.enabled`, `invoice.signature.enabled`, `payments.enabled` |
+| Logo, signature picture, UPI ID, bank details (#990, D-233), payments recorded as received | `invoice.logo.enabled`, `invoice.signature.enabled`, `payments.enabled` |
 | Kartaa does not email or message your customers | D-140 (send from the seller's own apps) |
 | Support requests raised in Kartaa: kept with the business, erased with it, kept without name after Delete my login | the support requests feature (#812, D-189), `identity.erase_closed_business` |
 | Zoho Mail named in section 6, in India | the MX records of kartaa.co.in (`root_mx` in `infra/envs/prod`) and the Zoho account, made at zoho.in |

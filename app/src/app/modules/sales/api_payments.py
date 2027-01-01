@@ -1,4 +1,4 @@
-"""Payments received, money owed and the UPI settings (#599, docs/PAYMENTS.md), under /api/v1/b/{business_id}.
+"""Payments received, money owed and the UPI and bank settings (#599, #990, docs/PAYMENTS.md), under /api/v1/b/{business_id}.
 
 Every route but GET /payments/settings answers 404 while refdata `payments.enabled` is off (D-137); that one says
 `enabled: false` so the web knows to hide the screens. Money is a 2-place decimal string both ways: a JSON number is
@@ -9,7 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi import status as http
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +20,7 @@ from platform_common.paging import MAX_LIMIT, MAX_OFFSET
 from platform_common.permissions import Permission, require
 from platform_common.uow import BusinessUoW, parse_id
 
-from . import payments
+from . import bank_accounts, payments
 
 router = APIRouter(tags=["payments"])
 
@@ -42,11 +42,38 @@ def _on(uow: BusinessUoW, clock: Clock) -> None:
 # --- settings --------------------------------------------------------------------------------------------------------
 
 
+AccountType = Literal["current", "savings", "cash_credit", "overdraft"]
+Position = Annotated[int, Path(ge=1, le=bank_accounts.MAX_ACCOUNTS)]
+
+
+class BankAccountOut(BaseModel):
+    position: int  # its place on the invoice, from 1
+    account_name: str
+    account_number: str  # only its last characters for our support team
+    ifsc: str
+    bank_name: str
+    branch: str | None = None
+    account_type: AccountType | None = None
+    version: int
+
+
+class BankAccountIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_name: Annotated[str, Field(max_length=100)]
+    account_number: Annotated[str, Field(max_length=60)]  # spaces and hyphens are dropped
+    ifsc: Annotated[str, Field(max_length=20)]
+    bank_name: Annotated[str, Field(max_length=100)]
+    branch: Annotated[str, Field(max_length=100)] | None = None
+    account_type: AccountType | None = None
+    version: Annotated[int, Field(ge=0)]  # 0 when none was saved
+
+
 class PaymentSettingsOut(BaseModel):
     enabled: bool  # the switch payments.enabled; while false nothing else is sent and the web shows nothing new
     upi_id: str | None = None
     upi_name: str | None = None
     version: int | None = None  # 0 before the first save; send it back on PUT
+    bank_accounts: list[BankAccountOut] | None = None  # printed on new invoices; at most one for now
 
 
 class PaymentSettingsIn(BaseModel):
@@ -56,14 +83,19 @@ class PaymentSettingsIn(BaseModel):
     version: Annotated[int, Field(ge=0)]
 
 
+def _settings(uow: BusinessUoW) -> dict:
+    return {"enabled": True, **payments.get_settings(uow.tx, uow.principal.business_id),
+            "bank_accounts": bank_accounts.shown(uow)}
+
+
 @router.get("/b/{business_id}/payments/settings", response_model=PaymentSettingsOut, dependencies=VIEW)
 def get_payment_settings(uow: BusinessUoW, clock: Today):
-    """Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
+    """Whether payments are switched on, and the UPI ID and bank details printed on new invoices. Never a 404: while
     the switch is off it answers `enabled: false` with the other fields null."""
     uow.become_read_only()
     if not payments.enabled(uow.tx, clock.today()):
         return {"enabled": False}
-    return {"enabled": True, **payments.get_settings(uow.tx, uow.principal.business_id)}
+    return _settings(uow)
 
 
 @router.put("/b/{business_id}/payments/settings", response_model=PaymentSettingsOut, dependencies=SETTINGS)
@@ -71,7 +103,25 @@ def put_payment_settings(body: PaymentSettingsIn, uow: BusinessUoW, clock: Today
     """Saves the UPI ID and payee name (owner and admin). Invoices issued from now on carry them and print a QR;
     invoices already issued never change. `version` must be the one read (stale_record otherwise)."""
     _on(uow, clock)
-    return {"enabled": True, **payments.put_settings(uow, body.model_dump())}
+    payments.put_settings(uow, body.model_dump())
+    return _settings(uow)
+
+
+@router.put("/b/{business_id}/payments/bank-accounts/{position}", response_model=PaymentSettingsOut, dependencies=SETTINGS)
+def put_bank_account(position: Position, body: BankAccountIn, uow: BusinessUoW, clock: Today):
+    """Saves the bank details printed on invoices (owner and admin). Invoices issued from now on carry them; invoices
+    already issued never change. `version` must be the one read, 0 when none was saved (stale_record otherwise)."""
+    _on(uow, clock)
+    bank_accounts.put(uow, position, body.model_dump())
+    return _settings(uow)
+
+
+@router.delete("/b/{business_id}/payments/bank-accounts/{position}", response_model=PaymentSettingsOut, dependencies=SETTINGS)
+def remove_bank_account(position: Position, uow: BusinessUoW, clock: Today, version: Annotated[int, Query(ge=1)]):
+    """Removes the saved bank details (owner and admin). Invoices already issued keep theirs."""
+    _on(uow, clock)
+    bank_accounts.remove(uow, position, version)
+    return _settings(uow)
 
 
 # --- one invoice ------------------------------------------------------------------------------------------------------

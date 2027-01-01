@@ -110,6 +110,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "payment.recorded": ("Recorded a payment received", "invoices"),
     "payment.removed": ("Removed a payment", "invoices"),
     "payments.settings_saved": ("Changed the UPI details for invoices", "team_settings"),
+    "payments.bank_account_saved": ("Changed the bank details for invoices", "team_settings"),
+    "payments.bank_account_removed": ("Removed the bank details for invoices", "team_settings"),
     "stock.received": ("Received stock from a purchase invoice", "invoices"),
     "stock.adjusted": ("Corrected a stock count", "invoices"),
     "stock.reversed": ("Reversed a stock movement", "invoices"),

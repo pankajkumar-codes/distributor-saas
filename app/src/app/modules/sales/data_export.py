@@ -36,6 +36,7 @@ def export_tables(tx) -> list[Table]:
         d("sales.payments", "recorded_at, id"),
         d("sales.payment_removals", "removed_at, payment_id"),
         d("sales.payment_settings", "business_id"),
+        d("sales.bank_accounts", "business_id, position"),
         d("sales.number_series", "created_at, id"),
         d("sales.drafts", "created_at, id"),
         d("sales.draft_lines", "draft_id, line_no"),

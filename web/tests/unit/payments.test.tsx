@@ -196,9 +196,64 @@ describe("with the switch on", () => {
     await waitFor(() => expect(id).toHaveValue("shop@okhdfc"));
     fireEvent.change(id, { target: { value: "new@okicici" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Name the buyer sees when paying" }), { target: { value: "Vashi" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save UPI details" }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     const put = server.sent.find((s) => s.method === "PUT")!;
     expect(put.body).toEqual({ upi_id: "new@okicici", upi_name: "Vashi", version: 1 });
+  });
+
+  describe("the bank details (#990)", () => {
+    const ACCOUNT = { position: 1, account_name: "Vashi Essentials", account_number: "001234567890", ifsc: "ABCD0123456", bank_name: "Test Bank", branch: null, account_type: null, version: 1 };
+    const withBank = (...bank_accounts: object[]) => ({ status: 200, body: { ...ON.body, bank_accounts } });
+    const box = (name: string) => screen.getByRole("textbox", { name });
+    const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+
+    it("says what is missing, then shows the tidied details to check, then saves them", async () => {
+      server.reply(`GET ${B}/payments/settings`, withBank());
+      server.reply(`PUT ${B}/payments/bank-accounts/1`, withBank(ACCOUNT));
+      go("/b/b-1/settings/payments");
+      fireEvent.click(await screen.findByRole("button", { name: "Save bank details" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      for (const name of ["Account name", "Account number", "IFSC", "Bank name"]) expect(box(name)).toBeInvalid();
+      type("Account name", " Vashi  Essentials ");
+      type("Account number", "0012 3456-7890");
+      type("IFSC", "abcd0123456");
+      type("Bank name", "Test Bank");
+      type("Your UPI ID", "half@typed");
+      fireEvent.click(screen.getByRole("button", { name: "Save bank details" }));
+      const dialog = screen.getByRole("dialog", { name: "Print these bank details on your invoices?" });
+      for (const words of ["Account name: Vashi Essentials", "Account number: 001234567890", "IFSC: ABCD0123456", "Bank: Test Bank"])
+        expect(within(dialog).getByText(words)).toBeInTheDocument();
+      expect(server.sent.some((s) => s.method === "PUT")).toBe(false);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Yes, print them" }));
+      expect(await screen.findByText("Saved.")).toBeInTheDocument();
+      expect(server.sent.find((s) => s.method === "PUT")!.body).toEqual({
+        account_name: "Vashi Essentials", account_number: "001234567890", ifsc: "ABCD0123456", bank_name: "Test Bank", branch: null, account_type: null, version: 0,
+      }); // fmt: skip
+      expect(box("Your UPI ID")).toHaveValue("half@typed"); // the other panel keeps what is being typed
+    });
+
+    it("shows the server's refusal beside its field", async () => {
+      server.reply(`GET ${B}/payments/settings`, withBank(ACCOUNT));
+      server.reply(`PUT ${B}/payments/bank-accounts/1`, { status: 422, body: { error: { code: "ifsc_invalid", message: "Enter the 11-character IFSC", field: "ifsc" } } });
+      go("/b/b-1/settings/payments");
+      await waitFor(() => expect(box("IFSC")).toHaveValue("ABCD0123456"));
+      fireEvent.click(screen.getByRole("button", { name: "Save bank details" }));
+      fireEvent.click(screen.getByRole("button", { name: "Yes, print them" }));
+      expect(await screen.findByText("Enter the 11-character IFSC")).toBeInTheDocument();
+      expect(box("IFSC")).toBeInvalid();
+    });
+
+    it("removes them after asking and empties the form", async () => {
+      server.reply(`GET ${B}/payments/settings`, withBank(ACCOUNT));
+      server.reply(`DELETE ${B}/payments/bank-accounts/1`, withBank());
+      go("/b/b-1/settings/payments");
+      fireEvent.click(await screen.findByRole("button", { name: "Remove bank details" }));
+      expect(screen.getByText("Invoices already issued keep their bank details.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Yes, remove them" }));
+      expect(await screen.findByText("Removed.")).toBeInTheDocument();
+      expect(box("Account number")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Remove bank details" })).toBeNull();
+    });
   });
 });

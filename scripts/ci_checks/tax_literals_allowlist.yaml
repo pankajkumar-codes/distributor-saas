@@ -486,6 +486,12 @@
 - path: app/src/app/modules/sales/api_payments.py
   value: "40"
   reason: "maximum length of a customer id query value; input hygiene, not a tax rule"
+- path: app/src/app/modules/sales/api_payments.py
+  value: "20"
+  reason: "maximum length of a typed IFSC with its spaces; input hygiene, not a tax rule"
+- path: app/src/app/modules/sales/bank_accounts.py
+  value: "4"
+  reason: "how many last characters of an account number our support team sees; a masking rule, not a tax rule"
 - path: app/src/app/modules/sales/payments.py
   value: "60"
   reason: "maximum length of a payment reference (UTR, cheque number); input hygiene, not a tax rule"

@@ -1710,6 +1710,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/payments/bank-accounts/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Bank Account
+         * @description Saves the bank details printed on invoices (owner and admin). Invoices issued from now on carry them; invoices
+         *     already issued never change. `version` must be the one read, 0 when none was saved (stale_record otherwise).
+         */
+        put: operations["put_bank_account_api_v1_b__business_id__payments_bank_accounts__position__put"];
+        post?: never;
+        /**
+         * Remove Bank Account
+         * @description Removes the saved bank details (owner and admin). Invoices already issued keep theirs.
+         */
+        delete: operations["remove_bank_account_api_v1_b__business_id__payments_bank_accounts__position__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/payments/settings": {
         parameters: {
             query?: never;
@@ -1719,7 +1744,7 @@ export interface paths {
         };
         /**
          * Get Payment Settings
-         * @description Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while
+         * @description Whether payments are switched on, and the UPI ID and bank details printed on new invoices. Never a 404: while
          *     the switch is off it answers `enabled: false` with the other fields null.
          */
         get: operations["get_payment_settings_api_v1_b__business_id__payments_settings_get"];
@@ -5191,6 +5216,42 @@ export interface components {
             source_refs: string[];
             /** Taxable Value */
             taxable_value: string;
+        };
+        /** BankAccountIn */
+        BankAccountIn: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Account Type */
+            account_type?: ("current" | "savings" | "cash_credit" | "overdraft") | null;
+            /** Bank Name */
+            bank_name: string;
+            /** Branch */
+            branch?: string | null;
+            /** Ifsc */
+            ifsc: string;
+            /** Version */
+            version: number;
+        };
+        /** BankAccountOut */
+        BankAccountOut: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /** Account Type */
+            account_type?: ("current" | "savings" | "cash_credit" | "overdraft") | null;
+            /** Bank Name */
+            bank_name: string;
+            /** Branch */
+            branch?: string | null;
+            /** Ifsc */
+            ifsc: string;
+            /** Position */
+            position: number;
+            /** Version */
+            version: number;
         };
         /** BlockerOut */
         BlockerOut: {
@@ -8841,6 +8902,8 @@ export interface components {
         };
         /** PaymentSettingsOut */
         PaymentSettingsOut: {
+            /** Bank Accounts */
+            bank_accounts?: components["schemas"]["BankAccountOut"][] | null;
             /** Enabled */
             enabled: boolean;
             /** Upi Id */
@@ -15146,6 +15209,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CrossCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_bank_account_api_v1_b__business_id__payments_bank_accounts__position__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                position: number;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_bank_account_api_v1_b__business_id__payments_bank_accounts__position__delete: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                position: number;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettingsOut"];
                 };
             };
             /** @description Validation Error */

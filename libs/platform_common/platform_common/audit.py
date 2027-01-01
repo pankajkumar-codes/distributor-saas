@@ -119,6 +119,8 @@ ALLOWED_DATA: dict[str, frozenset[str]] = {
     "payment.recorded": frozenset({"payment_id", "number", "mode", "received_on"}),
     "payment.removed": frozenset({"payment_id", "number"}),  # reason required
     "payments.settings_saved": frozenset({"upi_set"}),
+    "payments.bank_account_saved": frozenset(),  # never the account number or the name (#990)
+    "payments.bank_account_removed": frozenset(),
     "document.pos_override": frozenset({"computed_pos", "chosen_pos"}),  # reason required (G16)
     # Stock ledger (R2-M3): the product code and the signed quantity only; no cost or price.
     "stock.received": frozenset({"code", "quantity"}),

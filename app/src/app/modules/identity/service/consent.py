@@ -15,7 +15,7 @@ from platform_common.uow import UnitOfWork
 
 # Every published version of the terms and privacy policy, newest last. An older one is still accepted, because a
 # sign-up page opened before a deploy shows, and so records, the older text.
-TERMS_VERSIONS = ("2026-12-26", "2026-12-30")
+TERMS_VERSIONS = ("2026-12-26", "2026-12-30", "2027-01-01")
 TERMS_WORDING = "I agree to the Terms of use and Privacy policy."
 TIPS_SIGNUP = "Email me GST tips, new features and offers. Optional, and you can stop them any time in Settings."
 TIPS_ASK = "Want GST tips, new features and offers by email? You can stop them any time in Settings."
