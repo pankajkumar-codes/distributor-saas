@@ -96,6 +96,10 @@ def test_a_company_is_edited_cleared_and_checked(shop):
     assert (r.status_code, r.json()["error"]["code"], r.json()["error"]["field"]) == (422, "company_invalid", "company")
     r = post(pg, url(biz), {**_body("BAD-1"), "company": "Mol\tecule"})
     assert r.json()["error"]["code"] == "text_invalid"
+    # "-" is the filter's "No company", so no company may be called that
+    r = post(pg, url(biz), {**_body("BAD-2"), "company": " - "})
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "company_invalid")
+    assert set_company(pg, biz, [p["id"]], "-").status_code == 422
 
 
 def _body(code):
@@ -121,6 +125,25 @@ def test_set_company_changes_the_ticked_products_all_or_none_and_is_audited(shop
         rows = c.execute(text("select data from platform.audit_log where business_id = :b and action = 'product.updated'"),
                          {"b": biz}).scalars().all()
     assert len(rows) == 6 and all(d["fields"] == ["company"] for d in rows)
+
+
+def test_a_company_already_used_is_suggested_for_products_whose_name_holds_it(shop):
+    pg, biz, other, *_ = shop
+    make(pg, biz, code="MOL-1", name="Molecule shampoo", company="Molecule")
+    make(pg, biz, code="NAT-1", name="Nature Essence face wash", company="Nature Essence")
+    hit = make(pg, biz, code="MOL-2", name="MOLECULE hair oil 100 ml")["id"]
+    make(pg, biz, code="MOL-3", name="Molecules kit")  # not the whole word
+    make(pg, biz, code="TWO-1", name="Molecule and Nature Essence gift box")  # two companies: not guessed
+    make(pg, biz, code="TOY-1", name="Toy car")
+    make(pg, other, sub="bob", code="B-1", name="Molecule soap")  # another business's product is never listed
+    r = get(pg, f"/api/v1/b/{biz}/company-suggestions")
+    assert r.status_code == 200
+    assert [(s["code"], s["company"]) for s in r.json()] == [("MOL-2", "Molecule")]
+    assert [p["company"] for p in listed(pg, biz, q="MOL-2")["items"]] == [None]  # only suggested, never set
+    assert set_company(pg, biz, [hit], "Molecule").json() == {"changed": 1}
+    assert get(pg, f"/api/v1/b/{biz}/company-suggestions").json() == []
+    assert get(pg, f"/api/v1/b/{other}/company-suggestions", sub="bob").json() == []  # bob uses no company yet
+    assert get(pg, f"/api/v1/b/{biz}/company-suggestions", sub="bob").status_code == 404
 
 
 def test_a_member_who_cant_edit_products_cant_set_a_company(shop):

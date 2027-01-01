@@ -279,3 +279,18 @@ class CompanyOut(BaseModel):
 def product_companies(uow: BusinessUoW):
     """Every company the business's products name, for the filter and the company box's suggestions."""
     return [{"name": n, "products": c} for n, c in products.companies(uow)]
+
+
+class CompanySuggestionOut(BaseModel):
+    product_id: str
+    code: str
+    name: str
+    company: str  # a company the business already uses, found as a whole word in the product's name
+
+
+@router.get("/b/{business_id}/company-suggestions", response_model=list[CompanySuggestionOut], dependencies=VIEW)
+def company_suggestions(uow: BusinessUoW):
+    """Products with no company whose name holds one the business already uses (#989), for the user to confirm with
+    Set company. Nothing is set here."""
+    return [{"product_id": str(p.id), "code": p.code, "name": p.name, "company": c}
+            for p, c in products.company_suggestions(uow)]

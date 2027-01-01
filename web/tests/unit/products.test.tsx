@@ -70,7 +70,7 @@ describe("the products list", () => {
     server.reply(LIST, page([product({ in_stock: "12.500" }), product({ id: "p-2", name: "Rose soap", in_stock: "-2.000" })]));
     open();
     const row = (await screen.findByText("Neem soap")).closest("tr")!;
-    await vi.waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)", "In stock"]));
+    await vi.waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Tick", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)", "In stock"]));
     expect(within(row).getByRole("link", { name: "12.5 NOS" })).toHaveAttribute("href", "/b/b-1/products/p-1#stock");
     expect(within(screen.getByText("Rose soap").closest("tr")!).getByRole("link", { name: "−2 NOS" })).toHaveClass("bad-text");
     fireEvent.click(screen.getByRole("button", { name: "In stock" }));
@@ -83,7 +83,7 @@ describe("the products list", () => {
     open("/b/b-1/products?sort=in_stock");
     await screen.findByText("Neem soap");
     await vi.waitFor(() => expect(server.paths()).toContain("/api/v1/b/b-1/profile"));
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Tick", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)"]);
     expect(queries().at(-1)).not.toHaveProperty("sort");
   });
 
@@ -282,6 +282,26 @@ describe("company and the stock file (#989)", () => {
     expect(sent.body).toEqual({ product_ids: ["p-1", "p-2"], company: "Molecule" });
     expect(sent.headers.get("Idempotency-Key")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Tick Neem soap" })).not.toBeChecked();
+  });
+
+  it("suggests a company found in a product's own name, and sets only the ones left ticked, once pressed", async () => {
+    server.reply(COMPANIES, { status: 200, body: [{ name: "Molecule", products: 1 }] });
+    server.reply("/api/v1/b/b-1/company-suggestions", {
+      status: 200,
+      body: [
+        { product_id: "p-2", code: "M-2", name: "Molecule hair oil", company: "Molecule" },
+        { product_id: "p-3", code: "M-3", name: "Molecule face wash", company: "Molecule" },
+      ],
+    }, { status: 200, body: [] });
+    server.reply(LIST, page([product()]), page([product()]));
+    server.reply("POST /api/v1/b/b-1/products/set-company", { status: 200, body: { changed: 1 } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Review and set" }));
+    expect(server.paths()).not.toContain("/api/v1/b/b-1/products/set-company"); // nothing is set by itself
+    fireEvent.click(screen.getByRole("checkbox", { name: /Molecule face wash/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Set company on 1 product" }));
+    expect(await screen.findByText("Company set on 1 product.")).toBeInTheDocument();
+    expect(server.sent.find((x) => x.path === "/api/v1/b/b-1/products/set-company")!.body).toEqual({ product_ids: ["p-2"], company: "Molecule" });
   });
 
   it("gives no tick boxes to a member who can't change products", async () => {

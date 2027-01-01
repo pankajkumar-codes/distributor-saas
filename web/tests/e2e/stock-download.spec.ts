@@ -29,6 +29,7 @@ test("company on products, the company filter and Download stock", async ({ page
   await addProduct(page, b, "Demo hair oil", "DC-1", "Demo Cosmetics");
   await addProduct(page, b, "Demo face wash", "DC-2");
   await addProduct(page, b, "Plain soap", "PS-1");
+  await addProduct(page, b, "Demo Cosmetics lip balm", "DC-3");
 
   // Set one company on a ticked product; the box suggests the companies already used.
   await page.goto(`${b}/products`);
@@ -37,6 +38,12 @@ test("company on products, the company filter and Download stock", async ({ page
   await page.getByRole("button", { name: "Set company on 1 product" }).click();
   await expect(page.getByText("Company set to Demo Cosmetics on 1 product.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Demo face wash" }).getByText("Demo Cosmetics")).toBeVisible();
+
+  // A product whose own name holds a company already used is suggested, and set only once confirmed.
+  await page.getByRole("button", { name: "Review and set" }).click();
+  await page.getByRole("button", { name: "Set company on 1 product" }).click();
+  await expect(page.getByText("Company set on 1 product.")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Demo Cosmetics lip balm" }).locator("td[data-label=Company]")).toHaveText("Demo Cosmetics");
 
   // Filter by it, then by no company.
   await page.getByLabel("Company", { exact: true }).selectOption("Demo Cosmetics");

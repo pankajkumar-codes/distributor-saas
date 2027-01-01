@@ -3406,6 +3406,34 @@
         "title": "CompanyOut",
         "type": "object"
       },
+      "CompanySuggestionOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "code",
+          "name",
+          "company"
+        ],
+        "title": "CompanySuggestionOut",
+        "type": "object"
+      },
       "CompletedIn": {
         "additionalProperties": false,
         "properties": {
@@ -22941,6 +22969,53 @@
         "summary": "Accept Offer",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/company-suggestions": {
+      "get": {
+        "description": "Products with no company whose name holds one the business already uses (#989), for the user to confirm with\nSet company. Nothing is set here.",
+        "operationId": "company_suggestions_api_v1_b__business_id__company_suggestions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompanySuggestionOut"
+                  },
+                  "title": "Response Company Suggestions Api V1 B  Business Id  Company Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Company Suggestions",
+        "tags": [
+          "stock"
         ]
       }
     },

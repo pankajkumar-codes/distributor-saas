@@ -493,6 +493,11 @@ table.products td select { max-width: 100%; }
 table.ltable th.tick, table.ltable td.tick { width: 1%; padding-right: 0; }
 table.ltable .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .set-company input { flex: 1 1 200px; max-width: 320px; }
+.tick-all { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); cursor: pointer; }
+.tick-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.suggestions ul { list-style: none; margin: 8px 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.suggestions li { padding: 4px 0; }
+.suggestions input { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--accent); }
 table.ltable { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.ltable th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 7px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.ltable td { padding: 7px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -570,6 +575,7 @@ td.num .chip, td .chip { font-family: var(--body); }
   .toolbar .search { max-width: none; }
   .toolbar .company-filter { max-width: none; width: 100%; min-height: 44px; font-size: 16px; }
   .set-company input { max-width: none; }
+  .tick-all { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

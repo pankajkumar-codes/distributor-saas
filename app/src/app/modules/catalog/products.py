@@ -5,6 +5,7 @@ of another business simply isn't there (404). Writes lock the product row first:
 serialises rate adds (AC3-3), voids, edits, deletes and sales' mark_used (§8.1).
 """
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -150,7 +151,7 @@ def _matching(uow: UnitOfWork, q: str | None, status: str, on: date,
     return where, params
 
 
-NO_COMPANY = "-"  # the company filter's value for products with no company yet
+NO_COMPANY = checks.NO_COMPANY  # the list filter's "No company"
 
 # What is in stock (#800): the product's movements made since stock was last turned on; zero while it is off, when the
 # list leaves the column out.
@@ -224,13 +225,38 @@ def companies(uow: UnitOfWork) -> list[tuple[str, int]]:
 
 
 COMPANY_SET_MAX = 200  # products one "Set company" may change at once
+_WORD = "0-9a-z"  # a company name counts in a product name only as a whole word
+
+
+def company_suggestions(uow: UnitOfWork) -> list[tuple[Product, str]]:
+    """Products with no company whose own name holds the name of a company the business already uses, as a whole word
+    ("Molecule Hair Oil 100 ml" and Molecule), for the user to confirm: never set by itself. A name that holds two
+    companies is left out rather than guessed. At most COMPANY_SET_MAX; the rest follow once these are settled."""
+    names = [n for n, _ in companies(uow)]
+    if not names:
+        return []
+    found = [(n, re.compile(rf"(?<![{_WORD}]){re.escape(n.casefold())}(?![{_WORD}])")) for n in names]
+    rows = uow.tx.execute(
+        text(f"select {_COLUMNS} from catalog.products where business_id = :b and status = 'active'"
+             " and company is null order by code"),
+        {"b": _business(uow)},
+    ).all()
+    out: list[tuple[Product, str]] = []
+    for r in rows:
+        name = r._mapping["name"].casefold()
+        hits = [n for n, pattern in found if pattern.search(name)]
+        if len(hits) == 1:
+            out.append((_product(r), hits[0]))
+            if len(out) == COMPANY_SET_MAX:
+                break
+    return out
 
 
 def set_company(uow: UnitOfWork, product_ids: list[uuid.UUID], raw: str | None) -> int:
     """One company (or none) for several products at once: all or none. Each product is locked and its version
     bumped, as an edit is, so a form opened earlier on one of them is told it changed. Returns how many changed."""
     value = checks.company(raw)
-    ids = list(dict.fromkeys(product_ids))
+    ids = sorted(set(product_ids))  # locked in id order, so two overlapping lists can't wait on each other
     if not ids or len(ids) > COMPANY_SET_MAX:
         raise Invalid("product_ids_invalid", f"Tick between 1 and {COMPANY_SET_MAX} products", field="product_ids")
     changed = 0

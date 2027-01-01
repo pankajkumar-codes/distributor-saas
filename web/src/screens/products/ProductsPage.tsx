@@ -23,6 +23,7 @@ import { Loading } from "../../kit/Loading";
 import { TEXT_MAX } from "../../kit/limits";
 import { useSupportView } from "../../kit/SupportView";
 import { useStockOn } from "../stock/useStock";
+import { CompanySuggestions } from "./CompanySuggestions";
 import { StockDownload } from "./StockDownload";
 import { useCompanies } from "./useCompanies";
 
@@ -210,6 +211,7 @@ export function ProductsPage() {
         )}
 
         {added && <Banner>Added {added}.</Banner>}
+        {canEdit && !support && !narrowed && companyNames.length > 0 && <CompanySuggestions businessId={businessId} />}
         {list.error && (
           <Banner tone="error">
             {errorText(list.error)}<ErrorDetail error={list.error} />{" "}
@@ -224,7 +226,21 @@ export function ProductsPage() {
           <section className="panel" aria-labelledby="products-h">
             <div className="panel-h">
               <h2 id="products-h">{view.key === "all" ? "All products" : view.label}</h2>
-              {items.length > 0 && <SortSelect options={stockOn ? SORTS : PLAIN_SORTS} state={sorting} />}
+              <div className="row">
+                {/* Outside the table head, which a phone hides, so ticking them all works there too. */}
+                {canEdit && items.length > 0 && (
+                  <label className="tick-all">
+                    <input
+                      type="checkbox"
+                      aria-label="Tick every product on this page"
+                      checked={ticked.length === items.length}
+                      onChange={(e) => tick(items.map((p) => p.id), e.target.checked)}
+                    />
+                    <span aria-hidden="true">All</span>
+                  </label>
+                )}
+                {items.length > 0 && <SortSelect options={stockOn ? SORTS : PLAIN_SORTS} state={sorting} />}
+              </div>
             </div>
             {canEdit && ticked.length > 0 && (
               <SetCompany
@@ -255,12 +271,7 @@ export function ProductsPage() {
                     <tr>
                       {canEdit && (
                         <th scope="col" className="tick">
-                          <input
-                            type="checkbox"
-                            aria-label="Tick every product on this page"
-                            checked={ticked.length === items.length}
-                            onChange={(e) => tick(items.map((p) => p.id), e.target.checked)}
-                          />
+                          <span className="visually-hidden">Tick</span>
                         </th>
                       )}
                       <SortTh column="name" state={sorting}>Product</SortTh>

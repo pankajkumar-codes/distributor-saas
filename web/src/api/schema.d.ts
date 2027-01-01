@@ -528,6 +528,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/company-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Suggestions
+         * @description Products with no company whose name holds one the business already uses (#989), for the user to confirm with
+         *     Set company. Nothing is set here.
+         */
+        get: operations["company_suggestions_api_v1_b__business_id__company_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/customers": {
         parameters: {
             query?: never;
@@ -5776,6 +5797,17 @@ export interface components {
             name: string;
             /** Products */
             products: number;
+        };
+        /** CompanySuggestionOut */
+        CompanySuggestionOut: {
+            /** Code */
+            code: string;
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
+            /** Product Id */
+            product_id: string;
         };
         /** CompletedIn */
         CompletedIn: {
@@ -12929,6 +12961,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_suggestions_api_v1_b__business_id__company_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySuggestionOut"][];
                 };
             };
             /** @description Validation Error */
