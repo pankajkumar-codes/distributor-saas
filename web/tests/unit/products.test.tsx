@@ -38,7 +38,10 @@ beforeEach(() => {
   server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
   server.reply(ME, me);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function open(path = "/b/b-1/products") {
   window.history.replaceState(null, "", path);
@@ -55,7 +58,7 @@ describe("the products list", () => {
     const row = (await screen.findByText("Neem soap")).closest("tr")!;
     expect(within(row).getByText("₹12,34,567.50")).toBeInTheDocument();
     expect(within(row).getByText("18%")).toBeInTheDocument();
-    expect(within(row).getByText("—")).toBeInTheDocument(); // no MRP: a dash, never ₹0.00 (#398)
+    expect(within(row).getByText("—", { selector: "td[data-label=MRP]" })).toBeInTheDocument(); // no MRP: a dash, never ₹0.00 (#398)
     const rose = screen.getByText("Rose soap").closest("tr")!;
     expect(within(rose).getByText("HSN missing")).toBeInTheDocument();
     expect(within(rose).queryByText(/confirmed/i)).toBeNull(); // no "confirmed with CA" mark (#832)
@@ -67,7 +70,7 @@ describe("the products list", () => {
     server.reply(LIST, page([product({ in_stock: "12.500" }), product({ id: "p-2", name: "Rose soap", in_stock: "-2.000" })]));
     open();
     const row = (await screen.findByText("Neem soap")).closest("tr")!;
-    await vi.waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "HSN", "GST", "MRP", "Rate (excl. GST)", "In stock"]));
+    await vi.waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)", "In stock"]));
     expect(within(row).getByRole("link", { name: "12.5 NOS" })).toHaveAttribute("href", "/b/b-1/products/p-1#stock");
     expect(within(screen.getByText("Rose soap").closest("tr")!).getByRole("link", { name: "−2 NOS" })).toHaveClass("bad-text");
     fireEvent.click(screen.getByRole("button", { name: "In stock" }));
@@ -80,7 +83,7 @@ describe("the products list", () => {
     open("/b/b-1/products?sort=in_stock");
     await screen.findByText("Neem soap");
     await vi.waitFor(() => expect(server.paths()).toContain("/api/v1/b/b-1/profile"));
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Product", "HSN", "GST", "MRP", "Rate (excl. GST)"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "Product", "Company", "HSN", "GST", "MRP", "Rate (excl. GST)"]);
     expect(queries().at(-1)).not.toHaveProperty("sort");
   });
 
@@ -244,6 +247,101 @@ describe("the products list", () => {
     open("/b/b-9/products");
     expect(await screen.findByText(/couldn't find that page/i)).toBeInTheDocument();
     expect(server.paths()).not.toContain("/api/v1/b/b-9/products");
+  });
+});
+
+describe("company and the stock file (#989)", () => {
+  const COMPANIES = "/api/v1/b/b-1/product-companies";
+  const PROFILE = "/api/v1/b/b-1/profile";
+  const stockIs = (on: boolean) => server.reply(PROFILE, { status: 200, body: { stock_tracking: on, stock_since: on ? "2026-11-01T09:00:00Z" : null, version: 1 } });
+
+  it("shows each product's company and filters the list by one, or by none, in the URL", async () => {
+    server.reply(COMPANIES, { status: 200, body: [{ name: "Molecule", products: 2 }] });
+    server.reply(LIST, page([product({ company: "Molecule" }), product({ id: "p-2", name: "Rose soap", company: null })]), page([product({ company: "Molecule" })]), page([]));
+    open();
+    const row = (await screen.findByText("Neem soap")).closest("tr")!;
+    expect(within(row).getByText("Molecule", { selector: "td[data-label=Company]" })).toBeInTheDocument();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Company" }), { target: { value: "Molecule" } });
+    await vi.waitFor(() => expect(queries().at(-1)).toMatchObject({ company: "Molecule" }));
+    expect(window.location.search).toContain("company=Molecule");
+    fireEvent.change(screen.getByRole("combobox", { name: "Company" }), { target: { value: "-" } });
+    await vi.waitFor(() => expect(queries().at(-1)).toMatchObject({ company: "-" }));
+  });
+
+  it("sets one company on the ticked products in one press, with a key, and says how many changed", async () => {
+    server.reply(LIST, page([product(), product({ id: "p-2", name: "Rose soap" })]), page([product({ company: "Molecule" }), product({ id: "p-2", name: "Rose soap", company: "Molecule" })]));
+    server.reply("POST /api/v1/b/b-1/products/set-company", { status: 200, body: { changed: 2 } });
+    open();
+    await screen.findByText("Neem soap");
+    expect(screen.queryByRole("textbox", { name: "Company for the ticked products" })).toBeNull(); // nothing ticked, no row
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tick every product on this page" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Company for the ticked products" }), { target: { value: " Molecule " } });
+    fireEvent.click(screen.getByRole("button", { name: "Set company on 2 products" }));
+    expect(await screen.findByText("Company set to Molecule on 2 products.")).toBeInTheDocument();
+    const sent = server.sent.find((x) => x.path === "/api/v1/b/b-1/products/set-company")!;
+    expect(sent.body).toEqual({ product_ids: ["p-1", "p-2"], company: "Molecule" });
+    expect(sent.headers.get("Idempotency-Key")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Tick Neem soap" })).not.toBeChecked();
+  });
+
+  it("gives no tick boxes to a member who can't change products", async () => {
+    server = fakeApi();
+    server.reply(REFRESH, { status: 200, body: { access_token: "t", expires_in: 3600 } });
+    server.reply(ME, { status: 200, body: { businesses: [{ business_id: "b-1", display_name: "Vashi Essentials", gstin: null, role: "ca" }] } });
+    server.reply(LIST, page([product()]));
+    open();
+    await screen.findByText("Neem soap");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("asks to turn Stock on first while it is off, with a link to Settings and to enter the quantities", async () => {
+    stockIs(false);
+    server.reply(LIST, page([product({ in_stock: null })]));
+    open();
+    await screen.findByText("Neem soap");
+    expect(screen.queryByText(/Flipkart and Meesho/)).toBeNull(); // no stock shown, nothing to warn about
+    fireEvent.click(await screen.findByRole("button", { name: "Download stock" }));
+    const dialog = screen.getByRole("dialog", { name: "Turn on Stock first" });
+    expect(within(dialog).getByRole("link", { name: "Turn on Stock" })).toHaveAttribute("href", "/b/b-1/settings/stock");
+    expect(within(dialog).getByRole("link", { name: "Update the quantities of your current products" })).toHaveAttribute("href", "/b/b-1/products");
+    expect(server.paths()).not.toContain("/api/v1/b/b-1/stock-file/excel");
+  });
+
+  it("says marketplace sales aren't counted, and downloads the list as narrowed on the screen as Excel and PDF", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    stockIs(true);
+    server.reply(LIST, page([product({ company: "Molecule", in_stock: "4.000" })]));
+    server.reply("POST /api/v1/b/b-1/stock-file/excel", { status: 200, body: { url: "https://files.example/stock.xlsx", name: "Stock Molecule 2027-01-01 10-00.xlsx" } });
+    server.reply("POST /api/v1/b/b-1/stock-file/pdf", { status: 202, body: { job_id: "j-1" } });
+    server.reply("/api/v1/b/b-1/stock-file/pdf/j-1", { status: 200, body: { status: "rendering" } }, { status: 200, body: { status: "ready", url: "https://files.example/stock.pdf" } });
+    open("/b/b-1/products?company=Molecule&q=soap&sort=-mrp");
+    await screen.findByText("Neem soap");
+    expect(screen.getByText(/Sales on Amazon, Flipkart and Meesho and invoices made outside Kartaa don.t change it/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Download stock" }));
+    const dialog = screen.getByRole("dialog", { name: "Download stock" });
+    expect(within(dialog).getByText(/Molecule's products/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/no purchase or sale price/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Excel" }));
+    expect(await within(dialog).findByText(/Stock Molecule 2027-01-01 10-00.xlsx/)).toBeInTheDocument();
+    const excel = server.sent.find((x) => x.path === "/api/v1/b/b-1/stock-file/excel")!;
+    expect(excel.body).toEqual({ q: "soap", status: "active", company: "Molecule", sort: "-mrp" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "PDF" }));
+    expect(await within(dialog).findByText(/Your PDF is downloading/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(server.sent.find((x) => x.path === "/api/v1/b/b-1/stock-file/pdf")!.body).toEqual(excel.body);
+    expect(click).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why a PDF couldn't be made", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    stockIs(true);
+    server.reply(LIST, page([product({ in_stock: "4.000" })]));
+    server.reply("POST /api/v1/b/b-1/stock-file/pdf", { status: 202, body: { job_id: "j-2" } });
+    server.reply("/api/v1/b/b-1/stock-file/pdf/j-2", { status: 200, body: { status: "failed", error_code: "stock_file_too_big" } });
+    open();
+    await screen.findByText("Neem soap");
+    fireEvent.click(await screen.findByRole("button", { name: "Download stock" }));
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    expect(await screen.findByText(/more than 1,000 products/, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
 

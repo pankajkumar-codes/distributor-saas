@@ -3388,6 +3388,24 @@
         "title": "Cohort",
         "type": "object"
       },
+      "CompanyOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "products"
+        ],
+        "title": "CompanyOut",
+        "type": "object"
+      },
       "CompletedIn": {
         "additionalProperties": false,
         "properties": {
@@ -14302,6 +14320,17 @@
             "title": "Code",
             "type": "string"
           },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
           "has_cess": {
             "title": "Has Cess",
             "type": "boolean"
@@ -14459,6 +14488,18 @@
             "title": "Code",
             "type": "string"
           },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
           "has_cess": {
             "default": false,
             "title": "Has Cess",
@@ -14550,6 +14591,17 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
           },
           "has_cess": {
             "title": "Has Cess",
@@ -14731,6 +14783,18 @@
               }
             ],
             "title": "Code"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
           },
           "has_cess": {
             "anyOf": [
@@ -18254,6 +18318,51 @@
         "title": "SessionActiveOut",
         "type": "object"
       },
+      "SetCompanyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "product_ids": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Product Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "product_ids"
+        ],
+        "title": "SetCompanyIn",
+        "type": "object"
+      },
+      "SetCompanyOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "SetCompanyOut",
+        "type": "object"
+      },
       "ShipToIn": {
         "additionalProperties": false,
         "description": "Where the goods go, when it isn't the customer's own delivery address (LLD-4 \u00a73.1).",
@@ -19031,6 +19140,95 @@
         "title": "Step",
         "type": "object"
       },
+      "StockFileIn": {
+        "additionalProperties": false,
+        "description": "What the Products page is narrowed to, as its list takes it.",
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "name",
+                  "-name",
+                  "company",
+                  "-company",
+                  "hsn",
+                  "-hsn",
+                  "unit",
+                  "-unit",
+                  "sale_rate",
+                  "-sale_rate",
+                  "mrp",
+                  "-mrp",
+                  "gst_rate",
+                  "-gst_rate",
+                  "in_stock",
+                  "-in_stock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "active",
+              "archived",
+              "all"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "StockFileIn",
+        "type": "object"
+      },
+      "StockFileOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "StockFileOut",
+        "type": "object"
+      },
       "StockItemOut": {
         "properties": {
           "code": {
@@ -19115,6 +19313,60 @@
           "has_more"
         ],
         "title": "StockPageOut",
+        "type": "object"
+      },
+      "StockPdfStartOut": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "StockPdfStartOut",
+        "type": "object"
+      },
+      "StockPdfStatusOut": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "rendering",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "StockPdfStatusOut",
         "type": "object"
       },
       "SubmittedIn": {
@@ -27897,6 +28149,53 @@
         ]
       }
     },
+    "/api/v1/b/{business_id}/product-companies": {
+      "get": {
+        "description": "Every company the business's products name, for the filter and the company box's suggestions.",
+        "operationId": "product_companies_api_v1_b__business_id__product_companies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyOut"
+                  },
+                  "title": "Response Product Companies Api V1 B  Business Id  Product Companies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Companies",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
     "/api/v1/b/{business_id}/product-imports": {
       "post": {
         "description": "A run and a presigned POST for exactly its key, type and declared size.",
@@ -28232,7 +28531,7 @@
     },
     "/api/v1/b/{business_id}/products": {
       "get": {
-        "description": "By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).",
+        "description": "By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).\n`company` narrows it to one company, ignoring case (#989); \"-\" to the products with none.",
         "operationId": "list_products_api_v1_b__business_id__products_get",
         "parameters": [
           {
@@ -28323,6 +28622,8 @@
                   "enum": [
                     "name",
                     "-name",
+                    "company",
+                    "-company",
                     "hsn",
                     "-hsn",
                     "unit",
@@ -28343,6 +28644,23 @@
                 }
               ],
               "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company"
             }
           },
           {
@@ -28498,6 +28816,75 @@
           }
         },
         "summary": "Import Template",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/products/set-company": {
+      "post": {
+        "description": "One company (or none) for the ticked products (#989), all or none: a product that isn't this business's is the\nsame 404 as one that doesn't exist, and then nothing changes.",
+        "operationId": "set_company_api_v1_b__business_id__products_set_company_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCompanyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetCompanyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Company",
         "tags": [
           "catalog"
         ]
@@ -32962,6 +33349,163 @@
           }
         },
         "summary": "List Stock",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/stock-file/excel": {
+      "post": {
+        "description": "The stock list as an Excel file, made now: one object per business, replaced by each download (the file is a\nview of the records, not a record). 409 stock_off or stock_file_too_big.",
+        "operationId": "stock_file_excel_api_v1_b__business_id__stock_file_excel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockFileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stock File Excel",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/stock-file/pdf": {
+      "post": {
+        "description": "Queue the stock list as a PDF; poll the job. Each press makes a new PDF of the list as it is then.",
+        "operationId": "stock_file_pdf_api_v1_b__business_id__stock_file_pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPdfStartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stock File Pdf",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/b/{business_id}/stock-file/pdf/{job_id}": {
+      "get": {
+        "operationId": "stock_file_pdf_status_api_v1_b__business_id__stock_file_pdf__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPdfStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stock File Pdf Status",
         "tags": [
           "stock"
         ]

@@ -8,6 +8,7 @@ PATCH /products/{id} (sale_rate, If-Match). Nothing here ever blocks a sale: "no
 information, not a refusal.
 """
 
+import uuid
 from datetime import date
 from typing import Annotated, Literal
 
@@ -19,9 +20,10 @@ from platform_common.clock import Clock, get_clock
 from platform_common.idempotency import run_once
 from platform_common.paging import PageParams, page_params
 from platform_common.permissions import Permission, require
+from platform_common.storage import get_store, key_for
 from platform_common.uow import BusinessUoW, parse_id
 
-from . import inventory
+from . import inventory, products, stock_file
 
 router = APIRouter(tags=["stock"])
 VIEW = [Depends(require(Permission.CATALOG_VIEW))]
@@ -205,3 +207,75 @@ def reverse_movement(
 
 def _one(uow, movement_id) -> inventory.Movement:
     return inventory.get_movement(uow, movement_id)
+
+
+# --- The stock file (#989, D-232) --------------------------------------------------------------------------------
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+Sort = Literal["name", "-name", "company", "-company", "hsn", "-hsn", "unit", "-unit", "sale_rate", "-sale_rate",
+               "mrp", "-mrp", "gst_rate", "-gst_rate", "in_stock", "-in_stock"]
+
+
+class StockFileIn(BaseModel):
+    """What the Products page is narrowed to, as its list takes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    q: Annotated[str, Field(max_length=100)] | None = None
+    status: Literal["active", "archived", "all"] = "active"
+    company: Annotated[str, Field(max_length=100)] | None = None  # "-": products with no company
+    sort: Sort | None = None
+
+
+class StockFileOut(BaseModel):
+    url: str  # a 60-second link to the file
+    name: str
+
+
+class StockPdfStartOut(BaseModel):
+    job_id: str
+
+
+class StockPdfStatusOut(BaseModel):
+    status: Literal["queued", "rendering", "ready", "failed"]
+    url: str | None = None
+    error_code: str | None = None
+
+
+def _filters(body: StockFileIn) -> stock_file.Filters:
+    return stock_file.Filters(q=body.q, status=body.status, company=body.company, sort=body.sort)
+
+
+@router.post("/b/{business_id}/stock-file/excel", response_model=StockFileOut, dependencies=VIEW)
+def stock_file_excel(body: StockFileIn, uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
+    """The stock list as an Excel file, made now: one object per business, replaced by each download (the file is a
+    view of the records, not a record). 409 stock_off or stock_file_too_big."""
+    data, name = stock_file.excel(uow, _filters(body), clock.now())
+    business = uow.principal.business_id
+    key = key_for(business, "exports", uuid.uuid5(uuid.NAMESPACE_URL, f"kartaa:stock-file:{business}"), "stock.xlsx")
+    store = get_store()
+    store.put(business, key, data, XLSX)
+    return {"url": store.presign_get(business, key, download_name=name), "name": name}
+
+
+@router.post("/b/{business_id}/stock-file/pdf", status_code=http.HTTP_202_ACCEPTED, response_model=StockPdfStartOut,
+             dependencies=VIEW)
+def stock_file_pdf(body: StockFileIn, uow: BusinessUoW):
+    """Queue the stock list as a PDF; poll the job. Each press makes a new PDF of the list as it is then."""
+    return {"job_id": str(stock_file.start_pdf(uow, _filters(body)))}
+
+
+@router.get("/b/{business_id}/stock-file/pdf/{job_id}", response_model=StockPdfStatusOut, dependencies=VIEW)
+def stock_file_pdf_status(job_id: str, uow: BusinessUoW):
+    return stock_file.pdf_status(uow, parse_id(job_id))
+
+
+class CompanyOut(BaseModel):
+    name: str
+    products: int  # products (not deleted) that name it
+
+
+@router.get("/b/{business_id}/product-companies", response_model=list[CompanyOut], dependencies=VIEW)
+def product_companies(uow: BusinessUoW):
+    """Every company the business's products name, for the filter and the company box's suggestions."""
+    return [{"name": n, "products": c} for n, c in products.companies(uow)]

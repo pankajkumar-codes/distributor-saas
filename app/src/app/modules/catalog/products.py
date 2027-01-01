@@ -25,10 +25,10 @@ from platform_common.uow import UnitOfWork
 from . import checks
 from .rates import RateRow, check_rate, live, parse_rate, rate_on
 
-EDITABLE = ("code", "name", "hsn", "uqc", "sale_rate", "mrp", "barcode", "tax_category", "has_cess")
+EDITABLE = ("code", "name", "hsn", "uqc", "sale_rate", "mrp", "barcode", "tax_category", "has_cess", "company")
 
 _FIELDS = ("id", "code", "name", "hsn", "uqc", "sale_rate", "barcode", "tax_category", "has_cess", "status",
-           "version", "price_needed", "mrp")
+           "version", "price_needed", "mrp", "company")
 _COLUMNS = ", ".join(_FIELDS) + ", first_used_at is not null as in_use"
 
 
@@ -47,6 +47,7 @@ class Product:
     version: int
     price_needed: bool  # R2-M3: made from a purchase line, selling price per 1 qty not set yet
     mrp: Decimal | None  # display only (D-104): never feeds taxable value or tax
+    company: str | None  # the company (brand) the business says it belongs to; None when not set
     in_use: bool
 
 
@@ -128,10 +129,17 @@ def rate_origins(uow: UnitOfWork, product_id: uuid.UUID) -> dict:
     }
 
 
-def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[list[str], dict]:
-    """The business's products that a search and a status pick, as SQL conditions and their values."""
+def _matching(uow: UnitOfWork, q: str | None, status: str, on: date,
+              company: str | None = None) -> tuple[list[str], dict]:
+    """The business's products that a search, a status and a company pick, as SQL conditions and their values. A
+    company matches ignoring case; NO_COMPANY picks the products that have none yet."""
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
     params: dict = {"b": _business(uow), "on": on}
+    if company == NO_COMPANY:
+        where.append("p.company is null")
+    elif company is not None and company.strip():
+        where.append("lower(p.company) = lower(:company)")
+        params["company"] = company.strip()
     if status in ("active", "archived"):
         where.append("p.status = :status")
         params["status"] = status
@@ -142,21 +150,24 @@ def _matching(uow: UnitOfWork, q: str | None, status: str, on: date) -> tuple[li
     return where, params
 
 
+NO_COMPANY = "-"  # the company filter's value for products with no company yet
+
 # What is in stock (#800): the product's movements made since stock was last turned on; zero while it is off, when the
 # list leaves the column out.
 _IN_STOCK = ("(select coalesce(sum(m.quantity), 0) from catalog.stock_movements m where m.product_id = p.id"
              " and m.business_id = p.business_id and m.created_at >= :since)")
 
 # What the list can be sorted by (#796). A product with no GST rate in force sorts with the empty values.
-_SORTS = {"name": "lower(p.name)", "hsn": "p.hsn", "unit": "p.uqc", "sale_rate": "p.sale_rate", "mrp": "p.mrp",
+_SORTS = {"name": "lower(p.name)", "company": "lower(p.company)", "hsn": "p.hsn", "unit": "p.uqc", "sale_rate": "p.sale_rate", "mrp": "p.mrp",
           "gst_rate": "cr.rate", "in_stock": _IN_STOCK}
 
 
 def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
-           offset: int, sort: str | None = None) -> tuple[list[tuple[Product, dict | None, Decimal | None]], bool]:
+           offset: int, sort: str | None = None,
+           company: str | None = None) -> tuple[list[tuple[Product, dict | None, Decimal | None]], bool]:
     """Name fragment, code prefix or exact barcode (L3-10), the business's rows only; by code unless `sort` says
     otherwise. Each row comes with what is in stock, None while stock is off (#800)."""
-    where, params = _matching(uow, q, status, on)
+    where, params = _matching(uow, q, status, on, company)
     since = stock_since(uow.tx)
     params.update(limit=limit + 1, offset=offset, since=since)
     if filter_ == "no_hsn":
@@ -184,10 +195,10 @@ def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, 
     return items, more
 
 
-def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date) -> dict[str, int]:
+def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date, company: str | None = None) -> dict[str, int]:
     """How many of the business's products match the search, and how many of those lack an HSN or a price (#737: the
     count beside the title and in the filter chips). The same conditions as search(), without the page."""
-    where, params = _matching(uow, q, status, on)
+    where, params = _matching(uow, q, status, on, company)
     row = uow.tx.execute(
         text(
             "select count(*) as total,"
@@ -198,6 +209,43 @@ def counts(uow: UnitOfWork, *, q: str | None, status: str, on: date) -> dict[str
         params,
     ).one()
     return {"all": row.total, "no_hsn": row.no_hsn, "price_needed": row.price_needed}
+
+
+def companies(uow: UnitOfWork) -> list[tuple[str, int]]:
+    """Every company the business's products name (not deleted), with how many products each has, by name. Names
+    that differ only in case are one company, shown as most of its products spell it."""
+    rows = uow.tx.execute(
+        text("select mode() within group (order by company), count(*) from catalog.products"
+             " where business_id = :b and status <> 'deleted' and company is not null"
+             " group by lower(company) order by lower(company)"),
+        {"b": _business(uow)},
+    ).all()
+    return [(r[0], r[1]) for r in rows]
+
+
+COMPANY_SET_MAX = 200  # products one "Set company" may change at once
+
+
+def set_company(uow: UnitOfWork, product_ids: list[uuid.UUID], raw: str | None) -> int:
+    """One company (or none) for several products at once: all or none. Each product is locked and its version
+    bumped, as an edit is, so a form opened earlier on one of them is told it changed. Returns how many changed."""
+    value = checks.company(raw)
+    ids = list(dict.fromkeys(product_ids))
+    if not ids or len(ids) > COMPANY_SET_MAX:
+        raise Invalid("product_ids_invalid", f"Tick between 1 and {COMPANY_SET_MAX} products", field="product_ids")
+    changed = 0
+    for pid in ids:
+        p = _get(uow, pid, lock=True)  # 404 for one that isn't this business's: nothing is changed
+        if p.company == value:
+            continue
+        uow.tx.execute(
+            text("update catalog.products set company = :c, version = version + 1, updated_at = now(),"
+                 " updated_by = :me where id = :p and business_id = :b"),
+            {"c": value, "me": _me(uow), "p": pid, "b": _business(uow)},
+        )
+        audit.record(uow, "product.updated", "product", pid, data={"code": p.code, "fields": ["company"]})
+        changed += 1
+    return changed
 
 
 # --- Writes ------------------------------------------------------------------------
@@ -249,6 +297,7 @@ def _check_fields(uow: UnitOfWork, fields: dict, today: date, found: Problems) -
         "barcode": checks.barcode,
         "tax_category": checks.tax_category,
         "has_cess": _has_cess,
+        "company": checks.company,
     }
     out = {}
     for key, value in fields.items():
@@ -301,9 +350,9 @@ def create(uow: UnitOfWork, body: dict, today: date, *, mrp_required: bool = Fal
     _write(
         uow,
         "insert into catalog.products (id, business_id, code, name, hsn, uqc, sale_rate, mrp, barcode,"
-        " tax_category, has_cess, created_by, updated_by) values (:id, :b, :code, :name, :hsn, :uqc, :sale_rate,"
-        " :mrp, :barcode, :tax_category, :has_cess, :me, :me)",
-        {"id": product_id, "b": _business(uow), "me": _me(uow), **fields},
+        " tax_category, has_cess, company, created_by, updated_by) values (:id, :b, :code, :name, :hsn, :uqc,"
+        " :sale_rate, :mrp, :barcode, :tax_category, :has_cess, :company, :me, :me)",
+        {"id": product_id, "b": _business(uow), "me": _me(uow), "company": None, **fields},
     )
     audit.record(uow, "product.created", "product", product_id, data={"code": fields["code"]})
     if rate is not None:

@@ -96,6 +96,7 @@ describe("a new product", () => {
       sale_rate: "45",
       mrp: "52.50",
       barcode: null,
+      company: null,
       tax_category: "taxable",
       has_cess: false,
       rate: { rate: "18", valid_from: todayIst() },
@@ -481,17 +482,20 @@ describe("editing a product", () => {
 
 describe("helpers", () => {
   it("diffs the form against the opened version", () => {
-    const v = { code: "A", name: "N", hsn: "3401", uqc: "NOS", sale_rate: "1.00", mrp: "", barcode: "", tax_category: "taxable" as const, has_cess: false };
+    const v = { code: "A", name: "N", hsn: "3401", uqc: "NOS", sale_rate: "1.00", mrp: "", barcode: "", company: "", tax_category: "taxable" as const, has_cess: false };
     expect(changedFields(v, { ...v })).toEqual({});
     expect(changedFields(v, { ...v, name: " N " })).toEqual({});
     expect(changedFields(v, { ...v, barcode: "890", has_cess: true })).toEqual({ barcode: "890", has_cess: true });
     // MRP (#398): set as typed, and a cleared box sends null.
     expect(changedFields(v, { ...v, mrp: " 60.5 " })).toEqual({ mrp: "60.5" });
     expect(changedFields({ ...v, mrp: "60.50" }, { ...v, mrp: "" })).toEqual({ mrp: null });
+    // Company (#989): trimmed, and a cleared box sends null.
+    expect(changedFields(v, { ...v, company: " Molecule " })).toEqual({ company: "Molecule" });
+    expect(changedFields({ ...v, company: "Molecule" }, { ...v, company: "" })).toEqual({ company: null });
   });
 
   it("rebases the user's edits onto a newer version", () => {
-    const v = { code: "A", name: "N", hsn: "3401", uqc: "NOS", sale_rate: "1.00", mrp: "", barcode: "", tax_category: "taxable" as const, has_cess: false };
+    const v = { code: "A", name: "N", hsn: "3401", uqc: "NOS", sale_rate: "1.00", mrp: "", barcode: "", company: "", tax_category: "taxable" as const, has_cess: false };
     expect(rebase(v, { ...v, sale_rate: "2.00" }, { ...v, name: "M" })).toEqual({ ...v, name: "M", sale_rate: "2.00" });
     expect(rebase(v, { ...v, name: "Theirs" }, { ...v, name: "Mine" })).toEqual({ ...v, name: "Mine" });
   });

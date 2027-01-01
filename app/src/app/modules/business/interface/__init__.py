@@ -53,7 +53,7 @@ from ..marketplace_settings import OPERATOR_GSTIN_MARKETPLACES, UNIT_SOURCES
 from ..marketplace_settings import operator_gstin as marketplace_operator_gstin
 from ..registration import Address, Registration, blank_to_none, check_state, registration
 from ..series import SeriesSetting, default_series_setting, series_setting
-from ..logo import logo_for_print, logo_image
+from ..logo import logo_for_file, logo_for_print, logo_image
 from ..signature import signature_for_print, signature_image
 from ..thresholds import (
     EinvoiceStatus,
@@ -117,6 +117,7 @@ __all__ = [
     "ready_for_documents",
     "SeriesSetting",
     "series_setting",
+    "logo_for_file",
     "logo_for_print",
     "logo_image",
     "signature_for_print",

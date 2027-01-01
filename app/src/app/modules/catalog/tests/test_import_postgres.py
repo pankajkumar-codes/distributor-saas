@@ -88,8 +88,8 @@ def test_the_template_route_serves_the_header_row(shop):
     pg, biz, _ = shop
     r = pg.client.get(f"/api/v1/b/{biz}/products/import-template", headers=as_user("alice"))
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
-    assert r.text.strip() == HEADER + ",mrp"  # mrp is optional (#398): files without it still read
-    assert imp.template_csv().decode().strip() == HEADER + ",mrp"
+    assert r.text.strip() == HEADER + ",mrp,company"  # mrp (#398) and company (#989) are optional: files without them still read
+    assert imp.template_csv().decode().strip() == HEADER + ",mrp,company"
 
 
 def test_a_clean_file_previews_then_applies_new_products(shop):  # AC3-13, AC3-14

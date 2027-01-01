@@ -654,3 +654,54 @@
 - path: app/src/app/modules/sales/document_pdf.py
   value: "60"
   reason: "#978: characters of the buyer's name kept in the PDF's file name, a file system limit, not a tax rule"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "4"
+  reason: "base64 block size when decoding the job's filters, and rows the logo takes in the Excel header (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "6"
+  reason: "the Excel stock file's first right-aligned (number) column, MRP (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "1000"
+  reason: "MAX_ROWS, products one stock file may list; the renderer's limit (60 s), not a tax rule (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "60"
+  reason: "longest company name kept in the stock file's name, in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "64"
+  reason: "largest logo height in the Excel stock file, in pixels (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "160"
+  reason: "largest logo width in the Excel stock file, in pixels (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "2"
+  reason: "Excel stock file layout: rows and columns between the header and the table (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "3"
+  reason: "Excel stock file layout: the header text starts in column 3 beside the logo (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "7"
+  reason: "Excel stock file: the In stock column and a column width in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "12"
+  reason: "Excel stock file: the title's font size (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "14"
+  reason: "Excel stock file: the business name's font size and a column width in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "10"
+  reason: "Excel stock file: a column width in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "11"
+  reason: "Excel stock file: a column width in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "20"
+  reason: "Excel stock file: a column width in characters (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "40"
+  reason: "Excel stock file: a column width in characters (#989)"
+- path: app/src/app/modules/catalog/api_products.py
+  value: "40"
+  reason: "longest product id the Set company list takes, in characters (a UUID is 36); an input bound (#989)"
+- path: app/src/app/modules/catalog/products.py
+  value: "200"
+  reason: "COMPANY_SET_MAX, products one Set company may change; an abuse limit, not a tax rule (#989)"

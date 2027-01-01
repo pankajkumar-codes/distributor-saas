@@ -105,6 +105,15 @@ def logo_for_print(tx: Session, on: date) -> str | None:
     return None if logo is None else logo.id
 
 
+def logo_for_file(tx: Session, on: date) -> tuple[str, bytes, int, int] | None:
+    """The bound business's current logo for a file it downloads (a stock list), as (content type, bytes, width,
+    height), while the switch is on; else None."""
+    if not enabled(tx, on):
+        return None
+    logo = current(tx)
+    return None if logo is None else (logo.content_type, logo.image, logo.width, logo.height)
+
+
 def logo_image(tx: Session, business_id, logo_id: str) -> tuple[str, bytes] | None:
     """(content type, bytes) of one recorded logo of `business_id`, or None. The query names the business, and
     row-level security also keeps another business's rows out of reach."""

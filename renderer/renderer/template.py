@@ -193,6 +193,10 @@ def resources(doc: dict) -> dict[str, tuple[bytes, str]]:
         from .document_template import resources as document_resources  # imports this module's helpers
 
         return document_resources(doc)
+    if isinstance(doc, dict) and doc.get("template") == "stock-statement":
+        from .stock_template import resources as stock_resources  # imports this module's helpers
+
+        return stock_resources(doc)
     return {}
 
 
@@ -206,6 +210,10 @@ def render_html(doc: dict) -> str:
         from .document_template import render_html as render_document  # imports this module's helpers
 
         return render_document(doc)
+    if isinstance(doc, dict) and doc.get("template") == "stock-statement":
+        from .stock_template import render_html as render_stock  # imports this module's helpers
+
+        return render_stock(doc)
     if _obj(doc) is None or doc.get("v") != 1 or doc.get("template") != "invoice-draft":
         raise ValueError("not an invoice-draft render input v1")
     totals = _obj(doc.get("totals"))
