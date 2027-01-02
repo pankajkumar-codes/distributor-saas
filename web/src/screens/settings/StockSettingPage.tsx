@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { api, call } from "../../api/client";
 import { errorText, type ApiError } from "../../api/errors";
@@ -106,7 +106,12 @@ export function StockSettingPage() {
         {save.isSuccess && picked === null && (
           <Banner>
             {saved === "on"
-              ? "Saved. Stock is on. Open each product and enter its opening stock."
+              ? (
+                <>
+                  Saved. Stock is on. Open each product and enter its opening stock.{" "}
+                  <Link to={`/b/${businessId}/products`}>Update the quantities of your current products</Link>
+                </>
+              )
               : "Saved. Stock is off. Nothing you sell or buy changes stock now."}
           </Banner>
         )}
