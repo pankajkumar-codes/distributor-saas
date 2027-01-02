@@ -26,7 +26,7 @@ def _b64(data: bytes) -> str:
 
 
 def busy(n: int, **over) -> dict:
-    """An invoice with n items and everything that takes room: logo, signature, ship to, UPI QR, due date."""
+    """An invoice with n items and everything that takes room: logo, signature, ship to, UPI QR, bank details, due date."""
     line = full_doc()["lines"][0]
     lines = [{**line, "no": str(i + 1), "description": f"Face cream 50 g, shade {i + 1}"} for i in range(n)]
     return full_doc(**{
@@ -34,6 +34,8 @@ def busy(n: int, **over) -> dict:
         "lines": lines, "logo": {"type": "image/png", "data": _b64(logo_png())},
         "signature": {"type": "image/png", "data": _b64(signature_png())},
         "upi": {"id": "vaashi@okhdfc", "name": "Vaashi", "amount": "2478.00", "reference": "INV/26-12/000001", "qr": QR},
+        "banks": [{"account_name": "Vaashi Essentials Private Limited", "account_number": "001234567890123456",
+                   "ifsc": "ABCD0123456", "bank_name": "Test Bank", "branch": "Park Street", "account_type": "Current"}],
         **over,
     })  # fmt: skip
 
@@ -128,6 +130,12 @@ def test_fifteen_items_fit_on_one_page_with_the_totals_and_the_signatory_in_ever
         for page in document.pages:
             text = _texts(page)
             assert "shade 15" in text and "Authorised Signatory" in text and "Tax summary by HSN" in text
+            assert ("ABCD0123456" in text) is (d.get("note") is None)
+
+
+def test_fifteen_items_fit_with_only_the_bank_details_or_only_the_qr():
+    for over in ({"upi": None}, {"banks": None}):
+        assert len(_layout(_long(15, **over)).pages) == 3
 
 
 def test_pages_after_the_first_hold_only_the_items_then_the_totals():

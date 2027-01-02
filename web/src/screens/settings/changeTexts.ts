@@ -292,6 +292,32 @@ export const upiQrText = (on: boolean, upiId: string, upiName: string): ChangeTe
         confirm: "Yes, stop printing it",
       };
 
+/** The bank details are asked about on every save, not only on and off: one wrong digit sends a buyer's money elsewhere. */
+export const bankText = (d: { account_name: string; account_number: string; ifsc: string; bank_name: string; branch: string }): ChangeText => ({
+  title: "Print these bank details on your invoices?",
+  parts: [
+    {
+      heading: "Check each one",
+      points: [`Account name: ${d.account_name}`, `Account number: ${d.account_number}`, `IFSC: ${d.ifsc}`, `Bank: ${d.bank_name}${d.branch ? `, ${d.branch}` : ""}`],
+    },
+    {
+      heading: STAYS,
+      points: ["Invoices already issued don't change.", "You still record each payment yourself."],
+    },
+  ],
+  warning: "Buyers will send money to this account. Kartaa can't check that it is yours.",
+  confirm: "Yes, print them",
+});
+
+export const removeBankText: ChangeText = {
+  title: "Remove your bank details?",
+  parts: [
+    { heading: LOSE, points: ["Invoices you issue from now on have no bank details.", "They are deleted from this page."] },
+    { heading: STAYS, points: ["Invoices already issued keep their bank details."] },
+  ],
+  confirm: "Yes, remove them",
+};
+
 export const removePictureText = (what: "logo" | "signature"): ChangeText => ({
   title: `Remove your ${what}?`,
   parts: [

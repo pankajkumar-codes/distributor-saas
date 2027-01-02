@@ -35,7 +35,7 @@ from platform_common.ids import uuid7
 from platform_common.paging import order_by
 from platform_common.uow import UnitOfWork
 
-from . import drafts, invoicing, payments
+from . import bank_accounts, drafts, invoicing, payments
 from .compute import Computation, Issue
 
 # The numbering scopes refdata `sales.numbering_scope` may name (D-010). L4-2's first one: a series per GSTIN,
@@ -439,6 +439,7 @@ def _insert(
             "print": {
                 **_print(d, profile, signature_id, logo_id),
                 **payments.print_upi(uow, today),  # #599: the UPI QR details, only when on
+                **bank_accounts.print_banks(uow, today),  # #990: the bank details, only when on
                 **({"round_off": True} if c.rounds_total else {}),  # D-174: its notes round too
             },
             "rounding": c.rounding_mode,

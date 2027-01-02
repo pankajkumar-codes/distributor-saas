@@ -38,12 +38,16 @@ cancel date and reason, and a CANCELLED watermark, so the PDF can't pass for a v
      "charges": [{"label", "amount"}], "invoice_discount"?,
      "totals": {"taxable", "taxes": [{"component", "amount"}], "round_off"?, "total", "in_words"},
      "upi"?: {"id", "name", "amount", "reference", "qr": [str]},
+     "banks"?: [{"account_name", "account_number", "ifsc", "bank_name", "branch"?, "account_type"?}],
      "signature"?: {"type": "image/png" | "image/jpeg", "data": base64 str},
      "logo"?: {"type": "image/png" | "image/jpeg", "data": base64 str}}
 
 An invoice whose UPI details were copied at finalize (#599, payments switched on) carries `upi`: under "Amount
 payable" the template draws its QR, `qr` being rows of "0" and "1" (a square, at most QR_MAX modules a side), as SVG
 boxes whose coordinates the template counts itself, so no input value reaches an attribute; then "Scan to pay".
+
+An invoice whose bank details were copied at finalize (#990) carries `banks`: a box for each under the tax summary, beside
+the QR, so the page keeps its length. Notes and cancelled invoices print neither.
 
 Every value is a string, goes through `_t` (escaped, nothing placed in an attribute or style),
 and the template does no arithmetic.
@@ -402,6 +406,27 @@ def _upi(value) -> str:
             f'Reference: {_t(upi.get("reference"), optional=False)}</td></tr></table>')
 
 
+BANKS_MAX = 3
+# Only on a page that has them, so every other document's page is what it was.
+BANK_STYLE = (".bank { margin-top: 1.5mm; border: 0.5pt solid #555; padding: 1mm 1.5mm; page-break-inside: avoid; "
+              "overflow-wrap: anywhere }\n")
+
+
+def _banks(value) -> str:
+    """The bank transfer boxes (#990), or nothing. The bank's name and its branch share a line."""
+    out = []
+    for b in map(_obj, _list(value, BANKS_MAX)):
+        if b is None:
+            raise ValueError("a bank must be an object")
+        bank = _t(b.get("bank_name"), optional=False) + (f", {_t(b.get('branch'))}" if b.get("branch") else "")
+        kind = f"<br>Account type: {_t(b.get('account_type'))}" if b.get("account_type") else ""
+        out.append('<div class="bank"><b>Pay by bank transfer (NEFT, RTGS or IMPS)</b><br>'
+                   f"Account name: {_t(b.get('account_name'), optional=False)}<br>"
+                   f"Account number: <b>{_t(b.get('account_number'), optional=False)}</b>{kind}<br>"
+                   f"IFSC: <b>{_t(b.get('ifsc'), optional=False)}</b><br>Bank: {bank}</div>")
+    return "".join(out)
+
+
 def render_html(doc: dict) -> str:
     """The whole page for one render input. Raises ValueError on a malformed input."""
     if _obj(doc) is None or doc.get("v") != 1 or doc.get("template") != "invoice-document":
@@ -418,6 +443,7 @@ def render_html(doc: dict) -> str:
     cancelled = _cancelled(doc, note)
     signed = signature_image(doc) is not None
     logo = logo_image(doc) is not None
+    banks = "" if note is not None or cancelled else _banks(doc.get("banks"))
     if note is None:
         title, notice, payable = PRACTICE_TITLE, PRACTICE_NOTICE, "Amount payable"
     elif debit:
@@ -442,7 +468,7 @@ def render_html(doc: dict) -> str:
     out = [
         '<!doctype html><html lang="en"><meta charset="utf-8">',
         f"<style>{STYLE}{LINE_STYLE}{DOC_LINE_STYLE}{SIGNATURE_STYLE if signed else ''}"
-        f"{LOGO_STYLE if logo else ''}</style><body>",
+        f"{LOGO_STYLE if logo else ''}{BANK_STYLE if banks else ''}</style><body>",
         _brand(kind),
         '<div class="wm">PRACTICE</div>' if practice else "",
         '<div class="wm2">CANCELLED</div>' if cancelled else "",
@@ -470,7 +496,7 @@ def render_html(doc: dict) -> str:
         f'<tr><td>{label}</td><td class="n">{amount}</td></tr>' for label, amount in rows) + "</table>"
     summary = _hsn_summary(_list(doc.get("hsn_summary"), MAX_LINES))
     out.append('<div class="end"><table><tr>'
-               f'<td style="width: 58%">{summary}</td><td style="width: 4%"></td>'
+               f'<td style="width: 58%">{summary}{banks}</td><td style="width: 4%"></td>'
                f'<td style="width: 38%">{totals_html}'
                f'<div class="payable">{payable} ₹ {_t(totals.get("total"), optional=False)}</div>'
                f'{"" if note is not None or cancelled else _upi(doc.get("upi"))}</td>'

@@ -24,7 +24,7 @@ All text is in `web/src/screens/help/helpContent.ts`. Rules for editing it:
 |---|---|---|
 | `client_workspace` | `workspace.clients.enabled` | All clients view |
 | `live_invoices` | both `sales.finalize.enabled` and `sales.finalize.live` (live numbering can be turned on) | "How do I start making real invoices?" instead of "What is a practice invoice?" |
-| `payments` | `payments.enabled` | Record payment, Money owed, WhatsApp reminder, UPI QR |
+| `payments` | `payments.enabled` | Record payment, Money owed, WhatsApp reminder, UPI QR, bank details |
 | `gstr2b` | `purchases.gstr2b.enabled` | Match with GSTR-2B |
 | `signature` | `invoice.signature.enabled` | Invoice signature |
 | `bill_reader` | `imports.purchase.ai_reader_enabled` | Photo of a purchase bill read by AI |

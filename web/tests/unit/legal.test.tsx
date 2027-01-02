@@ -29,7 +29,8 @@ describe("the legal pages (#718)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Privacy policy" })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`Kartaa is operated by ${OPERATOR.name}, A92, Park 5`))).toBeInTheDocument();
     expect(screen.getByText(/Grievance Officer: Pankaj Kumar \(Founder\), support@kartaa\.co\.in/)).toBeInTheDocument();
-    expect(screen.getByText(/Last updated: 30 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated: 1 January 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/bank account details you add are only printed on your invoices/)).toBeInTheDocument(); // #990
     expect(screen.getByText(/On day 30 we erase everything the business holds in Kartaa/)).toBeInTheDocument();
     expect(screen.getByText(/you can delete your own login from Settings/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");

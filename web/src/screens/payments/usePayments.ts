@@ -12,7 +12,7 @@ export type Receivables = components["schemas"]["ReceivablesOut"];
 export type OpenInvoices = components["schemas"]["OpenInvoicesOut"];
 
 /**
- * Payments received, money owed and the UPI settings (#599, docs/PAYMENTS.md). Everything here hides itself while the
+ * Payments received, money owed, and the UPI and bank settings (#599, #990, docs/PAYMENTS.md). Everything here hides itself while the
  * server's switch `payments.enabled` is off: the settings read says `enabled: false` and every other route is a 404.
  * The server works out every figure; the page shows its strings.
  */
@@ -125,6 +125,38 @@ export function useSavePaymentSettings(businessId: string, onDone: () => void) {
   const queryClient = useQueryClient();
   return useMutation<PaymentSettings, ApiError, { upi_id: string; upi_name: string; version: number }>({
     mutationFn: (body) => call(() => api.PUT("/api/v1/b/{business_id}/payments/settings", { params: { path: { business_id: businessId } }, body })),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(paymentSettingsKey(businessId), saved);
+      onDone();
+    },
+  });
+}
+
+export type BankAccount = components["schemas"]["BankAccountOut"];
+export type BankAccountIn = components["schemas"]["BankAccountIn"];
+
+/** One bank account per business for now (#990). The server keeps a list, each with its place on the invoice. */
+const FIRST = 1;
+
+export function useSaveBankAccount(businessId: string, onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation<PaymentSettings, ApiError, BankAccountIn>({
+    mutationFn: (body) =>
+      call(() => api.PUT("/api/v1/b/{business_id}/payments/bank-accounts/{position}", { params: { path: { business_id: businessId, position: FIRST } }, body })),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(paymentSettingsKey(businessId), saved);
+      onDone();
+    },
+  });
+}
+
+export function useRemoveBankAccount(businessId: string, onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation<PaymentSettings, ApiError, number>({
+    mutationFn: (version) =>
+      call(() =>
+        api.DELETE("/api/v1/b/{business_id}/payments/bank-accounts/{position}", { params: { path: { business_id: businessId, position: FIRST }, query: { version } } }),
+      ),
     onSuccess: (saved) => {
       queryClient.setQueryData(paymentSettingsKey(businessId), saved);
       onDone();

@@ -41,6 +41,25 @@ def name(raw: str) -> str:
     return value
 
 
+COMPANY_MAX = 100
+
+
+NO_COMPANY = "-"  # the list filter's "No company", so no company may be called that
+
+
+def company(raw: str | None) -> str | None:
+    """The product's company (brand), optional: blank clears it. Inner spaces are kept as typed; only the ends go."""
+    value = (raw or "").strip()
+    if not value:
+        return None
+    if value == NO_COMPANY:
+        raise Invalid("company_invalid", "Enter the company's name, or leave it blank for no company", field="company")
+    if len(value) > COMPANY_MAX:
+        raise Invalid("company_invalid", f"Enter a company name of up to {COMPANY_MAX} characters", field="company")
+    printable(value, "company")
+    return value
+
+
 def printable(value: str, field: str) -> None:
     """Names and addresses print on invoices and go into GSTR and CSV exports, where a
     newline or tab would break the line or the row."""

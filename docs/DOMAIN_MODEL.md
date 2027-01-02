@@ -20,7 +20,7 @@ This is a conceptual model, not a finalized database schema. Confirm cardinaliti
 - TaxRule/TaxClassification: configurable tax data with source, validity dates, and review status.
 
 ### Catalog and procurement
-- Product: internal catalog item.
+- Product: internal catalog item. It may name its company (the brand, such as its maker; not the supplier it was bought from, D-232).
 - ExternalProductMapping: marketplace/channel listing SKU mapped to an internal product.
 - Supplier: supplier identity and tax details.
 - PurchaseDocument: supplier invoice/reference and purchase state.

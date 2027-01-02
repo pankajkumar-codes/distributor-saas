@@ -135,6 +135,10 @@ table.products td { text-align: left; padding: 7px 12px; border-bottom: 1px soli
   table.rowcards td .btn-link { display: inline-flex; align-items: center; min-height: 44px; }
   table.rowcards td .error { clear: both; }
   table.rowcards tr.grp { background: var(--sunk); }
+  /* #989: a tick box sits left of the card's title, which stays the title. */
+  table.rowcards tbody td.tick { float: left; display: block; width: auto; padding: 2px 12px 0 0; }
+  table.rowcards tbody td.tick + td { display: block; text-align: left; font-weight: 500; }
+  table.rowcards tbody td.tick + td::before { content: none; }
 }
 a.btn { text-decoration: none; }
 .actions h1 { margin: 0; }
@@ -484,6 +488,16 @@ table.products td select { max-width: 100%; }
 .toolbar .search { max-width: 360px; background: var(--bg); }
 .fchip { min-height: 30px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 15px; background: none; font-size: 13px; cursor: pointer; color: var(--ink); }
 .fchip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+/* #989: the Products list's company filter, its tick column and the "Set company" row above the table. */
+.toolbar .company-filter { width: auto; max-width: 240px; min-height: 30px; font-size: 13px; }
+table.ltable th.tick, table.ltable td.tick { width: 1%; padding-right: 0; }
+table.ltable .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.set-company input { flex: 1 1 200px; max-width: 320px; }
+.tick-all { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 0; font-size: 13px; font-weight: 400; color: var(--muted); cursor: pointer; }
+.tick-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.suggestions ul { list-style: none; margin: 8px 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.suggestions li { padding: 4px 0; }
+.suggestions input { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--accent); }
 table.ltable { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.ltable th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 7px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.ltable td { padding: 7px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -559,6 +573,9 @@ td.num .chip, td .chip { font-family: var(--body); }
   .lines-add { position: static; padding: 8px 16px 0; }
   .lines-panel .ltabs { padding-right: 0; }
   .toolbar .search { max-width: none; }
+  .toolbar .company-filter { max-width: none; width: 100%; min-height: 44px; font-size: 16px; }
+  .set-company input { max-width: none; }
+  .tick-all { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

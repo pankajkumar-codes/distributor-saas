@@ -166,7 +166,7 @@ them, start the demo with the switch (combine it with `--finalize` so you can is
 2. **Sell > Money owed** lists every customer with a balance, most overdue first, with the age buckets. Click a customer for
    their open invoices.
 3. **Send reminder** opens WhatsApp (wa.me) with the message typed in; Kartaa sends nothing and saves no number.
-4. **Settings > Payments and UPI QR** (owner, admin): save a UPI ID, then issue a new invoice; its PDF prints a QR for the
+4. **Settings > UPI QR and bank details** (owner, admin): save a UPI ID, then issue a new invoice; its PDF prints a QR for the
    invoice total. Invoices issued before you saved it have no QR.
 
 > **Demo only**, like finalize: `demo/enable-payments.sql` sets `payments.enabled` in this throwaway database and nowhere
