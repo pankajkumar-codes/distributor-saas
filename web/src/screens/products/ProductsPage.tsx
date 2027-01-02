@@ -167,6 +167,7 @@ export function ProductsPage() {
               canTurnOn={canEditSettings(business.role)}
               company={company}
               filters={{ q: q || null, status: view.status, company, sort: sort ?? null }}
+              ticked={ticked}
             />
           )}
           {canEdit && (

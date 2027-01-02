@@ -11132,6 +11132,8 @@ export interface components {
         StockFileIn: {
             /** Company */
             company?: string | null;
+            /** Product Ids */
+            product_ids?: string[] | null;
             /** Q */
             q?: string | null;
             /** Sort */

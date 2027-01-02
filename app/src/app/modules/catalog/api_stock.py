@@ -225,6 +225,8 @@ class StockFileIn(BaseModel):
     status: Literal["active", "archived", "all"] = "active"
     company: Annotated[str, Field(max_length=100)] | None = None  # "-": products with no company
     sort: Sort | None = None
+    # #989: the ticked products; when given, the file lists only these (all of them this business's, or 404)
+    product_ids: Annotated[list[Annotated[str, Field(max_length=40)]], Field(min_length=1, max_length=stock_file.TICKED_MAX)] | None = None
 
 
 class StockFileOut(BaseModel):
@@ -243,7 +245,8 @@ class StockPdfStatusOut(BaseModel):
 
 
 def _filters(body: StockFileIn) -> stock_file.Filters:
-    return stock_file.Filters(q=body.q, status=body.status, company=body.company, sort=body.sort)
+    ids = tuple(dict.fromkeys(parse_id(x) for x in body.product_ids)) if body.product_ids else None
+    return stock_file.Filters(q=body.q, status=body.status, company=body.company, sort=body.sort, ids=ids)
 
 
 @router.post("/b/{business_id}/stock-file/excel", response_model=StockFileOut, dependencies=VIEW)

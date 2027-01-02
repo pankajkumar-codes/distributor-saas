@@ -45,6 +45,8 @@ from platform_common.uow import UnitOfWork
 from . import products
 
 JOB = "catalog.stock_file_pdf"
+TICKED_MAX = 100  # ticked products one file may list: a page of the list holds at most 100
+_UUID_BYTES = 16
 MAX_ROWS = 1000  # products one file may list; the renderer's stock template takes the same (a 1000-line invoice renders in
 # about 12 s, well inside the renderer's 60 s)
 COLUMNS = ("Code", "Product", "Company", "HSN", "Unit", "MRP (₹)", "In stock")
@@ -62,18 +64,26 @@ class Filters:
     status: str = "active"
     company: str | None = None
     sort: str | None = None
+    ids: tuple[uuid.UUID, ...] | None = None  # the ticked products (#989); then the other filters don't narrow
 
     def encode(self) -> str:
-        raw = json.dumps({"q": self.q, "s": self.status, "c": self.company, "o": self.sort}, separators=(",", ":"))
-        return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+        # The ids go as 16 bytes each, so 100 of them fit the job's natural key (a unique index) comfortably.
+        # Ticked products ignore the search and the company, so those are left out then.
+        if self.ids:
+            d = {"o": self.sort, "i": base64.urlsafe_b64encode(b"".join(i.bytes for i in self.ids)).decode()}
+        else:
+            d = {"q": self.q, "s": self.status, "c": self.company, "o": self.sort}
+        return json.dumps(d, separators=(",", ":"), ensure_ascii=False)
 
     @staticmethod
     def decode(value: str) -> "Filters":
         try:
-            d = json.loads(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
-        except (ValueError, binascii.Error) as exc:
+            d = json.loads(value)
+            raw = base64.urlsafe_b64decode(d["i"]) if d.get("i") else b""
+            ids = tuple(uuid.UUID(bytes=raw[n:n + _UUID_BYTES]) for n in range(0, len(raw), _UUID_BYTES)) or None
+        except (ValueError, TypeError, binascii.Error) as exc:
             raise jobs.JobFailed("not_found") from exc
-        return Filters(q=d.get("q"), status=d.get("s") or "active", company=d.get("c"), sort=d.get("o"))
+        return Filters(q=d.get("q"), status=d.get("s") or "active", company=d.get("c"), sort=d.get("o"), ids=ids)
 
 
 @dataclass(frozen=True)
@@ -93,6 +103,8 @@ def _check_on(uow: UnitOfWork) -> None:
 
 
 def _narrowed(f: Filters) -> str:
+    if f.ids:
+        return f"{len(f.ids)} ticked product{'' if len(f.ids) == 1 else 's'}"
     parts = []
     if f.company == products.NO_COMPANY:
         parts.append("Products with no company")
@@ -132,8 +144,14 @@ def quantity(value: Decimal) -> str:
 def rows(uow: UnitOfWork, f: Filters, now: datetime) -> list[tuple[str, str, str, str, str, Decimal | None, Decimal]]:
     """One row per product the filters pick, in the list's order; 409 while stock is off or past MAX_ROWS."""
     _check_on(uow)
-    items, more = products.search(uow, q=f.q, status=f.status, filter_=None, on=now.astimezone(IST).date(),
-                                  limit=MAX_ROWS, offset=0, sort=f.sort, company=f.company)
+    if f.ids:  # the ticked products, whatever else the list was narrowed to; all of them this business's, or 404
+        items, more = products.search(uow, q=None, status="all", filter_=None, on=now.astimezone(IST).date(),
+                                      limit=MAX_ROWS, offset=0, sort=f.sort, ids=list(f.ids))
+        if len(items) != len(set(f.ids)):
+            raise Deny("not_found")
+    else:
+        items, more = products.search(uow, q=f.q, status=f.status, filter_=None, on=now.astimezone(IST).date(),
+                                      limit=MAX_ROWS, offset=0, sort=f.sort, company=f.company)
     if more:
         raise Conflict("stock_file_too_big", f"The list has more than {MAX_ROWS:,} products, too many for one file",
                        fix="Pick a company or search to narrow the list, then download again")
@@ -143,7 +161,7 @@ def rows(uow: UnitOfWork, f: Filters, now: datetime) -> list[tuple[str, str, str
 def file_name(f: Filters, now: datetime, ext: str) -> str:
     """"Stock Molecule <day> <hour-minute>.xlsx": the company when one is picked, then the day and time (India), so two
     downloads never share a name (#980)."""
-    company = "" if f.company in (None, products.NO_COMPANY) else f.company
+    company = "" if f.ids or f.company in (None, products.NO_COMPANY) else f.company
     spaced = "".join(" " if c in _NOT_IN_A_FILE_NAME or c.isspace() else c for c in company)
     name = " ".join("".join(c for c in spaced if c.isprintable()).split())[:60].strip(" .")
     return " ".join(x for x in ("Stock", name, f"{now.astimezone(IST):%Y-%m-%d %H-%M}") if x) + f".{ext}"
@@ -241,6 +259,11 @@ def render_input(header: Header, lines: list) -> dict:
 def start_pdf(uow: UnitOfWork, f: Filters) -> uuid.UUID:
     """Queue one PDF of the list as it is now. Stock off is refused here too, so the user hears it straight away."""
     _check_on(uow)
+    if f.ids:  # every ticked product this business's, or the same 404 now rather than a failed PDF later
+        found, _ = products.search(uow, q=None, status="all", filter_=None, on=get_clock().today(), limit=MAX_ROWS,
+                                   offset=0, ids=list(f.ids))
+        if len(found) != len(set(f.ids)):
+            raise Deny("not_found")
     return jobs.create(uow, JOB, natural_key=f"{uuid7()}:{f.encode()}")
 
 
@@ -278,6 +301,8 @@ def run(ctx: jobs.JobContext) -> dict:
         lines = rows(uow, f, now)
     except Conflict as exc:
         raise jobs.JobFailed(exc.code) from None
+    except Deny:  # a ticked product deleted since the press
+        raise jobs.JobFailed("not_found") from None
     render.request(p.business_id, ctx.job_id, render_input(_header(uow, f, now), lines))
     return {"render_id": str(ctx.job_id), "file_name": file_name(f, now, "pdf")}
 

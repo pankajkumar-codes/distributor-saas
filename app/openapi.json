@@ -19184,6 +19184,23 @@
             ],
             "title": "Company"
           },
+          "product_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Ids"
+          },
           "q": {
             "anyOf": [
               {

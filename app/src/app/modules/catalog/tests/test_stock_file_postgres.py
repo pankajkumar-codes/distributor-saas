@@ -229,6 +229,39 @@ def test_the_pdf_is_made_by_the_renderer_from_the_same_rows(shop):
     assert get(pg, f"/api/v1/b/{biz}/stock-file/pdf/{uuid.uuid4()}").status_code == 404
 
 
+def test_the_ticked_products_alone_make_the_file_excel_and_pdf(shop):
+    pg, biz, other, jobs_q, _, store, tmp_path = shop
+    stock_on(pg, biz)
+    a = make(pg, biz, code="MOL-1", company="Molecule")["id"]
+    make(pg, biz, code="MOL-2", company="Molecule")
+    c = make(pg, biz, code="NAT-1", company="Nature Essence")["id"]
+    opening(pg, biz, a, "3")
+    # the ticks win over the company picked on the list
+    r = post(pg, f"/api/v1/b/{biz}/stock-file/excel", {"company": "Molecule", "product_ids": [c, a, a]})
+    assert r.status_code == 200, r.text
+    assert r.json()["name"] == "Stock 2026-10-27 18-30.xlsx"
+    cells = [[x.value for x in row] for row in workbook(tmp_path, biz).iter_rows()]
+    head = next(i for i, row in enumerate(cells) if row[0] == "Code")
+    assert [row[0] for row in cells[head + 1:]] == ["MOL-1", "NAT-1"]
+    assert any(isinstance(v, str) and v.endswith("2 ticked products.") for row in cells for v in row)
+    theirs = make(pg, other, sub="bob", code="B-1")["id"]
+    assert post(pg, f"/api/v1/b/{biz}/stock-file/excel", {"product_ids": [a, theirs]}).status_code == 404
+    assert post(pg, f"/api/v1/b/{biz}/stock-file/excel", {"product_ids": [str(uuid.uuid4()) for _ in range(101)]}).status_code == 422
+    r = post(pg, f"/api/v1/b/{biz}/stock-file/pdf", {"product_ids": [c]})
+    assert r.status_code == 202, r.text
+    jobs_q.drain(jobs.handle_message)
+    body = json.loads(store.get_bytes(biz, f"render-input/b/{biz}/{r.json()['job_id']}/input.json"))
+    assert body["subtitle"][1] == "1 ticked product" and [row[0] for row in body["rows"]] == ["NAT-1"]
+    assert post(pg, f"/api/v1/b/{biz}/stock-file/pdf", {"product_ids": [theirs]}).status_code == 404
+
+
+def test_a_hundred_ticked_products_fit_the_jobs_key():
+    f = Filters(q="x" * 100, company="y" * 100, sort="-in_stock", ids=tuple(uuid.uuid4() for _ in range(100)))
+    assert len(f.encode().encode()) < 2400  # the key is in a unique index, whose entries stop near 2,700 bytes
+    back = Filters.decode(f.encode())
+    assert (back.ids, back.sort) == (f.ids, f.sort)  # the search and company aren't kept: the ticks replace them
+
+
 @pytest.mark.parametrize(("value", "shown"), [("12.000", "12"), ("2.500", "2.5"), ("-3.000", "-3"), ("0", "0"),
                                               ("0.125", "0.125")])
 def test_a_quantity_is_shown_as_counted(value, shown):

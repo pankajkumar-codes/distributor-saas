@@ -131,11 +131,14 @@ def rate_origins(uow: UnitOfWork, product_id: uuid.UUID) -> dict:
 
 
 def _matching(uow: UnitOfWork, q: str | None, status: str, on: date,
-              company: str | None = None) -> tuple[list[str], dict]:
+              company: str | None = None, ids: list[uuid.UUID] | None = None) -> tuple[list[str], dict]:
     """The business's products that a search, a status and a company pick, as SQL conditions and their values. A
     company matches ignoring case; NO_COMPANY picks the products that have none yet."""
     where = ["p.business_id = :b", "p.status <> 'deleted'"]
     params: dict = {"b": _business(uow), "on": on}
+    if ids is not None:  # #989: the ticked products
+        where.append("p.id = any(:ids)")
+        params["ids"] = list(ids)
     if company == NO_COMPANY:
         where.append("p.company is null")
     elif company is not None and company.strip():
@@ -165,10 +168,11 @@ _SORTS = {"name": "lower(p.name)", "company": "lower(p.company)", "hsn": "p.hsn"
 
 def search(uow: UnitOfWork, *, q: str | None, status: str, filter_: str | None, on: date, limit: int,
            offset: int, sort: str | None = None,
-           company: str | None = None) -> tuple[list[tuple[Product, dict | None, Decimal | None]], bool]:
+           company: str | None = None,
+           ids: list[uuid.UUID] | None = None) -> tuple[list[tuple[Product, dict | None, Decimal | None]], bool]:
     """Name fragment, code prefix or exact barcode (L3-10), the business's rows only; by code unless `sort` says
     otherwise. Each row comes with what is in stock, None while stock is off (#800)."""
-    where, params = _matching(uow, q, status, on, company)
+    where, params = _matching(uow, q, status, on, company, ids)
     since = stock_since(uow.tx)
     params.update(limit=limit + 1, offset=offset, since=since)
     if filter_ == "no_hsn":

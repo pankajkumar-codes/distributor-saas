@@ -351,6 +351,22 @@ describe("company and the stock file (#989)", () => {
     expect(click).toHaveBeenCalledTimes(2);
   });
 
+  it("downloads only the ticked products when some are ticked", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    stockIs(true);
+    server.reply(LIST, page([product({ in_stock: "4.000" }), product({ id: "p-2", name: "Rose soap", in_stock: "1.000" })]));
+    server.reply("POST /api/v1/b/b-1/stock-file/excel", { status: 200, body: { url: "https://files.example/stock.xlsx", name: "Stock 2027-01-02 12-00.xlsx" } });
+    open("/b/b-1/products?company=Molecule");
+    await screen.findByText("Neem soap");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tick Rose soap" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Download stock" }));
+    const dialog = screen.getByRole("dialog", { name: "Download stock" });
+    expect(within(dialog).getByText(/the 1 product you ticked/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Excel" }));
+    await within(dialog).findByText(/Your Excel file is downloading/);
+    expect(server.sent.find((x) => x.path === "/api/v1/b/b-1/stock-file/excel")!.body).toMatchObject({ company: "Molecule", product_ids: ["p-2"] });
+  });
+
   it("says why a PDF couldn't be made", async () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     stockIs(true);

@@ -705,3 +705,9 @@
 - path: app/src/app/modules/catalog/products.py
   value: "200"
   reason: "COMPANY_SET_MAX, products one Set company may change; an abuse limit, not a tax rule (#989)"
+- path: app/src/app/modules/catalog/api_stock.py
+  value: "40"
+  reason: "longest product id the stock file's ticked list takes, in characters (a UUID is 36); an input bound (#989)"
+- path: app/src/app/modules/catalog/stock_file.py
+  value: "16"
+  reason: "bytes in a UUID, packing the ticked product ids into the job's key (#989)"

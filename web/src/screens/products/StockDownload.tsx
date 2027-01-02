@@ -19,12 +19,13 @@ const PDF_FAILED: Record<string, string> = {
  * company, sort), as Excel or PDF, with the business's name, address, GSTIN and logo on top. Quantities only, never a
  * price. While stock is off the button still shows, and the pop-up asks to turn it on first (Pankaj, 2027-01-01).
  */
-export function StockDownload({ businessId, stockOn, canTurnOn, filters, company }: {
+export function StockDownload({ businessId, stockOn, canTurnOn, filters, company, ticked = [] }: {
   businessId: string;
   stockOn: boolean;
   canTurnOn: boolean;
   filters: StockFileFilters;
   company: string | null;
+  ticked?: string[]; // #989: when products are ticked, the file lists only those
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -32,7 +33,7 @@ export function StockDownload({ businessId, stockOn, canTurnOn, filters, company
       <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
         Download stock
       </Button>
-      {open && (stockOn ? <Choose businessId={businessId} filters={filters} company={company} onClose={() => setOpen(false)} /> : <TurnOn businessId={businessId} canTurnOn={canTurnOn} onClose={() => setOpen(false)} />)}
+      {open && (stockOn ? <Choose businessId={businessId} filters={ticked.length > 0 ? { ...filters, product_ids: ticked } : filters} company={company} onClose={() => setOpen(false)} /> : <TurnOn businessId={businessId} canTurnOn={canTurnOn} onClose={() => setOpen(false)} />)}
     </>
   );
 }
@@ -82,12 +83,13 @@ function Choose({ businessId, filters, company, onClose }: { businessId: string;
   const excel = useStockExcel(businessId);
   const pdf = useStockPdf(businessId, () => alive.current);
   const busy = excel.isPending || pdf.isPending;
-  const what = company === "-" ? "products with no company" : company ? `${company}'s products` : filters.q ? "the products that match your search" : "every product in the list";
+  const n = filters.product_ids?.length ?? 0;
+  const what = n > 0 ? (n === 1 ? "the 1 product you ticked" : `the ${n} products you ticked`) : company === "-" ? "products with no company" : company ? `${company}'s products` : filters.q ? "the products that match your search" : "every product in the list";
   const outcome = pdf.data;
   return (
     <Dialog
       title="Download stock"
-      sub={`The file lists ${what}${filters.status === "archived" ? " (archived)" : ""}, with code, company, HSN, unit, MRP and the quantity in stock. It shows no purchase or sale price.`}
+      sub={`The file lists ${what}${n === 0 && filters.status === "archived" ? " (archived)" : ""}, with code, company, HSN, unit, MRP and the quantity in stock. It shows no purchase or sale price.`}
       onClose={onClose}
       footer={
         <>
@@ -100,6 +102,7 @@ function Choose({ businessId, filters, company, onClose }: { businessId: string;
         </>
       }
     >
+      {n > 0 && <p className="hint">To download the whole list instead, close this and untick them.</p>}
       <p className="hint">Your logo, business name, address and GSTIN are printed at the top. Sales on Amazon, Flipkart and Meesho and invoices made outside Kartaa are not counted.</p>
       {pdf.isPending && <p role="status">Making the PDF. It downloads by itself when it is ready.</p>}
       {excel.isSuccess && <p role="status">Your Excel file is downloading: {excel.data}</p>}

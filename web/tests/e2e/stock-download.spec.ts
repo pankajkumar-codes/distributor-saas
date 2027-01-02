@@ -82,4 +82,13 @@ test("company on products, the company filter and Download stock", async ({ page
   await dialog.getByRole("button", { name: "Excel" }).click();
   expect((await download).suggestedFilename()).toMatch(/^Stock Demo Cosmetics \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.xlsx$/);
   await expect(dialog.getByText(/Your Excel file is downloading/)).toBeVisible();
+
+  // Ticked products alone (Pankaj, 2027-01-02: "if someone want to select some rows").
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("checkbox", { name: "Tick Demo hair oil" }).check();
+  await page.getByRole("button", { name: "Download stock" }).click();
+  await expect(dialog.getByText(/the 1 product you ticked/)).toBeVisible();
+  const ticked = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Excel" }).click();
+  expect((await ticked).suggestedFilename()).toMatch(/^Stock \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.xlsx$/);
 });
