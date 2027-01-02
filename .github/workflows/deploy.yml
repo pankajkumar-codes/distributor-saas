@@ -101,6 +101,10 @@ jobs:
       # that asks for 5 therefore runs with 6; that commit's own settings are unchanged. New commits don't match this.
       - name: Use AWS provider 6 for an earlier commit too
         run: sed -i 's/version = "~> 5\.80"/version = "~> 6.75"/' infra/envs/*/main.tf
+      # D-230: a PostgreSQL upgrade can't be undone by a deploy, so a rollback never asks for an older version. It puts
+      # back the code and the rest of the infrastructure; the database keeps the settings main has.
+      - name: Keep the database as main has it
+        run: git checkout --quiet "$GITHUB_SHA" -- infra/modules/database
       # D-230: the zips must be built with the Python their Lambda runtime has, and a rollback to a commit from before
       # Python 3.15 runs on 3.12. So the versions come from the picked commit (PYTHON_PIN and PIP_PIN, renderer/README.md).
       - name: The Python this commit is built with
@@ -180,6 +184,10 @@ jobs:
       # The same change as in the plan job, or init would refuse the plan's lock file.
       - name: Use AWS provider 6 for an earlier commit too
         run: sed -i 's/version = "~> 5\.80"/version = "~> 6.75"/' infra/envs/*/main.tf
+      - name: Keep the database as main has it
+        run: |
+          git fetch --quiet --depth 1 origin "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD -- infra/modules/database
       - run: scripts/deploy/install_terraform.sh
       - run: scripts/deploy/aws_oidc_login.sh
 

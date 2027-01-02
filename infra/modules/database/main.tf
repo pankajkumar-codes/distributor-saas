@@ -20,8 +20,9 @@ variable "instance_class" {
   default = "db.t4g.micro"
 }
 variable "engine_version" {
-  type    = string
-  default = "16"
+  description = "Major version; RDS applies minor ones itself. Raising it is a one-way upgrade with downtime: docs/RUNBOOK.md, Database version upgrade (D-230)."
+  type        = string
+  default     = "18"
 }
 variable "allocated_storage_gb" {
   type    = number
@@ -63,9 +64,19 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = var.subnet_ids
 }
 
+locals {
+  engine_major = split(".", var.engine_version)[0]
+}
+
+# A group belongs to one major version, so an upgrade needs a new one. It is made first, the instance moves to it as
+# it is upgraded, and only then is the old one removed; the two need different names for that.
 resource "aws_db_parameter_group" "this" {
-  name   = var.name
-  family = "postgres${split(".", var.engine_version)[0]}"
+  name   = "${var.name}-pg${local.engine_major}"
+  family = "postgres${local.engine_major}"
+
+  lifecycle {
+    create_before_destroy = true
+  }
 
   # RDS reports this parameter as pending-reboot; matching it here stops a
   # no-op change from appearing in every plan (#667). No reboot is triggered.
@@ -80,6 +91,8 @@ resource "aws_db_instance" "this" {
   identifier                          = var.name
   engine                              = "postgres"
   engine_version                      = var.engine_version
+  allow_major_version_upgrade         = true # D-230; it upgrades nothing until engine_version is raised
+  apply_immediately                   = true # with the reviewed deploy, not at some later maintenance window
   instance_class                      = var.instance_class
   allocated_storage                   = var.allocated_storage_gb
   max_allocated_storage               = var.max_allocated_storage_gb

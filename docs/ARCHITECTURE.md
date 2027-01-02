@@ -44,13 +44,13 @@ CloudFront; D-096, amending D-023).
 
 ## Data and tenancy
 
-- **Database:** one RDS PostgreSQL 16 instance.
+- **Database:** one RDS PostgreSQL 18 instance.
 - **Database roles:**
   - The app connects as `app_rw` (IAM auth).
   - Read-only units of work switch to `app_ro`.
   - Database objects are owned by `app_owner`, which only the migrator uses. This
     depends on the RDS master being able to `SET ROLE app_owner`, which was proved on
-    local PostgreSQL 16 but not yet on RDS. If RDS refuses, the master user stays the
+    local PostgreSQL 18 but not yet on RDS. If RDS refuses, the master user stays the
     owner and `app_owner` is unused (LLD-0 §4.1 fallback).
   - Retention runs as `app_retention`, through definer functions only.
 - **Row-level security:** FORCE RLS on every tenant table. Policies read `app.tenant_id`,

@@ -15,7 +15,7 @@ What these results do not prove: our own Lambda code running (see the gaps), RDS
 
 ## What the emulator cannot do for us (checked in its source, 2026-11-23)
 - **It cannot run our Lambda code.** It runs a function's Python in its own interpreter (RustPython) and cannot start containers. Our functions need compiled libraries (pydantic-core under FastAPI, the psycopg driver, WeasyPrint with cairo and pango), which that interpreter cannot load. The practice apply therefore deploys small placeholder zips (`scripts/emulator_packages.py`). Our real code keeps running in the demo's containers (the same images as the Lambda runtime) and is first run on Lambda at the first staging deploy.
-- **Its RDS is SQLite**, translating SQL; no row-level security, schemas or grants. The stack's `emulator = true` leaves RDS out; the database stays the local PostgreSQL 16 the demo and CI use.
+- **Its RDS is SQLite**, translating SQL; no row-level security, schemas or grants. The stack's `emulator = true` leaves RDS out; the database stays the local PostgreSQL 18 the demo and CI use.
 - **CloudFront** is left out (`emulator = true`): it serves the web files only and is not tenant-data infrastructure.
 - **The migrator is not invoked** during the emulator apply (it would need our real code and a database).
 

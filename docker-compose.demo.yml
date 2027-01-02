@@ -23,7 +23,7 @@ x-api: &api
 
 services:
   db:
-    image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
     # Throwaway data, so the database never waits for a disk: nothing is flushed on commit, the data lives in memory
     # (tmpfs), and checkpoints are rare. A slow Docker disk (Windows with WSL) once held a sign-in commit past the web
     # app's 20 second limit. DEMO ONLY: never copy these settings to a real database. Slow statements and lock waits
@@ -54,7 +54,7 @@ services:
       - -c
       - idle_in_transaction_session_timeout=30000
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: local-only

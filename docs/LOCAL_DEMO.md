@@ -481,7 +481,7 @@ its data in memory, not on any disk, so it never waits for the disk.)
 
 ## 6. How it is built (for the team)
 
-`docker-compose.demo.yml` starts PostgreSQL 16, applies every migration (`migrator.local`, the same code CI
+`docker-compose.demo.yml` starts PostgreSQL 18, applies every migration (`migrator.local`, the same code CI
 uses), starts the API with `PLATFORM_ENV=local` (jobs run inline, files go to a local folder, mail goes to a file)
 and `DEMO_READERS=1`, serves the built web app with nginx (`demo/nginx.conf`: it passes `/api` to the API, opening a fresh connection for every request and giving up after 3 s to connect, so no stuck connection can wedge the page), and runs
 `demo/watch_codes.py` to print codes. `demo/seed.py` signs the demo user up through the API's own sign-up path
