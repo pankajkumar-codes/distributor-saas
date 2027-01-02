@@ -6,7 +6,7 @@
 # (memory=16GB) or the build is killed. Later starts reuse the built image.
 # Pinned to one emulator commit so every machine runs the same emulator. To move it, change EMULATOR_COMMIT and rerun
 # the smoke test and the practice apply.
-FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
+FROM rust:1.101-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS build
 ARG EMULATOR_COMMIT=96996ff548d771d992d512709b10ef647dc44007
 RUN apt-get update && apt-get install -y --no-install-recommends python3 clang && rm -rf /var/lib/apt/lists/*
 # One commit, no history (about 1.6 GB of sources).
