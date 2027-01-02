@@ -97,12 +97,31 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
   The QR amount is the invoice total at issue: after a part payment, a buyer scanning the old PDF sees the full total
   and can change the amount in their UPI app before paying (the PDF can't change once issued).
 
+### 5. Bank details on the invoice PDF (#990, D-233)
+
+- B-1 The same settings page takes one bank account (owner and admin, `settings.edit`): account name, account number,
+  IFSC and bank name, all four or none, with branch and account type (Current, Savings, Cash credit, Overdraft)
+  optional. Every save shows the details once more and asks; so does Remove.
+- B-2 The number (5 to 35 letters or digits) and the IFSC (four letters, a zero, six letters or digits) are tidied and
+  their shape is checked. Whether the account or the branch exists, or is the seller's, is not checked.
+- B-3 Copied onto the invoice at finalize like the UPI ID, so an issued invoice never changes. The UPI ID and the bank
+  details don't depend on each other: the PDF prints the QR, the bank box, both or neither. Not on credit notes, debit
+  notes or cancelled invoices.
+- B-4 The bank box sits under the tax summary, left of the QR, so 15 items with both still fit on one page (tested).
+- B-5 One account for now (`bank_accounts.MAX_ACCOUNTS`). Accounts are rows with a position, and the API, the print
+  snapshot and the PDF input hold a list, so more accounts need that number raised and a place on the screen, and no
+  change to stored data. The PDF input takes up to 3.
+- B-6 The audit log says who saved or removed the details and when, never the details. Our support team, with access
+  given, gets only the last 4 characters of the number. WhatsApp messages don't carry the details (Pankaj, 2027-01-01).
+
 ## API (all under `/api/v1/b/{business_id}`, 404 while the switch is off unless said)
 
 | Method and path | Permission | What |
 |---|---|---|
-| `GET /payments/settings` | documents.view | `{enabled, upi_id, upi_name, version}`; while off `enabled: false` and the rest null (never 404) |
+| `GET /payments/settings` | documents.view | `{enabled, upi_id, upi_name, version, bank_accounts}`; while off `enabled: false` and the rest null (never 404) |
 | `PUT /payments/settings` | settings.edit | Saves UPI ID and name; If-Match version |
+| `PUT /payments/bank-accounts/{position}` | settings.edit | Saves the bank details; `version` in the body, 0 for the first save |
+| `DELETE /payments/bank-accounts/{position}?version=` | settings.edit | Removes them |
 | `GET /documents/{id}/payments` | documents.view | The invoice's money: total, notes, received, balance, status, due date, days overdue, payments |
 | `POST /documents/{id}/payments` | documents.mark_paid | Records a payment; Idempotency-Key; returns the invoice's money |
 | `POST /payments/{payment_id}/remove` | documents.mark_paid | Removes a payment with a reason; Idempotency-Key |
@@ -116,6 +135,8 @@ reference (UTR, cheque number; up to 60 characters) and an optional note (up to 
   mode, reference, note, recorded_by, recorded_at. RLS per business; support read.
 - `sales.payment_removals` (insert-only): payment_id unique, reason, removed_by, removed_at.
 - `sales.payment_settings`: business_id primary key, upi_id, upi_name, version, updated_by, updated_at. RLS.
+- `sales.bank_accounts` (migration 202701011330): business_id and position primary key, the six details, version,
+  updated_by, updated_at. RLS. In Download all your data, and deleted when a closed business is erased.
 - Data stays in the same Mumbai database as invoices (D-094). Phone numbers typed for reminders are never stored.
 
 ## Acceptance criteria

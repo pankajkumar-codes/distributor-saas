@@ -204,7 +204,7 @@ export function SettingsPage() {
         [sees && FEATURES.invoicing, "stock", "Stock"],
         [sees && FEATURES.invoicing && !off && Boolean(logo.data?.available), "logo", "Invoice logo"],
         [sees && FEATURES.invoicing && !off && Boolean(signature.data?.available), "signature", "Invoice signature"],
-        [member && FEATURES.invoicing && !off && paymentsOn && canEditSettings(business.role), "payments", "Payments and UPI QR"],
+        [member && FEATURES.invoicing && !off && paymentsOn && canEditSettings(business.role), "payments", "UPI QR and bank details"],
       ],
     },
     {

@@ -60,11 +60,13 @@ def test_with_the_switch_off_everything_is_hidden_and_finalize_is_unchanged(shop
     r = pg.client.put(f"/api/v1/b/{biz}/payments/settings", json={"upi_id": "shop@okhdfc", "upi_name": "Shop",
                                                                    "version": s["version"]}, headers=as_user("alice"))
     assert r.status_code == 200, r.text
+    assert bank(pg, biz).status_code == 200
     payments_switch(pg, False)
     inv = invoice(pg, biz, qty="1", price="100")
     h = as_user("alice")
+    assert bank(pg, biz, version=1).status_code == 404 and unbank(pg, biz, 1).status_code == 404
     assert pg.client.get(f"/api/v1/b/{biz}/payments/settings", headers=h).json() == {
-        "enabled": False, "upi_id": None, "upi_name": None, "version": None}
+        "enabled": False, "upi_id": None, "upi_name": None, "version": None, "bank_accounts": None}
     assert pg.client.put(f"/api/v1/b/{biz}/payments/settings", json={"version": 1}, headers=h).status_code == 404
     assert money(pg, biz, inv["id"]).status_code == 404
     assert pay(pg, biz, inv["id"], "1.00").status_code == 404
@@ -75,7 +77,7 @@ def test_with_the_switch_off_everything_is_hidden_and_finalize_is_unchanged(shop
     assert [d["payment_status"] for d in docs] == [None]
     with pg.owner.connect() as c:
         snap = c.execute(text("select print from sales.documents where id = :d"), {"d": inv["id"]}).scalar()
-    assert "upi" not in snap
+    assert "upi" not in snap and "banks" not in snap
 
 
 def test_part_paid_then_paid_and_never_more_than_due(on):
@@ -384,7 +386,7 @@ def test_upi_settings_are_checked_and_new_invoices_carry_the_qr(on):
     h = as_user("alice")
     before = invoice(pg, biz, qty="1", price="100")
     s = pg.client.get(f"/api/v1/b/{biz}/payments/settings", headers=h).json()
-    assert s == {"enabled": True, "upi_id": None, "upi_name": None, "version": 0}
+    assert s == {"enabled": True, "upi_id": None, "upi_name": None, "version": 0, "bank_accounts": []}
     for body, code in (({"upi_id": "not-a-upi", "upi_name": "X"}, "upi_id_invalid"),
                        ({"upi_id": "shop@okhdfc"}, "upi_name_required")):
         r = pg.client.put(f"/api/v1/b/{biz}/payments/settings", json={**body, "version": 0}, headers=h)
@@ -416,3 +418,123 @@ def test_upi_settings_are_checked_and_new_invoices_carry_the_qr(on):
     r = pg.client.put(f"/api/v1/b/{biz}/payments/settings", json={"upi_id": "", "upi_name": "", "version": 1},
                       headers=h)
     assert r.status_code == 200 and r.json()["upi_id"] is None
+
+
+# --- bank details on the invoice (#990) ---------------------------------------------------------------------------------
+
+BANK = {"account_name": "Test Shop", "account_number": "0012 3456-7890", "ifsc": "abcd0123456", "bank_name": "Test Bank"}
+SAVED = {**BANK, "account_number": "001234567890", "ifsc": "ABCD0123456"}
+
+
+def bank(pg, biz, *, sub="alice", position=1, **over):
+    return pg.client.put(f"/api/v1/b/{biz}/payments/bank-accounts/{position}", json={**BANK, "version": 0, **over},
+                         headers=as_user(sub))
+
+
+def unbank(pg, biz, version, *, sub="alice"):
+    return pg.client.delete(f"/api/v1/b/{biz}/payments/bank-accounts/1", params={"version": version}, headers=as_user(sub))
+
+
+def pdf_input(pg, biz, document_id):
+    from app.modules.sales import document_pdf
+
+    with pg.owner.connect() as c:
+        return document_pdf.build(c, uuid.UUID(str(biz)), uuid.UUID(document_id))
+
+
+def test_bank_details_print_on_invoices_issued_after_they_are_saved(on):
+    """Copied at finalize like the UPI ID and without needing one; an issued invoice never changes; notes and cancelled
+    invoices print none; the numbers are tidied and kept out of the audit log."""
+    pg, biz, _ = on
+    before = invoice(pg, biz, qty="1", price="100")
+    r = bank(pg, biz)
+    assert r.status_code == 200, r.text
+    assert r.json()["bank_accounts"] == [{**SAVED, "position": 1, "branch": None, "account_type": None, "version": 1}]
+    assert r.json()["upi_id"] is None
+    after = invoice(pg, biz, qty="1", price="100")
+    assert "banks" not in pdf_input(pg, biz, before["id"])
+    out = pdf_input(pg, biz, after["id"])
+    assert out["banks"] == [SAVED] and "upi" not in out
+
+    r = bank(pg, biz, version=1, branch=" Park  Street ", account_type="cash_credit", account_number="99999999999")
+    assert r.status_code == 200 and r.json()["bank_accounts"][0]["version"] == 2, r.text
+    assert pdf_input(pg, biz, after["id"])["banks"] == [SAVED]
+    both = pg.client.put(f"/api/v1/b/{biz}/payments/settings", headers=as_user("alice"),
+                         json={"upi_id": "shop@okhdfc", "upi_name": "Test Shop", "version": 0})
+    assert both.json()["bank_accounts"][0]["branch"] == "Park Street", both.text  # saving the UPI ID keeps them
+    third = invoice(pg, biz, qty="1", price="100")
+    out = pdf_input(pg, biz, third["id"])
+    assert out["banks"] == [{**SAVED, "account_number": "99999999999", "branch": "Park Street",
+                             "account_type": "Cash credit"}] and out["upi"]["id"] == "shop@okhdfc"
+
+    line = state(pg, biz, third["id"]).json()["lines"][0]["original_line_id"]
+    cn = note(pg, biz, third["id"], {"reason": "value_too_high", "lines": [{"original_line_id": line, "taxable": "1"}]})
+    assert "banks" not in pdf_input(pg, biz, cn.json()["id"])
+    gone = invoice(pg, biz, qty="1", price="100")
+    assert cancel(pg, biz, gone["id"], MISTAKE).status_code == 200
+    assert "banks" not in pdf_input(pg, biz, gone["id"])
+
+    r = unbank(pg, biz, 2)
+    assert r.status_code == 200 and r.json()["bank_accounts"] == [] and r.json()["upi_id"] == "shop@okhdfc", r.text
+    assert "banks" not in pdf_input(pg, biz, invoice(pg, biz, qty="1", price="100")["id"])
+    assert pdf_input(pg, biz, after["id"])["banks"] == [SAVED]
+    with pg.owner.connect() as c:
+        rows = c.execute(text("select action, data::text from platform.audit_log where action like 'payments.bank%'"
+                              " order by at")).all()
+    assert [x.action for x in rows] == ["payments.bank_account_saved"] * 2 + ["payments.bank_account_removed"]
+    assert not any("001234567890" in (x.data or "") or "99999999999" in (x.data or "") for x in rows)
+
+
+@pytest.mark.parametrize("over, field", [
+    ({"account_name": " "}, "account_name"), ({"bank_name": ""}, "bank_name"), ({"account_number": "12"}, "account_number"),
+    ({"account_number": "12345<678"}, "account_number"), ({"account_number": "1" * 36}, "account_number"),
+    ({"ifsc": "ABCD1123456"}, "ifsc"), ({"ifsc": "ABCD012345"}, "ifsc"), ({"ifsc": ""}, "ifsc"),
+])
+def test_half_filled_or_malformed_bank_details_are_refused(on, over, field):
+    pg, biz, _ = on
+    r = bank(pg, biz, **over)
+    assert r.status_code == 422 and r.json()["error"]["field"] == field, r.text
+    s = pg.client.get(f"/api/v1/b/{biz}/payments/settings", headers=as_user("alice")).json()
+    assert s["bank_accounts"] == []
+
+
+def test_bank_details_changed_by_someone_else_are_not_overwritten(on):
+    pg, biz, _ = on
+    assert unbank(pg, biz, 1).status_code == 409  # nothing saved
+    assert bank(pg, biz).status_code == 200
+    for r in (bank(pg, biz), bank(pg, biz, version=7), unbank(pg, biz, 7)):
+        assert r.status_code == 409 and r.json()["error"]["code"] == "stale_record", r.text
+    assert bank(pg, biz, position=2).status_code == 404  # one account for now
+
+
+def test_only_the_owner_and_admin_of_the_business_change_its_bank_details(on):
+    pg, biz, other = on
+    assert bank(pg, biz, sub="cathy").status_code == 404 and bank(pg, biz, sub="bob").status_code == 404
+    assert bank(pg, biz).status_code == 200
+    assert unbank(pg, biz, 1, sub="cathy").status_code == 404 and unbank(pg, biz, 1, sub="bob").status_code == 404
+    theirs = pg.client.get(f"/api/v1/b/{other}/payments/settings", headers=as_user("bob")).json()
+    assert theirs["bank_accounts"] == []
+    assert pg.client.get(f"/api/v1/b/{biz}/payments/settings", headers=as_user("bob")).status_code == 404
+    with pg.app_rw.connect() as c, c.begin():
+        ctx(c, user_id(pg.owner, "bob"), tenant=other)
+        assert c.execute(text("select count(*) from sales.bank_accounts")).scalar() == 0
+        assert c.execute(text("delete from sales.bank_accounts")).rowcount == 0
+    with pg.app_rw.connect() as c, c.begin(), pytest.raises(Exception, match="row-level security"):
+        ctx(c, user_id(pg.owner, "bob"), tenant=other)
+        c.execute(text("insert into sales.bank_accounts (business_id, position, account_name, account_number, ifsc,"
+                       " bank_name, updated_by) values (:b, 1, 'X', '12345', 'ABCD0123456', 'X', :u)"),
+                  {"b": biz, "u": user_id(pg.owner, "bob")})
+
+
+def test_support_sees_only_the_end_of_the_account_number(on):
+    """Our support team, with access given, reads the settings the invoice pages use."""
+    from types import SimpleNamespace
+
+    from app.modules.sales import bank_accounts
+
+    pg, biz, _ = on
+    assert bank(pg, biz).status_code == 200
+    with pg.owner.connect() as c:
+        for grant, number in ((None, "001234567890"), (uuid.uuid4(), "••••7890")):
+            uow = SimpleNamespace(tx=c, principal=SimpleNamespace(business_id=uuid.UUID(str(biz)), support_grant_id=grant))
+            assert [a["account_number"] for a in bank_accounts.shown(uow)] == [number]

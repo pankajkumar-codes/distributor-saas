@@ -20,6 +20,7 @@ loses, what stays the same, and has a way back that changes nothing: Go back, th
 | Live numbering | Settings, Invoice numbering | on; it can't be turned off |
 | Support access | Settings, Support access | given, what support can see changed (D-195), ended |
 | Payment QR code | Settings, Payments | a UPI ID is filled in where there was none, or emptied; changing one UPI ID to another doesn't ask |
+| Bank details | Settings, Payments | every save, with the details to check, because a wrong digit sends a buyer's money elsewhere; removed (#990, D-233) |
 | Marketplaces and own sales invoices | Settings, Marketplaces you sell on | any tick added or removed, once for the whole save |
 | Logo, signature | Settings, Invoice logo and Invoice signature | removed; adding one already takes a chosen picture and Save |
 

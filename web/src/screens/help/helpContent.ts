@@ -259,7 +259,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         a: [
           "Open the invoice and press Record payment. Money owed lists who owes you and for how long.",
           "Send a reminder on WhatsApp opens WhatsApp with a message ready. Kartaa sends nothing itself: you press Send.",
-          "Add your UPI ID in Settings under Payments and UPI QR to print a QR code on invoices you issue from then on.",
+          "Add your UPI ID, your bank details, or both in Settings under UPI QR and bank details. Invoices you issue from then on print what you added.",
         ],
         link: { label: "Money owed", to: "/receivables" },
         show: (f) => f.payments,

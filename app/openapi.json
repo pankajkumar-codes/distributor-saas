@@ -1906,6 +1906,140 @@
         "title": "B2CSRowOut",
         "type": "object"
       },
+      "BankAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "account_name": {
+            "maxLength": 100,
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_number": {
+            "maxLength": 60,
+            "title": "Account Number",
+            "type": "string"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "current",
+                  "savings",
+                  "cash_credit",
+                  "overdraft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "bank_name": {
+            "maxLength": 100,
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "ifsc": {
+            "maxLength": 20,
+            "title": "Ifsc",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_name",
+          "account_number",
+          "ifsc",
+          "bank_name",
+          "version"
+        ],
+        "title": "BankAccountIn",
+        "type": "object"
+      },
+      "BankAccountOut": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_number": {
+            "title": "Account Number",
+            "type": "string"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "current",
+                  "savings",
+                  "cash_credit",
+                  "overdraft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "bank_name": {
+            "title": "Bank Name",
+            "type": "string"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "ifsc": {
+            "title": "Ifsc",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "account_name",
+          "account_number",
+          "ifsc",
+          "bank_name",
+          "version"
+        ],
+        "title": "BankAccountOut",
+        "type": "object"
+      },
       "BlockerOut": {
         "properties": {
           "ca_items": {
@@ -12934,6 +13068,20 @@
       },
       "PaymentSettingsOut": {
         "properties": {
+          "bank_accounts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BankAccountOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Accounts"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -27303,9 +27451,135 @@
         ]
       }
     },
+    "/api/v1/b/{business_id}/payments/bank-accounts/{position}": {
+      "delete": {
+        "description": "Removes the saved bank details (owner and admin). Invoices already issued keep theirs.",
+        "operationId": "remove_bank_account_api_v1_b__business_id__payments_bank_accounts__position__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "maximum": 1,
+              "minimum": 1,
+              "title": "Position",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Bank Account",
+        "tags": [
+          "payments"
+        ]
+      },
+      "put": {
+        "description": "Saves the bank details printed on invoices (owner and admin). Invoices issued from now on carry them; invoices\nalready issued never change. `version` must be the one read, 0 when none was saved (stale_record otherwise).",
+        "operationId": "put_bank_account_api_v1_b__business_id__payments_bank_accounts__position__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "maximum": 1,
+              "minimum": 1,
+              "title": "Position",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Bank Account",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/api/v1/b/{business_id}/payments/settings": {
       "get": {
-        "description": "Whether payments are switched on, and the UPI ID and name printed as a QR on new invoices. Never a 404: while\nthe switch is off it answers `enabled: false` with the other fields null.",
+        "description": "Whether payments are switched on, and the UPI ID and bank details printed on new invoices. Never a 404: while\nthe switch is off it answers `enabled: false` with the other fields null.",
         "operationId": "get_payment_settings_api_v1_b__business_id__payments_settings_get",
         "parameters": [
           {
