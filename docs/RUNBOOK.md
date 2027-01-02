@@ -157,8 +157,9 @@ servers at Spaceship first. By hand, after the first deploy and after any risky 
 Raising `engine_version` in `infra/modules/database` upgrades the live database during the deploy (D-230: 16 to 18).
 AWS can't undo it: "After an upgrade is complete, you can't revert to the previous version of the DB engine"
 ([AWS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.PostgreSQL.html)). Going back
-means restoring a snapshot, which loses everything entered after it. So this deploy carries nothing else and needs
-Pankaj's go-ahead once the snapshot below shows "Available".
+means restoring a snapshot, which loses everything entered after it. So the
+deploy starts only once the snapshot below shows "Available". The upgrade to 18 goes out with everything merged since
+39374d0 (Pankaj, 2027-01-02: one final deploy); #988's text holds that deploy's plan list.
 
 **Before the deploy** (AWS console, Mumbai):
 
@@ -172,7 +173,7 @@ Pankaj's go-ahead once the snapshot below shows "Available".
 
    The list must hold at least one 18 version. If it is empty, stop.
 3. RDS > Snapshots > Take snapshot: instance `distsaas-prod`, name `before-pg18-<date>`. Wait for "Available".
-4. Ask for the go-ahead, then deploy.
+4. Only then press deploy. Enter nothing after the snapshot: going back to it would lose that.
 
 **In the plan:** the database instance is updated in place (`engine_version`, `parameter_group_name`) and one parameter
 group is added and one removed. If the plan says the database instance is destroyed or replaced, do not approve it.
@@ -181,18 +182,40 @@ group is added and one removed. If the plan says the database instance is destro
 upgrades need downtime and gives no length for a database like ours; allow an hour with nobody working. The deploy
 waits for it. RDS also takes its own snapshot before it starts.
 
-**If the deploy stops while the upgrade is running:** its AWS sign-in lasts one hour, so a longer upgrade outlives it. The
-upgrade goes on without it. Wait until the RDS page says "Available" and 18.x, then run the deploy again: it finds the
-database on 18 and finishes the rest. If it says the state is locked, look first that no other deploy is running, then
-ask an engineer to release the lock; don't delete anything by hand.
+**If the deploy stops halfway:** the database is never undone and the old app runs on 18, so nothing is urgent. Wait until
+the RDS page says "Available", then run the deploy again with the "commit" box empty. It finishes what is left. Its plan
+has other numbers than the first one; the settings group marked "(deposed object ...) will be destroyed" is the old one
+and is normal. The database instance must still never be replaced or destroyed.
+
+**If that second run says "Error acquiring the state lock":** the deploy's AWS sign-in lasts one hour. A longer upgrade goes
+on without it, but the deploy can no longer remove its own lock file. **Pankaj: ask us before doing this, and send a
+screenshot of the message.** Deleting the lock while a deploy is running can damage the record of what is in AWS.
+
+1. GitHub > Actions > deploy: no run is in progress or waiting for review.
+2. RDS > Databases > `distsaas-prod`: "Available".
+3. AWS console > S3 > Buckets > the bucket named in GitHub (Settings > Environments > `prod` > Environment variables >
+   `TF_STATE_BUCKET`) > folder `prod/`.
+4. Tick **only** `terraform.tfstate.tflock`, then Delete. Never touch `terraform.tfstate`, the file beside it: it is the
+   record itself.
+5. Run the deploy again.
 
 **After:** the RDS page says "Available" and 18.x. Sign in, open an old invoice, make a practice invoice and download
 its PDF.
 
-**If the upgrade fails:** AWS runs checks first and writes what stopped it to `pg_upgrade_precheck.log`, under the
-instance's "Logs & events". Look at the version and status shown there, and don't deploy again until the cause is known.
+**If AWS refuses or fails the upgrade:** the deploy stops with an error. AWS runs checks first and writes what stopped it to
+`pg_upgrade_precheck.log`, under the instance's "Logs & events".
 
-**To go back after it succeeded:** restore the snapshot as a new instance ("Restore a database" below). It never
+1. Don't deploy again, and **don't use the "commit" box**: a rollback takes the database settings from `main`, so it would try
+   the same upgrade again.
+2. RDS > Databases > `distsaas-prod`: send us the status and the engine version. If it says "Available" and 16.x, the old app
+   is still running on it; only the PDF maker and the mailer may already be new, and both work with it.
+3. We open a PR that sets `engine_version` back to "16" on `main`. Once that is merged, both a deploy and the "commit" box
+   work again.
+4. If the status is not "Available", or the data looks wrong, restore the snapshot (below).
+
+**To undo the app but keep 18:** the "commit" box ("Rollback" above). The database stays on 18. 39374d0 was tested on it.
+
+**To go back to 16 after it succeeded:** restore the snapshot as a new instance ("Restore a database" below). It never
 replaces the live one. Then a reviewed PR points the app at it with `engine_version` 16.
 
 ## Backups and restore
