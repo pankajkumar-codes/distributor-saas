@@ -55,6 +55,8 @@ export const TEXT_MAX = {
   place: 60,
   productCode: 40,
   barcode: 64,
+  /** A product's company (brand), #989. */
+  company: 100,
   amount: 24,
   reason: 500,
   longReason: 2000,

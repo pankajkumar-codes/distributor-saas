@@ -252,7 +252,7 @@ describe("with the switch on", () => {
       expect(screen.getByText("Invoices already issued keep their bank details.")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Yes, remove them" }));
       expect(await screen.findByText("Removed.")).toBeInTheDocument();
-      expect(box("Account number")).toHaveValue("");
+      await waitFor(() => expect(box("Account number")).toHaveValue("")); // the query cache tells the page a tick later
       expect(screen.queryByRole("button", { name: "Remove bank details" })).toBeNull();
     });
   });

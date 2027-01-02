@@ -31,9 +31,9 @@ from . import checks
 from .rates import RateRow, check_rate, live, parse_rate, rate_on
 
 TEMPLATE = ("code", "name", "hsn", "unit", "sale_rate", "gst_rate", "gst_rate_valid_from", "barcode",
-            "tax_category", "has_cess", "mrp")
+            "tax_category", "has_cess", "mrp", "company")
 # mrp (#398) is optional and kept when absent: a file made from the template before MRP
-# existed changes no product's MRP. With the column, a blank cell clears it.
+# existed changes no product's MRP. With the column, a blank cell clears it. company (#989) works the same way.
 REQUIRED = ("code", "name", "unit", "sale_rate", "gst_rate", "gst_rate_valid_from", "tax_category")
 _YES, _NO = ("yes", "y", "true", "1"), ("", "no", "n", "false", "0")
 _DATE_FORMATS = ("%d-%m-%Y", "%Y-%m-%d")
@@ -255,6 +255,8 @@ def _check_row(uow: UnitOfWork, row: _Row, today: date) -> None:
     fields["barcode"] = take("barcode", checks.barcode)
     if "mrp" in cells:  # the column is there: a blank cell clears the MRP (D-104, display only)
         fields["mrp"] = take("mrp", checks.mrp)
+    if "company" in cells:  # the same (#989): the column is there, so a blank cell clears the company
+        fields["company"] = take("company", checks.company)
     fields["tax_category"] = take("tax_category", lambda v: checks.tax_category(v.strip().lower()))
     fields["has_cess"] = take("has_cess", _flag)
     raw_rate, raw_from = cells.get("gst_rate", "").strip(), cells.get("gst_rate_valid_from", "").strip()
@@ -287,7 +289,7 @@ def _existing(uow: UnitOfWork, keys: list[str]) -> tuple[dict, dict]:
         for r in uow.tx.execute(
             text(
                 "select lower(code) as code_key, id, code, name, hsn, uqc, sale_rate, mrp, barcode, tax_category,"
-                " has_cess, status, version from catalog.products"
+                " has_cess, company, status, version from catalog.products"
                 " where business_id = :b and status <> 'deleted' and lower(code) in :keys"
             ).bindparams(bindparam("keys", expanding=True)),
             {"b": _business(uow), "keys": keys},
@@ -614,7 +616,7 @@ def _insert_rate(uow: UnitOfWork, run_id: uuid.UUID, product_id: uuid.UUID, row)
                        **_source(run_id, row)})
 
 
-_COLUMNS = ("code", "name", "hsn", "uqc", "sale_rate", "mrp", "barcode", "tax_category", "has_cess")
+_COLUMNS = ("code", "name", "hsn", "uqc", "sale_rate", "mrp", "barcode", "tax_category", "has_cess", "company")
 
 
 def _values(parsed: dict) -> dict:
@@ -655,8 +657,9 @@ def _apply_new(uow: UnitOfWork, run_id: uuid.UUID, row) -> str:
             uow.tx.execute(
                 text(
                     "insert into catalog.products (id, business_id, code, name, hsn, uqc, sale_rate, mrp, barcode,"
-                    " tax_category, has_cess, source_import_row_id, created_by, updated_by) values (:id, :b, :code,"
-                    " :name, :hsn, :uqc, :sale_rate, :mrp, :barcode, :tax_category, :has_cess, :row, :me, :me)"
+                    " tax_category, has_cess, company, source_import_row_id, created_by, updated_by) values (:id, :b,"
+                    " :code, :name, :hsn, :uqc, :sale_rate, :mrp, :barcode, :tax_category, :has_cess, :company, :row,"
+                    " :me, :me)"
                 ),
                 {"id": product_id, "b": _business(uow), "row": row.id, "me": _me(uow), **_values(row.parsed)},
             )

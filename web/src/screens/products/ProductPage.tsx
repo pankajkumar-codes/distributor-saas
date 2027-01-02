@@ -23,6 +23,7 @@ import { ProductStock } from "../stock/ProductStock";
 import { useStockOn } from "../stock/useStock";
 import { RateHistory } from "./RateHistory";
 import { mrpProblem, rateFromMrp, saleRateProblem } from "./saleRate";
+import { useCompanies } from "./useCompanies";
 import { useGstRates } from "./useGstRates";
 import { NoAccess } from "../../kit/NoAccess";
 import { useFormKey } from "../../kit/formKey";
@@ -39,10 +40,11 @@ type Values = {
   sale_rate: string;
   mrp: string;
   barcode: string;
+  company: string;
   tax_category: Category | "";
   has_cess: boolean;
 };
-const EMPTY: Values = { code: "", name: "", hsn: "", uqc: "", sale_rate: "", mrp: "", barcode: "", tax_category: "", has_cess: false };
+const EMPTY: Values = { code: "", name: "", hsn: "", uqc: "", sale_rate: "", mrp: "", barcode: "", company: "", tax_category: "", has_cess: false };
 const CATEGORIES: { value: Category; label: string }[] = [
   { value: "taxable", label: "Taxable" },
   { value: "exempt", label: "Exempt" },
@@ -58,6 +60,7 @@ const valuesOf = (p: Detail): Values => ({
   sale_rate: p.sale_rate,
   mrp: p.mrp ?? "",
   barcode: p.barcode ?? "",
+  company: p.company ?? "",
   tax_category: p.tax_category as Category,
   has_cess: p.has_cess,
 });
@@ -72,7 +75,7 @@ export function changedFields(from: Values, to: Values): components["schemas"]["
     if (typeof b === "boolean") {
       if (a !== b) out[key] = b;
     } else if ((a as string).trim() !== b.trim()) {
-      out[key] = key === "hsn" || key === "barcode" || key === "mrp" ? blank(b) : b.trim();
+      out[key] = key === "hsn" || key === "barcode" || key === "mrp" || key === "company" ? blank(b) : b.trim();
     }
   }
   return out;
@@ -118,6 +121,7 @@ export function ProductPage() {
   const formKey = useFormKey(`product:${businessId}`);
   const path = { business_id: businessId };
 
+  const companies = useCompanies(businessId, allowed);
   const units = useQuery<components["schemas"]["UnitOut"][], ApiError>({
     queryKey: ["b", businessId, "units"],
     queryFn: () => call(() => api.GET("/api/v1/b/{business_id}/units", { params: { path } })),
@@ -228,6 +232,7 @@ export function ProductPage() {
             sale_rate: values.sale_rate.trim(),
             mrp: values.mrp.trim(),
             barcode: blank(values.barcode),
+            company: blank(values.company),
             tax_category: values.tax_category as Category,
             has_cess: values.has_cess,
             rate: values.tax_category === "taxable" ? { rate: chosenRate, valid_from: validFrom } : null,
@@ -393,7 +398,25 @@ export function ProductPage() {
       <fieldset disabled={!canEdit} className="plain">
         <div className="cols2">
           <section className="panel pad" aria-label="Product details">
-            <Field maxLength={TEXT_MAX.name} label="Name" required value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
+            <div className="f2">
+              <Field maxLength={TEXT_MAX.name} label="Name" required value={values.name} onChange={set("name")} hint={hint("name")} error={errorFor("name")} />
+              {/* #989: the brand, such as the maker; the Products list filters by it and downloads its stock. */}
+              <Field
+                maxLength={TEXT_MAX.company}
+                label="Company (optional)"
+                list="company-names"
+                autoComplete="off"
+                value={values.company}
+                onChange={set("company")}
+                hint={hint("company")}
+                error={errorFor("company")}
+              />
+            </div>
+            <datalist id="company-names">
+              {(companies.data ?? []).map((c) => (
+                <option key={c.name} value={c.name} />
+              ))}
+            </datalist>
             <div className="f2">
               <Field maxLength={TEXT_MAX.productCode} label="Product code" required value={values.code} onChange={set("code")} hint={hint("code")} error={errorFor("code")} />
               <SelectField

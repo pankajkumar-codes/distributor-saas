@@ -58,6 +58,7 @@ class ProductIn(BaseModel):
     tax_category: Literal["taxable", "exempt", "nil_rated", "non_gst"]
     has_cess: bool = False
     rate: RateIn | None = None
+    company: Text | None = None  # #989: the company (brand); blank or missing = none
 
 
 class ProductPatch(BaseModel):
@@ -72,6 +73,7 @@ class ProductPatch(BaseModel):
     barcode: Text | None = None
     tax_category: Literal["taxable", "exempt", "nil_rated", "non_gst"] | None = None
     has_cess: bool | None = None
+    company: Text | None = None  # #989: blank or null clears it
     # Only with tax_category "taxable" on a product that wasn't, and isn't on an invoice yet.
     rate: RateIn | None = None
 
@@ -113,6 +115,7 @@ class ProductOut(BaseModel):
     rate_on: RateOnOut | None
     warnings: list[Warning]
     in_stock: str | None = None  # #800: 3 decimals, may be negative; only on the list, and None while stock is off
+    company: str | None = None  # #989: the company (brand) the business gave it
 
 
 class RateOut(BaseModel):
@@ -128,6 +131,17 @@ class RateOut(BaseModel):
 class ProductDetailOut(ProductOut):
     rate_changed_within_warning_window: bool
     rates: list[RateOut]
+
+
+class SetCompanyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_ids: Annotated[list[Annotated[str, Field(max_length=40)]], Field(min_length=1, max_length=products.COMPANY_SET_MAX)]
+    company: Text | None = None  # blank or null: no company
+
+
+class SetCompanyOut(BaseModel):
+    changed: int  # products whose company changed; the rest had it already
 
 
 class ProductCountsOut(BaseModel):
@@ -184,6 +198,7 @@ def _out(p: products.Product, rate: dict | None) -> dict:
             "rate": _rate_str(rate["rate"]), "rate_id": str(rate["rate_id"]), "valid_from": rate["valid_from"],
         },
         "warnings": products.warnings(p),
+        "company": p.company,
     }
 
 
@@ -221,8 +236,8 @@ def list_units(uow: BusinessUoW, clock: Annotated[Clock, Depends(get_clock)]):
     return [{"code": c, "name": n} for c, n in uqc_codes(uow.tx, clock.today()).items()]
 
 
-ProductSort = Literal["name", "-name", "hsn", "-hsn", "unit", "-unit", "sale_rate", "-sale_rate", "mrp", "-mrp",
-                      "gst_rate", "-gst_rate", "in_stock", "-in_stock"]
+ProductSort = Literal["name", "-name", "company", "-company", "hsn", "-hsn", "unit", "-unit", "sale_rate",
+                      "-sale_rate", "mrp", "-mrp", "gst_rate", "-gst_rate", "in_stock", "-in_stock"]
 
 
 @router.get("/b/{business_id}/products", response_model=ProductPageOut, dependencies=VIEW)
@@ -235,12 +250,14 @@ def list_products(
     filter: Literal["no_hsn", "price_needed"] | None = None,  # noqa: A002 (the API's name)
     on: date | None = None,
     sort: ProductSort | None = None,
+    company: Annotated[str | None, Query(max_length=100)] = None,
 ):
-    """By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796)."""
+    """By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
+    `company` narrows it to one company, ignoring case (#989); "-" to the products with none."""
     day = on or clock.today()
     items, more = products.search(uow, q=q, status=status, filter_=filter, on=day, limit=page.limit, offset=page.offset,
-                                 sort=sort)
-    counts = products.counts(uow, q=q, status=status, on=day)
+                                 sort=sort, company=company)
+    counts = products.counts(uow, q=q, status=status, on=day, company=company)
     return {"items": [_out(p, rate) | {"in_stock": None if held is None else f"{held:.3f}"} for p, rate, held in items],
             "has_more": more,
             "rows": counts[filter or "all"], "counts": counts}
@@ -339,3 +356,17 @@ def void_rate(product_id: str, rate_id: str, body: ReasonIn, uow: BusinessUoW,
     pid = parse_id(product_id)
     products.void_rate(uow, pid, parse_id(rate_id), body.reason)
     return _detail(uow, pid, clock.today())
+
+
+@router.post("/b/{business_id}/products/set-company", response_model=SetCompanyOut, dependencies=EDIT)
+def set_company(
+    body: SetCompanyIn,
+    request: Request,
+    uow: BusinessUoW,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+):
+    """One company (or none) for the ticked products (#989), all or none: a product that isn't this business's is the
+    same 404 as one that doesn't exist, and then nothing changes."""
+    ids = [parse_id(x) for x in body.product_ids]
+    return _once(request, uow, idempotency_key, body.model_dump(mode="json"),
+                 lambda: {"changed": products.set_company(uow, ids, body.company)})

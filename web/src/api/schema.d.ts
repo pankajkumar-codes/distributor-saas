@@ -528,6 +528,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/company-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company Suggestions
+         * @description Products with no company whose name holds one the business already uses (#989), for the user to confirm with
+         *     Set company. Nothing is set here.
+         */
+        get: operations["company_suggestions_api_v1_b__business_id__company_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/customers": {
         parameters: {
             query?: never;
@@ -1992,6 +2013,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/b/{business_id}/product-companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Product Companies
+         * @description Every company the business's products name, for the filter and the company box's suggestions.
+         */
+        get: operations["product_companies_api_v1_b__business_id__product_companies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/b/{business_id}/product-imports": {
         parameters: {
             query?: never;
@@ -2100,6 +2141,7 @@ export interface paths {
         /**
          * List Products
          * @description By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
+         *     `company` narrows it to one company, ignoring case (#989); "-" to the products with none.
          */
         get: operations["list_products_api_v1_b__business_id__products_get"];
         put?: never;
@@ -2125,6 +2167,27 @@ export interface paths {
         get: operations["import_template_api_v1_b__business_id__products_import_template_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/products/set-company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Company
+         * @description One company (or none) for the ticked products (#989), all or none: a product that isn't this business's is the
+         *     same 404 as one that doesn't exist, and then nothing changes.
+         */
+        post: operations["set_company_api_v1_b__business_id__products_set_company_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3260,6 +3323,64 @@ export interface paths {
          * @description By code, or by one column over the whole list (`-` for descending); empty values come last both ways (#796).
          */
         get: operations["list_stock_api_v1_b__business_id__stock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/stock-file/excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stock File Excel
+         * @description The stock list as an Excel file, made now: one object per business, replaced by each download (the file is a
+         *     view of the records, not a record). 409 stock_off or stock_file_too_big.
+         */
+        post: operations["stock_file_excel_api_v1_b__business_id__stock_file_excel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/stock-file/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stock File Pdf
+         * @description Queue the stock list as a PDF; poll the job. Each press makes a new PDF of the list as it is then.
+         */
+        post: operations["stock_file_pdf_api_v1_b__business_id__stock_file_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/b/{business_id}/stock-file/pdf/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock File Pdf Status */
+        get: operations["stock_file_pdf_status_api_v1_b__business_id__stock_file_pdf__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5730,6 +5851,24 @@ export interface components {
             month: string;
             /** People */
             people: number;
+        };
+        /** CompanyOut */
+        CompanyOut: {
+            /** Name */
+            name: string;
+            /** Products */
+            products: number;
+        };
+        /** CompanySuggestionOut */
+        CompanySuggestionOut: {
+            /** Code */
+            code: string;
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
+            /** Product Id */
+            product_id: string;
         };
         /** CompletedIn */
         CompletedIn: {
@@ -9403,6 +9542,8 @@ export interface components {
             barcode: string | null;
             /** Code */
             code: string;
+            /** Company */
+            company?: string | null;
             /** Has Cess */
             has_cess: boolean;
             /** Hsn */
@@ -9445,6 +9586,8 @@ export interface components {
             barcode?: string | null;
             /** Code */
             code: string;
+            /** Company */
+            company?: string | null;
             /**
              * Has Cess
              * @default false
@@ -9473,6 +9616,8 @@ export interface components {
             barcode: string | null;
             /** Code */
             code: string;
+            /** Company */
+            company?: string | null;
             /** Has Cess */
             has_cess: boolean;
             /** Hsn */
@@ -9521,6 +9666,8 @@ export interface components {
             barcode?: string | null;
             /** Code */
             code?: string | null;
+            /** Company */
+            company?: string | null;
             /** Has Cess */
             has_cess?: boolean | null;
             /** Hsn */
@@ -10722,6 +10869,18 @@ export interface components {
              */
             step: "session_active";
         };
+        /** SetCompanyIn */
+        SetCompanyIn: {
+            /** Company */
+            company?: string | null;
+            /** Product Ids */
+            product_ids: string[];
+        };
+        /** SetCompanyOut */
+        SetCompanyOut: {
+            /** Changed */
+            changed: number;
+        };
         /**
          * ShipToIn
          * @description Where the goods go, when it isn't the customer's own delivery address (LLD-4 §3.1).
@@ -11029,6 +11188,33 @@ export interface components {
             /** People */
             people: number;
         };
+        /**
+         * StockFileIn
+         * @description What the Products page is narrowed to, as its list takes it.
+         */
+        StockFileIn: {
+            /** Company */
+            company?: string | null;
+            /** Product Ids */
+            product_ids?: string[] | null;
+            /** Q */
+            q?: string | null;
+            /** Sort */
+            sort?: ("name" | "-name" | "company" | "-company" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate" | "in_stock" | "-in_stock") | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "archived" | "all";
+        };
+        /** StockFileOut */
+        StockFileOut: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
         /** StockItemOut */
         StockItemOut: {
             /** Code */
@@ -11058,6 +11244,23 @@ export interface components {
             has_more: boolean;
             /** Items */
             items: components["schemas"]["StockItemOut"][];
+        };
+        /** StockPdfStartOut */
+        StockPdfStartOut: {
+            /** Job Id */
+            job_id: string;
+        };
+        /** StockPdfStatusOut */
+        StockPdfStatusOut: {
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "rendering" | "ready" | "failed";
+            /** Url */
+            url?: string | null;
         };
         /** SubmittedIn */
         SubmittedIn: {
@@ -12823,6 +13026,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_suggestions_api_v1_b__business_id__company_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanySuggestionOut"][];
                 };
             };
             /** @description Validation Error */
@@ -15835,6 +16069,37 @@ export interface operations {
             };
         };
     };
+    product_companies_api_v1_b__business_id__product_companies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_import_api_v1_b__business_id__product_imports_post: {
         parameters: {
             query?: never;
@@ -16015,7 +16280,8 @@ export interface operations {
                 status?: "active" | "archived" | "all";
                 filter?: ("no_hsn" | "price_needed") | null;
                 on?: string | null;
-                sort?: ("name" | "-name" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate" | "in_stock" | "-in_stock") | null;
+                sort?: ("name" | "-name" | "company" | "-company" | "hsn" | "-hsn" | "unit" | "-unit" | "sale_rate" | "-sale_rate" | "mrp" | "-mrp" | "gst_rate" | "-gst_rate" | "in_stock" | "-in_stock") | null;
+                company?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -16102,6 +16368,43 @@ export interface operations {
                 };
                 content: {
                     "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_company_api_v1_b__business_id__products_set_company_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string | null;
+            };
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCompanyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetCompanyOut"];
                 };
             };
             /** @description Validation Error */
@@ -18459,6 +18762,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stock_file_excel_api_v1_b__business_id__stock_file_excel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockFileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stock_file_pdf_api_v1_b__business_id__stock_file_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPdfStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stock_file_pdf_status_api_v1_b__business_id__stock_file_pdf__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                business_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPdfStatusOut"];
                 };
             };
             /** @description Validation Error */
